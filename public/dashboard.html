@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard - SolidCoin</title>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="bank-theme.css">
     <style>
         .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin: 30px 0; }
-        .feature-btn { background: linear-gradient(145deg, #1a1a1a, #222); border: 1px solid #333; border-radius: 12px; padding: 25px 15px; color: #fff; cursor: pointer; transition: all 0.3s ease; display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
-        .feature-btn:hover { transform: translateY(-5px); background: linear-gradient(145deg, #222, #2a2a2a); box-shadow: 0 8px 20px rgba(212, 175, 55, 0.3); border-color: #d4af37;}
+        .feature-btn { background: linear-gradient(145deg, #151b26, #1a2130); border: 1px solid #2a3345; border-radius: 12px; padding: 25px 15px; color: #fff; cursor: pointer; transition: all 0.3s ease; display: flex; flex-direction: column; align-items: center; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .feature-btn:hover { transform: translateY(-5px); background: linear-gradient(145deg, #1a2130, #212a3c); box-shadow: 0 8px 20px rgba(212, 175, 55, 0.3); border-color: #d4af37;}
         .feature-btn .icon { font-size: 2.5em; margin-bottom: 15px; }
         .feature-btn .text { font-size: 0.95em; font-weight: bold; line-height: 1.3; }
         
@@ -21,7 +22,7 @@
         .feature-section { display: none; animation: fadeIn 0.3s ease-in-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         
-        .voltar-btn { background-color: #222; color: #d4af37; border: 1px solid #d4af37; padding: 10px 20px; border-radius: 6px; cursor: pointer; margin-bottom: 10px; display: inline-flex; align-items: center; gap: 8px; font-weight: bold; transition: 0.3s; }
+        .voltar-btn { background-color: #1a2130; color: #d4af37; border: 1px solid #d4af37; padding: 10px 20px; border-radius: 10px; cursor: pointer; margin-bottom: 10px; display: inline-flex; align-items: center; gap: 8px; font-weight: bold; transition: 0.3s; }
 
         /* ========================================================= */
         /* COMPRA RÁPIDA DE SOLIDCOIN VIA PIX NO CARD DE SALDO */
@@ -58,7 +59,7 @@
             border: 1px solid #00b894;
             color: #fff;
             padding: 10px 12px;
-            border-radius: 8px;
+            border-radius: 12px;
             font-size: 0.95em;
             font-weight: bold;
             text-align: center;
@@ -71,7 +72,7 @@
             font-weight: bold;
             border: none;
             padding: 10px 16px;
-            border-radius: 8px;
+            border-radius: 12px;
             cursor: pointer;
             font-size: 0.92em;
             transition: 0.2s;
@@ -93,7 +94,7 @@
         .pool-liquidez-box {
             margin: 12px auto 0 auto;
             max-width: 540px;
-            background: linear-gradient(145deg, #0e1218, #151b24);
+            background: linear-gradient(145deg, #10141d, #171d29);
             border: 1px solid rgba(252, 255, 82, 0.32);
             border-radius: 12px;
             overflow: hidden;
@@ -153,8 +154,8 @@
             white-space: nowrap;
         }
         .pool-arrow-btn {
-            background: #1e2633;
-            border: 1px solid #3a4659;
+            background: #1f2937;
+            border: 1px solid #39445a;
             color: #fcff52;
             width: 30px;
             height: 30px;
@@ -174,7 +175,7 @@
         .pool-collapsible-body {
             display: none;
             padding: 14px 16px 16px 16px;
-            border-top: 1px solid #222936;
+            border-top: 1px solid #232c3d;
             animation: fadeIn 0.25s ease-in-out;
         }
         .pool-collapsible-body.aberta {
@@ -187,9 +188,9 @@
             margin-bottom: 12px;
         }
         .pool-mini-card {
-            background: #090c10;
-            border: 1px solid #222834;
-            border-radius: 8px;
+            background: #0d1117;
+            border: 1px solid #232c3d;
+            border-radius: 12px;
             padding: 8px 10px;
             text-align: center;
         }
@@ -204,8 +205,8 @@
             color: #fff;
         }
         .pool-section-box {
-            background: #090c10;
-            border: 1px solid #222834;
+            background: #0d1117;
+            border: 1px solid #232c3d;
             border-radius: 10px;
             padding: 11px 12px;
             margin-bottom: 10px;
@@ -213,10 +214,10 @@
         .pool-split-bar {
             display: flex;
             height: 7px;
-            border-radius: 6px;
+            border-radius: 10px;
             overflow: hidden;
             margin: 6px 0;
-            background: #222;
+            background: #1a2130;
         }
         .pool-split-celo {
             background: #fcff52;
@@ -229,8 +230,8 @@
             transition: width 0.4s ease;
         }
         .pool-meta-bar-bg {
-            background: #050709;
-            border: 1px solid #333b4a;
+            background: #0b0e14;
+            border: 1px solid #39445a;
             border-radius: 20px;
             height: 20px;
             position: relative;
@@ -238,7 +239,7 @@
             margin-top: 6px;
         }
         .pool-meta-bar-fill {
-            background: linear-gradient(90deg, #f39c12, #fcff52, #00ff88);
+            background: linear-gradient(90deg, #f59e0b, #fcff52, #00ff88);
             height: 100%;
             width: 0%;
             transition: width 0.5s ease;
@@ -257,7 +258,7 @@
         .pool-reward-compact {
             background: rgba(212, 175, 55, 0.1);
             border: 1px dashed rgba(212, 175, 55, 0.45);
-            border-radius: 8px;
+            border-radius: 12px;
             padding: 8px 10px;
             font-size: 0.78em;
             color: #ddd;
@@ -279,7 +280,7 @@
             font-weight: bold;
             border: none;
             padding: 10px 10px;
-            border-radius: 8px;
+            border-radius: 12px;
             cursor: pointer;
             font-size: 0.82em;
             transition: 0.2s;
@@ -293,7 +294,7 @@
             font-weight: bold;
             border: none;
             padding: 10px 10px;
-            border-radius: 8px;
+            border-radius: 12px;
             cursor: pointer;
             font-size: 0.82em;
             transition: 0.2s;
@@ -307,16 +308,16 @@
             font-size: 0.78em;
         }
         .pool-ranking-table th {
-            background: #121722;
+            background: #171d29;
             color: #fcff52;
             padding: 6px 5px;
             text-align: center;
-            border-bottom: 1px solid #2a3344;
+            border-bottom: 1px solid #2e3a50;
         }
         .pool-ranking-table td {
             padding: 6px 5px;
             text-align: center;
-            border-bottom: 1px solid #1a202c;
+            border-bottom: 1px solid #1a2130;
             color: #ddd;
         }
         .pool-ranking-table tr:nth-child(1) td { color: #ffd32a; font-weight: bold; background: rgba(255, 211, 42, 0.07); }
@@ -338,7 +339,7 @@
             box-sizing: border-box;
         }
         .pix-modal-card {
-            background: linear-gradient(145deg, #141414, #1f1f1f);
+            background: linear-gradient(145deg, #151b26, #1a2130);
             border: 2px solid #00b894;
             border-radius: 14px;
             max-width: 410px;
@@ -367,9 +368,9 @@
             display: flex;
             align-items: stretch;
             gap: 8px;
-            background: #0a0a0a;
+            background: #0d1117;
             border: 1px dashed #d4af37;
-            border-radius: 8px;
+            border-radius: 12px;
             padding: 6px;
             margin-top: 8px;
         }
@@ -390,7 +391,7 @@
             background: #d4af37;
             color: #000;
             border: none;
-            border-radius: 6px;
+            border-radius: 10px;
             padding: 8px 14px;
             font-weight: bold;
             font-size: 0.85em;
@@ -408,7 +409,7 @@
         .pix-status-badge {
             margin-top: 14px;
             padding: 10px;
-            border-radius: 8px;
+            border-radius: 12px;
             background: rgba(241, 196, 15, 0.12);
             border: 1px solid rgba(241, 196, 15, 0.4);
             color: #f1c40f;
@@ -420,17 +421,17 @@
         /* ESTILOS DO JOGO SOLIDCRUSH SAGA E RANKING TOP 10 */
         /* ========================================================= */
         .crush-stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 15px 0; }
-        .crush-stat-box { background: #110818; border: 1px solid #ff6b81; border-radius: 8px; padding: 10px; text-align: center; }
+        .crush-stat-box { background: #160d1f; border: 1px solid #ff6b81; border-radius: 12px; padding: 10px; text-align: center; }
         .crush-stat-box span { display: block; font-size: 0.8em; color: #ccc; }
         .crush-stat-box strong { font-size: 1.25em; color: #ffd32a; }
         
-        .crush-progress-wrap { background: #0a040e; border: 1px solid #444; border-radius: 20px; height: 24px; position: relative; overflow: hidden; margin: 12px 0; }
+        .crush-progress-wrap { background: #100812; border: 1px solid #39445a; border-radius: 20px; height: 24px; position: relative; overflow: hidden; margin: 12px 0; }
         .crush-progress-fill { background: linear-gradient(90deg, #ff4757, #ffd32a, #00ff88); height: 100%; width: 0%; transition: width 0.4s ease; }
         .crush-progress-label { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8em; font-weight: bold; color: #fff; text-shadow: 0 1px 3px #000; }
 
         .crush-board-wrapper { max-width: 420px; margin: 15px auto; position: relative; }
-        .crush-board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; background: #0d0614; padding: 8px; border-radius: 12px; border: 2px solid #ff6b81; box-shadow: 0 8px 25px rgba(255, 71, 87, 0.25); user-select: none; touch-action: manipulation; }
-        .crush-cell { aspect-ratio: 1 / 1; background: linear-gradient(145deg, #1e112a, #150b1e); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 5vw, 1.85rem); cursor: pointer; transition: transform 0.18s ease, background 0.2s, box-shadow 0.2s; border: 1px solid rgba(255,255,255,0.06); }
+        .crush-board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; background: #120a1a; padding: 8px; border-radius: 12px; border: 2px solid #ff6b81; box-shadow: 0 8px 25px rgba(255, 71, 87, 0.25); user-select: none; touch-action: manipulation; }
+        .crush-cell { aspect-ratio: 1 / 1; background: linear-gradient(145deg, #1a1226, #1a1226); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 5vw, 1.85rem); cursor: pointer; transition: transform 0.18s ease, background 0.2s, box-shadow 0.2s; border: 1px solid rgba(255,255,255,0.06); }
         .crush-cell:hover { background: #2c183e; }
         .crush-cell.selected { border: 2px solid #ffd32a; box-shadow: 0 0 14px #ffd32a; transform: scale(1.1); z-index: 2; background: #3b1e54; }
         .crush-cell.matched { animation: crushPop 0.26s ease-out forwards; }
@@ -438,19 +439,19 @@
 
         .crush-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10, 4, 15, 0.92); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; z-index: 5; }
         .crush-actions-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 15px; }
-        .crush-btn-action { padding: 10px 16px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; font-size: 0.9em; transition: 0.2s; width: auto !important; margin: 0 !important; }
+        .crush-btn-action { padding: 10px 16px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; font-size: 0.9em; transition: 0.2s; width: auto !important; margin: 0 !important; }
         .crush-btn-action:hover { transform: scale(1.03); }
 
-        .crush-ranking-box { margin-top: 25px; background: #110818; border: 1px solid #ffd32a; border-radius: 12px; padding: 15px; }
+        .crush-ranking-box { margin-top: 25px; background: #160d1f; border: 1px solid #ffd32a; border-radius: 12px; padding: 15px; }
         .crush-ranking-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9em; }
-        .crush-ranking-table th { background: #1f0e2c; color: #ffd32a; padding: 10px; text-align: center; border-bottom: 1px solid #444; }
-        .crush-ranking-table td { padding: 10px; text-align: center; border-bottom: 1px solid #281438; color: #eee; }
+        .crush-ranking-table th { background: #1c1526; color: #ffd32a; padding: 10px; text-align: center; border-bottom: 1px solid #39445a; }
+        .crush-ranking-table td { padding: 10px; text-align: center; border-bottom: 1px solid #241a30; color: #eee; }
         .crush-ranking-table tr:nth-child(1) td { color: #ffd32a; font-weight: bold; background: rgba(255, 211, 42, 0.08); }
         .crush-ranking-table tr:nth-child(2) td { color: #e0e0e0; font-weight: bold; }
         .crush-ranking-table tr:nth-child(3) td { color: #ff9f43; font-weight: bold; }
 
         /* NFT Cards Base */
-        .nft-card { background: #111; border-radius: 8px; overflow: hidden; text-align: center; display: flex; flex-direction: column; justify-content: space-between; transition: 0.3s; }
+        .nft-card { background: #131926; border-radius: 12px; overflow: hidden; text-align: center; display: flex; flex-direction: column; justify-content: space-between; transition: 0.3s; }
         .nft-card-body { padding: 15px; }
         .nft-card h3 { color: #d4af37; margin: 0 0 5px 0; font-size: 1.1em; }
         .nft-card p { margin: 5px 0; font-size: 0.85em; color: #aaa; }
@@ -458,29 +459,29 @@
         /* Tags de Raridade */
         .nft-rarity { font-weight: bold; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 10px; font-size: 0.8em; }
         .nft-rarity.Comum { background: #7f8c8d; color: #fff; }
-        .nft-rarity.Incomum { background: #2ecc71; color: #000; }
+        .nft-rarity.Incomum { background: #22c55e; color: #000; }
         .nft-rarity.Raro { background: #3498db; color: #fff; }
         .nft-rarity.Lendario { background: #f1c40f; color: #000; }
         
         /* Botões do NFT */
-        .nft-btn { width: 100%; padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 8px; font-size: 0.9em; }
+        .nft-btn { width: 100%; padding: 10px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 8px; font-size: 0.9em; }
         .nft-btn-primary { background: #d4af37; color: #000; }
         .nft-btn-primary:hover { background: #f1c40f; }
         .nft-btn-pix { background: linear-gradient(135deg, #00b894, #00cec9); color: #000; }
         .nft-btn-pix:hover { filter: brightness(1.12); transform: translateY(-1px); }
-        .nft-btn-danger { background: #e74c3c; color: #fff; }
+        .nft-btn-danger { background: #ef4444; color: #fff; }
         .nft-btn-blockchain { background: linear-gradient(135deg, #8e44ad, #3498db); color: #fff; border: 1px solid #d4af37; box-shadow: 0 0 10px rgba(142, 68, 173, 0.5); }
         .nft-btn-blockchain:hover { filter: brightness(1.15); transform: scale(1.02); }
 
         /* ========================================================= */
         /* EFEITOS DE BRILHO (AURA) E ESTRELAS MÁGICAS DOS NFTs */
         /* ========================================================= */
-        .nft-image-container { position: relative; width: 100%; height: 180px; overflow: hidden; border-bottom: 1px solid #333;}
+        .nft-image-container { position: relative; width: 100%; height: 180px; overflow: hidden; border-bottom: 1px solid #2a3345;}
         .nft-image-container img { width: 100%; height: 100%; object-fit: cover; }
         .nft-sparkles { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 2; }
         
         .rarity-glow-Comum { box-shadow: 0 2px 10px rgba(127,140,141,0.2); border: 1px solid #7f8c8d; }
-        .rarity-glow-Incomum { box-shadow: 0 0 15px rgba(46,204,113,0.4); border: 1px solid #2ecc71; animation: pulse-Incomum 2s infinite alternate; }
+        .rarity-glow-Incomum { box-shadow: 0 0 15px rgba(46,204,113,0.4); border: 1px solid #22c55e; animation: pulse-Incomum 2s infinite alternate; }
         .rarity-glow-Raro { box-shadow: 0 0 20px rgba(52,152,219,0.6); border: 1px solid #3498db; animation: pulse-Raro 1.5s infinite alternate; }
         .rarity-glow-Lendario { box-shadow: 0 0 30px rgba(241,196,15,0.8); border: 1px solid #f1c40f; animation: pulse-Lendario 1s infinite alternate; }
         
@@ -491,7 +492,7 @@
         @keyframes pulse-Lendario { from { box-shadow: 0 0 15px rgba(241,196,15,0.5); } to { box-shadow: 0 0 45px rgba(241,196,15,1); } }
 
         .sparkle-Comum { background-image: radial-gradient(circle, #fff 1px, transparent 2px); background-size: 40px 40px; animation: twinkling 5s infinite linear; opacity: 0.15; }
-        .sparkle-Incomum { background-image: radial-gradient(circle, #2ecc71 1.5px, transparent 2px); background-size: 30px 30px; animation: twinkling 4s infinite linear; opacity: 0.3; }
+        .sparkle-Incomum { background-image: radial-gradient(circle, #22c55e 1.5px, transparent 2px); background-size: 30px 30px; animation: twinkling 4s infinite linear; opacity: 0.3; }
         .sparkle-Raro { background-image: radial-gradient(circle, #3498db 2px, transparent 2.5px), radial-gradient(circle, #fff 1px, transparent 2px); background-size: 25px 25px, 40px 40px; animation: twinkling 3s infinite linear; opacity: 0.6; }
         .sparkle-Lendario { background-image: radial-gradient(circle, #f1c40f 2.5px, transparent 3px), radial-gradient(circle, #fff 1.5px, transparent 2px); background-size: 20px 20px, 30px 30px; animation: twinkling 1.5s infinite linear; opacity: 0.9; }
 
@@ -501,20 +502,20 @@
             100% { background-position: 60px 60px, -40px -40px; opacity: 0.2; }
         }
         
-        .header-avatar { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 2px solid #d4af37; vertical-align: middle; margin-right: 10px; display: inline-block; background-color: #333; }
+        .header-avatar { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 2px solid #d4af37; vertical-align: middle; margin-right: 10px; display: inline-block; background-color: #2a3345; }
 
-        .input-web3 { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 6px; border: 1px solid #444; background: #111; color: #fff; box-sizing: border-box; font-family: monospace; font-size: 1.05em; }
+        .input-web3 { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #39445a; background: #131926; color: #fff; box-sizing: border-box; font-family: monospace; font-size: 1.05em; }
         .input-web3:focus { border-color: #3498db; outline: none; }
-        .alerta-vencimento { display: none; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center; font-weight: bold; animation: pulse 2s infinite; }
+        .alerta-vencimento { display: none; padding: 15px; border-radius: 12px; margin: 20px 0; text-align: center; font-weight: bold; animation: pulse 2s infinite; }
         .alerta-amarelo { background-color: rgba(241, 196, 15, 0.1); border: 2px dashed #f1c40f; color: #f1c40f; }
-        .alerta-vermelho { background-color: rgba(231, 76, 60, 0.1); border: 2px dashed #e74c3c; color: #e74c3c; }
+        .alerta-vermelho { background-color: rgba(231, 76, 60, 0.1); border: 2px dashed #ef4444; color: #ef4444; }
         @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
 
         /* ========================================================= */
         /* NOTIFICAÇÃO DE PEDIDOS PENDENTES PARA O CEO */
         /* ========================================================= */
         .admin-badge-notif {
-            background-color: #e74c3c;
+            background-color: #ef4444;
             color: #fff;
             border-radius: 50px;
             padding: 2px 8px;
@@ -543,7 +544,7 @@
             color: #fff;
             border: none;
             padding: 10px 18px;
-            border-radius: 6px;
+            border-radius: 10px;
             font-weight: bold;
             cursor: pointer;
             transition: 0.2s;
@@ -566,21 +567,34 @@
         
         #chatbotWindow {
             position: fixed !important; bottom: 100px !important; right: 20px !important; width: 320px !important; max-width: 90vw !important;
-            height: 450px !important; background-color: #111 !important; border: 2px solid #d4af37 !important; border-radius: 12px !important;
+            height: 450px !important; background-color: #131926 !important; border: 2px solid #d4af37 !important; border-radius: 12px !important;
             display: none; flex-direction: column !important; z-index: 2147483647 !important; box-shadow: 0 10px 30px rgba(0,0,0,0.9) !important; overflow: hidden !important;
         }
         .chatbot-header { background: #d4af37; color: #000; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
         .chatbot-header button { background: none; border: none; font-size: 1.5em; cursor: pointer; color: #000; font-weight: bold;}
-        .chatbot-body { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #0a0a0a; }
+        .chatbot-body { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #0d1117; }
         .chat-msg { padding: 10px 15px; border-radius: 12px; max-width: 85%; font-size: 0.9em; line-height: 1.4; word-wrap: break-word;}
-        .msg-bot { background: #222; color: #fff; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #333;}
+        .msg-bot { background: #1a2130; color: #fff; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #2a3345;}
         .msg-user { background: #d4af37; color: #000; align-self: flex-end; border-bottom-right-radius: 2px; font-weight: bold;}
         
-        .chatbot-footer { padding: 10px !important; background: #1a1a1a !important; display: flex !important; gap: 10px !important; border-top: 1px solid #333 !important; align-items: stretch !important; }
-        .chatbot-footer input { flex: 1 1 auto !important; width: 100% !important; padding: 10px 15px !important; border: 1px solid #444 !important; border-radius: 20px !important; background: #000 !important; color: #fff !important; outline: none !important; margin: 0 !important; }
+        .chatbot-footer { padding: 10px !important; background: #151b26 !important; display: flex !important; gap: 10px !important; border-top: 1px solid #2a3345 !important; align-items: stretch !important; }
+        .chatbot-footer input { flex: 1 1 auto !important; width: 100% !important; padding: 10px 15px !important; border: 1px solid #39445a !important; border-radius: 20px !important; background: #000 !important; color: #fff !important; outline: none !important; margin: 0 !important; }
         .chatbot-footer button { flex: 0 0 auto !important; width: auto !important; background: #d4af37 !important; border: none !important; color: #000 !important; font-weight: bold !important; padding: 0 20px !important; margin: 0 !important; border-radius: 20px !important; cursor: pointer !important; transition: 0.3s !important; }
         .chatbot-footer button:hover { background: #f1c40f !important; }
-    </style>
+    
+        /* --- BANK THEME: ajustes responsivos (mobile-first) --- */
+        @media (max-width: 560px) {
+            .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
+            .feature-btn { padding: 18px 8px; min-height: 104px; }
+            .feature-btn .icon { font-size: 2em; margin-bottom: 10px; }
+            .feature-btn .text { font-size: .85em; }
+            .pool-mini-meta-pill { display: none; }
+            .pool-top-info-grid { grid-template-columns: 1fr 1fr; }
+            .pix-qr-box img { width: 170px; height: 170px; }
+            .crush-board { gap: 4px; padding: 6px; }
+            #chatbotWindow { right: 12px !important; bottom: 92px !important; }
+        }
+</style>
 </head>
 <body>
     <div class="container dashboard">

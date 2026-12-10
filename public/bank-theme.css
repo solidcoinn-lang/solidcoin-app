@@ -1,0 +1,265 @@
+/* ==========================================================================
+   SOLIDCOIN — BANK THEME  (tema visual "grande banco")
+   --------------------------------------------------------------------------
+   Camada de design compartilhada, carregada DEPOIS de styles.css em todas
+   as páginas (index, dashboard, admin, esqueci-senha, reset-senha).
+   Só visual: não renomeia ids/classes nem muda comportamento do JS.
+   Paleta: preto/azul-noite sóbrio + dourado SolidCoin como destaque.
+   Tipografia: Inter (quando disponível) com fallback do sistema.
+   Mobile-first: base pensada para celular, com reforços para tablet/desktop.
+   ========================================================================== */
+
+:root {
+    --bank-bg: #0b0e14;
+    --bank-bg-soft: #10141d;
+    --bank-surface: #151b26;
+    --bank-surface-2: #1a2130;
+    --bank-surface-3: #212a3c;
+    --bank-border: #232c3d;
+    --bank-border-strong: #2e3a50;
+    --bank-gold: #d4af37;
+    --bank-gold-bright: #f3c623;
+    --bank-gold-soft: rgba(212, 175, 55, .14);
+    --bank-text: #f2f4f8;
+    --bank-muted: #9aa4b2;
+    --bank-faint: #6b7686;
+    --bank-green: #22c55e;
+    --bank-green-soft: rgba(34, 197, 94, .12);
+    --bank-red: #ef4444;
+    --bank-amber: #f59e0b;
+    --bank-radius: 16px;
+    --bank-radius-sm: 12px;
+    --bank-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    --bank-shadow-sm: 0 4px 14px rgba(0, 0, 0, .35);
+    --bank-font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+/* --- Base ---------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { overflow-x: hidden; }
+body {
+    font-family: var(--bank-font);
+    background-color: var(--bank-bg);
+    background-image:
+        radial-gradient(900px 320px at 50% -80px, rgba(212, 175, 55, .10), transparent 70%),
+        radial-gradient(700px 400px at 100% 0, rgba(52, 152, 219, .05), transparent 70%);
+    background-attachment: fixed;
+    color: var(--bank-text);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; }
+a { color: var(--bank-gold); }
+
+.container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+
+h1, h2, h3 {
+    color: var(--bank-text);
+    letter-spacing: .01em;
+    text-transform: none;
+    font-weight: 700;
+    line-height: 1.25;
+}
+h1 { font-size: clamp(1.35rem, 4.5vw, 1.9rem); }
+h2 { font-size: clamp(1.1rem, 3.5vw, 1.35rem); color: var(--bank-gold); }
+h3 { font-size: 1rem; }
+p, li, td, th { overflow-wrap: break-word; }
+
+/* Foco visível (acessibilidade, teclado) */
+:focus-visible { outline: 2px solid var(--bank-gold-bright); outline-offset: 2px; }
+
+/* --- Cabeçalho estilo banco ------------------------------------------------ */
+.dashboard header, .admin-header {
+    background: linear-gradient(180deg, var(--bank-surface), var(--bank-bg-soft));
+    border: 1px solid var(--bank-border);
+    border-radius: var(--bank-radius);
+    padding: 12px 16px;
+    box-shadow: var(--bank-shadow-sm);
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.dashboard header h1 { font-size: clamp(1.15rem, 4vw, 1.5rem); }
+.header-avatar { width: 48px; height: 48px; border: 2px solid var(--bank-gold); box-shadow: 0 0 0 3px rgba(212, 175, 55, .18); }
+
+/* --- Cartões --------------------------------------------------------------- */
+.card, .section-card {
+    background: linear-gradient(180deg, var(--bank-surface), var(--bank-bg-soft));
+    border: 1px solid var(--bank-border);
+    border-radius: var(--bank-radius);
+    box-shadow: var(--bank-shadow-sm);
+    padding: clamp(16px, 3.5vw, 28px);
+}
+.card:hover { border-color: rgba(212, 175, 55, .35); }
+
+/* --- Cartão de saldo (destaque, como app de banco) ------------------------- */
+.saldo-card {
+    background:
+        radial-gradient(420px 200px at 85% -40px, rgba(212, 175, 55, .22), transparent 65%),
+        linear-gradient(150deg, #131a2a 0%, #0e1420 55%, #141109 100%);
+    border: 1px solid rgba(212, 175, 55, .45);
+    border-radius: 20px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
+    padding: clamp(20px, 4vw, 32px);
+}
+.saldo-card h2 { color: var(--bank-muted); font-size: .95rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.saldo-card p { font-size: clamp(2rem, 9vw, 3rem); }
+.saldo-card p span { font-variant-numeric: tabular-nums; }
+
+/* --- Grade de funções ------------------------------------------------------ */
+.feature-grid { gap: 12px; margin: 24px 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.feature-btn {
+    background: linear-gradient(160deg, var(--bank-surface-2), var(--bank-surface));
+    border: 1px solid var(--bank-border);
+    border-radius: var(--bank-radius);
+    padding: 20px 10px;
+    min-height: 112px;
+    box-shadow: var(--bank-shadow-sm);
+}
+.feature-btn:hover { transform: translateY(-3px); border-color: var(--bank-gold); box-shadow: 0 12px 26px rgba(0, 0, 0, .5), 0 0 0 1px rgba(212, 175, 55, .25); }
+.feature-btn .icon { font-size: 2.1em; margin-bottom: 10px; }
+.feature-btn .text { font-size: .9em; line-height: 1.35; }
+.feature-btn:focus-visible { outline: 2px solid var(--bank-gold-bright); outline-offset: 2px; }
+
+/* --- Botões ---------------------------------------------------------------- */
+button {
+    min-height: 48px;
+    border-radius: var(--bank-radius-sm);
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: .01em;
+    padding: 12px 20px;
+}
+button:active { transform: translateY(0) scale(.99); }
+#logout-btn { min-height: 40px; border-radius: 999px; font-size: .9em; }
+#admin-btn { min-height: 40px; border-radius: 999px; font-size: .9em; }
+.voltar-btn { min-height: 44px; border-radius: var(--bank-radius-sm); }
+.secondary-btn { border-radius: var(--bank-radius-sm); }
+
+/* --- Formulários ----------------------------------------------------------- */
+input[type="text"], input[type="email"], input[type="password"],
+input[type="number"], select, textarea {
+    min-height: 48px;
+    font-size: 16px; /* evita zoom automático no iOS */
+    border-radius: var(--bank-radius-sm);
+    background-color: #0d1117;
+    border: 1px solid var(--bank-border-strong);
+    color: var(--bank-text);
+    padding: 12px 14px;
+}
+input:focus, select:focus, textarea:focus {
+    border-color: var(--bank-gold);
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, .22);
+}
+label { font-weight: 600; color: var(--bank-muted); }
+
+/* --- Abas e extrato -------------------------------------------------------- */
+.tab-header { overflow-x: auto; scrollbar-width: thin; display: flex; }
+.tab-link { min-height: 44px; white-space: nowrap; border-radius: 8px 8px 0 0; }
+.extrato-container { overflow-x: auto; }
+#extrato-tabela, #saques-tabela { min-width: 560px; }
+#extrato-tabela th, #extrato-tabela td,
+#saques-tabela th, #saques-tabela td { padding: 10px 8px; font-size: .92em; }
+#extrato-tabela th, #saques-tabela th { background-color: var(--bank-surface-2); }
+
+/* --- Tabelas em geral (admin) --------------------------------------------- */
+.section-card { overflow-x: auto; }
+.section-card table { min-width: 640px; }
+.section-card th { background-color: var(--bank-surface-2); font-size: .82em; letter-spacing: .04em; }
+.section-card th, .section-card td { padding: 10px 12px; }
+
+/* --- Marketplace / NFTs ---------------------------------------------------- */
+.marketplace-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; }
+.produto-item, .nft-card { border-radius: var(--bank-radius); background-color: var(--bank-surface); border: 1px solid var(--bank-border); }
+.produto-item:hover { transform: translateY(-2px); }
+
+/* --- Login / cadastro ------------------------------------------------------ */
+.auth-container {
+    background: linear-gradient(180deg, var(--bank-surface), var(--bank-bg-soft));
+    border: 1px solid var(--bank-border);
+    border-radius: 20px;
+    box-shadow: var(--bank-shadow);
+    padding: clamp(24px, 6vw, 40px) clamp(20px, 5vw, 32px);
+    max-width: 420px;
+}
+.logo-auth { width: 84px; height: 84px; border-width: 2px; box-shadow: 0 0 0 4px rgba(212, 175, 55, .15); }
+.auth-container h1 { font-size: 1.45rem; color: var(--bank-gold); }
+.auth-container button[type="submit"] { min-height: 52px; border-radius: var(--bank-radius-sm); font-size: 1.05rem; }
+.official-footer { max-width: 420px; }
+
+/* --- Páginas esqueci/reset senha ------------------------------------------- */
+.form-container {
+    background: linear-gradient(180deg, var(--bank-surface), var(--bank-bg-soft));
+    border: 1px solid var(--bank-border);
+    border-radius: 20px;
+    box-shadow: var(--bank-shadow);
+    padding: clamp(24px, 6vw, 36px) clamp(20px, 5vw, 30px);
+    max-width: 420px;
+    margin: 8vh auto 0 auto;
+    width: 100%;
+}
+.form-container h2 { text-align: center; margin-bottom: 8px; }
+.form-container p { color: var(--bank-muted); text-align: center; font-size: .95em; }
+
+/* --- Modais ---------------------------------------------------------------- */
+#modal-pagamento-pix { padding: 16px; }
+.pix-modal-card { border-radius: 20px; max-width: 420px; }
+#modal-negociacao > div { width: min(92vw, 440px) !important; border-radius: 20px !important; padding: 24px 20px !important; background: linear-gradient(180deg, var(--bank-surface), var(--bank-bg-soft)) !important; border: 1px solid var(--bank-border) !important; }
+
+/* --- Alertas --------------------------------------------------------------- */
+.alerta-admin-pendentes, .alerta-vencimento { border-radius: var(--bank-radius); }
+.alerta-admin-pendentes { padding: 16px; }
+
+/* --- Chatbot --------------------------------------------------------------- */
+#chatbotWindow { width: min(360px, calc(100vw - 32px)) !important; height: min(480px, calc(100dvh - 130px)) !important; border-radius: 18px !important; }
+#bot-trigger { width: 60px !important; height: 60px !important; bottom: 20px !important; right: 20px !important; }
+
+/* --- Staking --------------------------------------------------------------- */
+.staking-info { gap: 12px; }
+.staking-form, .staking-actions { min-width: 0; }
+
+/* --- Tablet ---------------------------------------------------------------- */
+@media (min-width: 640px) {
+    .feature-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+    .feature-btn { padding: 24px 14px; }
+    .card-group { gap: 16px; }
+}
+
+/* --- Desktop --------------------------------------------------------------- */
+@media (min-width: 1024px) {
+    body { padding: 28px 20px; }
+    .feature-grid { gap: 16px; margin: 28px 0; }
+    .dashboard header { padding: 14px 20px; }
+    .marketplace-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+    #extrato-tabela th, #extrato-tabela td,
+    #saques-tabela th, #saques-tabela td { padding: 12px 10px; font-size: 1em; }
+}
+
+/* --- Celular pequeno ------------------------------------------------------- */
+@media (max-width: 480px) {
+    body { padding: 12px 10px; }
+    .container { padding: 0 4px; }
+    .dashboard header { padding: 10px 12px; }
+    .dashboard header h1 { font-size: 1.15rem; }
+    .header-avatar { width: 40px; height: 40px; margin-right: 8px; }
+    #logout-btn, #admin-btn { padding: 8px 14px; }
+    .feature-grid { gap: 10px; margin: 18px 0; }
+    .feature-btn { min-height: 100px; padding: 16px 8px; }
+    .feature-btn .icon { font-size: 1.9em; margin-bottom: 8px; }
+    .feature-btn .text { font-size: .82em; }
+    .card-group > .card { min-width: 0; }
+    .marketplace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .produto-item { padding: 14px 10px; }
+    .produto-img { width: 84px; height: 84px; }
+    .staking-info { flex-direction: column; align-items: stretch; text-align: center; }
+    .tab-link { padding: 10px 12px; font-size: .92em; }
+    .crush-board { gap: 4px; padding: 6px; }
+    .pool-mini-meta-pill { display: none; }
+    .pool-top-info-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* --- Movimento reduzido ---------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
