@@ -547,6 +547,14 @@ label { font-weight: 600; color: var(--bank-muted); }
 }
 /* Lote selecionado e pronto para colher (o losango brilha, não a borda) */
 .world-iso-tile.world-cell-selected .world-iso-ground { filter: drop-shadow(0 0 5px rgba(243, 198, 35, .95)) brightness(1.2); }
+/* CORREÇÃO DO LOTE DO RIO NA BORDA (reforma das cartas, 10/12/2026):
+   a classe antiga .world-cell-selected desenhava um contorno amarelo no
+   RETÂNGULO 64×32 do lote — fora do losango — e a .world-cell-ready um
+   box-shadow retangular. Na cidade isométrica só o losango pode brilhar
+   (o drop-shadow no .world-iso-ground acima); o contorno e a sombra do
+   retângulo são cancelados aqui. */
+#world-grid .world-iso-tile.world-cell-selected { outline: none; }
+#world-grid .world-iso-tile.world-cell-ready { border-color: transparent; box-shadow: none; }
 /* A classe antiga .world-cell-water pintava o fundo do lote (retângulo);
    na cidade isométrica só o losango (.world-iso-ground) pode ter água. */
 #world-grid .world-iso-tile.world-cell-water { background: transparent !important; overflow: visible; }
@@ -592,11 +600,6 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-iso-tile[data-item="lago"] .world-iso-sprite svg { animation: worldBob 3s ease-in-out infinite alternate; }
 .world-iso-tile.world-cell-ready .world-iso-sprite svg { animation: worldReadyPulse 1.4s ease-in-out infinite; }
 
-/* --- Trabalhadores e caminhão andando pela cidade --- */
-.world-walker { position: absolute; left: 0; top: 0; line-height: 1; pointer-events: none; will-change: transform; }
-.world-walker-sprite { display: block; transform: translate(-50%, -88%); }
-.world-walker-sprite svg { display: block; animation: worldBob 1s ease-in-out infinite alternate; }
-
 /* --- Painel da construção tocada --- */
 .world-inspector {
     background: var(--bank-surface-2);
@@ -620,7 +623,6 @@ label { font-weight: 600; color: var(--bank-muted); }
 /* --- Respeito a quem desliga animações no sistema --- */
 @media (prefers-reduced-motion: reduce) {
     .world-iso-viewport .world-iso-sprite svg,
-    .world-iso-viewport .world-walker-sprite svg,
     .world-iso-viewport .world-shimmer,
     .world-iso-viewport .world-smoke,
     .world-iso-viewport .world-glint { animation: none !important; }
@@ -781,4 +783,86 @@ label { font-weight: 600; color: var(--bank-muted); }
 
 @media (prefers-reduced-motion: reduce) {
     .world-rar-mitico { animation: none; }
+}
+
+/* ==========================================================================
+   SOLIDWORLD — REFORMA DAS CARTAS (10/12/2026)
+   --------------------------------------------------------------------------
+   Loja e inventário em cartas organizadas por categoria (abas/filtros);
+   cartas de semente (comprar + selecionar para plantar); ferramenta
+   regador; gota de água na planta que precisa de rega; animação de rega
+   (gotas caindo). Movimento livre (trabalhadores/caminhão) removido.
+   ========================================================================== */
+
+/* --- Abas/filtros da loja de cartas --- */
+.world-shop-tabs {
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+    margin-bottom: 10px;
+}
+.world-shop-tab {
+    background: var(--bank-surface-2); color: var(--bank-text);
+    border: 1px solid var(--bank-border); border-radius: 999px;
+    padding: 7px 12px; font-weight: bold; font-size: .85em; cursor: pointer;
+    min-height: 36px;
+}
+.world-shop-tab:hover { border-color: var(--bank-gold); }
+.world-shop-tab.world-tab-ativa {
+    background: var(--bank-gold-soft); border-color: var(--bank-gold-bright); color: #f3c623;
+}
+
+/* --- Cartas de semente e ferramenta regador --- */
+.world-shop-item.world-shop-seed { cursor: pointer; }
+.world-shop-ferramenta { border-style: dashed; border-color: #2b7fb8; }
+.world-shop-possui { font-size: .82em; color: #7fd4ff; }
+.world-shop-possui strong { color: #f3c623; }
+.world-shop-comprar {
+    margin-top: 4px; background: #d4af37; color: #000; border: none;
+    border-radius: 10px; padding: 8px 12px; font-weight: bold; font-size: .85em;
+    cursor: pointer; min-height: 38px;
+}
+.world-shop-comprar:active { transform: scale(.95); }
+
+/* --- Semente no inventário (tocar planta) --- */
+.world-inv-semente { cursor: pointer; border-color: #2b7fb8; }
+
+/* --- Gota de água: a planta precisa de rega hoje --- */
+.world-plantio-gota {
+    position: absolute; top: -8px; right: 0; z-index: 4;
+    pointer-events: none;
+    animation: worldGotaPulse 1.6s ease-in-out infinite;
+    filter: drop-shadow(0 0 4px rgba(127, 212, 255, .9));
+}
+.world-plantio-gota svg { display: block; }
+@keyframes worldGotaPulse {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(2px) scale(1.12); }
+}
+
+/* --- Animação de rega: gotas caindo sobre o lote --- */
+.world-regando {
+    position: absolute; left: 0; right: 0; top: -16px; height: 44px;
+    pointer-events: none; z-index: 6;
+}
+.world-regando i {
+    position: absolute; top: 0; width: 5px; height: 9px; border-radius: 50%;
+    background: #7fd4ff; box-shadow: 0 0 4px rgba(127, 212, 255, .9);
+    opacity: 0; animation: worldRegaCair .9s ease-in forwards;
+}
+.world-regando i:nth-child(1) { left: 22%; animation-delay: 0s; }
+.world-regando i:nth-child(2) { left: 38%; animation-delay: .12s; }
+.world-regando i:nth-child(3) { left: 52%; animation-delay: .05s; }
+.world-regando i:nth-child(4) { left: 66%; animation-delay: .18s; }
+.world-regando i:nth-child(5) { left: 80%; animation-delay: .08s; }
+@keyframes worldRegaCair {
+    0% { transform: translateY(-4px); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translateY(30px); opacity: 0; }
+}
+
+@media (max-width: 480px) {
+    .world-shop-tab { padding: 7px 10px; font-size: .82em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .world-plantio-gota, .world-regando i { animation: none !important; }
 }

@@ -29,6 +29,20 @@
 
     var SHADOW = '<ellipse cx="32" cy="57" rx="19" ry="3.5" fill="rgba(0,0,0,0.28)"/>';
 
+    /* Pacote de sementes: envelope kraft com faixa da cor da espécie, um
+       broto saindo do topo e o detalhe da planta na faixa. Um desenho por
+       espécie, gerado pela mesma base (sementePacote). */
+    function sementePacote(cor, detalhe) {
+        return '<ellipse cx="32" cy="57" rx="14" ry="2.5" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M32 22 Q28 12 22 11 M32 22 Q36 12 42 11" stroke="#3f9e4d" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+            '<path d="M20 22 h24 v30 a4 4 0 0 1 -4 4 H24 a4 4 0 0 1 -4 -4 Z" fill="#d9b380"/>' +
+            '<path d="M20 22 h24 v30 a4 4 0 0 1 -4 4 H24 a4 4 0 0 1 -4 -4 Z" fill="none" stroke="#b98d4f" stroke-width="1.5"/>' +
+            '<rect x="20" y="22" width="24" height="5" fill="#b98d4f"/>' +
+            '<rect x="20" y="31" width="24" height="12" fill="' + cor + '"/>' +
+            detalhe +
+            '<circle cx="26" cy="49" r="2.4" fill="#8a5a2b"/><circle cx="32" cy="51" r="2.4" fill="#7a4a21"/><circle cx="38" cy="49" r="2.4" fill="#8a5a2b"/>';
+    }
+
     var WORLD_SPRITES = {
         /* ------------------------- TERRENO / ÁGUA ------------------------- */
         estrada:
@@ -492,51 +506,44 @@
             '<rect x="40" y="36" width="16" height="3" fill="#8a5a2b"/><rect x="42" y="39" width="2.5" height="8" fill="#5d3617"/><rect x="52" y="39" width="2.5" height="8" fill="#5d3617"/><rect x="40" y="32" width="16" height="2.5" fill="#a06a35"/>' +
             '<circle cx="30" cy="16" r="5" fill="#f3c623"/><g stroke="#f3c623" stroke-width="1.8" stroke-linecap="round"><line x1="30" y1="8" x2="30" y2="11"/><line x1="22" y1="16" x2="25" y2="16"/><line x1="35" y1="16" x2="38" y2="16"/></g>',
 
-        /* ------------------------- TRABALHADORES E CAMINHÃO ------------------------- */
-        trabalhador:
-            '<ellipse cx="32" cy="58" rx="12" ry="2.5" fill="rgba(0,0,0,0.25)"/>' +
-            '<path d="M26 56 l-2 -14 M38 56 l2 -14" stroke="#2a3345" stroke-width="4" stroke-linecap="round"/>' +
-            '<rect x="24" y="30" width="16" height="16" rx="3" fill="#f97316"/>' +
-            '<rect x="24" y="36" width="16" height="3" fill="#f3c623"/>' +
-            '<path d="M24 34 L16 44 M40 34 L48 44" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>' +
-            '<circle cx="32" cy="22" r="8" fill="#f2c9a0"/>' +
-            '<path d="M24 21 a8 8 0 0 1 16 0 l-1 -3 a8 6 0 0 0 -14 0 Z" fill="#f3c623"/>' +
-            '<rect x="22" y="19" width="20" height="3.5" rx="1.5" fill="#d4af37"/>' +
-            '<circle cx="29" cy="22" r="1.3" fill="#1a1a1a"/><circle cx="35" cy="22" r="1.3" fill="#1a1a1a"/>',
-        trabalhadora:
-            '<ellipse cx="32" cy="58" rx="12" ry="2.5" fill="rgba(0,0,0,0.25)"/>' +
-            '<path d="M26 56 l-2 -14 M38 56 l2 -14" stroke="#2a3345" stroke-width="4" stroke-linecap="round"/>' +
-            '<rect x="24" y="30" width="16" height="16" rx="3" fill="#0ea5a5"/>' +
-            '<rect x="24" y="36" width="16" height="3" fill="#f3c623"/>' +
-            '<path d="M24 34 L16 44 M40 34 L48 44" stroke="#0ea5a5" stroke-width="4" stroke-linecap="round"/>' +
-            '<circle cx="32" cy="22" r="8" fill="#f2c9a0"/>' +
-            '<path d="M24 21 a8 8 0 0 1 16 0 l-1 -3 a8 6 0 0 0 -14 0 Z" fill="#f3c623"/>' +
-            '<rect x="22" y="19" width="20" height="3.5" rx="1.5" fill="#d4af37"/>' +
-            '<circle cx="29" cy="22" r="1.3" fill="#1a1a1a"/><circle cx="35" cy="22" r="1.3" fill="#1a1a1a"/>' +
-            '<circle cx="40" cy="14" r="3.5" fill="#5d3617"/>',
-        trabalhador2:
-            '<ellipse cx="32" cy="58" rx="12" ry="2.5" fill="rgba(0,0,0,0.25)"/>' +
-            '<path d="M26 56 l-2 -14 M38 56 l2 -14" stroke="#2a3345" stroke-width="4" stroke-linecap="round"/>' +
-            '<rect x="24" y="30" width="16" height="16" rx="3" fill="#22c55e"/>' +
-            '<rect x="24" y="36" width="16" height="3" fill="#f3c623"/>' +
-            '<path d="M24 34 L16 44 M40 34 L48 44" stroke="#22c55e" stroke-width="4" stroke-linecap="round"/>' +
-            '<circle cx="32" cy="22" r="8" fill="#e8b88a"/>' +
-            '<path d="M24 21 a8 8 0 0 1 16 0 l-1 -3 a8 6 0 0 0 -14 0 Z" fill="#f3c623"/>' +
-            '<rect x="22" y="19" width="20" height="3.5" rx="1.5" fill="#d4af37"/>' +
-            '<circle cx="29" cy="22" r="1.3" fill="#1a1a1a"/><circle cx="35" cy="22" r="1.3" fill="#1a1a1a"/>' +
-            '<path d="M28 27 q4 2 8 0" stroke="#5d3617" stroke-width="2" fill="none" stroke-linecap="round"/>',
-        caminhao:
-            '<ellipse cx="32" cy="56" rx="24" ry="3" fill="rgba(0,0,0,0.25)"/>' +
-            '<rect x="6" y="24" width="30" height="22" rx="2" fill="#f5f0e6"/>' +
-            '<rect x="6" y="24" width="30" height="22" rx="2" fill="none" stroke="#d8cdb8" stroke-width="1.5"/>' +
-            '<rect x="6" y="30" width="30" height="5" fill="#d4af37"/>' +
-            '<circle cx="21" cy="38" r="5" fill="none" stroke="#d4af37" stroke-width="2"/>' +
-            '<path d="M36 30 h10 l7 8 v8 h-17 Z" fill="#2b6cb0"/>' +
-            '<polygon points="38,32 46,32 51,39 38,39" fill="#bfe3f5"/>' +
-            '<circle cx="16" cy="48" r="6" fill="#2b2b2b"/><circle cx="16" cy="48" r="2.5" fill="#9fb2c8"/>' +
-            '<circle cx="30" cy="48" r="6" fill="#2b2b2b"/><circle cx="30" cy="48" r="2.5" fill="#9fb2c8"/>' +
-            '<circle cx="48" cy="48" r="6" fill="#2b2b2b"/><circle cx="48" cy="48" r="2.5" fill="#9fb2c8"/>' +
-            '<circle cx="55" cy="40" r="2" fill="#f3c623"/>',
+        /* ------------------------- SEMENTES E REGADOR ------------------------- */
+        semente_milho:
+            sementePacote('#f3c623',
+                '<ellipse cx="32" cy="37" rx="3.2" ry="4.5" fill="#fff7cc"/>' +
+                '<path d="M29 33 h6" stroke="#d4af37" stroke-width="1.2"/>'),
+        semente_trigo:
+            sementePacote('#d4a017',
+                '<g fill="#fff3c4"><ellipse cx="32" cy="33" rx="2.6" ry="4"/><ellipse cx="25" cy="37" rx="2.4" ry="3.6" transform="rotate(-25 25 37)"/><ellipse cx="39" cy="37" rx="2.4" ry="3.6" transform="rotate(25 39 37)"/></g>'),
+        semente_horta:
+            sementePacote('#e07830',
+                '<polygon points="32,32 28,41 36,41" fill="#fff"/>' +
+                '<path d="M32 32 l-3 -3 M32 32 l0 -4 M32 32 l3 -3" stroke="#3f9e4d" stroke-width="1.8" stroke-linecap="round"/>'),
+        semente_arvore:
+            sementePacote('#3f9e4d',
+                '<circle cx="32" cy="35" r="5" fill="#e8f7ea"/>' +
+                '<circle cx="27" cy="38" r="3.4" fill="#c8ecd0"/><circle cx="37" cy="38" r="3.4" fill="#c8ecd0"/>'),
+        semente_pinheiro:
+            sementePacote('#1f6b33',
+                '<polygon points="32,31 38,41 26,41" fill="#d8f3dc"/>' +
+                '<circle cx="32" cy="30" r="1.6" fill="#f3c623"/>'),
+        semente_palmeira:
+            sementePacote('#0ea5a5',
+                '<path d="M32 40 Q24 32 16 34 Q24 36 30 41 M32 40 Q40 32 48 34 Q40 36 34 41" fill="#d2f4f4"/>' +
+                '<circle cx="32" cy="39" r="2.4" fill="#fff"/>'),
+        semente_pomar:
+            sementePacote('#e03131',
+                '<circle cx="32" cy="37" r="4.4" fill="#fff"/>' +
+                '<path d="M32 33 Q33 30 36 29" stroke="#3f9e4d" stroke-width="1.8" fill="none" stroke-linecap="round"/>'),
+        regador:
+            SHADOW +
+            '<path d="M20 36 L8 26" stroke="#2b7fb8" stroke-width="5" stroke-linecap="round"/>' +
+            '<circle cx="7" cy="25" r="4.5" fill="#2b7fb8"/>' +
+            '<circle cx="13" cy="34" r="2" fill="#7fd4ff"/><circle cx="9" cy="40" r="2" fill="#7fd4ff"/><circle cx="15" cy="45" r="2" fill="#7fd4ff"/>' +
+            '<path d="M20 30 h22 a6 6 0 0 1 6 6 v10 a5 5 0 0 1 -5 5 H25 a5 5 0 0 1 -5 -5 Z" fill="#3d9bd4"/>' +
+            '<path d="M20 30 h22 a6 6 0 0 1 6 6 v10 a5 5 0 0 1 -5 5 H25 a5 5 0 0 1 -5 -5 Z" fill="none" stroke="#2b7fb8" stroke-width="2"/>' +
+            '<path d="M42 34 q12 -4 12 6 q0 8 -8 8" fill="none" stroke="#2b7fb8" stroke-width="4" stroke-linecap="round"/>' +
+            '<rect x="24" y="26" width="14" height="4" rx="2" fill="#7fd4ff" opacity="0.85"/>' +
+            '<rect x="26" y="52" width="12" height="3" rx="1.5" fill="#2b7fb8"/>',
 
         /* ------------------------- CÉU ------------------------- */
         sol:

@@ -8,7 +8,13 @@ const WorldCellSchema = new mongoose.Schema({
     y: { type: Number, required: true },
     itemId: { type: String, required: true }, // chave do catálogo WORLD_ITEMS (index.js)
     placedAt: { type: Date, default: Date.now },
-    lastCollected: { type: Date, default: Date.now } // início do ciclo de produção
+    lastCollected: { type: Date, default: Date.now }, // início do ciclo de produção
+    // Plantio por semente (reforma das cartas, 10/12/2026): só existe quando
+    // a planta nasceu de uma semente. O kit inicial e as compras antigas
+    // não têm plantadoEm e continuam maduras, como antes.
+    plantadoEm: { type: Date, default: null }, // quando a semente foi plantada
+    regasFeitas: { type: Number, default: 0 },
+    ultimaRega: { type: Date, default: null }
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({
@@ -27,6 +33,10 @@ const WorldProfileSchema = new mongoose.Schema({
     totalVendasSC: { type: Number, default: 0 },      // SC ganhos vendendo produtos
     totalProdutosVendidos: { type: Number, default: 0 }, // unidades vendidas (cidade + mercado)
     totalContribuido: { type: Number, default: 0 },   // unidades contribuídas a eventos
+    // Bônus diário de água (reforma das cartas, 10/12/2026): data do último
+    // dia em que o jogador recebeu as 5 águas gratuitas (1x/dia, no
+    // primeiro acesso do dia a /api/world/status).
+    ultimoBonusAgua: { type: Date, default: null },
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });

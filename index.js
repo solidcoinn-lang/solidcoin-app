@@ -277,6 +277,93 @@ const WORLD_RARITY = {
 const WORLD_RECURSO_KEYS = ['agua', 'energia', 'madeira', 'pedra', 'metal', 'alimentos'];
 const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'ovos', 'leite', 'tabuas', 'moveis', 'moveis_luxo'];
 
+// --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
+// Espécies plantáveis: dias mínimos de maturação + regas necessárias.
+// O preço da semente é o MESMO preço do item no catálogo (WORLD_ITEMS);
+// plantar consome a semente e não cobra SC extra. Máximo 1 rega por
+// planta por dia (dia do calendário); sem rega, o crescimento PAUSA
+// (a planta não morre). O crescimento é calculado NO SERVIDOR a partir
+// de plantadoEm + regas (worldCalcularPlantio) — nunca confie no relógio
+// do navegador. As sementes NÃO entram em WORLD_PRODUTO_KEYS: não são
+// vendáveis no mercado nem na cidade — só plantam.
+// Água gratuita por dia: 5 unidades no primeiro acesso do dia ao
+// /api/world/status (1x/dia, registrado em WorldProfile.ultimoBonusAgua).
+const WORLD_ESPECIES = {
+    milho:    { dias: 2, regas: 2 },
+    trigo:    { dias: 2, regas: 2 },
+    horta:    { dias: 3, regas: 3 },
+    arvore:   { dias: 5, regas: 3 },
+    pinheiro: { dias: 6, regas: 4 },
+    palmeira: { dias: 6, regas: 4 },
+    pomar:    { dias: 7, regas: 4 }
+};
+const WORLD_SEMENTE_KEYS = Object.keys(WORLD_ESPECIES).map(id => 'semente_' + id);
+const WORLD_AGUA_BONUS_DIARIO = 5;
+// Nome curto da espécie, para o nome da semente ("Semente de Milho" —
+// não "Semente de Plantação de Milho").
+const WORLD_SEMENTE_NOMES = {
+    milho: 'Milho', trigo: 'Trigo', horta: 'Horta', arvore: 'Árvore',
+    pinheiro: 'Pinheiro', palmeira: 'Palmeira', pomar: 'Pomar'
+};
+
+// Dados da semente a partir do catálogo (FONTE ÚNICA: WORLD_ITEMS).
+// Devolve null se o id não for uma semente válida.
+function worldSementeInfo(sementeId) {
+    const itemId = String(sementeId || '').replace(/^semente_/, '');
+    const esp = WORLD_ESPECIES[itemId];
+    const item = WORLD_ITEMS[itemId];
+    if (!esp || !item) return null;
+    return {
+        sementeId, itemId,
+        nome: `Semente de ${WORLD_SEMENTE_NOMES[itemId] || item.nome}`,
+        preco: item.preco, nivelMin: item.nivelMin, xp: item.xp,
+        dias: esp.dias, regas: esp.regas
+    };
+}
+
+// Dias de calendário entre duas datas (0 = mesmo dia).
+function worldDiasCalendario(de, ate) {
+    const a = new Date(de); a.setHours(0, 0, 0, 0);
+    const b = new Date(ate); b.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((b - a) / (24 * 60 * 60 * 1000)));
+}
+
+// Estado de crescimento de uma planta nascida de semente. Devolve null se
+// a célula não for um plantio por semente (o kit inicial e as compras
+// antigas não têm plantadoEm e continuam maduras, como antes).
+// estagio: 0 broto, 1 crescendo, 2 quase pronta, 3 pronta para colher.
+function worldCalcularPlantio(c, agoraMs) {
+    const esp = WORLD_ESPECIES[c.itemId];
+    if (!esp || !c.plantadoEm) return null;
+    const diasDecorridos = worldDiasCalendario(c.plantadoEm, agoraMs);
+    const regasFeitas = c.regasFeitas || 0;
+    const regadaHoje = !!c.ultimaRega && worldDiasCalendario(c.ultimaRega, agoraMs) === 0;
+    const pronta = regasFeitas >= esp.regas && diasDecorridos >= esp.dias;
+    const precisaRegaHoje = !pronta && regasFeitas < esp.regas && !regadaHoje;
+    const progresso = Math.min(regasFeitas / esp.regas, diasDecorridos / esp.dias);
+    const estagio = pronta ? 3 : (progresso < 1 / 3 ? 0 : (progresso < 2 / 3 ? 1 : 2));
+    return {
+        estagio, pronta, precisaRegaHoje, regadaHoje,
+        diasNecessarios: esp.dias, regasNecessarias: esp.regas,
+        regasFeitas, diasDecorridos,
+        diasRestantes: Math.max(0, esp.dias - diasDecorridos),
+        regasRestantes: Math.max(0, esp.regas - regasFeitas)
+    };
+}
+
+// Pronta para colher? Planta de semente: crescimento pronto + ciclo de 24h
+// (o ciclo já estará cumprido quando o crescimento termina — dias >= 2).
+// Demais itens: só o ciclo de 24h, como antes.
+function worldCelulaPronta(c, agoraMs) {
+    const item = WORLD_ITEMS[c.itemId] || {};
+    const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
+    if (!produz) return false;
+    if ((agoraMs - new Date(c.lastCollected).getTime()) < WORLD_HARVEST_CYCLE_MS) return false;
+    const plantio = worldCalcularPlantio(c, agoraMs);
+    if (plantio) return plantio.pronta;
+    return true;
+}
+
 // Cadeias de produção — FONTE ÚNICA (servidor). inputs/outputs usam o formato
 // { recursos: { chave: qtd }, produtos: { chave: qtd } }.
 // Receita (d) do SPEC (ração → ovos) NÃO é uma receita aqui: é a colheita da
@@ -1867,11 +1954,13 @@ function serializarMundo(world, saldo) {
         raridades: WORLD_RARITY,
         cicloHoras: WORLD_HARVEST_CYCLE_MS / (60 * 60 * 1000),
         tetoDiarioSC: WORLD_DAILY_HARVEST_CAP_SC,
+        sementes: Object.fromEntries(WORLD_SEMENTE_KEYS.map(k => [k, worldSementeInfo(k)])),
+        especies: WORLD_ESPECIES,
+        aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO,
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
-            const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
-            const pronto = produz && (agora - new Date(c.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS;
-            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto };
+            const plantio = worldCalcularPlantio(c, agora);
+            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: worldCelulaPronta(c, agora), plantio };
         })
     };
 }
@@ -1893,7 +1982,9 @@ async function obterInventarioMundo(userId) {
 function serializarInventario(inv) {
     if (!inv) return { recursos: {}, produtos: {} };
     const recursos = {}; for (const k of WORLD_RECURSO_KEYS) recursos[k] = (inv.recursos && inv.recursos[k]) || 0;
-    const produtos = {}; for (const k of WORLD_PRODUTO_KEYS) produtos[k] = (inv.produtos && inv.produtos[k]) || 0;
+    // Produtos incluem as sementes (chaves semente_*), para o inventário e
+    // a loja mostrarem quantas o jogador tem.
+    const produtos = {}; for (const k of [...WORLD_PRODUTO_KEYS, ...WORLD_SEMENTE_KEYS]) produtos[k] = (inv.produtos && inv.produtos[k]) || 0;
     return { recursos, produtos };
 }
 
@@ -1906,7 +1997,8 @@ async function inventarioDebitarCondicional(userId, needs) {
     const inc = {};
     for (const n of needs) {
         if (!['recursos', 'produtos'].includes(n.inventario)) return false;
-        const chaves = n.inventario === 'recursos' ? WORLD_RECURSO_KEYS : WORLD_PRODUTO_KEYS;
+        // 'produtos' aceita também as sementes (semente_*).
+        const chaves = n.inventario === 'recursos' ? WORLD_RECURSO_KEYS : [...WORLD_PRODUTO_KEYS, ...WORLD_SEMENTE_KEYS];
         if (!chaves.includes(n.chave) || !Number.isInteger(n.quantidade) || n.quantidade <= 0) return false;
         filtro[`${n.inventario}.${n.chave}`] = { $gte: n.quantidade };
         inc[`${n.inventario}.${n.chave}`] = -n.quantidade;
@@ -1920,7 +2012,8 @@ async function inventarioCreditar(userId, credits) {
     const inc = {};
     for (const c of credits) {
         if (!['recursos', 'produtos'].includes(c.inventario)) continue;
-        const chaves = c.inventario === 'recursos' ? WORLD_RECURSO_KEYS : WORLD_PRODUTO_KEYS;
+        // 'produtos' aceita também as sementes (semente_*).
+        const chaves = c.inventario === 'recursos' ? WORLD_RECURSO_KEYS : [...WORLD_PRODUTO_KEYS, ...WORLD_SEMENTE_KEYS];
         if (!chaves.includes(c.chave) || !Number.isInteger(c.quantidade) || c.quantidade <= 0) continue;
         inc[`${c.inventario}.${c.chave}`] = (inc[`${c.inventario}.${c.chave}`] || 0) + c.quantidade;
     }
@@ -2037,11 +2130,29 @@ app.get('/api/world/status', checkAuthenticated, async (req, res) => {
             { $match: { userId: user._id, tipo: 'Colheita SolidWorld', valor: { $gt: 0 }, data: { $gte: inicioDia } } },
             { $group: { _id: null, total: { $sum: '$valor' } } }
         ]);
+        // Bônus diário de água (reforma das cartas): 5 águas gratuitas no
+        // primeiro acesso do dia ao jogo, para ninguém travar sem água.
+        // A marcação é condicional/atômica (só marca se ainda não foi
+        // marcado hoje), então dois acessos simultâneos não creditam 2x.
+        // O bônus é opcional: se falhar, o status continua normal.
+        let bonusAgua = { creditado: false, quantidade: 0 };
+        try {
+            const marcou = await WorldProfile.updateOne(
+                { userId: req.session.user.id, $or: [{ ultimoBonusAgua: null }, { ultimoBonusAgua: { $lt: inicioDia } }] },
+                { $set: { ultimoBonusAgua: new Date() } }
+            );
+            if (marcou.modifiedCount > 0) {
+                await obterInventarioMundo(req.session.user.id);
+                await inventarioCreditar(req.session.user.id, [{ inventario: 'recursos', chave: 'agua', quantidade: WORLD_AGUA_BONUS_DIARIO }]);
+                bonusAgua = { creditado: true, quantidade: WORLD_AGUA_BONUS_DIARIO };
+            }
+        } catch (eBonus) { /* bônus é opcional; não bloqueia o status */ }
         const dados = serializarMundo(world, user ? user.saldo : 0);
         dados.colhidoHojeSC = (colhidoHoje[0] && colhidoHoje[0].total) || 0;
         dados.userId = String(req.session.user.id); // o front usa para "meus anúncios" e visitas
         const inv = await obterInventarioMundo(req.session.user.id);
         dados.inventario = serializarInventario(inv);
+        dados.bonusAgua = bonusAgua;
         res.json({ sucesso: true, mundo: dados });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o SolidWorld.' });
@@ -2131,6 +2242,13 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         if (x < 0 || y < 0 || x >= grade || y >= grade) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
         if (world.cells.some(c => c.x === x && c.y === y)) return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
         if (world.level < item.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Este item requer nível ${item.nivelMin}. Você está no nível ${world.level}.` });
+        // Plantas e árvores nascem de semente (reforma das cartas): a compra
+        // direta foi substituída pela semente na loja — mesmo preço, e o
+        // plantio consome a semente sem cobrar SC extra.
+        if (WORLD_ESPECIES[itemId]) {
+            const esp = WORLD_ESPECIES[itemId];
+            return res.status(400).json({ sucesso: false, mensagem: `${item.nome} agora nasce de semente: compre a Semente de ${WORLD_SEMENTE_NOMES[itemId] || item.nome} na loja (mesmo preço, ${item.preco} SC), plante num lote livre e regue ${esp.regas} vezes em ${esp.dias} dias.` });
+        }
         if (item.precisaAgua) {
             const vizinhos = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
             const temAgua = world.cells.some(c =>
@@ -2196,13 +2314,22 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
         const agora = Date.now();
 
+        // Pronto para colher: ciclo de 24h cumprido E, para plantas nascidas
+        // de semente, crescimento completo (worldCelulaPronta).
         let alvos = world.cells.filter(c => {
             const item = WORLD_ITEMS[c.itemId];
-            return item && ((item.producao || 0) > 0 || !!item.producaoRecurso) && (agora - new Date(c.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS;
+            return item && ((item.producao || 0) > 0 || !!item.producaoRecurso) && worldCelulaPronta(c, agora);
         });
         if (!tudo) {
             alvos = alvos.filter(c => c.x === x && c.y === y);
-            if (!alvos.length) return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher neste lote.' });
+            if (!alvos.length) {
+                const alvo = world.cells.find(c => c.x === x && c.y === y);
+                const plantioAlvo = alvo ? worldCalcularPlantio(alvo, agora) : null;
+                if (plantioAlvo && !plantioAlvo.pronta) {
+                    return res.status(400).json({ sucesso: false, mensagem: `Esta planta ainda está crescendo (estágio ${plantioAlvo.estagio}/3 — faltam ${plantioAlvo.diasRestantes} ${plantioAlvo.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantioAlvo.regasRestantes} ${plantioAlvo.regasRestantes === 1 ? 'rega' : 'regas'}). Regue quando precisar e aguarde.` });
+                }
+                return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher neste lote.' });
+            }
         }
         if (!alvos.length) return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher agora. A produção leva 24h.' });
 
@@ -2310,6 +2437,164 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido. O lote está livre (sem reembolso).`, mundo: serializarMundo(world, user ? user.saldo : 0) });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao remover o item.' });
+    }
+});
+
+// =========================================================================
+// --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
+// Tudo validado no servidor: preço da semente = preço do item no catálogo
+// (WORLD_ITEMS, fonte única); plantar consome a semente e não cobra SC;
+// cada rega consome 1 água do inventário; crescimento calculado a partir
+// de plantadoEm + regas (worldCalcularPlantio), nunca do relógio do
+// navegador. A colheita continua pela rota /colher (só quando pronta).
+// =========================================================================
+
+// Comprar uma semente na loja de cartas: debita SC e credita a semente no
+// inventário. O SC vai para o admin, como nas compras de itens (v1).
+app.post('/api/world/sementes/comprar', checkAuthenticated, async (req, res) => {
+    try {
+        const sementeId = String(req.body.sementeId || '');
+        const info = worldSementeInfo(sementeId);
+        if (!info) return res.status(400).json({ sucesso: false, mensagem: 'Semente inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        if (world.level < info.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Esta semente requer nível ${info.nivelMin}. Você está no nível ${world.level}.` });
+
+        const debito = await User.updateOne(
+            { _id: req.session.user.id, saldo: { $gte: info.preco } },
+            { $inc: { saldo: -info.preco } }
+        );
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta semente custa ${info.preco} SC.` });
+
+        try {
+            await obterInventarioMundo(req.session.user.id);
+            await inventarioCreditar(req.session.user.id, [{ inventario: 'produtos', chave: sementeId, quantidade: 1 }]);
+        } catch (eInv) {
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: info.preco } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao guardar a semente. Seu saldo foi estornado.' });
+        }
+
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const promessas = [
+            new Transaction({ userId: user._id, tipo: 'Compra Semente SolidWorld', descricao: `${info.nome} (${info.preco} SC)`, valor: -info.preco }).save()
+        ];
+        if (admin && user.email !== ADMIN_EMAIL) {
+            admin.saldo += info.preco;
+            promessas.push(admin.save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${info.nome} (${user.nome})`, valor: info.preco }).save());
+        }
+        await Promise.all(promessas);
+
+        const inv = await obterInventarioMundo(req.session.user.id);
+        const inventario = serializarInventario(inv);
+        res.json({
+            sucesso: true,
+            mensagem: `${info.nome} comprada por ${info.preco} SC! Ela está no seu inventário — selecione a carta e toque num lote livre para plantar.`,
+            novoSaldo: user.saldo,
+            inventario,
+            sementes: inventario.produtos[sementeId] || 0
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar a semente.' });
+    }
+});
+
+// Plantar: consome 1 semente do inventário (débito condicional — sem
+// semente, recusa sem tocar em nada) e cria a célula-broto. NÃO cobra SC.
+// O plantio dá o XP do item (é a construção, paga com a semente).
+app.post('/api/world/plantar', checkAuthenticated, async (req, res) => {
+    try {
+        const sementeId = String(req.body.sementeId || '');
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const info = worldSementeInfo(sementeId);
+        if (!info) return res.status(400).json({ sucesso: false, mensagem: 'Semente inválida.' });
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const grade = worldTamanhoGrade(world.level);
+        if (x < 0 || y < 0 || x >= grade || y >= grade) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
+        if (world.cells.some(c => c.x === x && c.y === y)) return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
+        if (world.level < info.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Esta planta requer nível ${info.nivelMin}. Você está no nível ${world.level}.` });
+
+        const consumiu = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: 'produtos', chave: sementeId, quantidade: 1 }]);
+        if (!consumiu) return res.status(400).json({ sucesso: false, mensagem: `Você não tem ${info.nome} no inventário. Compre a semente na loja primeiro.` });
+
+        let subiu = 0;
+        try {
+            const agora = new Date();
+            world.cells.push({ x, y, itemId: info.itemId, placedAt: agora, lastCollected: agora, plantadoEm: agora, regasFeitas: 0, ultimaRega: null });
+            world.xp += info.xp;
+            world.xpTotal += info.xp;
+            subiu = processarSubidaDeNivelMundo(world);
+            world.updatedAt = agora;
+            await world.save();
+        } catch (eSalvar) {
+            await inventarioCreditar(req.session.user.id, [{ inventario: 'produtos', chave: sementeId, quantidade: 1 }]);
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao plantar. Sua semente foi devolvida.' });
+        }
+
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user.saldo);
+        const inv = await obterInventarioMundo(req.session.user.id);
+        dados.inventario = serializarInventario(inv);
+        const msgNivel = subiu > 0 ? ` Você subiu para o nível ${dados.level}!` : '';
+        res.json({
+            sucesso: true,
+            mensagem: `${info.nome} plantada! Regue ${info.regas} ${info.regas === 1 ? 'vez' : 'vezes'} em ${info.dias} dias para ela crescer.${msgNivel}`,
+            subiuNivel: subiu > 0 ? dados.level : 0,
+            mundo: dados,
+            novoSaldo: user.saldo
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao plantar.' });
+    }
+});
+
+// Regar: valida a planta (existe, é plantio por semente, não está pronta,
+// ainda faltam regas, ainda não foi regada hoje) e consome 1 água do
+// inventário. Sem água, recusa (a água vem da colheita de rio/lago e do
+// bônus diário de 5 no primeiro acesso do dia).
+app.post('/api/world/regar', checkAuthenticated, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const c = world.cells.find(cc => cc.x === x && cc.y === y);
+        if (!c) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const plantio = worldCalcularPlantio(c, Date.now());
+        if (!plantio) return res.status(400).json({ sucesso: false, mensagem: 'Esta planta não precisa de rega (só as plantas nascidas de semente são regadas).' });
+        if (plantio.pronta) return res.status(400).json({ sucesso: false, mensagem: 'Esta planta já está pronta para colher — não precisa mais de rega.' });
+        if (plantio.regasFeitas >= plantio.regasNecessarias) return res.status(400).json({ sucesso: false, mensagem: 'Esta planta já recebeu todas as regas. Falta só o tempo passar.' });
+        if (plantio.regadaHoje) return res.status(400).json({ sucesso: false, mensagem: 'Você já regou esta planta hoje. Volte amanhã para regar de novo.' });
+
+        const consumiu = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: 'recursos', chave: 'agua', quantidade: 1 }]);
+        if (!consumiu) return res.status(400).json({ sucesso: false, mensagem: 'Você não tem água no inventário. Colha água de um rio ou lago, ou volte amanhã para o bônus diário de 5 águas.' });
+
+        c.regasFeitas = (c.regasFeitas || 0) + 1;
+        c.ultimaRega = new Date();
+        world.updatedAt = new Date();
+        await world.save();
+
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user.saldo);
+        const inv = await obterInventarioMundo(req.session.user.id);
+        dados.inventario = serializarInventario(inv);
+        const plantioApos = worldCalcularPlantio(c, Date.now());
+        res.json({
+            sucesso: true,
+            mensagem: plantioApos.pronta
+                ? 'Regada! A planta está pronta para colher.'
+                : `Regada! (${plantioApos.regasFeitas}/${plantioApos.regasNecessarias} regas — faltam ${plantioApos.diasRestantes} ${plantioApos.diasRestantes === 1 ? 'dia' : 'dias'}.)`,
+            mundo: dados,
+            plantio: plantioApos
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao regar.' });
     }
 });
 
@@ -2627,7 +2912,7 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
             cells: world.cells.map(c => {
                 const item = WORLD_ITEMS[c.itemId] || {};
                 const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
-                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: produz && (agora - new Date(c.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS };
+                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: produz && worldCelulaPronta(c, agora) };
             })
         } });
     } catch (e) {

@@ -972,7 +972,7 @@
                     <div id="world-grid" class="world-grid world-iso-world"></div>
                     <div id="world-float-layer" class="world-float-layer"></div>
                 </div>
-                <p class="world-hint">Arraste para passear pela cidade • Belisque ou use ＋/－ para zoom • Toque numa construção para ver o que ela produz • Escolha um item na loja e toque num lote livre para construir.</p>
+                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa planta para ver o crescimento e regar • Arraste para passear pela cidade • Belisque ou use ＋/－ para zoom.</p>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -983,6 +983,7 @@
                 </div>
 
                 <h3 class="world-shop-title"><span class="world-icon" data-world-sprite="carrinho" data-world-sprite-size="22"></span> Loja do Mundo <span id="world-shop-selected" class="world-shop-selected"></span></h3>
+                <div id="world-shop-tabs" class="world-shop-tabs" role="tablist" aria-label="Categorias da loja"></div>
                 <div id="world-shop" class="world-shop"></div>
                 </div><!-- /#world-tab-cidade -->
 
@@ -2807,12 +2808,29 @@
         // envia itemId + coordenadas; o servidor valida saldo, nível e lote.
         // =========================================================================
         let worldData = null;          // último /api/world/status
-        let worldSelectedItem = null;  // itemId escolhido na loja
+        let worldSelectedItem = null;  // itemId escolhido na loja (construir)
+        let worldSelectedSeed = null;  // sementeId escolhido na loja (plantar)
+        let worldRegadorAtivo = false; // ferramenta regador selecionada (regar)
+        let worldLojaCategoria = 'todas'; // aba/filtro da loja de cartas
         let worldSelectedCell = null;  // {x, y} da célula tocada (p/ remover/colher)
         let worldNivelAnterior = null; // para celebrar subida de nível
-        let worldVistoEm = {};         // "x,y" -> timestamp da 1ª vez que a célula foi vista (só nesta sessão; o "pronto" de verdade vem do servidor)
+        let worldBonusAguaAvisado = false; // bônus diário de água já avisado nesta sessão
         let worldIntervaloCrescimento = null;
         const WORLD_PLANTAS = ['arvore', 'pinheiro', 'palmeira', 'milho', 'horta', 'pomar'];
+        // Categorias da loja de cartas (reforma das cartas, 10/12/2026).
+        const WORLD_LOJA_CATEGORIAS = [
+            { id: 'todas', nome: 'Todas' },
+            { id: 'construcoes', nome: 'Construções' },
+            { id: 'plantas', nome: 'Plantas e Sementes' },
+            { id: 'animais', nome: 'Animais' },
+            { id: 'producao', nome: 'Produção' },
+            { id: 'energia_agua', nome: 'Energia e Água' },
+            { id: 'especiais', nome: 'Especiais' }
+        ];
+        const WORLD_LOJA_ANIMAIS = ['galinha', 'peixe', 'ovelha', 'porco', 'vaca', 'cavalo'];
+        const WORLD_LOJA_ENERGIA_AGUA = ['rio', 'lago', 'solar', 'eolica'];
+        const WORLD_LOJA_PRODUCAO = ['moinho', 'padaria', 'serraria', 'marcenaria', 'fabrica', 'reciclagem', 'mina_pedra', 'mina_metal', 'restaurante'];
+        const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
 
         // Preenche os ícones estáticos do jogo (título, estatísticas, céu,
         // barra da cidade, botões, loja, ranking) com os desenhos SVG da
@@ -2835,15 +2853,23 @@
             el.style.color = erro ? '#ff6b6b' : '#22c55e';
         }
 
-        async function carregarStatusSolidWorld() {
+        async function carregarStatusSolidWorld(semAnimacao) {
             try {
                 const res = await fetch('/api/world/status');
                 const data = await res.json();
                 if (!data.sucesso) { worldMostrarMsg(data.mensagem || 'Erro ao carregar o SolidWorld.', true); return; }
                 worldData = data.mundo;
+                // Bônus diário de água (1x/dia, creditado pelo servidor no
+                // primeiro acesso do dia): avisa uma vez por sessão.
+                if (worldData.bonusAgua && worldData.bonusAgua.creditado && !worldBonusAguaAvisado) {
+                    worldBonusAguaAvisado = true;
+                    worldMostrarMsg(`Bônus diário: +${worldData.bonusAgua.quantidade} águas no seu inventário! Use para regar suas plantas.`);
+                }
                 worldDesenharTudo();
-                const sec = document.getElementById('sec-solidworld');
-                if (sec) { sec.classList.add('world-enter'); setTimeout(() => sec.classList.remove('world-enter'), 400); }
+                if (!semAnimacao) {
+                    const sec = document.getElementById('sec-solidworld');
+                    if (sec) { sec.classList.add('world-enter'); setTimeout(() => sec.classList.remove('world-enter'), 400); }
+                }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao carregar o SolidWorld.', true);
             }
@@ -2895,26 +2921,25 @@
                     susEl.textContent = `Sua cidade está suspensa no SolidWorld${worldData.suspensoMotivo ? ` — motivo: ${worldData.suspensoMotivo}` : ''}. Compras, colheitas, produção, vendas, missões, eventos e mercado estão bloqueados; consultas continuam liberadas.`;
                 } else susEl.hidden = true;
             }
-            if (worldData.inventario) worldDesenharInventario(worldData.inventario);
+            if (worldData.inventario) { worldInventario = worldData.inventario; worldDesenharInventario(worldData.inventario); }
             worldDesenharCidade();
             worldIniciarCamera();
-            worldIniciarCidade();
             worldDesenharLoja();
             if (worldNivelAnterior !== null && worldData.level > worldNivelAnterior) worldCelebrarNivel(worldData.level);
             worldNivelAnterior = worldData.level;
             worldIniciarCrescimento();
         }
 
-        // Estágio visual de crescimento da planta (só visual; o "pronto" de
-        // verdade vem do servidor). -1 = não é planta. 3 = pronto p/ colher.
-        function worldEstagioCrescimento(c, agora) {
+        // Estágio de crescimento da planta — agora vem DO SERVIDOR
+        // (c.plantio, calculado a partir de plantadoEm + regas). -1 = não é
+        // planta. 3 = pronta para colher. Plantas do kit (sem plantio) já
+        // nascem maduras: estágio 2 enquanto o ciclo não termina, 3 quando
+        // estão prontas.
+        function worldEstagioCrescimento(c) {
+            if (c.plantio) return c.plantio.estagio;
             if (c.pronto) return 3;
-            if (!WORLD_PLANTAS.includes(c.itemId)) return -1;
-            const visto = worldVistoEm[`${c.x},${c.y}`] || agora;
-            const seg = (agora - visto) / 1000;
-            if (seg < 25) return 0;   // broto
-            if (seg < 70) return 1;   // crescendo
-            return 2;                 // quase pronto
+            if (WORLD_PLANTAS.includes(c.itemId)) return 2;
+            return -1;
         }
 
         // Texto flutuante ("+2 SC", "Nível 3!") sobre um lote da cidade
@@ -2969,15 +2994,16 @@
             worldMostrarFloat(`Nível ${nivel}!`, null, null, 'world-float-gold');
         }
 
-        // A cada 30s redesenha a grade (só se a seção estiver visível) para
-        // as plantas avançarem de estágio visual. Leve: só innerHTML.
+        // A cada 60s recarrega o status (só se a seção estiver visível) para
+        // os estágios de crescimento e as regas virem sempre do servidor.
+        // Leve: um GET pequeno por minuto, e só com o jogo aberto.
         function worldIniciarCrescimento() {
             if (worldIntervaloCrescimento) return;
             worldIntervaloCrescimento = setInterval(() => {
                 const sec = document.getElementById('sec-solidworld');
                 if (!worldData || !sec || getComputedStyle(sec).display === 'none') return;
-                worldDesenharCidade();
-            }, 30000);
+                carregarStatusSolidWorld(true);
+            }, 60000);
         }
 
         // =================================================================
@@ -2999,10 +3025,7 @@
         let worldPonteiros = new Map();
         let worldPincaDist = 0;
         let worldArrastando = false;
-        let worldAndarilhos = [];   // {sprite, dist, vel, el}
-        let worldAnimacaoCidadeId = null;
         let worldCameraIniciada = false;
-        let worldCaminho = null;    // {pts: [{x, y, d}], total}
 
         // Quais construções têm chaminé com fumaça (o desenho do prédio em
         // si vive em world-sprites.js; aqui só fica a decisão da fumaça).
@@ -3167,103 +3190,6 @@
             return { x, y };
         }
 
-        // Caminho dos trabalhadores: as estradas da cidade, se houver 2+;
-        // senão, o perímetro do mapa (um passeio pela cidade).
-        function worldConstruirCaminho() {
-            const n = worldData.grade;
-            const estradas = worldData.cells.filter(c => c.itemId === 'estrada');
-            let lotes = [];
-            if (estradas.length >= 2) {
-                lotes = [...estradas].sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.x - b.x);
-            } else {
-                for (let x = 0; x < n; x++) lotes.push({ x, y: 0 });
-                for (let y = 1; y < n; y++) lotes.push({ x: n - 1, y });
-                for (let x = n - 2; x >= 0; x--) lotes.push({ x, y: n - 1 });
-                for (let y = n - 2; y >= 1; y--) lotes.push({ x: 0, y });
-            }
-            const pts = lotes.map(c => ({ ...worldIsoCentro(c.x, c.y), d: c.x + c.y }));
-            let total = 0;
-            for (let i = 0; i < pts.length; i++) {
-                const a = pts[i], b = pts[(i + 1) % pts.length];
-                total += Math.hypot(b.x - a.x, b.y - a.y);
-            }
-            return { pts, total };
-        }
-
-        function worldPontoNoCaminho(dist) {
-            if (!worldCaminho || worldCaminho.pts.length < 2 || worldCaminho.total === 0) return null;
-            const { pts, total } = worldCaminho;
-            let d = ((dist % total) + total) % total;
-            for (let i = 0; i < pts.length; i++) {
-                const a = pts[i], b = pts[(i + 1) % pts.length];
-                const len = Math.hypot(b.x - a.x, b.y - a.y);
-                if (d <= len) {
-                    const t = len ? d / len : 0;
-                    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, d: a.d + (b.d - a.d) * t };
-                }
-                d -= len;
-            }
-            return pts[0];
-        }
-
-        function worldCriarAndarilhos() {
-            const grid = document.getElementById('world-grid');
-            if (!grid || !worldData) return;
-            grid.querySelectorAll('.world-walker').forEach(el => el.remove());
-            const defs = [
-                { sprite: 'trabalhador', vel: 26 },
-                { sprite: 'trabalhadora', vel: 20 },
-                { sprite: 'trabalhador2', vel: 18 },
-                { sprite: 'caminhao', vel: 44 }
-            ];
-            if (!worldAndarilhos.length) {
-                worldAndarilhos = defs.map((dd, i) => ({ ...dd, dist: i * 90, el: null }));
-            }
-            const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            worldAndarilhos.forEach((w) => {
-                const el = document.createElement('div');
-                el.className = 'world-walker';
-                el.innerHTML = `<span class="world-walker-sprite">${worldSprite(w.sprite, w.sprite === 'caminhao' ? 40 : 30)}</span>`;
-                el.setAttribute('aria-hidden', 'true');
-                grid.appendChild(el);
-                w.el = el;
-                if (reduzido) {
-                    const p = worldPontoNoCaminho(w.dist);
-                    if (p) el.style.transform = `translate(${p.x}px, ${p.y}px)`;
-                }
-            });
-        }
-
-        // Loop de animação da cidade: move trabalhadores e o caminhão pelo
-        // caminho. Só trabalha com transform (leve); pausa quando a seção
-        // está fechada ou a aba escondida.
-        function worldPassoCidade(ts) {
-            const sec = document.getElementById('sec-solidworld');
-            const visivel = sec && getComputedStyle(sec).display !== 'none' && document.visibilityState === 'visible';
-            if (visivel && worldData && worldAndarilhos.length && worldCaminho) {
-                if (!worldPassoCidade.ultimo) worldPassoCidade.ultimo = ts;
-                const dt = Math.min(0.1, (ts - worldPassoCidade.ultimo) / 1000);
-                worldPassoCidade.ultimo = ts;
-                worldAndarilhos.forEach(w => {
-                    w.dist += w.vel * dt;
-                    const p = worldPontoNoCaminho(w.dist);
-                    if (p && w.el) {
-                        w.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
-                        w.el.style.zIndex = String(100 + Math.round(p.d) * 2);
-                    }
-                });
-            } else {
-                worldPassoCidade.ultimo = null;
-            }
-            worldAnimacaoCidadeId = requestAnimationFrame(worldPassoCidade);
-        }
-
-        function worldIniciarCidade() {
-            if (worldAnimacaoCidadeId) return;
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // cidade estática
-            worldAnimacaoCidadeId = requestAnimationFrame(worldPassoCidade);
-        }
-
         // Desenha a cidade isométrica (substitui a grade quadrada). A câmera
         // é preservada entre redesenhos; só centraliza na primeira vez.
         function worldDesenharCidade() {
@@ -3273,10 +3199,9 @@
             const W = WORLD_ISO_W, H = WORLD_ISO_H;
             grid.style.width = (n * W + 8) + 'px';
             grid.style.height = (WORLD_ISO_TOPO + n * H + 8) + 'px';
-            grid.classList.toggle('world-iso-building', !!worldSelectedItem);
+            grid.classList.toggle('world-iso-building', !!(worldSelectedItem || worldSelectedSeed));
             const mapa = {};
             worldData.cells.forEach(c => { mapa[`${c.x},${c.y}`] = c; });
-            const agora = Date.now();
             let html = '';
             for (let d = 0; d <= 2 * (n - 1); d++) {
                 for (let x = Math.max(0, d - (n - 1)); x <= Math.min(n - 1, d); x++) {
@@ -3288,19 +3213,24 @@
                     const cor = ((x + y) % 2 === 0) ? '#2f7a3d' : '#2a6e37';
                     if (c) {
                         const item = worldData.catalogo[c.itemId] || {};
-                        const chave = `${x},${y}`;
-                        if (!worldVistoEm[chave]) worldVistoEm[chave] = agora;
                         const sel = worldSelectedCell && worldSelectedCell.x === x && worldSelectedCell.y === y ? ' world-cell-selected' : '';
                         const atraso = (((x * 31 + y * 17) % 10) * 0.35).toFixed(2);
-                        const est = worldEstagioCrescimento(c, agora);
+                        const est = worldEstagioCrescimento(c);
                         const classeCresc = est >= 0 ? ` world-grow-${est}` : '';
                         const agua = (c.itemId === 'rio' || c.itemId === 'lago');
                         const predio = worldIsoPredio(c.itemId);
+                        // Broto (estágio 0) desenha o broto, não a planta adulta.
+                        const ehBroto = !!(c.plantio && est === 0);
+                        const spriteId = ehBroto ? 'broto' : c.itemId;
+                        const spriteTam = ehBroto ? 40 : 52;
+                        // Gota de água: a planta precisa de rega hoje.
+                        const gota = (c.plantio && c.plantio.precisaRegaHoje)
+                            ? `<span class="world-plantio-gota">${worldSprite('agua', 18)}</span>` : '';
                         let fundo = `background-color:${cor}`;
                         let extraClasse = '';
                         if (agua) { fundo = 'background-color:#0e4d6e;background-image:linear-gradient(160deg,#0e4d6e,#14608a)'; extraClasse = ' world-cell-water'; }
                         if (c.itemId === 'estrada') { fundo = 'background-color:#565b66'; extraClasse = ' world-iso-road'; }
-                        if (c.itemId === 'milho' || c.itemId === 'horta') { fundo = 'background-color:#3d6b2f'; extraClasse += ' world-iso-field'; }
+                        if (c.itemId === 'milho' || c.itemId === 'horta' || c.itemId === 'trigo') { fundo = 'background-color:#3d6b2f'; extraClasse += ' world-iso-field'; }
                         if (c.itemId === 'solar') { fundo = 'background-color:#1d3a5f'; }
                         let inner = '';
                         if (predio) {
@@ -3311,20 +3241,23 @@
                                 + (predio.fumaca ? '<span class="world-smoke"><i></i><i></i><i></i></span>' : '')
                                 + `</span>`;
                         } else {
-                            inner = `<span class="world-iso-grow"><span class="world-iso-sprite">${worldSprite(c.itemId, 52, 'animation-delay:' + atraso + 's')}</span></span>`
-                                + (agua ? '<span class="world-shimmer"></span>' : '')
+                            // O brilho da água vive SÓ dentro do losango
+                            // (.world-iso-ground, recortado pelo clip-path).
+                            // O segundo .world-shimmer que existia aqui fora
+                            // do losango era um retângulo fora do losango —
+                            // era ele que fazia o rio da borda (0,7) parecer
+                            // sair do mapa.
+                            inner = `<span class="world-iso-grow"><span class="world-iso-sprite">${worldSprite(spriteId, spriteTam, 'animation-delay:' + atraso + 's')}</span></span>`
                                 + ((c.itemId === 'pomar' && est >= 2) ? `<span class="world-fruit">${worldSprite('maca', 14)}</span>` : '')
                                 + ((c.itemId === 'solar') ? `<span class="world-glint">${worldSprite('sparkle', 16)}</span>` : '');
                         }
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground" style="${fundo}">${agua ? '<span class="world-shimmer"></span>' : ''}</span>${inner}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground" style="${fundo}">${agua ? '<span class="world-shimmer"></span>' : ''}</span>${inner}${gota}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         html += `<div class="world-iso-tile world-iso-empty" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="Lote livre (${x},${y})"><span class="world-iso-ground" style="background-color:${cor}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span></div>`;
                     }
                 }
             }
             grid.innerHTML = html;
-            worldCaminho = worldConstruirCaminho();
-            worldCriarAndarilhos();
             if (!worldCameraPronta) { worldCentralizarCamera(); worldCameraPronta = true; }
             else worldAplicarCamera();
         }
@@ -3346,18 +3279,38 @@
                 : '';
             const rar = worldRaridadeSelo(c.raridade || item.raridade);
             const receitaAqui = worldReceitaDoPredio(c.itemId);
+            // Painel da planta (só para plantios por semente): estágio, dias
+            // restantes, regas feitas e se precisa de rega hoje.
+            const plantio = c.plantio || null;
+            const nomesEstagio = ['Broto', 'Crescendo', 'Quase pronta', 'Pronta para colher'];
+            let blocoPlantio = '';
+            if (plantio) {
+                const gota = (typeof worldSprite === 'function') ? worldSprite('agua', 16) : '';
+                const aguaQtd = (worldData.inventario && worldData.inventario.recursos && worldData.inventario.recursos.agua) || 0;
+                const estadoRega = plantio.pronta
+                    ? `<span style="color:#4ade80">${brilho} Pronta para colher!</span>`
+                    : (plantio.precisaRegaHoje
+                        ? `<span style="color:#7fd4ff">${gota} Precisa de rega hoje (sua água: ${aguaQtd})</span>`
+                        : (plantio.regadaHoje ? 'Regada hoje — volte amanhã para regar de novo.' : 'Falta só o tempo passar — as regas já estão feitas.'));
+                blocoPlantio = `<p><strong>Estágio:</strong> ${nomesEstagio[plantio.estagio] || ''} (${plantio.estagio}/3)</p>
+                <p>Cresce em <strong>${plantio.diasNecessarios} dias</strong> com <strong>${plantio.regasNecessarias} regas</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
+                <p>${estadoRega}</p>`;
+            }
             const status = c.pronto
                 ? `<span style="color:#4ade80">${brilho} Pronto para colher!</span>`
-                : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.');
+                : (plantio ? 'Ainda crescendo — regue quando precisar e aguarde os dias.'
+                    : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.'));
             el.innerHTML = `
                 <h4><span class="world-insp-sprite">${worldSprite(c.itemId, 40)}</span> ${item.nome || c.itemId}</h4>
                 <p>${rar}</p>
                 <p>${prod}</p>
                 ${prodRec}
+                ${blocoPlantio}
                 <p>${status}</p>
                 <p style="font-size:.82em">Lote (${x}, ${y}) • +${item.xp || 0} XP ao construir • Nível ${item.nivelMin || 1}</p>
                 <div class="world-insp-btns">
                     ${c.pronto ? `<button class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldColherPeloInspetor()">${trigo} Colher +${item.producao} SC</button>` : ''}
+                    ${plantio && !plantio.pronta && plantio.precisaRegaHoje ? `<button class="world-btn-action" style="background:#2b7fb8;color:#fff" onclick="worldRegarPeloInspetor()">${(typeof worldSprite === 'function') ? worldSprite('agua', 16) : ''} Regar (1 água)</button>` : ''}
                     ${receitaAqui ? `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldFecharInspetor();worldTrocarAba('producao')">Produzir ${receitaAqui.nome}</button>` : ''}
                     <button class="world-btn-action" style="background:#e74c3c;color:#fff" onclick="worldRemoverPeloInspetor()">${(typeof worldSprite === 'function') ? worldSprite('lixeira', 16) : ''} Remover</button>
                     <button class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldFecharInspetor()">Fechar</button>
@@ -3367,6 +3320,25 @@
         function worldFecharInspetor() {
             const el = document.getElementById('world-inspector');
             if (el) el.hidden = true;
+        }
+        // Animação de rega: gotas caindo sobre o lote por ~1s.
+        function worldAnimarRega(x, y) {
+            const grid = document.getElementById('world-grid');
+            if (!grid) return;
+            const cel = grid.querySelector(`[data-x="${x}"][data-y="${y}"]`);
+            if (!cel) return;
+            const el = document.createElement('span');
+            el.className = 'world-regando';
+            el.setAttribute('aria-hidden', 'true');
+            el.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+            cel.appendChild(el);
+            setTimeout(() => el.remove(), 1100);
+        }
+        function worldRegarPeloInspetor() {
+            if (!worldSelectedCell) return;
+            const { x, y } = worldSelectedCell;
+            worldFecharInspetor();
+            worldRegarCelula(x, y);
         }
         function worldColherPeloInspetor() {
             if (!worldSelectedCell) return;
@@ -3380,33 +3352,117 @@
             removerSelecionadoSolidWorld();
         }
 
+        // Loja de CARTAS (reforma das cartas, 10/12/2026): abas/filtros por
+        // categoria; cada carta mostra desenho, nome, preço em SC, selo de
+        // raridade, nível, produção e tempo. A carta selecionada fica com
+        // borda dourada; tocar num lote livre coloca o item da carta.
+        // Plantas e árvores viraram SEMENTES: a carta da semente compra a
+        // semente (mesmo preço do item) e, com a semente no inventário,
+        // seleciona para plantar. O regador é uma ferramenta (sem custo):
+        // selecionado, tocar numa planta rega (consome 1 água).
+        function worldCategoriaItem(itemId) {
+            if (worldData && worldData.especies && worldData.especies[itemId]) return 'plantas';
+            if (WORLD_LOJA_ANIMAIS.includes(itemId)) return 'animais';
+            if (WORLD_LOJA_ENERGIA_AGUA.includes(itemId)) return 'energia_agua';
+            if (WORLD_LOJA_PRODUCAO.includes(itemId)) return 'producao';
+            if (WORLD_LOJA_ESPECIAIS.includes(itemId)) return 'especiais';
+            return 'construcoes';
+        }
+        function worldTrocarLojaCategoria(cat) {
+            worldLojaCategoria = cat;
+            worldDesenharLoja();
+        }
+        function worldQtdSemente(sementeId) {
+            const inv = (worldData && worldData.inventario) || worldInventario;
+            return (inv && inv.produtos && inv.produtos[sementeId]) || 0;
+        }
+        function worldQtdAgua() {
+            const inv = (worldData && worldData.inventario) || worldInventario;
+            return (inv && inv.recursos && inv.recursos.agua) || 0;
+        }
         function worldDesenharLoja() {
             const shop = document.getElementById('world-shop');
+            const tabsEl = document.getElementById('world-shop-tabs');
+            if (!shop) return;
+            if (tabsEl) {
+                tabsEl.innerHTML = WORLD_LOJA_CATEGORIAS.map(cat =>
+                    `<button type="button" class="world-shop-tab${worldLojaCategoria === cat.id ? ' world-tab-ativa' : ''}" onclick="worldTrocarLojaCategoria('${cat.id}')">${cat.nome}</button>`).join('');
+            }
+            const moeda = (typeof worldSprite === 'function') ? worldSprite('moeda', 14) : '';
+            const trigo = (typeof worldSprite === 'function') ? worldSprite('trigo', 14) : '';
+            const cadeado = (typeof worldSprite === 'function') ? worldSprite('cadeado', 13) : '';
+            const cartas = [];
+            const mostrar = (cat) => worldLojaCategoria === 'todas' || worldLojaCategoria === cat;
+            // Regador (ferramenta gratuita, na aba Plantas e Sementes).
+            if (mostrar('plantas')) {
+                const selReg = worldRegadorAtivo ? ' world-shop-item-selected' : '';
+                cartas.push(`<button class="world-shop-item world-shop-ferramenta${selReg}" onclick="worldSelecionarRegador()">
+                    <span class="world-shop-sprite">${worldSprite('regador', 46)}</span>
+                    <span class="world-shop-name">Regador</span>
+                    <span class="world-shop-prod" style="color:#7fd4ff;">Ferramenta — toque numa planta para regar</span>
+                    <span class="world-shop-price">Sua água: ${worldQtdAgua()}</span>
+                    <span class="world-shop-meta">Cada rega consome 1 água • 1 rega por planta por dia</span>
+                </button>`);
+            }
+            // Cartas de semente (plantas e árvores): comprar + selecionar p/ plantar.
+            const sementes = (worldData && worldData.sementes) || {};
+            Object.entries(sementes).forEach(([sementeId, info]) => {
+                if (!mostrar('plantas')) return;
+                const item = worldData.catalogo[info.itemId] || {};
+                const bloqueado = worldData.level < info.nivelMin;
+                const qtd = worldQtdSemente(sementeId);
+                const sel = worldSelectedSeed === sementeId ? ' world-shop-item-selected' : '';
+                const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
+                const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
+                cartas.push(`<div class="world-shop-item world-shop-seed${sel}${bloqueado ? ' world-shop-item-locked' : ''} world-rar-${item.raridade || 'comum'}" role="button" tabindex="0" onclick="worldSelecionarSemente('${sementeId}')">
+                    <span class="world-shop-sprite">${worldSprite(sementeId, 46)}</span>
+                    <span class="world-shop-name">${info.nome}</span>
+                    ${worldRaridadeSelo(item.raridade)}
+                    <span class="world-shop-price">${moeda} ${info.preco.toLocaleString('pt-BR')} SC</span>
+                    ${prod}${prodRec}
+                    <span class="world-shop-meta">${info.dias} dias • ${info.regas} regas • +${info.xp} XP ao plantar • Nível ${info.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
+                    <span class="world-shop-possui">Você tem: <strong>${qtd}</strong></span>
+                    <button type="button" class="world-shop-comprar" onclick="event.stopPropagation();worldComprarSemente('${sementeId}')">Comprar semente</button>
+                </div>`);
+            });
+            // Cartas de construção (itens que não nascem de semente).
             const itens = Object.entries(worldData.catalogo).sort((a, b) => a[1].preco - b[1].preco);
-            shop.innerHTML = itens.map(([id, item]) => {
+            itens.forEach(([id, item]) => {
+                if (worldData.especies && worldData.especies[id]) return; // planta: só como semente
+                if (!mostrar(worldCategoriaItem(id))) return;
                 const bloqueado = worldData.level < item.nivelMin;
                 const sel = worldSelectedItem === id ? ' world-shop-item-selected' : '';
-                const moeda = (typeof worldSprite === 'function') ? worldSprite('moeda', 14) : '';
-                const trigo = (typeof worldSprite === 'function') ? worldSprite('trigo', 14) : '';
-                const cadeado = (typeof worldSprite === 'function') ? worldSprite('cadeado', 13) : '';
                 const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
                 const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
                 const rar = worldRaridadeSelo(item.raridade);
-                return `<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
+                cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
                     <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC</span>
                     ${prod}${prodRec}
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
-                </button>`;
-            }).join('');
+                </button>`);
+            });
+            shop.innerHTML = cartas.join('') || '<p style="color:#aaa;text-align:center;">Nenhuma carta nesta categoria.</p>';
             const selEl = document.getElementById('world-shop-selected');
             if (selEl) {
-                selEl.textContent = worldSelectedItem
-                    ? `— construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre)`
-                    : '— toque num item para construir';
+                if (worldSelectedSeed && worldData.sementes && worldData.sementes[worldSelectedSeed]) {
+                    selEl.textContent = `— plantando: ${worldData.sementes[worldSelectedSeed].nome} (toque num lote livre)`;
+                } else if (worldRegadorAtivo) {
+                    selEl.textContent = `— regando: toque numa planta da cidade (1 água por rega)`;
+                } else if (worldSelectedItem) {
+                    selEl.textContent = `— construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre)`;
+                } else {
+                    selEl.textContent = '— toque numa carta para construir, plantar ou regar';
+                }
             }
+        }
+
+        function worldLimparSelecaoLoja() {
+            worldSelectedItem = null;
+            worldSelectedSeed = null;
+            worldRegadorAtivo = false;
         }
 
         function worldSelecionarItem(itemId) {
@@ -3416,7 +3472,9 @@
                 worldMostrarMsg(`${item.nome} requer nível ${item.nivelMin}. Você está no nível ${worldData.level}.`, true);
                 return;
             }
-            worldSelectedItem = (worldSelectedItem === itemId) ? null : itemId;
+            const jaSelecionado = worldSelectedItem === itemId;
+            worldLimparSelecaoLoja();
+            worldSelectedItem = jaSelecionado ? null : itemId;
             worldSelectedCell = null;
             worldFecharInspetor();
             worldDesenharLoja();
@@ -3425,19 +3483,155 @@
             else worldMostrarMsg('');
         }
 
+        // Seleciona a semente para plantar (só se houver ao menos 1 no
+        // inventário). Sem semente, a carta pede a compra.
+        function worldSelecionarSemente(sementeId) {
+            const info = worldData.sementes && worldData.sementes[sementeId];
+            if (!info) return;
+            if (worldData.level < info.nivelMin) {
+                worldMostrarMsg(`${info.nome} requer nível ${info.nivelMin}. Você está no nível ${worldData.level}.`, true);
+                return;
+            }
+            if (worldQtdSemente(sementeId) <= 0) {
+                worldMostrarMsg(`Você não tem ${info.nome} ainda — toque em "Comprar semente" na carta (${info.preco} SC).`, true);
+                return;
+            }
+            const jaSelecionada = worldSelectedSeed === sementeId;
+            worldLimparSelecaoLoja();
+            worldSelectedSeed = jaSelecionada ? null : sementeId;
+            worldSelectedCell = null;
+            worldFecharInspetor();
+            worldDesenharLoja();
+            worldDesenharCidade();
+            if (worldSelectedSeed) worldMostrarMsg(`Você escolheu ${info.nome}. Toque num lote livre para plantar.`);
+            else worldMostrarMsg('');
+        }
+
+        // Seleciona a ferramenta regador: tocar numa planta rega (1 água).
+        function worldSelecionarRegador() {
+            const jaAtivo = worldRegadorAtivo;
+            worldLimparSelecaoLoja();
+            worldRegadorAtivo = !jaAtivo;
+            worldSelectedCell = null;
+            worldFecharInspetor();
+            worldDesenharLoja();
+            worldDesenharCidade();
+            if (worldRegadorAtivo) worldMostrarMsg(`Regador na mão (sua água: ${worldQtdAgua()}). Toque numa planta para regar.`);
+            else worldMostrarMsg('');
+        }
+
+        // Plantar a partir do inventário: seleciona a semente e vai para a
+        // aba Cidade, pronta para tocar num lote livre.
+        function worldPlantarDoInventario(sementeId) {
+            if (worldQtdSemente(sementeId) <= 0) return;
+            worldLimparSelecaoLoja();
+            worldSelectedSeed = sementeId;
+            worldTrocarAba('cidade');
+            worldDesenharLoja();
+            worldDesenharCidade();
+            const info = worldData.sementes && worldData.sementes[sementeId];
+            worldMostrarMsg(`Você escolheu ${info ? info.nome : sementeId}. Toque num lote livre para plantar.`);
+        }
+
+        async function worldComprarSemente(sementeId) {
+            if (worldBloqueado()) return;
+            const info = worldData.sementes && worldData.sementes[sementeId];
+            if (!info) return;
+            try {
+                const res = await fetch('/api/world/sementes/comprar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sementeId })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    if (data.novoSaldo !== undefined) worldData.saldo = data.novoSaldo;
+                    // Já deixa a semente selecionada para plantar na hora.
+                    worldLimparSelecaoLoja();
+                    worldSelectedSeed = sementeId;
+                    worldDesenharTudo();
+                    worldMostrarMsg(data.mensagem);
+                    if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível comprar a semente.', true);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao comprar a semente.', true);
+            }
+        }
+
+        async function worldPlantar(sementeId, x, y) {
+            if (worldBloqueado()) return;
+            try {
+                const res = await fetch('/api/world/plantar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sementeId, x, y })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    // Se ainda houver semente, continua plantando; senão, limpa.
+                    if (worldQtdSemente(sementeId) <= 0) worldSelectedSeed = null;
+                    worldDesenharTudo();
+                    worldAnimarPop(x, y);
+                    worldMostrarMsg(data.mensagem);
+                    if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível plantar.', true);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao plantar.', true);
+            }
+        }
+
+        async function worldRegarCelula(x, y) {
+            if (worldBloqueado()) return;
+            try {
+                const res = await fetch('/api/world/regar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ x, y })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    worldDesenharTudo();
+                    worldAnimarRega(x, y);
+                    worldMostrarMsg(data.mensagem);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível regar.', true);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao regar.', true);
+            }
+        }
+
         async function worldClicarCelula(x, y) {
             const ocupado = worldData.cells.find(c => c.x === x && c.y === y);
             if (worldArrastando) return; // foi um arraste da câmera, não um toque
             if (ocupado) {
+                // Com o regador na mão, tocar numa planta rega em vez de abrir o painel.
+                if (worldRegadorAtivo) { worldRegarCelula(x, y); return; }
                 worldSelectedCell = { x, y };
                 worldSelectedItem = null;
+                worldSelectedSeed = null;
                 worldDesenharLoja();
                 worldDesenharCidade();
                 worldAbrirInspetor(x, y);
                 return;
             }
+            // Lote livre: plantar a semente selecionada (consome a semente).
+            if (worldSelectedSeed) { worldPlantar(worldSelectedSeed, x, y); return; }
+            if (worldRegadorAtivo) {
+                worldMostrarMsg('O regador só funciona numa planta — toque numa planta da cidade.', true);
+                return;
+            }
             if (!worldSelectedItem) {
-                worldMostrarMsg('Escolha primeiro um item na loja para construir neste lote.', true);
+                worldMostrarMsg('Escolha primeiro uma carta na loja para construir ou plantar neste lote.', true);
                 return;
             }
             const item = worldData.catalogo[worldSelectedItem];
@@ -3558,7 +3752,11 @@
             agua: 'Água', energia: 'Energia', madeira: 'Madeira', pedra: 'Pedra',
             metal: 'Metal', alimentos: 'Alimentos', trigo: 'Trigo', farinha: 'Farinha',
             pao: 'Pão', milho: 'Milho', racao: 'Ração', ovos: 'Ovos', leite: 'Leite',
-            tabuas: 'Tábuas', moveis: 'Móveis', moveis_luxo: 'Móveis de Luxo'
+            tabuas: 'Tábuas', moveis: 'Móveis', moveis_luxo: 'Móveis de Luxo',
+            semente_milho: 'Semente de Milho', semente_trigo: 'Semente de Trigo',
+            semente_horta: 'Semente de Horta', semente_arvore: 'Semente de Árvore',
+            semente_pinheiro: 'Semente de Pinheiro', semente_palmeira: 'Semente de Palmeira',
+            semente_pomar: 'Semente de Pomar'
         };
         const WORLD_RARIDADE_FALLBACK = {
             comum: { nome: 'Comum', cor: '#9ca3af' }, incomum: { nome: 'Incomum', cor: '#22c55e' },
@@ -3921,10 +4119,16 @@
                 const linhas = Object.entries(itens).map(([chave, qtd]) => {
                     const rar = tipo === 'produtos' && worldRaridadeProdutos
                         ? worldRaridadeSelo(worldRaridadeProdutos[chave] || 'comum') : '';
-                    return `<div class="world-inv-item${qtd <= 0 ? ' world-inv-zero' : ''}">
+                    // Semente no inventário: tocar seleciona para plantar e
+                    // volta para a aba Cidade.
+                    const ehSemente = chave.indexOf('semente_') === 0;
+                    const clicavel = ehSemente && qtd > 0
+                        ? ` onclick="worldPlantarDoInventario('${chave}')" role="button" tabindex="0" title="Toque para plantar"` : '';
+                    return `<div class="world-inv-item${qtd <= 0 ? ' world-inv-zero' : ''}${ehSemente && qtd > 0 ? ' world-inv-semente' : ''}"${clicavel}>
                         <span class="world-inv-sprite">${(typeof worldSprite === 'function') ? worldSprite(chave, 40) : ''}</span>
                         <span class="world-inv-nome">${worldEsc(worldNomeProduto(chave))} ${rar}</span>
                         <strong class="world-inv-qtd">${qtd}</strong>
+                        ${ehSemente && qtd > 0 ? '<span style="font-size:.78em;color:#7fd4ff;">Toque para plantar</span>' : ''}
                     </div>`;
                 }).join('');
                 return `<h4 class="world-panel-subtitulo">${titulo}</h4><div class="world-inv-grid">${linhas}</div>`;
@@ -3967,6 +4171,7 @@
                 const recursos = (worldInventario && worldInventario.recursos) || {};
                 const opcoes = [];
                 for (const chave of Object.keys(WORLD_NOMES)) {
+                    if (chave.indexOf('semente_') === 0) continue; // sementes não são vendáveis
                     const qtd = (produtos[chave] !== undefined ? produtos[chave] : recursos[chave]) || 0;
                     opcoes.push(`<option value="${chave}">${worldEsc(worldNomeProduto(chave))} (você tem ${qtd})</option>`);
                 }

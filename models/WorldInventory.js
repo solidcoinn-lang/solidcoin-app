@@ -29,7 +29,17 @@ const WorldInventorySchema = new mongoose.Schema({
         moveis: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
-        moveis_luxo: { type: Number, default: 0 }
+        moveis_luxo: { type: Number, default: 0 },
+        // Sementes (reforma das cartas, 10/12/2026): compradas na loja por
+        // SC (mesmo preço do item no catálogo) e consumidas ao plantar.
+        // Não são vendáveis no mercado nem na cidade — só plantam.
+        semente_milho: { type: Number, default: 0 },
+        semente_trigo: { type: Number, default: 0 },
+        semente_horta: { type: Number, default: 0 },
+        semente_arvore: { type: Number, default: 0 },
+        semente_pinheiro: { type: Number, default: 0 },
+        semente_palmeira: { type: Number, default: 0 },
+        semente_pomar: { type: Number, default: 0 }
     },
     updatedAt: { type: Date, default: Date.now }
 });
