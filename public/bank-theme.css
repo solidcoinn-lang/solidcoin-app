@@ -297,6 +297,11 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-shop-item:hover { border-color: var(--bank-gold); }
 .world-shop-item-selected { border: 2px solid var(--bank-gold-bright); background: var(--bank-gold-soft); }
 .world-shop-item-locked { opacity: .55; }
+/* Carta que o jogador não pode pagar (10/12/2026): preço em vermelho e
+   carta mais apagada — a tentativa de compra continua liberada, e o
+   aviso de saldo insuficiente aparece ao tentar. */
+.world-shop-item-sem-saldo { opacity: .8; }
+.world-shop-item-sem-saldo .world-shop-price { color: #ff6b6b; }
 .world-shop-sprite svg { display: block; margin: 0 auto; }
 .world-icon { display: inline-flex; vertical-align: -3px; }
 /* Reserva espaço enquanto o SVG ainda não chegou, para o globo não
@@ -307,6 +312,18 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-insp-sprite svg { display: block; }
 .world-shop-name { font-weight: bold; font-size: .88em; text-align: center; }
 .world-shop-price { color: var(--bank-gold-bright); font-weight: bold; font-size: .9em; }
+
+/* --- Aviso de saldo insuficiente em destaque (10/12/2026) --- */
+.world-saldo-modal { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .78); padding: 16px; }
+.world-saldo-modal[hidden] { display: none; }
+.world-saldo-modal-box { width: 100%; max-width: 340px; background: #14181f; border: 2px solid #d4af37; border-radius: 16px; padding: 22px 18px; text-align: center; color: #f5f5f5; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); animation: worldFadeIn .25s ease both; }
+.world-saldo-modal-icone { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: #e74c3c; color: #fff; font-size: 30px; font-weight: bold; line-height: 1; margin-bottom: 8px; }
+.world-saldo-modal-box h3 { margin: 0 0 8px; color: #ffd32a; font-size: 1.25em; }
+.world-saldo-modal-box p { margin: 0 0 14px; color: #ddd; font-size: .95em; }
+.world-saldo-modal-valores { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; text-align: left; }
+.world-saldo-modal-valores > div { display: flex; justify-content: space-between; gap: 10px; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 8px 12px; font-size: .95em; }
+.world-saldo-modal-valores span { color: #aaa; }
+.world-saldo-modal-falta { color: #ff6b6b; }
 .world-shop-prod { color: var(--bank-green); font-size: .8em; }
 .world-shop-meta { color: var(--bank-muted); font-size: .78em; }
 .world-ranking-box { background: rgba(0, 0, 0, .3); border-radius: 12px; padding: 14px 10px; }
@@ -407,6 +424,14 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-cell-water .world-emoji { animation: worldBob 3s ease-in-out infinite alternate; }
 .world-shimmer { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .35) 50%, transparent 80%); transform: translateX(-120%); animation: worldFlow 3.8s ease-in-out infinite; pointer-events: none; }
 
+/* Água do rio/lago DENTRO do losango (10/12/2026): as ondas vivem dentro
+   de .world-iso-ground (recortado pelo clip-path do losango) e deslizam
+   de um lado para o outro; o brilho diagonal (.world-shimmer) continua. */
+.world-water-waves { position: absolute; inset: 0; pointer-events: none; }
+.world-water-waves svg { display: block; width: 100%; height: 100%; }
+.world-water-waves .world-water-flow { animation: worldWaterFlow 3.2s ease-in-out infinite alternate; }
+@keyframes worldWaterFlow { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+
 /* Fumaça da chaminé das construções */
 .world-smoke { position: absolute; top: 2px; right: 6px; width: 6px; height: 6px; pointer-events: none; }
 .world-smoke i { position: absolute; left: 0; bottom: 0; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .75); opacity: 0; animation: worldSmoke 3s ease-out infinite; }
@@ -484,7 +509,7 @@ label { font-weight: 600; color: var(--bank-muted); }
         transition-duration: .01ms !important;
     }
     .world-sky { display: none; }
-    .world-smoke, .world-shimmer, .world-glint { display: none; }
+    .world-smoke, .world-shimmer, .world-glint, .world-water-waves { display: none; }
 }
 
 /* ==========================================================================
@@ -640,8 +665,8 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-iso-tile[data-item="gato"] .world-iso-sprite svg { animation: worldWag 2.2s ease-in-out infinite alternate; }
 .world-iso-tile[data-item="abelha"] .world-iso-sprite svg { animation: worldHover 1.8s ease-in-out infinite alternate; }
 .world-iso-tile[data-item="tilapia"] .world-iso-sprite svg { animation: worldSwim 2.4s ease-in-out infinite alternate; }
-.world-iso-tile[data-item="rio"] .world-iso-sprite svg,
-.world-iso-tile[data-item="lago"] .world-iso-sprite svg { animation: worldBob 3s ease-in-out infinite alternate; }
+/* (10/12/2026: o rio e o lago não têm mais sprite flutuante no lote —
+   a água é o próprio losango — então o balanço worldBob deles saiu.) */
 .world-iso-tile.world-cell-ready .world-iso-sprite svg { animation: worldReadyPulse 1.4s ease-in-out infinite; }
 
 /* --- Painel da construção tocada --- */

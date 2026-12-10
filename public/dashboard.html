@@ -936,6 +936,25 @@
                 </div>
 
                 <p id="world-msg" class="world-msg"></p>
+                <!-- Aviso de saldo insuficiente (10/12/2026): o texto pequeno
+                     do #world-msg ficava fora da tela quando a compra era
+                     feita na loja, abaixo do mapa. Este aviso em destaque
+                     abre no centro da tela em TODA tentativa de compra sem
+                     saldo (item, semente, animal, produção e mercado) e
+                     mostra item, preço, saldo atual e quanto falta. -->
+                <div id="world-saldo-modal" class="world-saldo-modal" hidden onclick="if(event.target===this)worldFecharSaldoModal()">
+                    <div class="world-saldo-modal-box" role="alertdialog" aria-modal="true" aria-labelledby="world-saldo-modal-titulo">
+                        <span class="world-saldo-modal-icone" aria-hidden="true">!</span>
+                        <h3 id="world-saldo-modal-titulo">Saldo insuficiente</h3>
+                        <p id="world-saldo-modal-texto"></p>
+                        <div class="world-saldo-modal-valores">
+                            <div><span>Preço</span><strong id="world-saldo-modal-preco"></strong></div>
+                            <div><span>Seu saldo</span><strong id="world-saldo-modal-saldo"></strong></div>
+                            <div><span>Falta</span><strong id="world-saldo-modal-falta" class="world-saldo-modal-falta"></strong></div>
+                        </div>
+                        <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;width:100%;" onclick="worldFecharSaldoModal()">Entendi</button>
+                    </div>
+                </div>
                 <div id="world-suspenso-banner" class="world-suspenso" hidden></div>
 
                 <div class="world-tabs" role="tablist" aria-label="Seções do SolidWorld">
@@ -2880,6 +2899,38 @@
             el.style.color = erro ? '#ff6b6b' : '#22c55e';
         }
 
+        // Saldo atual do jogador (o mesmo saldo SolidCoin da plataforma).
+        function worldSaldoAtual() {
+            return (worldData && typeof worldData.saldo === 'number') ? worldData.saldo : 0;
+        }
+        // O servidor recusa com "Saldo insuficiente! ..." quando o débito
+        // falha — é o bloqueio que vale; o cliente só mostra o aviso.
+        function worldErroSaldoInsuficiente(mensagem) {
+            return /saldo insuficiente/i.test(mensagem || '');
+        }
+        // Aviso em destaque de saldo insuficiente: abre no centro da tela
+        // com item, preço, saldo atual e quanto falta. Usado em TODOS os
+        // fluxos de compra (item, semente, animal, produção e mercado),
+        // antes de enviar (saldo local) e na resposta do servidor (saldo
+        // real, caso tenha mudado). Também registra no #world-msg.
+        function worldMostrarSaldoInsuficiente(nome, preco) {
+            const saldo = worldSaldoAtual();
+            const falta = Math.max(0, preco - saldo);
+            const fmt = v => `${Number(v || 0).toLocaleString('pt-BR')} SC`;
+            const modal = document.getElementById('world-saldo-modal');
+            if (!modal) { worldMostrarMsg(`Saldo insuficiente! ${nome} custa ${fmt(preco)} e seu saldo é ${fmt(saldo)}.`, true); return; }
+            document.getElementById('world-saldo-modal-texto').textContent = `Você não tem saldo suficiente para ${nome}.`;
+            document.getElementById('world-saldo-modal-preco').textContent = fmt(preco);
+            document.getElementById('world-saldo-modal-saldo').textContent = fmt(saldo);
+            document.getElementById('world-saldo-modal-falta').textContent = fmt(falta);
+            modal.hidden = false;
+            worldMostrarMsg(`Saldo insuficiente! ${nome} custa ${fmt(preco)} e seu saldo é ${fmt(saldo)}.`, true);
+        }
+        function worldFecharSaldoModal() {
+            const modal = document.getElementById('world-saldo-modal');
+            if (modal) modal.hidden = true;
+        }
+
         async function carregarStatusSolidWorld(semAnimacao) {
             try {
                 const res = await fetch('/api/world/status');
@@ -3218,6 +3269,21 @@
             return { x, y };
         }
 
+        // Ondas do rio/lago DENTRO do losango do lote: o <span> vive dentro
+        // de .world-iso-ground, que é recortado pelo clip-path do losango —
+        // então a água nunca sai do lote nem flutua acima dele. Os caminhos
+        // são mais largos que o losango (x de -8 a 88) para o vai-e-vem
+        // horizontal não deixar borda vazia. O desenho flutuante antigo
+        // (sprite 52×52 ancorado na base de um lote 64×32 + worldBob) era
+        // o que fazia o rio parecer uma mancha azul flutuando no print.
+        function worldOndasAgua() {
+            return '<span class="world-water-waves"><svg viewBox="0 0 64 32" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g class="world-water-flow">'
+                + '<path d="M-8 11 Q4 7 16 11 T40 11 T64 11 T88 11" fill="none" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round" opacity="0.9"/>'
+                + '<path d="M-8 19 Q4 15 16 19 T40 19 T64 19 T88 19" fill="none" stroke="#a8dcf9" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>'
+                + '<path d="M-8 26 Q4 23 16 26 T40 26 T64 26" fill="none" stroke="#d8f1ff" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>'
+                + '</g></svg></span>';
+        }
+
         // Desenha a cidade isométrica (substitui a grade quadrada). A câmera
         // é preservada entre redesenhos; só centraliza na primeira vez.
         function worldDesenharCidade() {
@@ -3264,7 +3330,13 @@
                         if (c.itemId === 'milho' || c.itemId === 'horta' || c.itemId === 'trigo') { fundo = 'background-color:#3d6b2f'; extraClasse += ' world-iso-field'; }
                         if (c.itemId === 'solar') { fundo = 'background-color:#1d3a5f'; }
                         let inner = '';
-                        if (predio) {
+                        if (agua) {
+                            // Rio/lago: a água É o próprio losango do lote
+                            // (fundo azul + brilho + ondas dentro do
+                            // .world-iso-ground, recortado pelo clip-path).
+                            // Nenhum sprite flutuante aqui.
+                            inner = '';
+                        } else if (predio) {
                             // Prédio desenhado em SVG (as 3 faces isométricas já
                             // vivem dentro do desenho); a fumaça da chaminé
                             // continua sendo o <span class="world-smoke"> de CSS.
@@ -3282,7 +3354,7 @@
                                 + ((c.itemId === 'pomar' && est >= 2) ? `<span class="world-fruit">${worldSprite('maca', 14)}</span>` : '')
                                 + ((c.itemId === 'solar') ? `<span class="world-glint">${worldSprite('sparkle', 16)}</span>` : '');
                         }
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground" style="${fundo}">${agua ? '<span class="world-shimmer"></span>' : ''}</span>${inner}${gota}${seloCasa}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground" style="${fundo}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${gota}${seloCasa}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         html += `<div class="world-iso-tile world-iso-empty" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="Lote livre (${x},${y})"><span class="world-iso-ground" style="background-color:${cor}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span></div>`;
                     }
@@ -3476,11 +3548,12 @@
                 if (!mostrar('plantas')) return;
                 const item = worldData.catalogo[info.itemId] || {};
                 const bloqueado = worldData.level < info.nivelMin;
+                const semSaldo = info.preco > worldSaldoAtual();
                 const qtd = worldQtdSemente(sementeId);
                 const sel = worldSelectedSeed === sementeId ? ' world-shop-item-selected' : '';
                 const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
                 const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
-                cartas.push(`<div class="world-shop-item world-shop-seed${sel}${bloqueado ? ' world-shop-item-locked' : ''} world-rar-${item.raridade || 'comum'}" role="button" tabindex="0" onclick="worldSelecionarSemente('${sementeId}')">
+                cartas.push(`<div class="world-shop-item world-shop-seed${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" role="button" tabindex="0" onclick="worldSelecionarSemente('${sementeId}')">
                     <span class="world-shop-sprite">${worldSprite(sementeId, 46)}</span>
                     <span class="world-shop-name">${info.nome}</span>
                     ${worldRaridadeSelo(item.raridade)}
@@ -3497,6 +3570,7 @@
                 if (worldData.especies && worldData.especies[id]) return; // planta: só como semente
                 if (!mostrar(worldCategoriaItem(id))) return;
                 const bloqueado = worldData.level < item.nivelMin;
+                const semSaldo = item.preco > worldSaldoAtual();
                 const sel = worldSelectedItem === id ? ' world-shop-item-selected' : '';
                 const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
                 const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
@@ -3508,7 +3582,7 @@
                 // (o animal não é colocado no mapa; compra-se dentro da casa).
                 const animalCasaLinha = worldData.animaisCasa && worldData.animaisCasa[id] && worldData.casasAnimais && worldData.casasAnimais[worldData.animaisCasa[id]]
                     ? `<div class="world-shop-prod" style="color:#f3c623;">Mora em: ${worldData.casasAnimais[worldData.animaisCasa[id]].nome} — compre a casa e toque nela</div>` : '';
-                cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
+                cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
@@ -3618,6 +3692,7 @@
             if (worldBloqueado()) return;
             const info = worldData.sementes && worldData.sementes[sementeId];
             if (!info) return;
+            if (worldSaldoAtual() < info.preco) { worldMostrarSaldoInsuficiente(info.nome, info.preco); return; }
             try {
                 const res = await fetch('/api/world/sementes/comprar', {
                     method: 'POST',
@@ -3635,6 +3710,8 @@
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else if (worldErroSaldoInsuficiente(data.mensagem)) {
+                    worldMostrarSaldoInsuficiente(info.nome, info.preco);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível comprar a semente.', true);
                 }
@@ -3716,6 +3793,7 @@
                 return;
             }
             const item = worldData.catalogo[worldSelectedItem];
+            if (worldSaldoAtual() < (item.preco || 0)) { worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0); return; }
             try {
                 const res = await fetch('/api/world/comprar', {
                     method: 'POST',
@@ -3731,6 +3809,8 @@
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else if (worldErroSaldoInsuficiente(data.mensagem)) {
+                    worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível construir.', true);
                 }
@@ -3768,6 +3848,8 @@
         // mensagem do servidor.
         async function worldComprarAnimal(especie, x, y) {
             if (worldBloqueado()) return;
+            const animal = (worldData.catalogo && worldData.catalogo[especie]) || {};
+            if (worldSaldoAtual() < (animal.preco || 0)) { worldMostrarSaldoInsuficiente(animal.nome || especie, animal.preco || 0); return; }
             try {
                 const res = await fetch('/api/world/animais/comprar', {
                     method: 'POST',
@@ -3783,6 +3865,8 @@
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else if (worldErroSaldoInsuficiente(data.mensagem)) {
+                    worldMostrarSaldoInsuficiente(animal.nome || especie, animal.preco || 0);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível comprar o animal.', true);
                 }
@@ -4075,6 +4159,7 @@
             if (!r) return;
             const lote = worldLoteDoPredio(r.buildingItemId);
             if (!lote) { worldMostrarMsg(`Você precisa de um(a) ${r.buildingNome} construído na cidade.`, true); return; }
+            if (worldSaldoAtual() < (r.custoSC || 0)) { worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0); return; }
             try {
                 const res = await fetch('/api/world/produzir', {
                     method: 'POST',
@@ -4090,6 +4175,8 @@
                     worldDesenharProducoesAndamento();
                     await carregarStatusSolidWorld();
                     await worldCarregarInventario();
+                } else if (worldErroSaldoInsuficiente(data.mensagem)) {
+                    worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível iniciar a produção.', true);
                 }
@@ -4360,6 +4447,10 @@
         }
         async function worldComprarMercado(listingId) {
             if (worldBloqueado()) return;
+            const oferta = ((worldMercado && worldMercado.ofertas) || []).find(o => String(o.id) === String(listingId));
+            const ofertaNome = oferta ? `${worldNomeProduto(oferta.produto)} (${oferta.quantidade} un.)` : 'este anúncio';
+            const ofertaPreco = oferta ? (oferta.precoTotalSC || 0) : 0;
+            if (oferta && worldSaldoAtual() < ofertaPreco) { worldMostrarSaldoInsuficiente(ofertaNome, ofertaPreco); return; }
             if (!confirm('Confirmar a compra deste anúncio?')) return;
             try {
                 const res = await fetch('/api/world/mercado/comprar', {
@@ -4373,6 +4464,8 @@
                     await worldCarregarMercado();
                     await worldCarregarInventario();
                     await carregarStatusSolidWorld();
+                } else if (worldErroSaldoInsuficiente(data.mensagem)) {
+                    worldMostrarSaldoInsuficiente(ofertaNome, ofertaPreco);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível comprar.', true);
                 }
@@ -4562,7 +4655,13 @@
                     const c = porCelula[`${x},${y}`];
                     const cor = ((x + y) % 2 === 0) ? '#2f7a3d' : '#2a6e37';
                     if (c) {
-                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground" style="background-color:${cor}"></span><span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(c.itemId, 52) : ''}</span>${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                        // Rio/lago na visita: mesmo tratamento da cidade —
+                        // a água é o losango do lote (fundo azul + ondas
+                        // dentro do .world-iso-ground), sem sprite flutuante.
+                        const ehAguaVisita = (c.itemId === 'rio' || c.itemId === 'lago');
+                        const fundoVisita = ehAguaVisita ? 'background-color:#0e4d6e;background-image:linear-gradient(160deg,#0e4d6e,#14608a)' : `background-color:${cor}`;
+                        const spriteVisita = ehAguaVisita ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(c.itemId, 52) : ''}</span>`;
+                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground" style="${fundoVisita}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
                     } else {
                         html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground" style="background-color:${cor}"></span></div>`;
                     }

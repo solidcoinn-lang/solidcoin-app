@@ -51,18 +51,24 @@
             '<line x1="12" y1="38" x2="52" y2="38" stroke="#f5f5f5" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>' +
             '<polygon points="32,24 58,38 32,52 6,38" fill="none" stroke="#2f333b" stroke-width="1.5"/>',
         rio:
-            '<path d="M6 34 Q14 26 22 34 T38 34 T54 34 L58 44 Q50 50 42 44 T26 44 T10 44 Z" fill="#2b7fb8"/>' +
-            '<path d="M8 38 Q16 33 24 38 T40 38 T56 38" fill="none" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round"/>' +
-            '<path d="M12 45 Q20 41 28 45 T44 45" fill="none" stroke="#a8dcf9" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>' +
-            '<circle cx="48" cy="30" r="2" fill="#d8f1ff"/><circle cx="16" cy="30" r="1.6" fill="#d8f1ff"/>',
+            /* Losango de água no formato do lote (64×32 em proporção 2:1
+               dentro do viewBox 64×64): a água preenche o lote, não flutua
+               acima dele. As ondas ficam dentro do losango. */
+            '<polygon points="32,14 60,32 32,50 4,32" fill="#14608a"/>' +
+            '<polygon points="32,18 56,32 32,46 8,32" fill="#2b7fb8"/>' +
+            '<polygon points="32,22 50,32 32,42 14,32" fill="#3d9bd4"/>' +
+            '<path d="M18 29 Q25 26 32 29 T46 29" fill="none" stroke="#a8dcf9" stroke-width="1.8" stroke-linecap="round"/>' +
+            '<path d="M20 36 Q27 33 34 36 T46 36" fill="none" stroke="#7fd4ff" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>' +
+            '<circle cx="44" cy="26" r="1.6" fill="#d8f1ff"/><circle cx="20" cy="38" r="1.3" fill="#d8f1ff"/>',
         lago:
-            '<ellipse cx="32" cy="42" rx="26" ry="12" fill="#2b7fb8"/>' +
-            '<ellipse cx="32" cy="40" rx="22" ry="9" fill="#3d9bd4"/>' +
-            '<path d="M14 40 Q22 36 30 40 T50 40" fill="none" stroke="#a8dcf9" stroke-width="2" stroke-linecap="round"/>' +
-            '<path d="M18 46 Q26 43 34 46" fill="none" stroke="#7fd4ff" stroke-width="1.8" stroke-linecap="round"/>' +
-            '<ellipse cx="46" cy="44" rx="7" ry="3" fill="#3f9e4d"/>' +
-            '<circle cx="46" cy="41" r="2.4" fill="#f472b6"/><circle cx="44" cy="42.5" r="1.4" fill="#fbcfe8"/>' +
-            '<path d="M12 34 q2 -8 4 0 M18 32 q2 -8 4 0" stroke="#57b368" stroke-width="2" fill="none" stroke-linecap="round"/>',
+            '<polygon points="32,14 60,32 32,50 4,32" fill="#14608a"/>' +
+            '<polygon points="32,18 56,32 32,46 8,32" fill="#2b7fb8"/>' +
+            '<ellipse cx="32" cy="32" rx="18" ry="7" fill="#3d9bd4"/>' +
+            '<path d="M16 30 Q23 27 30 30 T44 30" fill="none" stroke="#a8dcf9" stroke-width="1.8" stroke-linecap="round"/>' +
+            '<path d="M20 37 Q27 34 34 37" fill="none" stroke="#7fd4ff" stroke-width="1.6" stroke-linecap="round"/>' +
+            '<ellipse cx="45" cy="35" rx="6" ry="2.6" fill="#3f9e4d"/>' +
+            '<circle cx="45" cy="32.5" r="2.2" fill="#f472b6"/><circle cx="43.5" cy="34" r="1.2" fill="#fbcfe8"/>' +
+            '<path d="M14 26 q1.6 -6 3.2 0 M19 24 q1.6 -6 3.2 0" stroke="#57b368" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
         ponte:
             '<path d="M6 40 Q32 18 58 40 L58 46 Q32 26 6 46 Z" fill="#8a5a2b"/>' +
             '<rect x="4" y="34" width="56" height="7" rx="2" fill="#a06a35"/>' +
