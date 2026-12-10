@@ -14,7 +14,18 @@ const WorldCellSchema = new mongoose.Schema({
     // não têm plantadoEm e continuam maduras, como antes.
     plantadoEm: { type: Date, default: null }, // quando a semente foi plantada
     regasFeitas: { type: Number, default: 0 },
-    ultimaRega: { type: Date, default: null }
+    ultimaRega: { type: Date, default: null },
+    // Casas de animais (10/12/2026): só existe quando a célula é uma casa
+    // de animais (item do catálogo com casaAnimal). Cada morador é um
+    // animal comprado, com o seu próprio ciclo de produção de 24h
+    // (lastCollected por morador). Animais antigos, já no mapa como célula
+    // própria, NÃO têm moradores — continuam onde estão (ver migração na
+    // WORLDGAME-NOTES.md §21) e produzem como antes.
+    moradores: [{
+        especie: { type: String, required: true }, // chave do animal (WORLD_ITEMS)
+        compradoEm: { type: Date, default: Date.now },
+        lastCollected: { type: Date, default: Date.now } // início do ciclo de 24h do morador
+    }]
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({

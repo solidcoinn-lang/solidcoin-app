@@ -2816,7 +2816,9 @@
         let worldNivelAnterior = null; // para celebrar subida de nível
         let worldBonusAguaAvisado = false; // bônus diário de água já avisado nesta sessão
         let worldIntervaloCrescimento = null;
-        const WORLD_PLANTAS = ['arvore', 'pinheiro', 'palmeira', 'milho', 'horta', 'pomar'];
+        const WORLD_PLANTAS = ['arvore', 'pinheiro', 'palmeira', 'milho', 'horta', 'pomar',
+            // Ampliação 10/12/2026: árvores novas.
+            'eucalipto', 'limoeiro', 'mangueira', 'bananeira', 'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira'];
         // Categorias da loja de cartas (reforma das cartas, 10/12/2026).
         const WORLD_LOJA_CATEGORIAS = [
             { id: 'todas', nome: 'Todas' },
@@ -2827,9 +2829,13 @@
             { id: 'energia_agua', nome: 'Energia e Água' },
             { id: 'especiais', nome: 'Especiais' }
         ];
-        const WORLD_LOJA_ANIMAIS = ['galinha', 'peixe', 'ovelha', 'porco', 'vaca', 'cavalo'];
+        const WORLD_LOJA_ANIMAIS = ['galinha', 'peixe', 'ovelha', 'porco', 'vaca', 'cavalo',
+            // Ampliação 10/12/2026: mais animais.
+            'pato', 'tilapia', 'coelho', 'abelha', 'peru', 'cabra', 'gato', 'cachorro'];
         const WORLD_LOJA_ENERGIA_AGUA = ['rio', 'lago', 'solar', 'eolica'];
-        const WORLD_LOJA_PRODUCAO = ['moinho', 'padaria', 'serraria', 'marcenaria', 'fabrica', 'reciclagem', 'mina_pedra', 'mina_metal', 'restaurante'];
+        const WORLD_LOJA_PRODUCAO = ['moinho', 'padaria', 'serraria', 'marcenaria', 'fabrica', 'reciclagem', 'mina_pedra', 'mina_metal', 'restaurante',
+            // Ampliação 10/12/2026: queijaria (receita do queijo).
+            'queijaria'];
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
 
         // Preenche os ícones estáticos do jogo (título, estatísticas, céu,
@@ -2936,6 +2942,7 @@
         // nascem maduras: estágio 2 enquanto o ciclo não termina, 3 quando
         // estão prontas.
         function worldEstagioCrescimento(c) {
+            if (c.casa) return -1; // casa de animais: não é planta, não tem estágio
             if (c.plantio) return c.plantio.estagio;
             if (c.pronto) return 3;
             if (WORLD_PLANTAS.includes(c.itemId)) return 2;
@@ -3226,6 +3233,9 @@
                         // Gota de água: a planta precisa de rega hoje.
                         const gota = (c.plantio && c.plantio.precisaRegaHoje)
                             ? `<span class="world-plantio-gota">${worldSprite('agua', 18)}</span>` : '';
+                        // Selo da casa de animais: quantos moradores tem (ex.: 7/10).
+                        const seloCasa = c.casa
+                            ? `<span class="world-casa-selo">${c.casa.total}/${c.casa.capacidade}</span>` : '';
                         let fundo = `background-color:${cor}`;
                         let extraClasse = '';
                         if (agua) { fundo = 'background-color:#0e4d6e;background-image:linear-gradient(160deg,#0e4d6e,#14608a)'; extraClasse = ' world-cell-water'; }
@@ -3251,7 +3261,7 @@
                                 + ((c.itemId === 'pomar' && est >= 2) ? `<span class="world-fruit">${worldSprite('maca', 14)}</span>` : '')
                                 + ((c.itemId === 'solar') ? `<span class="world-glint">${worldSprite('sparkle', 16)}</span>` : '');
                         }
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground" style="${fundo}">${agua ? '<span class="world-shimmer"></span>' : ''}</span>${inner}${gota}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground" style="${fundo}">${agua ? '<span class="world-shimmer"></span>' : ''}</span>${inner}${gota}${seloCasa}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         html += `<div class="world-iso-tile world-iso-empty" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="Lote livre (${x},${y})"><span class="world-iso-ground" style="background-color:${cor}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span></div>`;
                     }
@@ -3271,9 +3281,37 @@
             const item = worldData.catalogo[c.itemId] || {};
             const trigo = (typeof worldSprite === 'function') ? worldSprite('trigo', 16) : '';
             const brilho = (typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : '';
-            const prod = (item.producao || 0) > 0
-                ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h`
-                : 'Não produz SC — é moradia e decoração da sua cidade.';
+            // Painel da CASA DE ANIMAIS (10/12/2026): moradores, capacidade,
+            // produção pronta e compra de animal dentro da casa.
+            const casa = c.casa || null;
+            let blocoCasa = '';
+            let totalProntoSC = 0;
+            if (casa) {
+                const prontos = casa.moradores.filter(m => m.pronto);
+                totalProntoSC = prontos.reduce((s, m) => s + ((worldData.catalogo[m.especie] || {}).producao || 0), 0);
+                const linhas = casa.moradores.map(m => {
+                    const a = worldData.catalogo[m.especie] || {};
+                    return `<span class="world-casa-morador"><span class="world-casa-morador-sprite">${worldSprite(m.especie, 22)}</span> ${m.nome} <em>${m.pronto ? `pronto (+${a.producao || 0} SC)` : 'produzindo…'}</em></span>`;
+                }).join('');
+                const botoesAnimais = casa.especies.map(esp => {
+                    const a = worldData.catalogo[esp] || {};
+                    const cheio = casa.total >= casa.capacidade;
+                    const semNivel = worldData.level < (a.nivelMin || 1);
+                    // O botão NÃO é desabilitado: a recusa vem do servidor
+                    // ("Seu Galinheiro está cheio (10/10)"), que é a fonte
+                    // da regra. O texto só avisa o motivo provável.
+                    const motivo = cheio ? ' (cheia)' : (semNivel ? ` (nível ${a.nivelMin})` : '');
+                    return `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldComprarAnimal('${esp}', ${x}, ${y})">Comprar ${a.nome || esp} (${(a.preco || 0).toLocaleString('pt-BR')} SC)${motivo}</button>`;
+                }).join('');
+                blocoCasa = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) para colher</p>
+                <div class="world-casa-moradores">${linhas || '<span style="color:#aaa">Casa vazia — compre um animal abaixo.</span>'}</div>
+                <div class="world-insp-btns">${botoesAnimais}</div>`;
+            }
+            const prod = casa
+                ? `Abriga <strong>${casa.especies.map(e => (worldData.catalogo[e] || {}).nome || e).join(' e ')}</strong> (até ${casa.capacidade}) — os moradores produzem SC a cada ${worldData.cicloHoras || 24}h`
+                : ((item.producao || 0) > 0
+                    ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h`
+                    : 'Não produz SC — é moradia e decoração da sua cidade.');
             const prodRec = c.producaoRecurso
                 ? `<p>Também produz <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> por ciclo (vai para o inventário).</p>`
                 : '';
@@ -3296,20 +3334,27 @@
                 <p>Cresce em <strong>${plantio.diasNecessarios} dias</strong> com <strong>${plantio.regasNecessarias} regas</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
                 <p>${estadoRega}</p>`;
             }
-            const status = c.pronto
-                ? `<span style="color:#4ade80">${brilho} Pronto para colher!</span>`
-                : (plantio ? 'Ainda crescendo — regue quando precisar e aguarde os dias.'
-                    : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.'));
+            const status = casa
+                ? (c.pronto
+                    ? `<span style="color:#4ade80">${brilho} Pronto para colher!</span>`
+                    : (casa.total === 0 ? 'Casa vazia — compre um animal abaixo.' : 'Produzindo… volte depois do ciclo para colher.'))
+                : (c.pronto
+                    ? `<span style="color:#4ade80">${brilho} Pronto para colher!</span>`
+                    : (plantio ? 'Ainda crescendo — regue quando precisar e aguarde os dias.'
+                        : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.')));
+            const botaoColher = c.pronto
+                ? `<button class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldColherPeloInspetor()">${trigo} Colher +${casa ? totalProntoSC : item.producao} SC</button>` : '';
             el.innerHTML = `
                 <h4><span class="world-insp-sprite">${worldSprite(c.itemId, 40)}</span> ${item.nome || c.itemId}</h4>
                 <p>${rar}</p>
                 <p>${prod}</p>
                 ${prodRec}
+                ${blocoCasa}
                 ${blocoPlantio}
                 <p>${status}</p>
                 <p style="font-size:.82em">Lote (${x}, ${y}) • +${item.xp || 0} XP ao construir • Nível ${item.nivelMin || 1}</p>
                 <div class="world-insp-btns">
-                    ${c.pronto ? `<button class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldColherPeloInspetor()">${trigo} Colher +${item.producao} SC</button>` : ''}
+                    ${botaoColher}
                     ${plantio && !plantio.pronta && plantio.precisaRegaHoje ? `<button class="world-btn-action" style="background:#2b7fb8;color:#fff" onclick="worldRegarPeloInspetor()">${(typeof worldSprite === 'function') ? worldSprite('agua', 16) : ''} Regar (1 água)</button>` : ''}
                     ${receitaAqui ? `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldFecharInspetor();worldTrocarAba('producao')">Produzir ${receitaAqui.nome}</button>` : ''}
                     <button class="world-btn-action" style="background:#e74c3c;color:#fff" onclick="worldRemoverPeloInspetor()">${(typeof worldSprite === 'function') ? worldSprite('lixeira', 16) : ''} Remover</button>
@@ -3435,12 +3480,19 @@
                 const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
                 const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
                 const rar = worldRaridadeSelo(item.raridade);
+                // Casa de animais: mostra a capacidade e as espécies que abriga.
+                const casaLinha = item.casaAnimal && worldData.casasAnimais && worldData.casasAnimais[item.casaAnimal]
+                    ? `<div class="world-shop-prod" style="color:#f3c623;">Casa para ${worldData.casasAnimais[item.casaAnimal].especies.map(e => (worldData.catalogo[e] || {}).nome || e).join(' e ')} • até ${item.capacidade} moradores</div>` : '';
+                // Animal: mora na casa — a carta diz qual casa ele precisa
+                // (o animal não é colocado no mapa; compra-se dentro da casa).
+                const animalCasaLinha = worldData.animaisCasa && worldData.animaisCasa[id] && worldData.casasAnimais && worldData.casasAnimais[worldData.animaisCasa[id]]
+                    ? `<div class="world-shop-prod" style="color:#f3c623;">Mora em: ${worldData.casasAnimais[worldData.animaisCasa[id]].nome} — compre a casa e toque nela</div>` : '';
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
                     <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC</span>
-                    ${prod}${prodRec}
+                    ${prod}${prodRec}${casaLinha}${animalCasaLinha}
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                 </button>`);
             });
@@ -3470,6 +3522,14 @@
             if (!item) return;
             if (worldData.level < item.nivelMin) {
                 worldMostrarMsg(`${item.nome} requer nível ${item.nivelMin}. Você está no nível ${worldData.level}.`, true);
+                return;
+            }
+            // Animais não são colocados no mapa: moram na casa da espécie
+            // deles. A carta só informa — a compra é dentro da casa.
+            if (worldData.animaisCasa && worldData.animaisCasa[itemId]) {
+                const tipoCasa = worldData.animaisCasa[itemId];
+                const nomeCasa = (worldData.casasAnimais && worldData.casasAnimais[tipoCasa] && worldData.casasAnimais[tipoCasa].nome) || 'casa de animais';
+                worldMostrarMsg(`${item.nome} mora num ${nomeCasa}: compre um ${nomeCasa} na aba Construções e toque nele para comprar.`, true);
                 return;
             }
             const jaSelecionado = worldSelectedItem === itemId;
@@ -3681,6 +3741,35 @@
             }
         }
 
+        // Comprar um animal DENTRO da casa tocada (o animal vira morador da
+        // casa e não ocupa lote próprio). O servidor valida a vaga, o nível
+        // e o saldo; sem casa ou sem vaga, a compra é recusada com a
+        // mensagem do servidor.
+        async function worldComprarAnimal(especie, x, y) {
+            if (worldBloqueado()) return;
+            try {
+                const res = await fetch('/api/world/animais/comprar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ especie, x, y })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    worldSelectedCell = { x, y };
+                    worldDesenharTudo();
+                    worldAbrirInspetor(x, y);
+                    worldMostrarMsg(data.mensagem);
+                    if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível comprar o animal.', true);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao comprar o animal.', true);
+            }
+        }
+
         async function colherTudoSolidWorld() {
             try {
                 const res = await fetch('/api/world/colher', {
@@ -3753,10 +3842,19 @@
             metal: 'Metal', alimentos: 'Alimentos', trigo: 'Trigo', farinha: 'Farinha',
             pao: 'Pão', milho: 'Milho', racao: 'Ração', ovos: 'Ovos', leite: 'Leite',
             tabuas: 'Tábuas', moveis: 'Móveis', moveis_luxo: 'Móveis de Luxo',
+            // Ampliação 10/12/2026: produtos novos.
+            mel: 'Mel', la: 'Lã', queijo: 'Queijo', bolo: 'Bolo', suco: 'Suco',
+            geleia: 'Geleia', cera: 'Cera de Abelha', vela: 'Vela', mesa: 'Mesa',
+            cadeira: 'Cadeira', cerca: 'Cerca',
             semente_milho: 'Semente de Milho', semente_trigo: 'Semente de Trigo',
             semente_horta: 'Semente de Horta', semente_arvore: 'Semente de Árvore',
             semente_pinheiro: 'Semente de Pinheiro', semente_palmeira: 'Semente de Palmeira',
-            semente_pomar: 'Semente de Pomar'
+            semente_pomar: 'Semente de Pomar',
+            // Ampliação 10/12/2026: sementes das árvores novas.
+            semente_eucalipto: 'Semente de Eucalipto', semente_limoeiro: 'Semente de Limoeiro',
+            semente_mangueira: 'Semente de Mangueira', semente_bananeira: 'Semente de Bananeira',
+            semente_laranjeira: 'Semente de Laranjeira', semente_coqueiro: 'Semente de Coqueiro',
+            semente_abacateiro: 'Semente de Abacateiro', semente_cerejeira: 'Semente de Cerejeira'
         };
         const WORLD_RARIDADE_FALLBACK = {
             comum: { nome: 'Comum', cor: '#9ca3af' }, incomum: { nome: 'Incomum', cor: '#22c55e' },

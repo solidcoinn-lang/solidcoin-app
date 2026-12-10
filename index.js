@@ -210,8 +210,17 @@ const WORLD_ITEMS = {
     palmeira:     { nome: 'Palmeira',           emoji: '🌴', preco: 80,   nivelMin: 4,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
     horta:        { nome: 'Horta',              emoji: '🥕', preco: 90,   nivelMin: 2,  xp: 18,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 3 } },
     rio:          { nome: 'Rio',                emoji: '💧', preco: 100,  nivelMin: 2,  xp: 20,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 3 } },
-    peixe:        { nome: 'Peixe',              emoji: '🐟', preco: 120,  nivelMin: 3,  xp: 25,   producao: 2, precisaAgua: true,  raridade: 'comum' },
+    peixe:        { nome: 'Peixe',              emoji: '🐟', preco: 120,  nivelMin: 3,  xp: 25,   producao: 2, precisaAgua: false, raridade: 'comum' },
     pomar:        { nome: 'Pomar',              emoji: '🍎', preco: 150,  nivelMin: 4,  xp: 30,   producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
+    // --- Ampliação 10/12/2026: mais árvores (nascem de semente, ver WORLD_ESPECIES) ---
+    eucalipto:    { nome: 'Eucalipto',          emoji: '🌿', preco: 100,  nivelMin: 3,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 4 } },
+    limoeiro:     { nome: 'Limoeiro',           emoji: '🍋', preco: 110,  nivelMin: 3,  xp: 22,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
+    mangueira:    { nome: 'Mangueira',          emoji: '🥭', preco: 120,  nivelMin: 3,  xp: 24,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
+    bananeira:    { nome: 'Bananeira',          emoji: '🍌', preco: 130,  nivelMin: 4,  xp: 26,   producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 3 } },
+    laranjeira:   { nome: 'Laranjeira',         emoji: '🍊', preco: 140,  nivelMin: 4,  xp: 28,   producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
+    coqueiro:     { nome: 'Coqueiro',           emoji: '🥥', preco: 160,  nivelMin: 5,  xp: 32,   producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
+    abacateiro:   { nome: 'Abacateiro',         emoji: '🥑', preco: 180,  nivelMin: 5,  xp: 36,   producao: 4, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
+    cerejeira:    { nome: 'Cerejeira',          emoji: '🌸', preco: 250,  nivelMin: 6,  xp: 50,   producao: 5, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
     casa_simples: { nome: 'Casa Simples',       emoji: '🏠', preco: 200,  nivelMin: 1,  xp: 50,   producao: 0, precisaAgua: false, raridade: 'comum' },
     ponte:        { nome: 'Ponte',              emoji: '🌉', preco: 200,  nivelMin: 4,  xp: 40,   producao: 0, precisaAgua: false, raridade: 'comum' },
     ovelha:       { nome: 'Ovelha',             emoji: '🐑', preco: 250,  nivelMin: 4,  xp: 50,   producao: 3, precisaAgua: false, raridade: 'comum' },
@@ -226,9 +235,20 @@ const WORLD_ITEMS = {
     serraria:     { nome: 'Serraria',           emoji: '🪵', preco: 650,  nivelMin: 3,  xp: 130,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     moinho:       { nome: 'Moinho',             emoji: '🌾', preco: 700,  nivelMin: 3,  xp: 140,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     cavalo:       { nome: 'Cavalo',             emoji: '🐎', preco: 800,  nivelMin: 7,  xp: 160,  producao: 5, precisaAgua: false, raridade: 'incomum' },
+    // --- Ampliação 10/12/2026: mais animais ---
+    pato:         { nome: 'Pato',               emoji: '🦆', preco: 150,  nivelMin: 3,  xp: 30,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'ovos', quantidade: 2 } },
+    tilapia:      { nome: 'Tilápia',            emoji: '🐠', preco: 150,  nivelMin: 3,  xp: 30,   producao: 2, precisaAgua: false, raridade: 'comum' },
+    coelho:       { nome: 'Coelho',             emoji: '🐰', preco: 180,  nivelMin: 3,  xp: 36,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'la', quantidade: 2 } },
+    abelha:       { nome: 'Abelha',             emoji: '🐝', preco: 200,  nivelMin: 3,  xp: 40,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'mel', quantidade: 2 } },
+    peru:         { nome: 'Peru',               emoji: '🦃', preco: 280,  nivelMin: 4,  xp: 56,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'ovos', quantidade: 2 } },
+    cabra:        { nome: 'Cabra',              emoji: '🐐', preco: 350,  nivelMin: 4,  xp: 70,   producao: 3, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'leite', quantidade: 2 } },
+    gato:         { nome: 'Gato',               emoji: '🐱', preco: 450,  nivelMin: 5,  xp: 90,   producao: 2, precisaAgua: false, raridade: 'incomum' },
+    cachorro:     { nome: 'Cachorro',           emoji: '🐶', preco: 500,  nivelMin: 5,  xp: 100,  producao: 2, precisaAgua: false, raridade: 'incomum' },
     pousada:      { nome: 'Pousada',            emoji: '🏨', preco: 800,  nivelMin: 5,  xp: 160,  producao: 5, precisaAgua: false, raridade: 'incomum' },
     mercado:      { nome: 'Mercado',            emoji: '🏪', preco: 900,  nivelMin: 7,  xp: 180,  producao: 6, precisaAgua: false, raridade: 'incomum' },
     padaria:      { nome: 'Padaria',            emoji: '🥖', preco: 1000, nivelMin: 4,  xp: 200,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    // --- Ampliação 10/12/2026: prédio novo de produção (receita queijo) ---
+    queijaria:    { nome: 'Queijaria',          emoji: '🧀', preco: 800,  nivelMin: 5,  xp: 160,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     centro_comunitario: { nome: 'Centro Comunitário', emoji: '🏛️', preco: 1000, nivelMin: 5, xp: 200, producao: 0, precisaAgua: false, raridade: 'raro' },
     marcenaria:   { nome: 'Marcenaria',         emoji: '🪑', preco: 1100, nivelMin: 5,  xp: 220,  producao: 0, precisaAgua: false, raridade: 'raro' },
     escola:       { nome: 'Escola',             emoji: '🏫', preco: 1200, nivelMin: 9,  xp: 250,  producao: 0, precisaAgua: false, raridade: 'incomum' },
@@ -241,19 +261,147 @@ const WORLD_ITEMS = {
     banco:        { nome: 'Banco',              emoji: '🏦', preco: 3000, nivelMin: 10, xp: 600,  producao: 20, precisaAgua: false, raridade: 'epico' },
     shopping:     { nome: 'Centro Comercial',   emoji: '🛍️', preco: 4000, nivelMin: 11, xp: 800,  producao: 27, precisaAgua: false, raridade: 'epico' },
     predio:       { nome: 'Prédio',             emoji: '🏢', preco: 5000, nivelMin: 12, xp: 1000, producao: 0, precisaAgua: false, raridade: 'lendario' },
-    torre_solidcoin: { nome: 'Torre SolidCoin', emoji: '🗼', preco: 10000, nivelMin: 15, xp: 2000, producao: 0, precisaAgua: false, raridade: 'mitico', colecionavel: true, bonusSolidariedade: true }
+    torre_solidcoin: { nome: 'Torre SolidCoin', emoji: '🗼', preco: 10000, nivelMin: 15, xp: 2000, producao: 0, precisaAgua: false, raridade: 'mitico', colecionavel: true, bonusSolidariedade: true },
+    // --- Casas de animais (10/12/2026): cada animal mora na casa da sua
+    // espécie (ou grupo compatível) e NÃO ocupa mais lote próprio. A casa é
+    // o item no mapa (1 lote); os animais vivem DENTRO dela (moradores da
+    // célula, ver models/WorldProfile.js). Cada tipo tem 3 tamanhos, com
+    // capacidade e preço crescentes: Pequeno = Comum, Médio = Incomum,
+    // Grande = Raro. Preço: mais que um animal da espécie, menos que um
+    // prédio grande. XP = preço ÷ 5 (mesma escala do catálogo). O nível
+    // mínimo do tamanho Pequeno é o nível do animal (o menor, no grupo);
+    // Médio +1, Grande +2/+3.
+    // O Tanque de Peixes herda a regra de vizinhança do peixe (precisaAgua).
+    // Capacidades da tabela (ver WORLDGAME-NOTES.md §21).
+    galinheiro_pequeno: { nome: 'Galinheiro Pequeno', emoji: '🐔', preco: 150,  nivelMin: 1, xp: 30,  producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'galinheiro', tamanhoCasa: 'pequeno', capacidade: 5 },
+    galinheiro_medio:   { nome: 'Galinheiro Médio',   emoji: '🐔', preco: 300,  nivelMin: 2, xp: 60,  producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'galinheiro', tamanhoCasa: 'medio',   capacidade: 10 },
+    galinheiro_grande:  { nome: 'Galinheiro Grande',  emoji: '🐔', preco: 600,  nivelMin: 4, xp: 120, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'galinheiro', tamanhoCasa: 'grande',  capacidade: 20 },
+    curral_pequeno: { nome: 'Curral Pequeno', emoji: '🐄', preco: 600,  nivelMin: 4, xp: 120, producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'curral', tamanhoCasa: 'pequeno', capacidade: 3 },
+    curral_medio:   { nome: 'Curral Médio',   emoji: '🐄', preco: 1200, nivelMin: 5, xp: 240, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'curral', tamanhoCasa: 'medio',   capacidade: 6 },
+    curral_grande:  { nome: 'Curral Grande',  emoji: '🐄', preco: 2400, nivelMin: 7, xp: 480, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'curral', tamanhoCasa: 'grande',  capacidade: 12 },
+    pocilga_pequena: { nome: 'Pocilga Pequena', emoji: '🐷', preco: 500,  nivelMin: 5, xp: 100, producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'pocilga', tamanhoCasa: 'pequeno', capacidade: 4 },
+    pocilga_media:   { nome: 'Pocilga Média',   emoji: '🐷', preco: 1000, nivelMin: 6, xp: 200, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'pocilga', tamanhoCasa: 'medio',   capacidade: 8 },
+    pocilga_grande:  { nome: 'Pocilga Grande',  emoji: '🐷', preco: 2000, nivelMin: 8, xp: 400, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'pocilga', tamanhoCasa: 'grande',  capacidade: 16 },
+    apiario_pequeno: { nome: 'Apiário Pequeno', emoji: '🐝', preco: 300,  nivelMin: 3, xp: 60,  producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'apiario', tamanhoCasa: 'pequeno', capacidade: 5 },
+    apiario_medio:   { nome: 'Apiário Médio',   emoji: '🐝', preco: 600,  nivelMin: 4, xp: 120, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'apiario', tamanhoCasa: 'medio',   capacidade: 10 },
+    apiario_grande:  { nome: 'Apiário Grande',  emoji: '🐝', preco: 1200, nivelMin: 6, xp: 240, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'apiario', tamanhoCasa: 'grande',  capacidade: 20 },
+    coelheira_pequena: { nome: 'Coelheira Pequena', emoji: '🐰', preco: 250,  nivelMin: 3, xp: 50,  producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'coelheira', tamanhoCasa: 'pequeno', capacidade: 6 },
+    coelheira_media:   { nome: 'Coelheira Média',   emoji: '🐰', preco: 500,  nivelMin: 4, xp: 100, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'coelheira', tamanhoCasa: 'medio',   capacidade: 12 },
+    coelheira_grande:  { nome: 'Coelheira Grande',  emoji: '🐰', preco: 1000, nivelMin: 6, xp: 200, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'coelheira', tamanhoCasa: 'grande',  capacidade: 24 },
+    canil_pequeno: { nome: 'Canil Pequeno', emoji: '🐶', preco: 800,  nivelMin: 5, xp: 160, producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'canil', tamanhoCasa: 'pequeno', capacidade: 2 },
+    canil_medio:   { nome: 'Canil Médio',   emoji: '🐶', preco: 1600, nivelMin: 7, xp: 320, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'canil', tamanhoCasa: 'medio',   capacidade: 4 },
+    canil_grande:  { nome: 'Canil Grande',  emoji: '🐶', preco: 3200, nivelMin: 9, xp: 640, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'canil', tamanhoCasa: 'grande',  capacidade: 8 },
+    gatil_pequeno: { nome: 'Gatil Pequeno', emoji: '🐱', preco: 700,  nivelMin: 5, xp: 140, producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'gatil', tamanhoCasa: 'pequeno', capacidade: 3 },
+    gatil_medio:   { nome: 'Gatil Médio',   emoji: '🐱', preco: 1400, nivelMin: 6, xp: 280, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'gatil', tamanhoCasa: 'medio',   capacidade: 6 },
+    gatil_grande:  { nome: 'Gatil Grande',  emoji: '🐱', preco: 2800, nivelMin: 8, xp: 560, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'gatil', tamanhoCasa: 'grande',  capacidade: 12 },
+    viveiro_pequeno: { nome: 'Viveiro Pequeno', emoji: '🦆', preco: 400,  nivelMin: 3, xp: 80,  producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'viveiro', tamanhoCasa: 'pequeno', capacidade: 4 },
+    viveiro_medio:   { nome: 'Viveiro Médio',   emoji: '🦆', preco: 800,  nivelMin: 4, xp: 160, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'viveiro', tamanhoCasa: 'medio',   capacidade: 8 },
+    viveiro_grande:  { nome: 'Viveiro Grande',  emoji: '🦆', preco: 1600, nivelMin: 6, xp: 320, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'viveiro', tamanhoCasa: 'grande',  capacidade: 16 },
+    tanque_peixes_pequeno: { nome: 'Tanque de Peixes Pequeno', emoji: '🐟', preco: 300,  nivelMin: 3, xp: 60,  producao: 0, precisaAgua: true, raridade: 'comum',   casaAnimal: 'tanque_peixes', tamanhoCasa: 'pequeno', capacidade: 5 },
+    tanque_peixes_medio:   { nome: 'Tanque de Peixes Médio',   emoji: '🐟', preco: 600,  nivelMin: 4, xp: 120, producao: 0, precisaAgua: true, raridade: 'incomum', casaAnimal: 'tanque_peixes', tamanhoCasa: 'medio',   capacidade: 10 },
+    tanque_peixes_grande:  { nome: 'Tanque de Peixes Grande',  emoji: '🐟', preco: 1200, nivelMin: 6, xp: 240, producao: 0, precisaAgua: true, raridade: 'raro',    casaAnimal: 'tanque_peixes', tamanhoCasa: 'grande',  capacidade: 20 },
+    // A ovelha e o cavalo não estavam na lista pedida, mas "cada animal tem
+    // a sua casa": sem casa própria, os dois ficariam sem moradia. Por isso
+    // entram também o Aprisco (ovelha) e o Estábulo (cavalo), com as mesmas
+    // regras e capacidades da mesma escala (4/8/16 e 2/4/8).
+    aprisco_pequeno: { nome: 'Aprisco Pequeno', emoji: '🐑', preco: 450,  nivelMin: 4, xp: 90,  producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'aprisco', tamanhoCasa: 'pequeno', capacidade: 4 },
+    aprisco_medio:   { nome: 'Aprisco Médio',   emoji: '🐑', preco: 900,  nivelMin: 5, xp: 180, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'aprisco', tamanhoCasa: 'medio',   capacidade: 8 },
+    aprisco_grande:  { nome: 'Aprisco Grande',  emoji: '🐑', preco: 1800, nivelMin: 7, xp: 360, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'aprisco', tamanhoCasa: 'grande',  capacidade: 16 },
+    estabulo_pequeno: { nome: 'Estábulo Pequeno', emoji: '🐎', preco: 1200, nivelMin: 7, xp: 240, producao: 0, precisaAgua: false, raridade: 'comum',   casaAnimal: 'estabulo', tamanhoCasa: 'pequeno', capacidade: 2 },
+    estabulo_medio:   { nome: 'Estábulo Médio',   emoji: '🐎', preco: 2400, nivelMin: 8, xp: 480, producao: 0, precisaAgua: false, raridade: 'incomum', casaAnimal: 'estabulo', tamanhoCasa: 'medio',   capacidade: 4 },
+    estabulo_grande:  { nome: 'Estábulo Grande',  emoji: '🐎', preco: 4800, nivelMin: 10, xp: 960, producao: 0, precisaAgua: false, raridade: 'raro',    casaAnimal: 'estabulo', tamanhoCasa: 'grande',  capacidade: 8 }
 };
 
-// Kit inicial gratuito (uma única vez por usuário). Valor de catálogo: 590 SC.
+// Kit inicial gratuito (uma única vez por usuário). Valor de catálogo: 660 SC
+// (antes 590 SC — a diferença é o Galinheiro Pequeno, 150 SC, que abriga as
+// 2 galinhas que antes ocupavam 2 lotes; itens virtuais, sem valor de saque
+// — não há venda de itens na v1, então o kit não pode ser convertido em SC).
+// galinhas do kit já vêm ABRIGADAS num Galinheiro Pequeno gratuito (lote
+// 5,4) — o kit não cobra a casa; o lote (3,4) ficou livre. Cidades que já
+// receberam o kit antigo mantêm as galinhas no mapa (migração, ver §21 das
+// notas): nada é removido de ninguém.
 const WORLD_KIT_INICIAL = [
     { itemId: 'casa_simples', x: 4, y: 4 },
     { itemId: 'arvore', x: 2, y: 2 }, { itemId: 'arvore', x: 2, y: 5 },
     { itemId: 'arvore', x: 5, y: 2 }, { itemId: 'arvore', x: 5, y: 5 },
     { itemId: 'arvore', x: 3, y: 6 },
     { itemId: 'milho', x: 4, y: 5 },
-    { itemId: 'galinha', x: 5, y: 4 }, { itemId: 'galinha', x: 3, y: 4 },
+    { itemId: 'galinheiro_pequeno', x: 5, y: 4, moradores: ['galinha', 'galinha'] },
     { itemId: 'rio', x: 0, y: 7 }
 ];
+
+// =========================================================================
+// --- CASAS DE ANIMAIS (10/12/2026) ---
+// Cada animal mora na casa da sua espécie (ou grupo compatível) e não ocupa
+// mais lote próprio: a casa é o item no mapa (1 lote) e os animais vivem
+// DENTRO dela (moradores da célula). A compra direta de animais em
+// /api/world/comprar foi bloqueada: o animal é comprado DENTRO da casa
+// (POST /api/world/animais/comprar), que valida a vaga no servidor.
+// A regra de vizinhança do peixe/tilápia passou da espécie para a casa:
+// o Tanque de Peixes precisa ficar ao lado de rio/lago (precisaAgua no
+// catálogo da casa; /comprar já valida precisaAgua para qualquer item).
+// Animais já no mapa (cidades antigas) continuam como célula própria até
+// serem removidos/colhidos — migração segura, ver WORLDGAME-NOTES.md §21.
+// =========================================================================
+const WORLD_CASAS_ANIMAIS = {
+    galinheiro:    { nome: 'Galinheiro',       especies: ['galinha'] },
+    curral:        { nome: 'Curral',           especies: ['vaca', 'cabra'] },
+    pocilga:       { nome: 'Pocilga',          especies: ['porco'] },
+    apiario:       { nome: 'Apiário',          especies: ['abelha'] },
+    coelheira:     { nome: 'Coelheira',        especies: ['coelho'] },
+    canil:         { nome: 'Canil',            especies: ['cachorro'] },
+    gatil:         { nome: 'Gatil',            especies: ['gato'] },
+    viveiro:       { nome: 'Viveiro',          especies: ['pato', 'peru'] },
+    tanque_peixes: { nome: 'Tanque de Peixes', especies: ['peixe', 'tilapia'] },
+    aprisco:       { nome: 'Aprisco',          especies: ['ovelha'] },
+    estabulo:      { nome: 'Estábulo',         especies: ['cavalo'] }
+};
+// Espécie -> tipo de casa (fonte única para o bloqueio de compra direta e
+// para o front dizer, na carta do animal, qual casa ele precisa).
+const WORLD_ANIMAIS = {
+    galinha: 'galinheiro', vaca: 'curral', cabra: 'curral', porco: 'pocilga',
+    abelha: 'apiario', coelho: 'coelheira', cachorro: 'canil', gato: 'gatil',
+    pato: 'viveiro', peru: 'viveiro', peixe: 'tanque_peixes', tilapia: 'tanque_peixes',
+    ovelha: 'aprisco', cavalo: 'estabulo'
+};
+// Plural do animal, só para as mensagens de recusa ("Compre um Galinheiro
+// para criar galinhas.").
+const WORLD_ANIMAL_PLURAL = {
+    galinha: 'galinhas', vaca: 'vacas', cabra: 'cabras', porco: 'porcos',
+    abelha: 'abelhas', coelho: 'coelhos', cachorro: 'cachorros', gato: 'gatos',
+    pato: 'patos', peru: 'perus', peixe: 'peixes', tilapia: 'tilápias',
+    ovelha: 'ovelhas', cavalo: 'cavalos'
+};
+
+// Morador pronto para colher? Mesmo ciclo de 24h dos itens do mapa
+// (WORLD_HARVEST_CYCLE_MS), medido pelo lastCollected DO MORADOR.
+function worldMoradorPronto(morador, agoraMs) {
+    if (!morador || !morador.lastCollected) return false;
+    return (agoraMs - new Date(morador.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS;
+}
+
+// Resumo de uma casa (célula com item de casa): null se a célula não for
+// uma casa. Usado pelo /status, /visitar e /colher.
+function worldCasaInfo(c, agoraMs) {
+    const item = WORLD_ITEMS[c.itemId] || {};
+    if (!item.casaAnimal) return null;
+    const casa = WORLD_CASAS_ANIMAIS[item.casaAnimal];
+    const moradores = (c.moradores || []).map(m => ({
+        especie: m.especie,
+        nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie,
+        pronto: worldMoradorPronto(m, agoraMs)
+    }));
+    return {
+        tipo: item.casaAnimal,
+        nome: casa ? casa.nome : item.casaAnimal,
+        tamanho: item.tamanhoCasa || '',
+        capacidade: item.capacidade || 0,
+        total: moradores.length,
+        prontos: moradores.filter(m => m.pronto).length,
+        especies: casa ? casa.especies : [],
+        moradores
+    };
+}
 
 // =========================================================================
 // --- EXPANSÃO SOLIDCOIN WORLD (back-end): raridade, recursos, receitas,
@@ -275,7 +423,9 @@ const WORLD_RARITY = {
 // Chaves válidas de inventário (WorldInventory). Qualquer escrita no
 // inventário passa por estas listas — nunca aceitar chave arbitrária do cliente.
 const WORLD_RECURSO_KEYS = ['agua', 'energia', 'madeira', 'pedra', 'metal', 'alimentos'];
-const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'ovos', 'leite', 'tabuas', 'moveis', 'moveis_luxo'];
+const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'ovos', 'leite', 'tabuas', 'moveis', 'moveis_luxo',
+    // Ampliação 10/12/2026: mel/lã (animais novos) + produtos das receitas novas.
+    'mel', 'la', 'queijo', 'bolo', 'suco', 'geleia', 'cera', 'vela', 'mesa', 'cadeira', 'cerca'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -295,7 +445,16 @@ const WORLD_ESPECIES = {
     arvore:   { dias: 5, regas: 3 },
     pinheiro: { dias: 6, regas: 4 },
     palmeira: { dias: 6, regas: 4 },
-    pomar:    { dias: 7, regas: 4 }
+    pomar:    { dias: 7, regas: 4 },
+    // Ampliação 10/12/2026: mais árvores (dias/regas conforme a espécie).
+    eucalipto:  { dias: 4, regas: 3 },
+    limoeiro:   { dias: 4, regas: 3 },
+    mangueira:  { dias: 4, regas: 3 },
+    bananeira:  { dias: 5, regas: 3 },
+    laranjeira: { dias: 5, regas: 3 },
+    coqueiro:   { dias: 6, regas: 4 },
+    abacateiro: { dias: 6, regas: 4 },
+    cerejeira:  { dias: 7, regas: 4 }
 };
 const WORLD_SEMENTE_KEYS = Object.keys(WORLD_ESPECIES).map(id => 'semente_' + id);
 const WORLD_AGUA_BONUS_DIARIO = 5;
@@ -303,7 +462,11 @@ const WORLD_AGUA_BONUS_DIARIO = 5;
 // não "Semente de Plantação de Milho").
 const WORLD_SEMENTE_NOMES = {
     milho: 'Milho', trigo: 'Trigo', horta: 'Horta', arvore: 'Árvore',
-    pinheiro: 'Pinheiro', palmeira: 'Palmeira', pomar: 'Pomar'
+    pinheiro: 'Pinheiro', palmeira: 'Palmeira', pomar: 'Pomar',
+    // Ampliação 10/12/2026.
+    eucalipto: 'Eucalipto', limoeiro: 'Limoeiro', mangueira: 'Mangueira',
+    bananeira: 'Bananeira', laranjeira: 'Laranjeira', coqueiro: 'Coqueiro',
+    abacateiro: 'Abacateiro', cerejeira: 'Cerejeira'
 };
 
 // Dados da semente a partir do catálogo (FONTE ÚNICA: WORLD_ITEMS).
@@ -382,7 +545,29 @@ const WORLD_RECIPES = {
     tabuas: { id: 'tabuas', nome: 'Tábuas', buildingItemId: 'serraria', buildingNome: 'Serraria',
         inputs: { recursos: { madeira: 5 } }, custoSC: 0, duracaoMin: 60, outputs: { produtos: { tabuas: 4 } } },
     moveis: { id: 'moveis', nome: 'Móveis', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
-        inputs: { produtos: { tabuas: 4 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { moveis: 2 } } }
+        inputs: { produtos: { tabuas: 4 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { moveis: 2 } } },
+    // --- Ampliação 10/12/2026: completa as cadeias (leite → queijo,
+    // ovos → bolo, mel → cera → vela, frutas → suco/geleia,
+    // madeira → cerca, tábuas → mesa/cadeira). Mesmas regras: insumos do
+    // inventário, custo SC ao admin, duração, +10 XP ao coletar. ---
+    queijo: { id: 'queijo', nome: 'Queijo', buildingItemId: 'queijaria', buildingNome: 'Queijaria',
+        inputs: { produtos: { leite: 3 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { queijo: 2 } } },
+    bolo: { id: 'bolo', nome: 'Bolo', buildingItemId: 'padaria', buildingNome: 'Padaria',
+        inputs: { produtos: { farinha: 2, ovos: 2 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { bolo: 2 } } },
+    suco: { id: 'suco', nome: 'Suco', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { recursos: { alimentos: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { suco: 2 } } },
+    geleia: { id: 'geleia', nome: 'Geleia', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { recursos: { alimentos: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { geleia: 2 } } },
+    cera: { id: 'cera', nome: 'Cera de Abelha', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { mel: 2 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { cera: 2 } } },
+    vela: { id: 'vela', nome: 'Vela', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { cera: 2 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { vela: 2 } } },
+    cerca: { id: 'cerca', nome: 'Cerca', buildingItemId: 'serraria', buildingNome: 'Serraria',
+        inputs: { recursos: { madeira: 3 } }, custoSC: 0, duracaoMin: 60, outputs: { produtos: { cerca: 2 } } },
+    mesa: { id: 'mesa', nome: 'Mesa', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
+        inputs: { produtos: { tabuas: 3 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { mesa: 1 } } },
+    cadeira: { id: 'cadeira', nome: 'Cadeira', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
+        inputs: { produtos: { tabuas: 2 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { cadeira: 2 } } }
 };
 const WORLD_PRODUCTION_XP = 10; // XP ao coletar uma produção pronta
 
@@ -392,11 +577,18 @@ const WORLD_PRODUCTION_XP = 10; // XP ao coletar uma produção pronta
 // do admin, como a colheita; sem saldo do admin, a venda é recusada.
 const WORLD_PRODUCT_PRICES = {
     pao: 25, farinha: 12, moveis: 90, ovos: 8, leite: 10,
-    tabuas: 15, trigo: 5, milho: 4, racao: 6
+    tabuas: 15, trigo: 5, milho: 4, racao: 6,
+    // Ampliação 10/12/2026: preço de venda à cidade dos produtos novos.
+    mel: 10, la: 8, queijo: 30, bolo: 40, suco: 15, geleia: 20,
+    cera: 12, vela: 25, mesa: 60, cadeira: 25, cerca: 12
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
-    tabuas: 'comum', trigo: 'comum', milho: 'comum', racao: 'comum', moveis_luxo: 'raro'
+    tabuas: 'comum', trigo: 'comum', milho: 'comum', racao: 'comum', moveis_luxo: 'raro',
+    // Ampliação 10/12/2026: queijo e bolo são Incomum; os demais, Comum.
+    mel: 'comum', la: 'comum', suco: 'comum', geleia: 'comum', cera: 'comum',
+    vela: 'comum', mesa: 'comum', cadeira: 'comum', cerca: 'comum',
+    queijo: 'incomum', bolo: 'incomum'
 };
 
 // Tipos de drop configuráveis pelo CEO (tabela em WorldTreasury.dropConfigs).
@@ -1914,7 +2106,13 @@ async function obterPerfilMundo(userId) {
     if (!world.kitClaimed) {
         const agora = new Date();
         for (const kit of WORLD_KIT_INICIAL) {
-            world.cells.push({ x: kit.x, y: kit.y, itemId: kit.itemId, placedAt: agora, lastCollected: agora });
+            const celula = { x: kit.x, y: kit.y, itemId: kit.itemId, placedAt: agora, lastCollected: agora };
+            // Kit com casa de animais: as galinhas já nascem moradoras do
+            // Galinheiro Pequeno (sem custo extra) — nunca como célula solta.
+            if (kit.moradores && kit.moradores.length) {
+                celula.moradores = kit.moradores.map(especie => ({ especie, compradoEm: agora, lastCollected: agora }));
+            }
+            world.cells.push(celula);
         }
         world.kitClaimed = true;
         await world.save();
@@ -1957,10 +2155,18 @@ function serializarMundo(world, saldo) {
         sementes: Object.fromEntries(WORLD_SEMENTE_KEYS.map(k => [k, worldSementeInfo(k)])),
         especies: WORLD_ESPECIES,
         aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO,
+        // Casas de animais (10/12/2026): o front usa estas tabelas para
+        // dizer, na carta do animal, qual casa ele precisa, e para montar
+        // o painel da casa. Fonte única: o servidor.
+        casasAnimais: WORLD_CASAS_ANIMAIS,
+        animaisCasa: WORLD_ANIMAIS,
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
             const plantio = worldCalcularPlantio(c, agora);
-            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: worldCelulaPronta(c, agora), plantio };
+            const casa = worldCasaInfo(c, agora);
+            // Casa: "pronta" = algum morador pronto para colher (o selo
+            // dourado e o botão Colher usam este campo, como nas células).
+            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), plantio, casa };
         })
     };
 }
@@ -2249,12 +2455,22 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
             const esp = WORLD_ESPECIES[itemId];
             return res.status(400).json({ sucesso: false, mensagem: `${item.nome} agora nasce de semente: compre a Semente de ${WORLD_SEMENTE_NOMES[itemId] || item.nome} na loja (mesmo preço, ${item.preco} SC), plante num lote livre e regue ${esp.regas} vezes em ${esp.dias} dias.` });
         }
+        // Animais moram em casas (10/12/2026): a compra direta no mapa foi
+        // substituída pela compra DENTRO da casa — o animal não ocupa mais
+        // lote próprio. A mensagem diz qual casa comprar. A regra de
+        // vizinhança do peixe/tilápia agora vive na casa (Tanque de Peixes,
+        // precisaAgua) e é validada abaixo, como para qualquer item.
+        if (WORLD_ANIMAIS[itemId]) {
+            const tipoCasa = WORLD_ANIMAIS[itemId];
+            const casa = WORLD_CASAS_ANIMAIS[tipoCasa];
+            return res.status(400).json({ sucesso: false, mensagem: `${item.nome} agora mora num ${casa ? casa.nome : 'casa de animais'}: compre um ${casa ? casa.nome : ''} na loja (aba Construções) e toque nele para comprar.` });
+        }
         if (item.precisaAgua) {
             const vizinhos = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
             const temAgua = world.cells.some(c =>
                 (c.itemId === 'rio' || c.itemId === 'lago') &&
                 vizinhos.some(([vx, vy]) => vx === c.x && vy === c.y));
-            if (!temAgua) return res.status(400).json({ sucesso: false, mensagem: 'O peixe precisa ficar ao lado de um rio ou lago.' });
+            if (!temAgua) return res.status(400).json({ sucesso: false, mensagem: `${item.nome} precisa ficar ao lado de um rio ou lago.` });
         }
 
         // Débito ATÔMICO: só debita se o saldo for suficiente no momento da escrita.
@@ -2267,7 +2483,11 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         let subiu = 0;
         try {
             const agora = new Date();
-            world.cells.push({ x, y, itemId, placedAt: agora, lastCollected: agora });
+            const novaCelula = { x, y, itemId, placedAt: agora, lastCollected: agora };
+            // Casa de animais: nasce com a lista de moradores vazia — os
+            // animais são comprados depois, dentro da casa.
+            if (item.casaAnimal) novaCelula.moradores = [];
+            world.cells.push(novaCelula);
             world.xp += item.xp;
             world.xpTotal += item.xp;
             subiu = processarSubidaDeNivelMundo(world);
@@ -2305,6 +2525,94 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
     }
 });
 
+// =========================================================================
+// --- CASAS DE ANIMAIS (10/12/2026) ---
+// Comprar um animal DENTRO da casa da espécie dele. Tudo validado no
+// servidor: a espécie existe, o jogador tem o nível, a casa no lote (x,y)
+// aceita a espécie, há vaga livre e há saldo. Sem casa da espécie, a
+// compra é recusada com "Compre um Galinheiro"; sem vaga, com
+// "Seu Galinheiro está cheio (10/10)". O animal entra na casa (morador da
+// célula) e NÃO cria célula no mapa. O SC vai ao admin, como nas compras.
+// =========================================================================
+app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
+    try {
+        const especie = String(req.body.especie || '');
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const animal = WORLD_ITEMS[especie];
+        const tipoCasa = WORLD_ANIMAIS[especie];
+        if (!animal || !tipoCasa) return res.status(400).json({ sucesso: false, mensagem: 'Animal inválido.' });
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const casaDef = WORLD_CASAS_ANIMAIS[tipoCasa];
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        if (world.level < animal.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `${animal.nome} requer nível ${animal.nivelMin}. Você está no nível ${world.level}.` });
+        // A casa no lote (x,y) precisa ser da espécie do animal.
+        const casaCelula = world.cells.find(c => c.x === x && c.y === y);
+        const casaItem = casaCelula ? WORLD_ITEMS[casaCelula.itemId] : null;
+        const casaCerta = !!(casaCelula && casaItem && casaItem.casaAnimal === tipoCasa);
+        if (!casaCerta) {
+            const temCasaDaEspecie = world.cells.some(c => {
+                const it = WORLD_ITEMS[c.itemId];
+                return it && it.casaAnimal === tipoCasa;
+            });
+            if (!temCasaDaEspecie) return res.status(400).json({ sucesso: false, mensagem: `Compre um ${casaDef.nome} para criar ${WORLD_ANIMAL_PLURAL[especie] || animal.nome}.` });
+            return res.status(400).json({ sucesso: false, mensagem: `Toque num ${casaDef.nome} com vaga livre para comprar ${animal.nome}.` });
+        }
+        const capacidade = casaItem.capacidade || 0;
+        const total = (casaCelula.moradores || []).length;
+        if (total >= capacidade) return res.status(400).json({ sucesso: false, mensagem: `Seu ${casaDef.nome} está cheio (${total}/${capacidade}). Compre um ${casaDef.nome} maior ou outro ${casaDef.nome}.` });
+
+        // Débito ATÔMICO: só debita se o saldo for suficiente no momento da escrita.
+        const debito = await User.updateOne(
+            { _id: req.session.user.id, saldo: { $gte: animal.preco } },
+            { $inc: { saldo: -animal.preco } }
+        );
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! ${animal.nome} custa ${animal.preco} SC.` });
+
+        let subiu = 0;
+        try {
+            const agora = new Date();
+            if (!casaCelula.moradores) casaCelula.moradores = [];
+            casaCelula.moradores.push({ especie, compradoEm: agora, lastCollected: agora });
+            world.xp += animal.xp;
+            world.xpTotal += animal.xp;
+            subiu = processarSubidaDeNivelMundo(world);
+            world.updatedAt = agora;
+            await world.save();
+        } catch (eSalvar) {
+            // Estorna o débito se o mundo não foi salvo (nunca debita sem entregar).
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: animal.preco } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao abrigar o animal. Seu saldo foi estornado.' });
+        }
+
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const promessas = [
+            new Transaction({ userId: user._id, tipo: 'Compra Animal SolidWorld', descricao: `${animal.emoji} ${animal.nome} no ${casaDef.nome} (${x},${y})`, valor: -animal.preco }).save()
+        ];
+        if (admin && user.email !== ADMIN_EMAIL) {
+            admin.saldo += animal.preco;
+            promessas.push(admin.save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${animal.nome} (${user.nome})`, valor: animal.preco }).save());
+        }
+        await Promise.all(promessas);
+
+        const dados = serializarMundo(world, user.saldo);
+        const msgNivel = subiu > 0 ? ` Você subiu para o nível ${dados.level}!` : '';
+        res.json({
+            sucesso: true,
+            mensagem: `${animal.emoji} ${animal.nome} agora mora no seu ${casaDef.nome}! +${animal.xp} XP.${msgNivel}`,
+            subiuNivel: subiu > 0 ? dados.level : 0,
+            mundo: dados,
+            novoSaldo: user.saldo,
+            casa: { x, y, total: total + 1, capacidade }
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar o animal.' });
+    }
+});
+
 app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
     try {
         const tudo = req.body.tudo === true;
@@ -2316,22 +2624,43 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
 
         // Pronto para colher: ciclo de 24h cumprido E, para plantas nascidas
         // de semente, crescimento completo (worldCelulaPronta).
-        let alvos = world.cells.filter(c => {
+        // Unidades colhíveis: cada célula produtora pronta (como antes) E
+        // cada MORADOR pronto de uma casa de animais (10/12/2026). Uma
+        // unidade = 1 ciclo de 24h de 1 item ou de 1 animal; o teto diário
+        // de 100 SC e o XP (+5 por unidade) valem iguais para os dois. A
+        // colheita na casa soma a produção dos moradores prontos.
+        let unidades = [];
+        for (const c of world.cells) {
             const item = WORLD_ITEMS[c.itemId];
-            return item && ((item.producao || 0) > 0 || !!item.producaoRecurso) && worldCelulaPronta(c, agora);
-        });
+            if (!item) continue;
+            if (item.casaAnimal) {
+                (c.moradores || []).forEach((m, idx) => {
+                    if (worldMoradorPronto(m, agora)) {
+                        const a = WORLD_ITEMS[m.especie] || {};
+                        unidades.push({ celula: c, moradorIdx: idx, itemId: m.especie, producao: a.producao || 0, producaoRecurso: a.producaoRecurso || null });
+                    }
+                });
+            } else if (((item.producao || 0) > 0 || !!item.producaoRecurso) && worldCelulaPronta(c, agora)) {
+                unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null });
+            }
+        }
         if (!tudo) {
-            alvos = alvos.filter(c => c.x === x && c.y === y);
-            if (!alvos.length) {
+            unidades = unidades.filter(u => u.celula.x === x && u.celula.y === y);
+            if (!unidades.length) {
                 const alvo = world.cells.find(c => c.x === x && c.y === y);
                 const plantioAlvo = alvo ? worldCalcularPlantio(alvo, agora) : null;
                 if (plantioAlvo && !plantioAlvo.pronta) {
                     return res.status(400).json({ sucesso: false, mensagem: `Esta planta ainda está crescendo (estágio ${plantioAlvo.estagio}/3 — faltam ${plantioAlvo.diasRestantes} ${plantioAlvo.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantioAlvo.regasRestantes} ${plantioAlvo.regasRestantes === 1 ? 'rega' : 'regas'}). Regue quando precisar e aguarde.` });
                 }
+                const casaAlvo = alvo ? worldCasaInfo(alvo, agora) : null;
+                if (casaAlvo) {
+                    if (casaAlvo.total === 0) return res.status(400).json({ sucesso: false, mensagem: `Este ${casaAlvo.nome} ainda não tem moradores. Compre um animal no painel da casa.` });
+                    return res.status(400).json({ sucesso: false, mensagem: `Nenhum animal pronto para colher neste ${casaAlvo.nome} — a produção leva 24h.` });
+                }
                 return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher neste lote.' });
             }
         }
-        if (!alvos.length) return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher agora. A produção leva 24h.' });
+        if (!unidades.length) return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher agora. A produção leva 24h.' });
 
         // Teto diário de colheita (soma das colheitas de hoje no extrato).
         const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
@@ -2342,14 +2671,13 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
         let restanteTeto = WORLD_DAILY_HARVEST_CAP_SC - (((colhidoHojeAgg[0] && colhidoHojeAgg[0].total) || 0));
         if (restanteTeto <= 0) return res.status(400).json({ sucesso: false, mensagem: `Você já atingiu o teto diário de colheita (${WORLD_DAILY_HARVEST_CAP_SC} SC). Volte amanhã!` });
 
-        // Coleta item a item até o teto; o que não couber fica pronto para depois.
+        // Coleta unidade a unidade até o teto; o que não couber fica pronto para depois.
         const colhidos = [];
         let totalSC = 0;
-        for (const c of alvos) {
-            const prod = WORLD_ITEMS[c.itemId].producao;
-            if (totalSC + prod > restanteTeto) continue;
-            colhidos.push(c);
-            totalSC += prod;
+        for (const u of unidades) {
+            if (totalSC + u.producao > restanteTeto) continue;
+            colhidos.push(u);
+            totalSC += u.producao;
         }
         if (!colhidos.length) return res.status(400).json({ sucesso: false, mensagem: `O teto diário de colheita (${WORLD_DAILY_HARVEST_CAP_SC} SC) não permite colher agora.` });
 
@@ -2360,13 +2688,13 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
         const invAntes = await obterInventarioMundo(world.userId);
         let racaoDisponivel = (invAntes.produtos && invAntes.produtos.racao) || 0;
         let ovosGerados = 0;
-        for (const c of colhidos) {
-            const item = WORLD_ITEMS[c.itemId];
-            if (item.producaoRecurso) {
-                creditosRecurso.push({ inventario: item.producaoRecurso.inventario, chave: item.producaoRecurso.chave, quantidade: item.producaoRecurso.quantidade });
+        for (const u of colhidos) {
+            if (u.producaoRecurso) {
+                creditosRecurso.push({ inventario: u.producaoRecurso.inventario, chave: u.producaoRecurso.chave, quantidade: u.producaoRecurso.quantidade });
             }
             // Galinha: 1 ração do inventário vira +2 ovos (cadeia ração → ovos).
-            if (c.itemId === 'galinha' && racaoDisponivel > 0) {
+            // Vale também para a galinha moradora de um Galinheiro.
+            if (u.itemId === 'galinha' && racaoDisponivel > 0) {
                 racaoDisponivel -= 1;
                 ovosGerados += 2;
             }
@@ -2382,7 +2710,11 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
         }
 
         const agoraData = new Date();
-        for (const c of colhidos) c.lastCollected = agoraData;
+        // Morador: o ciclo recomeça no MORADOR; célula: na célula (como antes).
+        for (const u of colhidos) {
+            if (u.moradorIdx !== null && u.moradorIdx !== undefined) u.celula.moradores[u.moradorIdx].lastCollected = agoraData;
+            else u.celula.lastCollected = agoraData;
+        }
         const xpGanho = colhidos.length * WORLD_HARVEST_XP;
         world.xp += xpGanho;
         world.xpTotal += xpGanho;
@@ -2430,11 +2762,15 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         const idx = world.cells.findIndex(c => c.x === x && c.y === y);
         if (idx < 0) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
         const item = WORLD_ITEMS[world.cells[idx].itemId];
+        // Remover uma casa remove também os moradores (sem reembolso, como
+        // qualquer item) — a mensagem avisa quantos animais saem junto.
+        const nMoradores = (world.cells[idx].moradores || []).length;
         world.cells.splice(idx, 1);
         world.updatedAt = new Date();
         await world.save();
         const user = await User.findById(req.session.user.id);
-        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido. O lote está livre (sem reembolso).`, mundo: serializarMundo(world, user ? user.saldo : 0) });
+        const avisoMoradores = nMoradores > 0 ? ` ${nMoradores} ${nMoradores === 1 ? 'animal morava' : 'animais moravam'} na casa e foram removidos junto.` : '';
+        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores} O lote está livre (sem reembolso).`, mundo: serializarMundo(world, user ? user.saldo : 0) });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao remover o item.' });
     }
@@ -2912,7 +3248,8 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
             cells: world.cells.map(c => {
                 const item = WORLD_ITEMS[c.itemId] || {};
                 const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
-                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: produz && worldCelulaPronta(c, agora) };
+                const casa = worldCasaInfo(c, agora);
+                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), casa };
             })
         } });
     } catch (e) {

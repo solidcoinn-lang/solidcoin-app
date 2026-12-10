@@ -125,6 +125,68 @@
             '<path d="M32 18 Q33 10 40 8" stroke="#7a4a21" stroke-width="3" fill="none" stroke-linecap="round"/>' +
             '<path d="M34 16 Q46 10 48 20 Q40 22 34 16" fill="#57b368"/>' +
             '<ellipse cx="24" cy="30" rx="5" ry="8" fill="#ff7b7b" opacity="0.7"/>',
+        /* ----- Ampliação 10/12/2026: mais árvores (cada uma com copa e frutos próprios) ----- */
+        eucalipto:
+            SHADOW +
+            '<rect x="30" y="34" width="5" height="21" rx="2" fill="#8a7a5a"/>' +
+            '<ellipse cx="32" cy="22" rx="11" ry="17" fill="#5b8a72"/>' +
+            '<ellipse cx="32" cy="22" rx="7" ry="13" fill="#6fa287"/>' +
+            '<ellipse cx="32" cy="20" rx="4" ry="9" fill="#87b89e"/>' +
+            '<path d="M32 39 V12" stroke="#4a7260" stroke-width="1.5" opacity="0.6"/>',
+        limoeiro:
+            SHADOW +
+            '<rect x="29" y="38" width="6" height="17" rx="2" fill="#7a4a21"/>' +
+            '<circle cx="32" cy="27" r="14" fill="#4ade80"/>' +
+            '<circle cx="20" cy="33" r="9" fill="#3f9e4d"/>' +
+            '<circle cx="44" cy="33" r="9" fill="#2f7a3d"/>' +
+            '<ellipse cx="24" cy="26" rx="3.4" ry="4.4" fill="#f3c623"/><ellipse cx="38" cy="22" rx="3.4" ry="4.4" fill="#facc15"/><ellipse cx="42" cy="32" rx="3.4" ry="4.4" fill="#f3c623"/><ellipse cx="22" cy="34" rx="3.4" ry="4.4" fill="#facc15"/><ellipse cx="32" cy="30" rx="3.4" ry="4.4" fill="#f3c623"/>',
+        mangueira:
+            SHADOW +
+            '<rect x="29" y="38" width="6" height="17" rx="2" fill="#6b4423"/>' +
+            '<ellipse cx="32" cy="26" rx="18" ry="13" fill="#2f7a3d"/>' +
+            '<circle cx="20" cy="32" r="10" fill="#3f9e4d"/><circle cx="44" cy="32" r="10" fill="#57b368"/>' +
+            '<ellipse cx="24" cy="30" rx="3.6" ry="5" fill="#f97316" transform="rotate(-15 24 30)"/><ellipse cx="38" cy="26" rx="3.6" ry="5" fill="#ea580c" transform="rotate(15 38 26)"/><ellipse cx="42" cy="34" rx="3.6" ry="5" fill="#f97316" transform="rotate(-15 42 34)"/><ellipse cx="28" cy="36" rx="3.6" ry="5" fill="#fbbf24" transform="rotate(15 28 36)"/>',
+        bananeira:
+            SHADOW +
+            '<path d="M32 55 Q30 42 32 30" stroke="#57b368" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+            '<path d="M32 30 Q16 18 8 24 Q20 28 30 34" fill="#3f9e4d"/>' +
+            '<path d="M32 30 Q48 18 56 24 Q44 28 34 34" fill="#4ade80"/>' +
+            '<path d="M32 30 Q28 12 16 10 Q26 18 30 28" fill="#2f7a3d"/>' +
+            '<path d="M32 30 Q36 12 48 10 Q38 18 34 28" fill="#57b368"/>' +
+            '<path d="M32 30 Q32 12 32 8 Q36 18 34 28" fill="#4ade80"/>' +
+            '<g fill="#facc15"><ellipse cx="28" cy="40" rx="2.6" ry="5" transform="rotate(-12 28 40)"/><ellipse cx="34" cy="41" rx="2.6" ry="5" transform="rotate(10 34 41)"/><ellipse cx="31" cy="46" rx="2.6" ry="5"/></g>',
+        laranjeira:
+            SHADOW +
+            '<rect x="29" y="38" width="6" height="17" rx="2" fill="#7a4a21"/>' +
+            '<circle cx="32" cy="27" r="14" fill="#57b368"/>' +
+            '<circle cx="20" cy="33" r="9" fill="#3f9e4d"/>' +
+            '<circle cx="44" cy="33" r="9" fill="#2f7a3d"/>' +
+            '<circle cx="24" cy="24" r="3.6" fill="#f97316"/><circle cx="38" cy="20" r="3.6" fill="#ea580c"/><circle cx="42" cy="32" r="3.6" fill="#f97316"/><circle cx="22" cy="34" r="3.6" fill="#ea580c"/><circle cx="32" cy="30" r="3.6" fill="#f97316"/>' +
+            '<circle cx="23" cy="23" r="1" fill="#fdba74"/><circle cx="37" cy="19" r="1" fill="#fdba74"/>',
+        coqueiro:
+            SHADOW +
+            '<path d="M30 55 Q28 36 36 22" stroke="#8a5a2b" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+            '<path d="M36 22 Q20 10 10 18 Q24 20 34 26" fill="#2f7a3d"/>' +
+            '<path d="M36 22 Q52 8 62 16 Q48 20 38 26" fill="#3f9e4d"/>' +
+            '<path d="M36 22 Q30 4 18 4 Q28 14 34 24" fill="#57b368"/>' +
+            '<path d="M36 22 Q42 4 54 6 Q44 14 38 24" fill="#4ade80"/>' +
+            '<circle cx="31" cy="27" r="4" fill="#5d3617"/><circle cx="39" cy="28" r="4" fill="#7a4a21"/><circle cx="35" cy="31" r="4" fill="#5d3617"/>',
+        abacateiro:
+            SHADOW +
+            '<rect x="29" y="38" width="6" height="17" rx="2" fill="#7a4a21"/>' +
+            '<circle cx="32" cy="27" r="14" fill="#3f9e4d"/>' +
+            '<circle cx="20" cy="33" r="9" fill="#57b368"/>' +
+            '<circle cx="44" cy="33" r="9" fill="#2f7a3d"/>' +
+            '<path d="M24 24 c-2 4 0 7 3 7 c3 0 5 -3 3 -7 c-1 -2 -5 -2 -6 0" fill="#4d7c0f"/><path d="M38 20 c-2 4 0 7 3 7 c3 0 5 -3 3 -7 c-1 -2 -5 -2 -6 0" fill="#65a30d"/><path d="M42 32 c-2 4 0 7 3 7 c3 0 5 -3 3 -7 c-1 -2 -5 -2 -6 0" fill="#4d7c0f"/><path d="M22 34 c-2 4 0 7 3 7 c3 0 5 -3 3 -7 c-1 -2 -5 -2 -6 0" fill="#65a30d"/>',
+        cerejeira:
+            SHADOW +
+            '<rect x="29" y="38" width="6" height="17" rx="2" fill="#5d3617"/>' +
+            '<circle cx="32" cy="26" r="15" fill="#f9a8d4"/>' +
+            '<circle cx="20" cy="32" r="10" fill="#f472b6"/>' +
+            '<circle cx="44" cy="32" r="10" fill="#fbcfe8"/>' +
+            '<circle cx="32" cy="20" r="9" fill="#f472b6"/>' +
+            '<circle cx="26" cy="26" r="2" fill="#be185d"/><circle cx="38" cy="30" r="2" fill="#be185d"/><circle cx="32" cy="34" r="2" fill="#be185d"/><circle cx="42" cy="24" r="2" fill="#be185d"/>' +
+            '<circle cx="14" cy="46" r="1.8" fill="#f9a8d4"/><circle cx="52" cy="48" r="1.8" fill="#f472b6"/><circle cx="48" cy="14" r="1.6" fill="#fbcfe8"/>',
         broto:
             '<path d="M32 52 V34" stroke="#3f9e4d" stroke-width="3" stroke-linecap="round"/>' +
             '<path d="M32 40 Q18 38 14 26 Q28 26 32 38" fill="#57b368"/>' +
@@ -197,6 +259,96 @@
             '<circle cx="20" cy="32" r="2.4" fill="#fff"/><circle cx="20" cy="32" r="1.2" fill="#1a1a1a"/>' +
             '<path d="M26 28 q-3 6 0 12" stroke="#1d6a9e" stroke-width="1.8" fill="none"/>' +
             '<circle cx="10" cy="22" r="2" fill="#a8dcf9"/><circle cx="6" cy="16" r="1.5" fill="#a8dcf9"/><circle cx="14" cy="14" r="1.2" fill="#d8f1ff"/>',
+        /* ----- Ampliação 10/12/2026: mais animais (de lado, como os atuais) ----- */
+        pato:
+            SHADOW +
+            '<path d="M26 52 v-6 M36 52 v-6" stroke="#f08c3c" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="42" rx="15" ry="11" fill="#e8e8e0"/>' +
+            '<ellipse cx="34" cy="42" rx="15" ry="11" fill="none" stroke="#c7cedb" stroke-width="1.5"/>' +
+            '<ellipse cx="36" cy="42" rx="8" ry="6" fill="#d8d8ce"/>' +
+            '<circle cx="19" cy="30" r="8" fill="#2f7a3d"/>' +
+            '<polygon points="11,30 3,33 11,35" fill="#f08c3c"/>' +
+            '<circle cx="17" cy="29" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M46 38 q8 -2 10 -8 q-2 8 -8 10" fill="#d8d8ce"/>',
+        tilapia:
+            '<ellipse cx="32" cy="34" rx="16" ry="10" fill="#8a94a6"/>' +
+            '<ellipse cx="32" cy="34" rx="16" ry="10" fill="none" stroke="#5b6472" stroke-width="1.5"/>' +
+            '<polygon points="46,34 58,26 58,42" fill="#6b7280"/>' +
+            '<path d="M36 25 q4 4 0 9 q-5 -4 0 -9" fill="#6b7280"/>' +
+            '<circle cx="20" cy="32" r="2.4" fill="#fff"/><circle cx="20" cy="32" r="1.2" fill="#1a1a1a"/>' +
+            '<path d="M28 26 q-3 8 0 16 M34 26 q-3 8 0 16" stroke="#5b6472" stroke-width="1.8" fill="none"/>' +
+            '<circle cx="10" cy="22" r="2" fill="#a8dcf9"/><circle cx="6" cy="16" r="1.5" fill="#a8dcf9"/>',
+        coelho:
+            SHADOW +
+            '<path d="M22 50 v-6 M30 51 v-6 M38 51 v-6 M44 50 v-6" stroke="#8a7a6a" stroke-width="3" stroke-linecap="round"/>' +
+            '<ellipse cx="33" cy="41" rx="15" ry="11" fill="#a8a29a"/>' +
+            '<ellipse cx="33" cy="41" rx="15" ry="11" fill="none" stroke="#8a857e" stroke-width="1.5"/>' +
+            '<circle cx="16" cy="34" r="8" fill="#a8a29a"/>' +
+            '<ellipse cx="13" cy="20" rx="3" ry="10" fill="#a8a29a" transform="rotate(-12 13 20)"/>' +
+            '<ellipse cx="20" cy="19" rx="3" ry="10" fill="#a8a29a" transform="rotate(8 20 19)"/>' +
+            '<ellipse cx="13" cy="21" rx="1.4" ry="6" fill="#f2c9c9" transform="rotate(-12 13 21)"/>' +
+            '<ellipse cx="20" cy="20" rx="1.4" ry="6" fill="#f2c9c9" transform="rotate(8 20 20)"/>' +
+            '<circle cx="14" cy="33" r="1.8" fill="#1a1a1a"/>' +
+            '<circle cx="11" cy="36" r="2" fill="#f2c9c9"/>' +
+            '<circle cx="48" cy="42" r="5" fill="#e8e8e0"/>',
+        abelha:
+            '<ellipse cx="26" cy="28" rx="10" ry="13" fill="#fff" opacity="0.7" transform="rotate(-30 26 28)"/>' +
+            '<ellipse cx="38" cy="26" rx="10" ry="13" fill="#fff" opacity="0.7" transform="rotate(30 38 26)"/>' +
+            '<ellipse cx="32" cy="38" rx="13" ry="11" fill="#f3c623"/>' +
+            '<path d="M22 34 q10 3 20 0 M21 40 q11 3 22 0" stroke="#2b2b2b" stroke-width="3" fill="none"/>' +
+            '<circle cx="44" cy="34" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M20 40 l-4 4" stroke="#2b2b2b" stroke-width="2" stroke-linecap="round"/>' +
+            '<ellipse cx="32" cy="54" rx="14" ry="2.5" fill="rgba(0,0,0,0.2)"/>',
+        peru:
+            SHADOW +
+            '<path d="M26 52 v-6 M36 52 v-6" stroke="#c98a1b" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<path d="M48 44 q12 -14 2 -28 q-4 12 -12 16 M48 44 q14 -6 12 -20 q-8 8 -14 10 M48 44 q8 -16 -4 -24 q0 12 -6 16" fill="#8a5a2b"/>' +
+            '<ellipse cx="32" cy="42" rx="14" ry="11" fill="#6b4423"/>' +
+            '<ellipse cx="32" cy="42" rx="14" ry="11" fill="none" stroke="#5d3617" stroke-width="1.5"/>' +
+            '<ellipse cx="34" cy="42" rx="7" ry="6" fill="#8a5a2b"/>' +
+            '<circle cx="18" cy="30" r="7.5" fill="#6b4423"/>' +
+            '<polygon points="11,30 4,33 11,35" fill="#f3c623"/>' +
+            '<path d="M17 37 q2 5 -1 8" stroke="#e03131" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="16" cy="29" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M18 24 q2 -5 5 -2" stroke="#e03131" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        cabra:
+            SHADOW +
+            '<path d="M20 50 v-8 M28 51 v-8 M40 51 v-8 M48 50 v-8" stroke="#e8e8e0" stroke-width="4" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="40" rx="17" ry="12" fill="#f5f0e6"/>' +
+            '<ellipse cx="34" cy="40" rx="17" ry="12" fill="none" stroke="#d8cdb8" stroke-width="1.5"/>' +
+            '<ellipse cx="30" cy="36" rx="6" ry="4.5" fill="#d8cdb8"/><ellipse cx="42" cy="44" rx="5" ry="4" fill="#d8cdb8"/>' +
+            '<ellipse cx="16" cy="32" rx="8" ry="9" fill="#f5f0e6"/>' +
+            '<path d="M11 26 q-6 -4 -4 -10 q6 2 6 8 M21 26 q6 -4 4 -10 q-6 2 -6 8" fill="none" stroke="#a8842a" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<ellipse cx="16" cy="37" rx="5" ry="4" fill="#e8dfce"/>' +
+            '<circle cx="14" cy="37" r="1" fill="#a34a63"/><circle cx="18" cy="37" r="1" fill="#a34a63"/>' +
+            '<circle cx="13" cy="30" r="1.8" fill="#1a1a1a"/><circle cx="19" cy="30" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M16 41 q1 5 -2 7" stroke="#d8cdb8" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+            '<path d="M51 36 q6 2 4 10" stroke="#f5f0e6" stroke-width="3" fill="none" stroke-linecap="round"/>',
+        gato:
+            SHADOW +
+            '<path d="M22 50 v-7 M30 51 v-7 M40 51 v-7 M46 50 v-7" stroke="#e07830" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<ellipse cx="33" cy="41" rx="15" ry="11" fill="#f08c3c"/>' +
+            '<ellipse cx="33" cy="41" rx="15" ry="11" fill="none" stroke="#c2570f" stroke-width="1.5"/>' +
+            '<path d="M24 33 q3 -3 6 0 M32 32 q3 -3 6 0 M40 33 q3 -3 6 0" stroke="#c2570f" stroke-width="1.8" fill="none"/>' +
+            '<circle cx="17" cy="33" r="8" fill="#f08c3c"/>' +
+            '<polygon points="12,27 11,19 17,24" fill="#f08c3c"/><polygon points="21,26 23,18 26,25" fill="#f08c3c"/>' +
+            '<polygon points="13,26 12.5,21 15,24" fill="#f2c9c9"/><polygon points="22,25 23,20 24.5,24" fill="#f2c9c9"/>' +
+            '<circle cx="15" cy="32" r="1.8" fill="#1a1a1a"/><circle cx="20" cy="32" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M12 36 q3 2 6 0" stroke="#c2570f" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+            '<path d="M48 40 q8 -6 4 -14 q-2 8 -8 10" stroke="#f08c3c" stroke-width="4" fill="none" stroke-linecap="round"/>',
+        cachorro:
+            SHADOW +
+            '<path d="M20 50 v-8 M28 51 v-8 M40 51 v-8 M48 50 v-8" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/>' +
+            '<ellipse cx="33" cy="40" rx="16" ry="12" fill="#a06a35"/>' +
+            '<ellipse cx="33" cy="40" rx="16" ry="12" fill="none" stroke="#5d3617" stroke-width="1.5"/>' +
+            '<ellipse cx="30" cy="36" rx="6" ry="4.5" fill="#c98d4e"/><ellipse cx="42" cy="44" rx="5" ry="4" fill="#c98d4e"/>' +
+            '<ellipse cx="16" cy="32" rx="8" ry="9" fill="#a06a35"/>' +
+            '<ellipse cx="10" cy="28" rx="3.5" ry="6" fill="#5d3617" transform="rotate(-15 10 28)"/>' +
+            '<ellipse cx="22" cy="28" rx="3.5" ry="6" fill="#5d3617" transform="rotate(15 22 28)"/>' +
+            '<ellipse cx="14" cy="37" rx="5.5" ry="4" fill="#e8dfce"/>' +
+            '<circle cx="13" cy="36" r="1.6" fill="#1a1a1a"/>' +
+            '<circle cx="13" cy="30" r="1.8" fill="#1a1a1a"/><circle cx="19" cy="30" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M49 36 q7 -2 5 -12 q-3 8 -8 9" stroke="#a06a35" stroke-width="4" fill="none" stroke-linecap="round"/>',
 
         /* ------------------------- PRÉDIOS (isométricos, 3 faces no SVG) ------------------------- */
         casa_simples:
@@ -296,6 +448,18 @@
             '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
             '<ellipse cx="22" cy="50" rx="8" ry="4.5" fill="#c98a1b"/><ellipse cx="22" cy="48" rx="8" ry="4.5" fill="#e8b45a"/><path d="M16 48 h12" stroke="#a56f14" stroke-width="1.5"/>' +
             '<rect x="42" y="44" width="7" height="6" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/>',
+        queijaria:
+            SHADOW +
+            '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#fbeecb"/>' +
+            '<polygon points="32,20 52,32 52,54 32,54" fill="#ecd39a"/>' +
+            '<polygon points="6,32 32,16 58,32 32,48" fill="#c98a1b"/>' +
+            '<polygon points="32,16 58,32 32,48" fill="#a56f14"/>' +
+            '<rect x="12" y="32" width="40" height="7" fill="#fff"/>' +
+            '<path d="M12 32 h8 l-2 7 h-6 Z M28 32 h8 l-2 7 h-6 Z M44 32 h8 l-2 7 h-6 Z" fill="#c98a1b"/>' +
+            '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+            '<circle cx="32" cy="13" r="8" fill="#f3c623" stroke="#a8842a" stroke-width="1.5"/>' +
+            '<circle cx="29" cy="11" r="1.6" fill="#a8842a"/><circle cx="35" cy="13" r="1.6" fill="#a8842a"/><circle cx="31" cy="16" r="1.4" fill="#a8842a"/>' +
+            '<rect x="16" y="44" width="7" height="6" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/>',
         restaurante:
             SHADOW +
             '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#f6e3b4"/>' +
@@ -453,6 +617,15 @@
             '<rect x="20" y="38" width="24" height="5" rx="2" fill="#a06a35"/>' +
             '<path d="M22 43 v10 M42 43 v10" stroke="#5d3617" stroke-width="3.5" stroke-linecap="round"/>' +
             '<circle cx="32" cy="26" r="2.5" fill="#f3c623"/>',
+        /* Móveis de Luxo não tinha desenho (o inventário caía no "?"): poltrona dourada. */
+        moveis_luxo:
+            '<rect x="16" y="30" width="32" height="18" rx="4" fill="#a855f7"/>' +
+            '<rect x="12" y="20" width="40" height="14" rx="4" fill="#c084fc"/>' +
+            '<rect x="12" y="20" width="40" height="14" rx="4" fill="none" stroke="#d4af37" stroke-width="1.5"/>' +
+            '<rect x="12" y="34" width="6" height="14" rx="2" fill="#a855f7"/>' +
+            '<rect x="46" y="34" width="6" height="14" rx="2" fill="#a855f7"/>' +
+            '<path d="M18 48 v7 M46 48 v7" stroke="#d4af37" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<circle cx="32" cy="27" r="3" fill="#f3c623"/>',
         ovos:
             '<ellipse cx="32" cy="46" rx="20" ry="8" fill="#c98d4e"/>' +
             '<ellipse cx="24" cy="36" rx="8" ry="10" fill="#f8f8f4" stroke="#d8cdb8" stroke-width="1.5"/>' +
@@ -490,6 +663,63 @@
             '<rect x="12" y="26" width="40" height="6" rx="3" fill="#8a5a2b"/>' +
             '<circle cx="24" cy="22" r="7" fill="#e03131"/><circle cx="40" cy="22" r="7" fill="#f3c623"/><circle cx="32" cy="16" r="6" fill="#57b368"/>' +
             '<path d="M32 10 q1 -4 5 -5" stroke="#3f9e4d" stroke-width="2" fill="none"/>',
+        /* ----- Ampliação 10/12/2026: ícones dos produtos novos ----- */
+        mel:
+            '<path d="M20 16 h24 l3 12 -4 22 a4 4 0 0 1 -4 4 h-14 a4 4 0 0 1 -4 -4 l-4 -22 Z" fill="#f3c623"/>' +
+            '<path d="M20 16 h24 l1 4 h-26 Z" fill="#a8842a"/>' +
+            '<ellipse cx="32" cy="36" rx="12" ry="7" fill="#d4af37"/>' +
+            '<path d="M32 10 V6 M28 8 h8" stroke="#8a5a2b" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<path d="M24 44 q8 4 16 0" stroke="#a8842a" stroke-width="2" fill="none"/>',
+        la:
+            '<circle cx="32" cy="36" r="18" fill="#f8f8f4" stroke="#d8cdb8" stroke-width="2"/>' +
+            '<path d="M18 28 q6 -4 12 0 q6 -4 12 0 M18 36 q6 -4 12 0 q6 -4 12 0 M18 44 q6 -4 12 0 q6 -4 12 0" stroke="#d8cdb8" stroke-width="2" fill="none"/>' +
+            '<path d="M48 40 q10 4 6 12" stroke="#e8dfce" stroke-width="3" fill="none" stroke-linecap="round"/>',
+        queijo:
+            '<path d="M10 44 L54 20 v24 a4 4 0 0 1 -4 4 H14 a4 4 0 0 1 -4 -4 Z" fill="#f3c623"/>' +
+            '<path d="M10 44 L54 20 v24 a4 4 0 0 1 -4 4 H14 a4 4 0 0 1 -4 -4 Z" fill="none" stroke="#a8842a" stroke-width="2"/>' +
+            '<circle cx="26" cy="38" r="3" fill="#a8842a"/><circle cx="38" cy="32" r="2.4" fill="#a8842a"/><circle cx="44" cy="42" r="2.6" fill="#a8842a"/><circle cx="18" cy="44" r="2" fill="#a8842a"/>',
+        bolo:
+            '<path d="M12 40 h40 l-4 14 a3 3 0 0 1 -3 3 h-26 a3 3 0 0 1 -3 -3 Z" fill="#f2d8a7"/>' +
+            '<path d="M12 40 h40 v-6 a3 3 0 0 0 -3 -3 h-34 a3 3 0 0 0 -3 3 Z" fill="#f472b6"/>' +
+            '<path d="M16 40 q4 4 0 8 M28 40 q4 4 0 8 M40 40 q4 4 0 8" stroke="#f472b6" stroke-width="2" fill="none"/>' +
+            '<circle cx="32" cy="26" r="4" fill="#e03131"/><path d="M32 22 q1 -4 5 -5" stroke="#3f9e4d" stroke-width="2" fill="none"/>',
+        suco:
+            '<path d="M20 12 h24 l-3 38 a4 4 0 0 1 -4 4 h-10 a4 4 0 0 1 -4 -4 Z" fill="#fdba74" opacity="0.9"/>' +
+            '<path d="M20 12 h24 l-1 6 h-22 Z" fill="#f97316"/>' +
+            '<path d="M38 12 L46 4" stroke="#e03131" stroke-width="3" stroke-linecap="round"/>' +
+            '<circle cx="26" cy="26" r="3" fill="#f97316"/><circle cx="36" cy="34" r="3" fill="#ea580c"/><circle cx="28" cy="42" r="2.5" fill="#f97316"/>',
+        geleia:
+            '<path d="M20 18 h24 l2 8 -3 26 a4 4 0 0 1 -4 4 h-14 a4 4 0 0 1 -4 -4 l-3 -26 Z" fill="#e03131"/>' +
+            '<rect x="18" y="12" width="28" height="8" rx="3" fill="#f3c623"/>' +
+            '<ellipse cx="32" cy="38" rx="10" ry="6" fill="#ff7b7b" opacity="0.8"/>' +
+            '<circle cx="28" cy="30" r="2" fill="#7f1d1d"/><circle cx="36" cy="46" r="2" fill="#7f1d1d"/>',
+        cera:
+            '<g fill="#f3c623" stroke="#a8842a" stroke-width="1.5">' +
+            '<polygon points="32,12 40,17 40,26 32,31 24,26 24,17"/>' +
+            '<polygon points="32,31 40,36 40,45 32,50 24,45 24,36"/>' +
+            '<polygon points="16,22 24,27 24,36 16,41 8,36 8,27"/>' +
+            '<polygon points="48,22 56,27 56,36 48,41 40,36 40,27"/></g>',
+        vela:
+            '<rect x="24" y="22" width="16" height="32" rx="3" fill="#f8f8f4" stroke="#d8cdb8" stroke-width="1.5"/>' +
+            '<path d="M32 22 q4 -6 0 -12 q-4 6 0 12" fill="#f97316"/>' +
+            '<path d="M32 14 q2 -3 0 -6 q-2 3 0 6" fill="#facc15"/>' +
+            '<path d="M32 22 V18" stroke="#8a5a2b" stroke-width="2"/>' +
+            '<ellipse cx="32" cy="57" rx="14" ry="2.5" fill="rgba(0,0,0,0.2)"/>',
+        mesa:
+            '<rect x="10" y="22" width="44" height="6" rx="2" fill="#a06a35"/>' +
+            '<rect x="14" y="28" width="4" height="26" fill="#8a5a2b"/><rect x="46" y="28" width="4" height="26" fill="#8a5a2b"/>' +
+            '<rect x="14" y="46" width="36" height="3" fill="#c98d4e"/>' +
+            '<circle cx="32" cy="18" r="3" fill="#e03131"/>',
+        cadeira:
+            '<rect x="20" y="10" width="6" height="28" fill="#a06a35"/>' +
+            '<rect x="20" y="10" width="24" height="5" rx="2" fill="#c98d4e"/>' +
+            '<rect x="20" y="32" width="28" height="6" rx="2" fill="#a06a35"/>' +
+            '<rect x="22" y="38" width="4" height="16" fill="#8a5a2b"/><rect x="42" y="38" width="4" height="16" fill="#8a5a2b"/>' +
+            '<rect x="22" y="46" width="24" height="3" fill="#c98d4e"/>',
+        cerca:
+            '<g fill="#a06a35"><rect x="12" y="16" width="6" height="32"/><rect x="29" y="16" width="6" height="32"/><rect x="46" y="16" width="6" height="32"/></g>' +
+            '<g fill="#c98d4e"><rect x="8" y="24" width="48" height="5" rx="2"/><rect x="8" y="38" width="48" height="5" rx="2"/></g>' +
+            '<polygon points="12,16 15,10 18,16"/><polygon points="29,16 32,10 35,16"/><polygon points="46,16 49,10 52,16"/>',
 
         /* ------------------------- OUTROS ITENS ------------------------- */
         solar:
@@ -534,6 +764,33 @@
             sementePacote('#e03131',
                 '<circle cx="32" cy="37" r="4.4" fill="#fff"/>' +
                 '<path d="M32 33 Q33 30 36 29" stroke="#3f9e4d" stroke-width="1.8" fill="none" stroke-linecap="round"/>'),
+        /* ----- Ampliação 10/12/2026: sementes das árvores novas ----- */
+        semente_eucalipto:
+            sementePacote('#5b8a72',
+                '<ellipse cx="32" cy="35" rx="4" ry="6" fill="#e8f3ee"/>' +
+                '<path d="M32 30 v10" stroke="#4a7260" stroke-width="1.5"/>'),
+        semente_limoeiro:
+            sementePacote('#eab308',
+                '<ellipse cx="32" cy="37" rx="3.4" ry="4.4" fill="#fffde7"/>'),
+        semente_mangueira:
+            sementePacote('#f97316',
+                '<ellipse cx="32" cy="37" rx="3.6" ry="5" fill="#ffedd5" transform="rotate(-15 32 37)"/>'),
+        semente_bananeira:
+            sementePacote('#facc15',
+                '<path d="M26 33 q6 8 12 4" stroke="#fffde7" stroke-width="3" fill="none" stroke-linecap="round"/>'),
+        semente_laranjeira:
+            sementePacote('#ea580c',
+                '<circle cx="32" cy="37" r="4.4" fill="#fff7ed"/>'),
+        semente_coqueiro:
+            sementePacote('#92400e',
+                '<circle cx="28" cy="37" r="3.4" fill="#fff"/><circle cx="36" cy="37" r="3.4" fill="#fef3c7"/>'),
+        semente_abacateiro:
+            sementePacote('#4d7c0f',
+                '<path d="M32 32 c-2.4 4.5 0 8 3.5 8 c3.5 0 5.9 -3.5 3.5 -8 c-1.2 -2.4 -5.8 -2.4 -7 0" fill="#f7fee7"/>'),
+        semente_cerejeira:
+            sementePacote('#ec4899',
+                '<circle cx="32" cy="37" r="4.4" fill="#fdf2f8"/>' +
+                '<circle cx="32" cy="37" r="1.6" fill="#be185d"/>'),
         regador:
             SHADOW +
             '<path d="M20 36 L8 26" stroke="#2b7fb8" stroke-width="5" stroke-linecap="round"/>' +
@@ -625,6 +882,186 @@
             '<path d="M14 26 Q22 20 30 26 T46 26" fill="none" stroke="#2b7fb8" stroke-width="2.5"/>' +
             '<path d="M32 24 a6 6 0 1 1 -0.1 0 M32 30 L32 40" fill="#e03131" stroke="#e03131" stroke-width="2"/>'
     };
+
+    /* ------------------- CASAS DE ANIMAIS (10/12/2026) -------------------
+       11 tipos x 3 tamanhos = 33 sprites, gerados a partir da base de cada
+       tipo: Pequeno = casa básica; Médio = + cerca e 2º animal; Grande =
+       casa maior (telhado mais alto) + chaminé e cerca. O bichinho em
+       miniatura ao lado da casa reaproveita o desenho do animal
+       (WORLD_SPRITES[especie]) — é o mesmo animal, só menor. Desenhos
+       originais, sem copiar artes de outros jogos. */
+    function miniAnimal(id, x, y, s) {
+        var inner = WORLD_SPRITES[id] || '';
+        return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' + inner + '</g>';
+    }
+    function cercaMadeira(x, y, w) {
+        return '<g stroke="#8a5a2b" stroke-width="2" stroke-linecap="round">' +
+            '<line x1="' + x + '" y1="' + (y + 4) + '" x2="' + (x + w) + '" y2="' + (y + 4) + '"/>' +
+            '<line x1="' + x + '" y1="' + (y + 10) + '" x2="' + (x + w) + '" y2="' + (y + 10) + '"/>' +
+            '<line x1="' + (x + 3) + '" y1="' + y + '" x2="' + (x + 3) + '" y2="' + (y + 14) + '"/>' +
+            '<line x1="' + (x + w - 3) + '" y1="' + y + '" x2="' + (x + w - 3) + '" y2="' + (y + 14) + '"/></g>';
+    }
+    function casaGalinheiro(n) {
+        var alto = n === 2, y0 = alto ? 22 : 30, topo = alto ? 8 : 16;
+        return SHADOW +
+            '<rect x="20" y="' + y0 + '" width="26" height="' + (54 - y0) + '" fill="#a06a35"/>' +
+            '<rect x="20" y="' + y0 + '" width="26" height="' + (54 - y0) + '" fill="none" stroke="#7a4a21" stroke-width="1.5"/>' +
+            '<polygon points="15,' + y0 + ' 51,' + y0 + ' 33,' + topo + '" fill="#b03a2e"/>' +
+            '<polygon points="33,' + topo + ' 51,' + y0 + ' 33,' + y0 + '" fill="#8e2f24" opacity="0.6"/>' +
+            '<rect x="29" y="40" width="9" height="14" fill="#5d3617"/>' +
+            '<rect x="39" y="34" width="6" height="6" fill="#ffe98a" stroke="#7a4a21"/>' +
+            (alto ? '<rect x="40" y="' + (topo + 2) + '" width="5" height="9" fill="#8a94a6"/>' : '') +
+            (n >= 1 ? cercaMadeira(48, 42, 12) : '') +
+            miniAnimal('galinha', 38, 30, 0.36) +
+            (n >= 1 ? miniAnimal('galinha', 6, 34, 0.32) : '');
+    }
+    function casaCurral(n) {
+        var alto = n === 2, y0 = alto ? 22 : 30, topo = alto ? 8 : 16;
+        return SHADOW +
+            '<rect x="14" y="' + y0 + '" width="36" height="' + (54 - y0) + '" fill="#a33c2e"/>' +
+            '<rect x="14" y="' + y0 + '" width="36" height="' + (54 - y0) + '" fill="none" stroke="#7a2a1e" stroke-width="1.5"/>' +
+            '<polygon points="10,' + y0 + ' 54,' + y0 + ' 32,' + topo + '" fill="#7a2a1e"/>' +
+            '<rect x="24" y="38" width="16" height="16" fill="#5d3617"/>' +
+            '<path d="M24 38 L40 54 M40 38 L24 54" stroke="#d9b380" stroke-width="2"/>' +
+            '<rect x="18" y="32" width="5" height="5" fill="#ffe98a"/>' +
+            (alto ? '<rect x="42" y="' + (topo + 2) + '" width="5" height="9" fill="#8a94a6"/>' : '') +
+            (n >= 1 ? cercaMadeira(50, 42, 11) : '') +
+            miniAnimal('vaca', 36, 28, 0.36) +
+            (n >= 1 ? miniAnimal('cabra', 4, 34, 0.32) : '');
+    }
+    function casaPocilga(n) {
+        var alto = n === 2, y0 = alto ? 26 : 32, topo = alto ? 14 : 20;
+        return SHADOW +
+            '<ellipse cx="46" cy="52" rx="12" ry="4" fill="#8a6a4a"/>' +
+            '<rect x="14" y="' + y0 + '" width="34" height="' + (54 - y0) + '" fill="#c98d6b"/>' +
+            '<rect x="14" y="' + y0 + '" width="34" height="' + (54 - y0) + '" fill="none" stroke="#8a5a2b" stroke-width="1.5"/>' +
+            '<polygon points="10,' + y0 + ' 52,' + y0 + ' 31,' + topo + '" fill="#8a5a2b"/>' +
+            '<rect x="22" y="42" width="10" height="12" fill="#5d3617"/>' +
+            '<rect x="36" y="36" width="6" height="6" fill="#ffe98a"/>' +
+            (n >= 1 ? cercaMadeira(50, 42, 11) : '') +
+            miniAnimal('porco', 34, 30, 0.38) +
+            (n >= 1 ? miniAnimal('porco', 2, 34, 0.32) : '');
+    }
+    function casaApiario(n) {
+        var caixas = n === 2 ? 3 : 2;
+        var y = 54 - caixas * 9;
+        var s = SHADOW +
+            '<rect x="24" y="' + (y - 8) + '" width="18" height="6" rx="2" fill="#d4af37"/>';
+        for (var i = 0; i < caixas; i++) {
+            var yy = 54 - (i + 1) * 9;
+            s += '<rect x="22" y="' + yy + '" width="20" height="8" fill="' + (i % 2 ? '#f5f0e6' : '#e8dfce') + '" stroke="#b98d4f"/>' +
+                '<rect x="29" y="' + (yy + 3) + '" width="6" height="3" fill="#5d3617"/>';
+        }
+        s += '<rect x="28" y="50" width="8" height="4" fill="#7a4a21"/>' +
+            miniAnimal('abelha', 40, 8, 0.3) +
+            (n >= 1 ? miniAnimal('abelha', 8, 16, 0.26) + cercaMadeira(46, 44, 12) : '') +
+            (n === 2 ? miniAnimal('abelha', 14, 6, 0.26) : '');
+        return s;
+    }
+    function casaCoelheira(n) {
+        var alto = n === 2, y0 = alto ? 20 : 28, topo = alto ? 8 : 16;
+        return SHADOW +
+            '<rect x="14" y="' + y0 + '" width="36" height="' + (54 - y0) + '" fill="#b98d4f"/>' +
+            '<rect x="14" y="' + y0 + '" width="36" height="' + (54 - y0) + '" fill="none" stroke="#8a5a2b" stroke-width="1.5"/>' +
+            '<polygon points="10,' + y0 + ' 54,' + y0 + ' 32,' + topo + '" fill="#3f9e4d"/>' +
+            '<rect x="18" y="' + (y0 + 6) + '" width="28" height="10" fill="#d9e6f2" stroke="#8a94a6"/>' +
+            '<path d="M18 ' + (y0 + 11) + ' h28 M25 ' + (y0 + 6) + ' v10 M32 ' + (y0 + 6) + ' v10 M39 ' + (y0 + 6) + ' v10" stroke="#8a94a6" stroke-width="1"/>' +
+            '<rect x="18" y="38" width="28" height="12" fill="#d9e6f2" stroke="#8a94a6"/>' +
+            '<path d="M18 44 h28 M25 38 v12 M32 38 v12 M39 38 v12" stroke="#8a94a6" stroke-width="1"/>' +
+            (n >= 1 ? cercaMadeira(50, 44, 10) : '') +
+            miniAnimal('coelho', 36, 30, 0.36) +
+            (n >= 1 ? miniAnimal('coelho', 4, 34, 0.32) : '');
+    }
+    function casaCanil(n) {
+        var alto = n === 2, y0 = alto ? 24 : 30, topo = alto ? 10 : 16;
+        return SHADOW +
+            '<rect x="18" y="' + y0 + '" width="28" height="' + (54 - y0) + '" fill="#a06a35"/>' +
+            '<rect x="18" y="' + y0 + '" width="28" height="' + (54 - y0) + '" fill="none" stroke="#7a4a21" stroke-width="1.5"/>' +
+            '<polygon points="13,' + y0 + ' 51,' + y0 + ' 32,' + topo + '" fill="#5d3617"/>' +
+            '<path d="M28 54 v-9 a4 4 0 0 1 8 0 v9 Z" fill="#2b1a0e"/>' +
+            '<circle cx="40" cy="36" r="3" fill="#ffe98a"/>' +
+            (alto ? '<rect x="40" y="' + (topo + 2) + '" width="5" height="8" fill="#8a94a6"/>' : '') +
+            (n >= 1 ? cercaMadeira(48, 42, 12) : '') +
+            miniAnimal('cachorro', 36, 30, 0.36) +
+            (n >= 1 ? miniAnimal('cachorro', 4, 34, 0.32) : '');
+    }
+    function casaGatil(n) {
+        var alto = n === 2, y0 = alto ? 22 : 30, topo = alto ? 8 : 16;
+        return SHADOW +
+            '<rect x="18" y="' + y0 + '" width="28" height="' + (54 - y0) + '" fill="#c98d4e"/>' +
+            '<rect x="18" y="' + y0 + '" width="28" height="' + (54 - y0) + '" fill="none" stroke="#8a5a2b" stroke-width="1.5"/>' +
+            '<polygon points="13,' + y0 + ' 51,' + y0 + ' 32,' + topo + '" fill="#7a4a8a"/>' +
+            '<circle cx="32" cy="' + (y0 + 8) + '" r="5" fill="#ffe98a" stroke="#5d3617" stroke-width="1.5"/>' +
+            '<path d="M28 54 v-9 a4 4 0 0 1 8 0 v9 Z" fill="#5d3617"/>' +
+            (n >= 1 ? cercaMadeira(48, 42, 12) : '') +
+            miniAnimal('gato', 38, 30, 0.36) +
+            (n >= 1 ? miniAnimal('gato', 6, 34, 0.32) : '');
+    }
+    function casaViveiro(n) {
+        var alto = n === 2, y0 = alto ? 16 : 24, topo = alto ? 6 : 12;
+        return SHADOW +
+            '<rect x="16" y="' + y0 + '" width="32" height="' + (54 - y0) + '" fill="#d9e6f2" stroke="#8a94a6" stroke-width="1.5"/>' +
+            '<path d="M16 ' + (y0 + 10) + ' h32 M16 ' + (y0 + 20) + ' h32 M16 ' + (y0 + 30) + ' h32 M24 ' + y0 + ' v' + (54 - y0) + ' M32 ' + y0 + ' v' + (54 - y0) + ' M40 ' + y0 + ' v' + (54 - y0) + '" stroke="#8a94a6" stroke-width="1"/>' +
+            '<polygon points="12,' + y0 + ' 52,' + y0 + ' 32,' + topo + '" fill="#2b7fb8"/>' +
+            '<line x1="20" y1="40" x2="44" y2="40" stroke="#8a5a2b" stroke-width="2.5"/>' +
+            '<ellipse cx="32" cy="52" rx="10" ry="2.5" fill="#7fd4ff"/>' +
+            (n >= 1 ? cercaMadeira(50, 42, 10) : '') +
+            miniAnimal('pato', 36, 30, 0.36) +
+            (n >= 1 ? miniAnimal('peru', 4, 32, 0.32) : '');
+    }
+    function casaTanque(n) {
+        var alto = n === 2, y0 = alto ? 22 : 28, h = 54 - y0;
+        return SHADOW +
+            '<rect x="12" y="' + y0 + '" width="40" height="' + h + '" rx="3" fill="#2b7fb8" stroke="#14608a" stroke-width="2"/>' +
+            '<rect x="15" y="' + (y0 + 3) + '" width="34" height="' + (h - 6) + '" rx="2" fill="#3d9bd4"/>' +
+            '<path d="M17 ' + (y0 + 10) + ' Q24 ' + (y0 + 6) + ' 31 ' + (y0 + 10) + ' T45 ' + (y0 + 10) + '" fill="none" stroke="#a8dcf9" stroke-width="2" stroke-linecap="round"/>' +
+            '<path d="M8 ' + (y0 - 2) + ' q2 -8 4 0 M52 ' + (y0 - 2) + ' q2 -8 4 0" stroke="#57b368" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="20" cy="' + (y0 + 8) + '" r="1.6" fill="#d8f1ff"/><circle cx="44" cy="' + (y0 + 14) + '" r="1.6" fill="#d8f1ff"/>' +
+            miniAnimal('peixe', 10, y0 + 2, 0.42) +
+            (n >= 1 ? miniAnimal('tilapia', 26, y0 + 10, 0.38) : '') +
+            (n === 2 ? miniAnimal('peixe', 4, y0 + 14, 0.34) : '');
+    }
+    function casaAprisco(n) {
+        var alto = n === 2, y0 = alto ? 24 : 30, topo = alto ? 10 : 16;
+        return SHADOW +
+            '<rect x="12" y="' + y0 + '" width="40" height="' + (54 - y0) + '" fill="#9aa0a8"/>' +
+            '<path d="M12 ' + (y0 + 8) + ' h40 M12 ' + (y0 + 16) + ' h40" stroke="#7a828c" stroke-width="1.5"/>' +
+            '<polygon points="8,' + y0 + ' 56,' + y0 + ' 32,' + topo + '" fill="#8a5a2b"/>' +
+            '<rect x="26" y="40" width="12" height="14" fill="#5d3617"/>' +
+            (n >= 1 ? cercaMadeira(50, 42, 11) : '') +
+            miniAnimal('ovelha', 36, 28, 0.36) +
+            (n >= 1 ? miniAnimal('ovelha', 4, 32, 0.32) : '');
+    }
+    function casaEstabulo(n) {
+        var alto = n === 2, y0 = alto ? 20 : 28, topo = alto ? 8 : 15;
+        return SHADOW +
+            '<rect x="12" y="' + y0 + '" width="40" height="' + (54 - y0) + '" fill="#8a3b2e"/>' +
+            '<rect x="12" y="' + y0 + '" width="40" height="' + (54 - y0) + '" fill="none" stroke="#5d3617" stroke-width="1.5"/>' +
+            '<polygon points="8,' + y0 + ' 56,' + y0 + ' 32,' + topo + '" fill="#5d3617"/>' +
+            '<rect x="22" y="36" width="20" height="18" fill="#6b4423"/>' +
+            '<path d="M22 36 L42 54 M42 36 L22 54" stroke="#d9b380" stroke-width="2"/>' +
+            '<rect x="16" y="32" width="5" height="5" fill="#ffe98a"/><rect x="43" y="32" width="5" height="5" fill="#ffe98a"/>' +
+            (alto ? '<rect x="42" y="' + (topo + 2) + '" width="5" height="9" fill="#8a94a6"/>' : '') +
+            (n >= 1 ? cercaMadeira(50, 42, 11) : '') +
+            miniAnimal('cavalo', 36, 26, 0.36) +
+            (n >= 1 ? miniAnimal('cavalo', 2, 32, 0.32) : '');
+    }
+    var CASAS_ANIMAIS_DEFS = [
+        { tipo: 'galinheiro', suf: ['pequeno', 'medio', 'grande'], fn: casaGalinheiro },
+        { tipo: 'curral', suf: ['pequeno', 'medio', 'grande'], fn: casaCurral },
+        { tipo: 'pocilga', suf: ['pequena', 'media', 'grande'], fn: casaPocilga },
+        { tipo: 'apiario', suf: ['pequeno', 'medio', 'grande'], fn: casaApiario },
+        { tipo: 'coelheira', suf: ['pequena', 'media', 'grande'], fn: casaCoelheira },
+        { tipo: 'canil', suf: ['pequeno', 'medio', 'grande'], fn: casaCanil },
+        { tipo: 'gatil', suf: ['pequeno', 'medio', 'grande'], fn: casaGatil },
+        { tipo: 'viveiro', suf: ['pequeno', 'medio', 'grande'], fn: casaViveiro },
+        { tipo: 'tanque_peixes', suf: ['pequeno', 'medio', 'grande'], fn: casaTanque },
+        { tipo: 'aprisco', suf: ['pequeno', 'medio', 'grande'], fn: casaAprisco },
+        { tipo: 'estabulo', suf: ['pequeno', 'medio', 'grande'], fn: casaEstabulo }
+    ];
+    CASAS_ANIMAIS_DEFS.forEach(function (d) {
+        for (var i = 0; i < 3; i++) WORLD_SPRITES[d.tipo + '_' + d.suf[i]] = d.fn(i);
+    });
 
     function worldSprite(id, tamanho, estilo) {
         var inner = WORLD_SPRITES[id];

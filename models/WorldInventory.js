@@ -27,6 +27,20 @@ const WorldInventorySchema = new mongoose.Schema({
         leite: { type: Number, default: 0 },
         tabuas: { type: Number, default: 0 },
         moveis: { type: Number, default: 0 },
+        // Ampliação 10/12/2026: mel e lã (animais novos) + produtos das
+        // receitas novas (leite → queijo, ovos → bolo, mel → cera → vela,
+        // frutas → suco/geleia, madeira → cerca, tábuas → mesa/cadeira).
+        mel: { type: Number, default: 0 },
+        la: { type: Number, default: 0 },
+        queijo: { type: Number, default: 0 },
+        bolo: { type: Number, default: 0 },
+        suco: { type: Number, default: 0 },
+        geleia: { type: Number, default: 0 },
+        cera: { type: Number, default: 0 },
+        vela: { type: Number, default: 0 },
+        mesa: { type: Number, default: 0 },
+        cadeira: { type: Number, default: 0 },
+        cerca: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
         moveis_luxo: { type: Number, default: 0 },
@@ -39,7 +53,16 @@ const WorldInventorySchema = new mongoose.Schema({
         semente_arvore: { type: Number, default: 0 },
         semente_pinheiro: { type: Number, default: 0 },
         semente_palmeira: { type: Number, default: 0 },
-        semente_pomar: { type: Number, default: 0 }
+        semente_pomar: { type: Number, default: 0 },
+        // Ampliação 10/12/2026: sementes das árvores novas.
+        semente_eucalipto: { type: Number, default: 0 },
+        semente_limoeiro: { type: Number, default: 0 },
+        semente_mangueira: { type: Number, default: 0 },
+        semente_bananeira: { type: Number, default: 0 },
+        semente_laranjeira: { type: Number, default: 0 },
+        semente_coqueiro: { type: Number, default: 0 },
+        semente_abacateiro: { type: Number, default: 0 },
+        semente_cerejeira: { type: Number, default: 0 }
     },
     updatedAt: { type: Date, default: Date.now }
 });

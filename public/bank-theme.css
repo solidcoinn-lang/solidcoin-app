@@ -363,7 +363,16 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-cell[data-item="arvore"] .world-emoji,
 .world-cell[data-item="pinheiro"] .world-emoji,
 .world-cell[data-item="palmeira"] .world-emoji,
-.world-cell[data-item="parque"] .world-emoji {
+.world-cell[data-item="parque"] .world-emoji,
+/* Ampliação 10/12/2026: árvores novas balançam como as atuais. */
+.world-cell[data-item="eucalipto"] .world-emoji,
+.world-cell[data-item="limoeiro"] .world-emoji,
+.world-cell[data-item="mangueira"] .world-emoji,
+.world-cell[data-item="bananeira"] .world-emoji,
+.world-cell[data-item="laranjeira"] .world-emoji,
+.world-cell[data-item="coqueiro"] .world-emoji,
+.world-cell[data-item="abacateiro"] .world-emoji,
+.world-cell[data-item="cerejeira"] .world-emoji {
     transform-origin: 50% 100%;
     animation: worldSway 4.2s ease-in-out infinite alternate;
 }
@@ -379,6 +388,16 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-cell[data-item="porco"] .world-emoji { animation-duration: 4.4s; }
 .world-cell[data-item="cavalo"] .world-emoji { animation: worldHorse 3.8s ease-in-out infinite; }
 .world-cell[data-item="peixe"] .world-emoji { animation: worldSwim 2.4s ease-in-out infinite alternate; }
+/* Ampliação 10/12/2026: animais novos (mesmos keyframes Hay Day + 2 novos). */
+.world-cell[data-item="pato"] .world-emoji,
+.world-cell[data-item="peru"] .world-emoji { animation: worldPeck 2.4s ease-in-out infinite; }
+.world-cell[data-item="cabra"] .world-emoji,
+.world-cell[data-item="coelho"] .world-emoji { animation: worldGraze 5s ease-in-out infinite; }
+.world-cell[data-item="cabra"] .world-emoji { animation-duration: 5.6s; }
+.world-cell[data-item="cachorro"] .world-emoji,
+.world-cell[data-item="gato"] .world-emoji { animation: worldWag 2.2s ease-in-out infinite alternate; }
+.world-cell[data-item="abelha"] .world-emoji { animation: worldHover 1.8s ease-in-out infinite alternate; }
+.world-cell[data-item="tilapia"] .world-emoji { animation: worldSwim 2.4s ease-in-out infinite alternate; }
 
 /* Água viva: brilho que atravessa o lote + desenho boiando */
 .world-cell-water { background: linear-gradient(160deg, #0e4d6e, #14608a) !important; overflow: hidden; }
@@ -429,6 +448,9 @@ label { font-weight: 600; color: var(--bank-muted); }
 @keyframes worldGraze { 0%, 100% { transform: translateY(0) rotate(0deg); } 30% { transform: translateY(1px) rotate(-4deg); } 60% { transform: translate(-2px, 0) rotate(3deg); } }
 @keyframes worldHorse { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(-3px) rotate(-3deg); } 55% { transform: translateY(0) rotate(2deg); } 75% { transform: translateY(-4px); } }
 @keyframes worldSwim { from { transform: translateX(-16%) rotate(-8deg); } to { transform: translateX(16%) rotate(8deg); } }
+/* Ampliação 10/12/2026: abanar (cachorro/gato, origem embaixo) e pairar (abelha). */
+@keyframes worldWag { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes worldHover { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes worldBob { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
 @keyframes worldFlow { 0% { transform: translateX(-120%); } 60%, 100% { transform: translateX(120%); } }
 @keyframes worldSmoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 25% { opacity: .85; } 100% { transform: translate(3px, -22px) scale(1.6); opacity: 0; } }
@@ -582,7 +604,16 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-iso-tile[data-item="arvore"] .world-iso-sprite svg,
 .world-iso-tile[data-item="pinheiro"] .world-iso-sprite svg,
 .world-iso-tile[data-item="palmeira"] .world-iso-sprite svg,
-.world-iso-tile[data-item="parque"] .world-iso-sprite svg {
+.world-iso-tile[data-item="parque"] .world-iso-sprite svg,
+/* Ampliação 10/12/2026: árvores novas balançam como as atuais. */
+.world-iso-tile[data-item="eucalipto"] .world-iso-sprite svg,
+.world-iso-tile[data-item="limoeiro"] .world-iso-sprite svg,
+.world-iso-tile[data-item="mangueira"] .world-iso-sprite svg,
+.world-iso-tile[data-item="bananeira"] .world-iso-sprite svg,
+.world-iso-tile[data-item="laranjeira"] .world-iso-sprite svg,
+.world-iso-tile[data-item="coqueiro"] .world-iso-sprite svg,
+.world-iso-tile[data-item="abacateiro"] .world-iso-sprite svg,
+.world-iso-tile[data-item="cerejeira"] .world-iso-sprite svg {
     transform-origin: 50% 100%;
     animation: worldSway 4.2s ease-in-out infinite alternate;
 }
@@ -596,6 +627,16 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-iso-tile[data-item="porco"] .world-iso-sprite svg { animation-duration: 4.4s; }
 .world-iso-tile[data-item="cavalo"] .world-iso-sprite svg { animation: worldHorse 3.8s ease-in-out infinite; }
 .world-iso-tile[data-item="peixe"] .world-iso-sprite svg { animation: worldSwim 2.4s ease-in-out infinite alternate; }
+/* Ampliação 10/12/2026: animais novos (mesmos keyframes Hay Day + 2 novos). */
+.world-iso-tile[data-item="pato"] .world-iso-sprite svg,
+.world-iso-tile[data-item="peru"] .world-iso-sprite svg { animation: worldPeck 2.4s ease-in-out infinite; }
+.world-iso-tile[data-item="cabra"] .world-iso-sprite svg,
+.world-iso-tile[data-item="coelho"] .world-iso-sprite svg { animation: worldGraze 5s ease-in-out infinite; }
+.world-iso-tile[data-item="cabra"] .world-iso-sprite svg { animation-duration: 5.6s; }
+.world-iso-tile[data-item="cachorro"] .world-iso-sprite svg,
+.world-iso-tile[data-item="gato"] .world-iso-sprite svg { animation: worldWag 2.2s ease-in-out infinite alternate; }
+.world-iso-tile[data-item="abelha"] .world-iso-sprite svg { animation: worldHover 1.8s ease-in-out infinite alternate; }
+.world-iso-tile[data-item="tilapia"] .world-iso-sprite svg { animation: worldSwim 2.4s ease-in-out infinite alternate; }
 .world-iso-tile[data-item="rio"] .world-iso-sprite svg,
 .world-iso-tile[data-item="lago"] .world-iso-sprite svg { animation: worldBob 3s ease-in-out infinite alternate; }
 .world-iso-tile.world-cell-ready .world-iso-sprite svg { animation: worldReadyPulse 1.4s ease-in-out infinite; }
@@ -824,6 +865,31 @@ label { font-weight: 600; color: var(--bank-muted); }
 
 /* --- Semente no inventário (tocar planta) --- */
 .world-inv-semente { cursor: pointer; border-color: #2b7fb8; }
+
+/* --- CASAS DE ANIMAIS (10/12/2026) --- */
+/* Selo no lote da casa: quantos animais moram nela (ex.: 7/10). Fica no
+   canto inferior do losango, por cima do chão, sem sair do lote. */
+.world-casa-selo {
+    position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
+    z-index: 4; pointer-events: none;
+    background: rgba(11, 14, 20, .85); color: #f3c623;
+    border: 1px solid rgba(212, 175, 55, .8); border-radius: 8px;
+    font-size: 10px; font-weight: bold; line-height: 1; padding: 2px 5px;
+    white-space: nowrap;
+}
+/* Moradores no painel da casa: um por linha, desenho + nome + estado. */
+.world-casa-moradores {
+    display: flex; flex-direction: column; gap: 4px; margin: 6px 0;
+    max-height: 132px; overflow-y: auto;
+}
+.world-casa-morador {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bank-surface-2); border: 1px solid var(--bank-border);
+    border-radius: 8px; padding: 3px 8px; font-size: .88em; color: var(--bank-text);
+}
+.world-casa-morador-sprite { display: inline-flex; }
+.world-casa-morador-sprite svg { display: block; }
+.world-casa-morador em { font-style: normal; color: var(--bank-muted); margin-left: auto; font-size: .9em; }
 
 /* --- Gota de água: a planta precisa de rega hoje --- */
 .world-plantio-gota {
