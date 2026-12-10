@@ -1,0 +1,34 @@
+// models/WorldProfile.js
+// SolidWorld — estado do mundo de cada usuário (grade, XP, nível, kit inicial).
+// Segue o mesmo padrão de models/User.js: um documento por usuário (userId único).
+const mongoose = require('mongoose');
+
+const WorldCellSchema = new mongoose.Schema({
+    x: { type: Number, required: true },
+    y: { type: Number, required: true },
+    itemId: { type: String, required: true }, // chave do catálogo WORLD_ITEMS (index.js)
+    placedAt: { type: Date, default: Date.now },
+    lastCollected: { type: Date, default: Date.now } // início do ciclo de produção
+}, { _id: false });
+
+const WorldProfileSchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', unique: true, required: true },
+    level: { type: Number, default: 1 },
+    xp: { type: Number, default: 0 },       // XP dentro do nível atual
+    xpTotal: { type: Number, default: 0 },  // XP acumulado (usado no ranking)
+    kitClaimed: { type: Boolean, default: false },
+    totalHarvestedSC: { type: Number, default: 0 },
+    // Expansão SolidCoin World: suspensão pelo CEO (bloqueia ações econômicas
+    // e de produção enquanto true), selos/desbloqueios de eventos e contadores
+    // usados nos rankings de produção e contribuição.
+    suspenso: { type: Boolean, default: false },
+    suspensoMotivo: { type: String, default: '' },
+    desbloqueios: { type: [String], default: [] }, // ex.: 'padaria_comunitaria'
+    totalVendasSC: { type: Number, default: 0 },      // SC ganhos vendendo produtos
+    totalProdutosVendidos: { type: Number, default: 0 }, // unidades vendidas (cidade + mercado)
+    totalContribuido: { type: Number, default: 0 },   // unidades contribuídas a eventos
+    cells: { type: [WorldCellSchema], default: [] },
+    updatedAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.models.WorldProfile || mongoose.model('WorldProfile', WorldProfileSchema);

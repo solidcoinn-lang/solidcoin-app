@@ -263,3 +263,522 @@ label { font-weight: 600; color: var(--bank-muted); }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ==========================================================================
+   SOLIDWORLD — jogo de construção de mundo
+   Grade de lotes + loja + barra de XP, no mesmo tema banco/preto-e-dourado.
+   ========================================================================== */
+.world-card { border-left: 5px solid #22c55e; background: linear-gradient(145deg, #0d1a12, #12261a); }
+.world-title { color: #4ade80; margin-top: 0; text-align: center; }
+.world-subtitle { color: #ddd; font-size: .9em; text-align: center; margin-bottom: 12px; }
+.world-stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+.world-stat-box { background: rgba(0, 0, 0, .35); border: 1px solid var(--bank-border); border-radius: 12px; padding: 10px 6px; text-align: center; }
+.world-stat-box span { display: block; font-size: .78em; color: var(--bank-muted); margin-bottom: 4px; }
+.world-stat-box strong { font-size: 1.05em; color: var(--bank-text); }
+.world-xp-wrap { position: relative; background: #0b0e14; border: 1px solid var(--bank-border); border-radius: 999px; height: 26px; overflow: hidden; margin-bottom: 12px; }
+.world-xp-fill { height: 100%; background: linear-gradient(90deg, #d4af37, #f3c623); transition: width .4s ease; }
+.world-xp-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .82em; font-weight: bold; color: #0b0e14; }
+.world-msg { min-height: 1.2em; text-align: center; font-weight: bold; font-size: .92em; margin: 4px 0 10px; }
+.world-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 560px; margin: 0 auto 10px; background: #0d1f13; border: 1px solid #1e4630; border-radius: 14px; padding: 8px; }
+.world-cell { position: relative; aspect-ratio: 1; min-width: 0; min-height: 0; border: 1px solid rgba(255, 255, 255, .07); border-radius: 8px; background: #1d3a24; font-size: 1.25em; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.world-cell-empty { background: #22452b; color: #4ade80; opacity: .75; font-size: .95em; }
+.world-cell-empty:hover { background: #2b5a36; opacity: 1; }
+.world-cell-filled { background: #2a2f45; }
+.world-cell-ready { border-color: #f3c623; box-shadow: 0 0 0 2px rgba(243, 198, 35, .55); }
+.world-cell-selected { outline: 2px solid #f3c623; outline-offset: 1px; }
+.world-ready-badge { position: absolute; top: -4px; right: -4px; font-size: .55em; }
+.world-hint { text-align: center; color: var(--bank-muted); font-size: .85em; margin: 4px 0 12px; }
+.world-actions-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 16px; }
+.world-btn-action { border: none; border-radius: 12px; padding: 12px 18px; font-weight: bold; font-size: .95em; cursor: pointer; min-height: 48px; }
+.world-shop-title { color: #d4af37; text-align: center; margin: 8px 0 10px; }
+.world-shop-selected { font-size: .75em; color: var(--bank-muted); font-weight: normal; }
+.world-shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.world-shop-item { display: flex; flex-direction: column; align-items: center; gap: 3px; background: var(--bank-surface-2); border: 1px solid var(--bank-border); border-radius: 14px; padding: 12px 8px; cursor: pointer; color: var(--bank-text); }
+.world-shop-item:hover { border-color: var(--bank-gold); }
+.world-shop-item-selected { border: 2px solid var(--bank-gold-bright); background: var(--bank-gold-soft); }
+.world-shop-item-locked { opacity: .55; }
+.world-shop-sprite svg { display: block; margin: 0 auto; }
+.world-icon { display: inline-flex; vertical-align: -3px; }
+.world-icon svg { display: block; }
+.world-insp-sprite { display: inline-flex; vertical-align: -10px; }
+.world-insp-sprite svg { display: block; }
+.world-shop-name { font-weight: bold; font-size: .88em; text-align: center; }
+.world-shop-price { color: var(--bank-gold-bright); font-weight: bold; font-size: .9em; }
+.world-shop-prod { color: var(--bank-green); font-size: .8em; }
+.world-shop-meta { color: var(--bank-muted); font-size: .78em; }
+.world-ranking-box { background: rgba(0, 0, 0, .3); border-radius: 12px; padding: 14px 10px; }
+.btn-world { border-bottom: 3px solid #22c55e; }
+
+@media (max-width: 480px) {
+    .world-stats-bar { grid-template-columns: repeat(2, 1fr); }
+    .world-cell { font-size: 1em; }
+    .world-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .world-btn-action { flex: 1 1 100%; }
+}
+
+/* ==========================================================================
+   SOLIDWORLD — ANIMAÇÕES "HAY DAY" (só visual, sem tocar em regras)
+   --------------------------------------------------------------------------
+   Tudo em transform/opacity (leve no celular; a grade NÃO é recriada por
+   quadro). Cada emoji vive num <span class="world-emoji"> dentro da célula;
+   o atraso da animação vem do lote (x,y), então a fase se mantém mesmo
+   quando a grade é redesenhada. Respeita prefers-reduced-motion no final.
+   ========================================================================== */
+
+/* --- Céu do mundo: sol, nuvens, pássaros, borboletas e abelha --- */
+.world-sky {
+    position: relative;
+    height: 64px;
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    background: linear-gradient(180deg, #6ec1f5 0%, #a8dcf9 55%, #d8f1ff 100%);
+    border: 1px solid #1e4630;
+}
+.world-sun { position: absolute; top: 6px; right: 14px; line-height: 1; animation: worldSunGlow 6s ease-in-out infinite alternate; }
+.world-sky-sprite svg { display: block; }
+.world-cloud { position: absolute; top: 8px; line-height: 1; opacity: .95; animation: worldDrift linear infinite; will-change: transform; }
+.world-cloud-1 { animation-duration: 70s; animation-delay: -12s; }
+.world-cloud-2 { top: 26px; animation-duration: 95s; animation-delay: -55s; }
+.world-cloud-3 { top: 2px; animation-duration: 80s; animation-delay: -38s; }
+.world-bird { position: absolute; top: 12px; line-height: 1; opacity: 0; animation: worldFly 26s linear infinite; will-change: transform, opacity; }
+.world-bird-1 { animation-delay: 4s; }
+.world-bird-2 { top: 24px; animation-delay: 15s; animation-duration: 31s; }
+.world-butterfly { position: absolute; bottom: 4px; left: 12%; line-height: 1; animation: worldFlutter 14s ease-in-out infinite alternate; will-change: transform; }
+.world-butterfly-2 { left: 68%; animation-duration: 18s; animation-delay: -6s; }
+.world-bee { position: absolute; bottom: 10px; left: 40%; line-height: 1; animation: worldBee 9s ease-in-out infinite alternate; will-change: transform; }
+
+/* --- Invólucro da grade (para os textos flutuantes "+N SC") --- */
+.world-grid-wrap { position: relative; max-width: 560px; margin: 0 auto 10px; }
+.world-grid-wrap .world-grid { margin-bottom: 0; }
+.world-float-layer { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 5; }
+.world-float { position: absolute; transform: translate(-50%, -50%); font-weight: bold; font-size: 1.05em; color: #f3c623; text-shadow: 0 2px 6px rgba(0, 0, 0, .8); white-space: nowrap; animation: worldFloatUp 1.4s ease-out forwards; will-change: transform, opacity; }
+.world-float-green { color: #4ade80; }
+.world-float-gold { color: #f3c623; }
+
+/* --- Emoji dentro da célula (alvo das animações) --- */
+.world-emoji { display: inline-block; line-height: 1; will-change: transform; }
+
+/* Árvores e palmeiras balançando com o vento (origem embaixo, como planta) */
+.world-cell[data-item="arvore"] .world-emoji,
+.world-cell[data-item="pinheiro"] .world-emoji,
+.world-cell[data-item="palmeira"] .world-emoji,
+.world-cell[data-item="parque"] .world-emoji {
+    transform-origin: 50% 100%;
+    animation: worldSway 4.2s ease-in-out infinite alternate;
+}
+.world-cell[data-item="pinheiro"] .world-emoji { animation-duration: 5.1s; }
+.world-cell[data-item="palmeira"] .world-emoji { animation-duration: 3.6s; }
+
+/* Animais: cada um com seu "idle" (só dentro do próprio lote) */
+.world-cell[data-item="galinha"] .world-emoji { animation: worldPeck 2.4s ease-in-out infinite; }
+.world-cell[data-item="ovelha"] .world-emoji,
+.world-cell[data-item="vaca"] .world-emoji,
+.world-cell[data-item="porco"] .world-emoji { animation: worldGraze 5s ease-in-out infinite; }
+.world-cell[data-item="vaca"] .world-emoji { animation-duration: 6s; }
+.world-cell[data-item="porco"] .world-emoji { animation-duration: 4.4s; }
+.world-cell[data-item="cavalo"] .world-emoji { animation: worldHorse 3.8s ease-in-out infinite; }
+.world-cell[data-item="peixe"] .world-emoji { animation: worldSwim 2.4s ease-in-out infinite alternate; }
+
+/* Água viva: brilho que atravessa o lote + desenho boiando */
+.world-cell-water { background: linear-gradient(160deg, #0e4d6e, #14608a) !important; overflow: hidden; }
+.world-cell-water .world-emoji { animation: worldBob 3s ease-in-out infinite alternate; }
+.world-shimmer { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .35) 50%, transparent 80%); transform: translateX(-120%); animation: worldFlow 3.8s ease-in-out infinite; pointer-events: none; }
+
+/* Fumaça da chaminé das construções */
+.world-smoke { position: absolute; top: 2px; right: 6px; width: 6px; height: 6px; pointer-events: none; }
+.world-smoke i { position: absolute; left: 0; bottom: 0; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .75); opacity: 0; animation: worldSmoke 3s ease-out infinite; }
+.world-smoke i:nth-child(2) { animation-delay: 1s; }
+.world-smoke i:nth-child(3) { animation-delay: 2s; }
+
+/* Energia solar brilhando + fruto do pomar aparecendo */
+.world-glint { position: absolute; top: 1px; right: 3px; animation: worldGlint 2.6s ease-in-out infinite; pointer-events: none; }
+.world-glint svg, .world-fruit svg { display: block; }
+.world-fruit { position: absolute; bottom: 0; left: 2px; animation: worldSway 3.4s ease-in-out infinite alternate; pointer-events: none; }
+
+/* Plantas crescendo em estágios (broto → crescendo → quase pronto → pronto).
+   A escala vive no .world-emoji-grow (invólucro) para não brigar com a
+   animação de balanço do desenho em si. O estágio 3 (pronto) usa o pulso
+   dourado de .world-cell-ready. */
+.world-emoji-grow { display: inline-block; line-height: 1; }
+.world-cell.world-grow-0 .world-emoji-grow { transform: scale(.55); }
+.world-cell.world-grow-1 .world-emoji-grow { transform: scale(.75); animation: worldGrowPulse 2.8s ease-in-out infinite; }
+.world-cell.world-grow-2 .world-emoji-grow { transform: scale(.95); }
+.world-cell.world-grow-0 .world-emoji-grow,
+.world-cell.world-grow-1 .world-emoji-grow,
+.world-cell.world-grow-2 .world-emoji-grow { filter: saturate(.85); }
+
+/* Pronto para colher: pulso dourado (reforça o selo de brilho que já existia) */
+.world-cell-ready .world-emoji { animation: worldReadyPulse 1.4s ease-in-out infinite; }
+.world-cell-ready .world-ready-badge { animation: worldReadyPulse 1.4s ease-in-out infinite; }
+
+/* Game feel: pop ao construir, toque suave nos botões, entrada da seção */
+.world-cell-pop { animation: worldPop .55s ease; z-index: 2; }
+.world-cell, .world-shop-item, .world-btn-action { transition: transform .12s ease, border-color .2s ease, background-color .2s ease; }
+.world-cell:active, .world-shop-item:active, .world-btn-action:active { transform: scale(.93); }
+.world-shop-item:hover { transform: translateY(-2px); }
+#sec-solidworld.world-enter .world-card { animation: worldFadeIn .35s ease both; }
+.world-title.world-levelup { animation: worldLevelUp 1.4s ease; }
+.world-xp-fill { position: relative; }
+.world-xp-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .5) 50%, transparent 80%); transform: translateX(-120%); animation: worldFlow 3.2s ease-in-out infinite; }
+.world-xp-wrap { overflow: hidden; }
+
+/* --- Keyframes (só transform/opacity) --- */
+@keyframes worldSway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes worldPeck { 0%, 55%, 100% { transform: translate(0, 0) rotate(0deg); } 15% { transform: translate(2px, 2px) rotate(8deg); } 30% { transform: translate(-2px, 1px) rotate(-6deg); } 45% { transform: translate(3px, 0) rotate(4deg); } }
+@keyframes worldGraze { 0%, 100% { transform: translateY(0) rotate(0deg); } 30% { transform: translateY(1px) rotate(-4deg); } 60% { transform: translate(-2px, 0) rotate(3deg); } }
+@keyframes worldHorse { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(-3px) rotate(-3deg); } 55% { transform: translateY(0) rotate(2deg); } 75% { transform: translateY(-4px); } }
+@keyframes worldSwim { from { transform: translateX(-16%) rotate(-8deg); } to { transform: translateX(16%) rotate(8deg); } }
+@keyframes worldBob { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
+@keyframes worldFlow { 0% { transform: translateX(-120%); } 60%, 100% { transform: translateX(120%); } }
+@keyframes worldSmoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 25% { opacity: .85; } 100% { transform: translate(3px, -22px) scale(1.6); opacity: 0; } }
+@keyframes worldGlint { 0%, 100% { opacity: 0; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(25deg); } }
+@keyframes worldGrowPulse { 0%, 100% { transform: scale(.75); } 50% { transform: scale(.82); } }
+@keyframes worldReadyPulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(243, 198, 35, 0)); } 50% { transform: scale(1.14); filter: drop-shadow(0 0 6px rgba(243, 198, 35, .9)); } }
+@keyframes worldPop { 0% { transform: scale(.4); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes worldFloatUp { 0% { transform: translate(-50%, -50%) scale(.8); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, -70%) scale(1.1); } 100% { transform: translate(-50%, -220%) scale(1); opacity: 0; } }
+@keyframes worldFadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes worldLevelUp { 0% { transform: scale(1); text-shadow: 0 0 0 rgba(243, 198, 35, 0); } 30% { transform: scale(1.07); text-shadow: 0 0 18px rgba(243, 198, 35, .95); } 100% { transform: scale(1); text-shadow: 0 0 0 rgba(243, 198, 35, 0); } }
+@keyframes worldSunGlow { from { filter: drop-shadow(0 0 2px rgba(255, 220, 90, .6)); transform: rotate(0deg); } to { filter: drop-shadow(0 0 10px rgba(255, 220, 90, .95)); transform: rotate(25deg); } }
+@keyframes worldDrift { from { transform: translateX(-30px); } to { transform: translateX(560px); } }
+@keyframes worldFly { 0% { transform: translateX(-30px); opacity: 0; } 8% { opacity: 1; } 22% { transform: translateX(200px) translateY(-6px); opacity: 1; } 30%, 100% { transform: translateX(560px) translateY(2px); opacity: 0; } }
+@keyframes worldFlutter { 0% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(38px, -12px) rotate(12deg); } 50% { transform: translate(70px, 2px) rotate(-8deg); } 75% { transform: translate(30px, -16px) rotate(10deg); } 100% { transform: translate(0, 0) rotate(0deg); } }
+@keyframes worldBee { 0% { transform: translate(0, 0); } 20% { transform: translate(26px, -8px); } 40% { transform: translate(48px, 4px); } 60% { transform: translate(20px, -12px); } 80% { transform: translate(-6px, 2px); } 100% { transform: translate(0, 0); } }
+
+/* --- Celular: céu mais baixo, fumaça e brilhos menores --- */
+@media (max-width: 480px) {
+    .world-sky { height: 52px; }
+    .world-float { font-size: .95em; }
+}
+
+/* --- Respeito a quem desliga animações no sistema --- */
+@media (prefers-reduced-motion: reduce) {
+    #sec-solidworld *, #sec-solidworld *::before, #sec-solidworld *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+    .world-sky { display: none; }
+    .world-smoke, .world-shimmer, .world-glint { display: none; }
+}
+
+/* ==========================================================================
+   SOLIDWORLD — CIDADE ISOMÉTRICA (estilo Town Star, 2D)
+   --------------------------------------------------------------------------
+   A grade quadrada virou uma cidade em losangos: cada lote (x,y) é um
+   diamante 64×32, desenhado em ordem de profundidade (x+y). Prédios
+   originais em CSS (3 faces: telhado + 2 paredes) — nenhuma arte copiada
+   do Town Star/Gala. Trabalhadores e o caminhão andam pela cidade (JS).
+   Tudo em transform/opacity; respeita prefers-reduced-motion no final.
+   ========================================================================== */
+
+/* --- Barra de ferramentas da câmera --- */
+.world-iso-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.world-iso-toolbar-label { font-weight: bold; color: #4ade80; font-size: .95em; }
+.world-iso-toolbar-spacer { flex: 1; }
+.world-zoom-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--bank-border); background: var(--bank-surface-2); color: var(--bank-text); font-size: 1.25em; font-weight: bold; cursor: pointer; line-height: 1; }
+.world-zoom-btn:active { transform: scale(.92); }
+
+/* --- Viewport da cidade (a câmera vive aqui) --- */
+.world-iso-viewport {
+    position: relative;
+    height: 430px;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid #1e4630;
+    background: linear-gradient(180deg, #0d1a12 0%, #14291b 55%, #0d1a12 100%);
+    touch-action: none;
+    margin-bottom: 10px;
+    cursor: grab;
+}
+.world-iso-viewport:active { cursor: grabbing; }
+#world-grid.world-iso-world {
+    display: block;
+    position: absolute;
+    left: 0; top: 0;
+    max-width: none;
+    margin: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+.world-iso-viewport .world-float-layer { z-index: 400; }
+
+/* --- Lote isométrico (losango) --- */
+.world-iso-tile {
+    position: absolute;
+    width: 64px; height: 32px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: default;
+    font-size: 22px;
+    line-height: 1;
+    /* O clique é resolvido no viewport (worldCelulaEm): os retângulos
+       64×32 se sobrepõem na projeção e o botão errado interceptaria. */
+    pointer-events: none;
+}
+.world-iso-tile:focus-visible { outline: 2px solid #f3c623; outline-offset: 2px; }
+.world-iso-ground {
+    position: absolute; inset: 0;
+    display: block;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.world-iso-tile:hover .world-iso-ground { filter: brightness(1.25); }
+.world-iso-hover .world-iso-ground { filter: brightness(1.3); }
+.world-iso-empty-hint {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    opacity: .35; pointer-events: none;
+}
+.world-iso-empty-hint svg { display: block; }
+.world-iso-world.world-iso-building .world-iso-empty-hint {
+    opacity: 1; animation: worldReadyPulse 1.4s ease-in-out infinite;
+}
+/* Estrada: faixa tracejada no losango. Campo: listras de plantio. */
+.world-iso-road .world-iso-ground::after {
+    content: ""; position: absolute; left: 6px; right: 6px; top: 50%;
+    margin-top: -1px; border-top: 2px dashed rgba(255, 255, 255, .55);
+}
+.world-iso-field .world-iso-ground {
+    background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, .22) 0 4px, transparent 4px 10px);
+}
+/* Lote selecionado e pronto para colher (o losango brilha, não a borda) */
+.world-iso-tile.world-cell-selected .world-iso-ground { filter: drop-shadow(0 0 5px rgba(243, 198, 35, .95)) brightness(1.2); }
+/* A classe antiga .world-cell-water pintava o fundo do lote (retângulo);
+   na cidade isométrica só o losango (.world-iso-ground) pode ter água. */
+#world-grid .world-iso-tile.world-cell-water { background: transparent !important; overflow: visible; }
+.world-iso-tile.world-cell-ready .world-iso-ground { filter: drop-shadow(0 0 5px rgba(243, 198, 35, .9)); }
+.world-iso-tile .world-ready-badge { position: absolute; top: -2px; right: 2px; z-index: 3; animation: worldReadyPulse 1.4s ease-in-out infinite; pointer-events: none; }
+.world-iso-tile .world-ready-badge svg { display: block; }
+
+/* --- Desenho do lote (centro do losango) e crescimento --- */
+.world-iso-grow { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+/* O desenho do lote: o <span> posiciona (centro do losango, base no chão)
+   e o <svg> dentro dele recebe a animação de "idle" (balanço, pastar...),
+   sem brigar com o translate do invólucro. */
+.world-iso-sprite { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); display: block; pointer-events: none; }
+.world-iso-sprite svg { display: block; will-change: transform; }
+.world-iso-sprite-bld { bottom: 0; }
+.world-iso-sprite-bld .world-smoke { top: 0; right: 4px; }
+.world-iso-tile.world-grow-0 .world-iso-grow { transform: scale(.55); }
+.world-iso-tile.world-grow-1 .world-iso-grow { transform: scale(.75); animation: worldGrowPulse 2.8s ease-in-out infinite; }
+.world-iso-tile.world-grow-2 .world-iso-grow { transform: scale(.95); }
+.world-iso-tile.world-grow-0 .world-iso-grow,
+.world-iso-tile.world-grow-1 .world-iso-grow,
+.world-iso-tile.world-grow-2 .world-iso-grow { filter: saturate(.85); }
+
+/* Animações dos desenhos na cidade (reusam os keyframes Hay Day) */
+.world-iso-tile[data-item="arvore"] .world-iso-sprite svg,
+.world-iso-tile[data-item="pinheiro"] .world-iso-sprite svg,
+.world-iso-tile[data-item="palmeira"] .world-iso-sprite svg,
+.world-iso-tile[data-item="parque"] .world-iso-sprite svg {
+    transform-origin: 50% 100%;
+    animation: worldSway 4.2s ease-in-out infinite alternate;
+}
+.world-iso-tile[data-item="pinheiro"] .world-iso-sprite svg { animation-duration: 5.1s; }
+.world-iso-tile[data-item="palmeira"] .world-iso-sprite svg { animation-duration: 3.6s; }
+.world-iso-tile[data-item="galinha"] .world-iso-sprite svg { animation: worldPeck 2.4s ease-in-out infinite; }
+.world-iso-tile[data-item="ovelha"] .world-iso-sprite svg,
+.world-iso-tile[data-item="vaca"] .world-iso-sprite svg,
+.world-iso-tile[data-item="porco"] .world-iso-sprite svg { animation: worldGraze 5s ease-in-out infinite; }
+.world-iso-tile[data-item="vaca"] .world-iso-sprite svg { animation-duration: 6s; }
+.world-iso-tile[data-item="porco"] .world-iso-sprite svg { animation-duration: 4.4s; }
+.world-iso-tile[data-item="cavalo"] .world-iso-sprite svg { animation: worldHorse 3.8s ease-in-out infinite; }
+.world-iso-tile[data-item="peixe"] .world-iso-sprite svg { animation: worldSwim 2.4s ease-in-out infinite alternate; }
+.world-iso-tile[data-item="rio"] .world-iso-sprite svg,
+.world-iso-tile[data-item="lago"] .world-iso-sprite svg { animation: worldBob 3s ease-in-out infinite alternate; }
+.world-iso-tile.world-cell-ready .world-iso-sprite svg { animation: worldReadyPulse 1.4s ease-in-out infinite; }
+
+/* --- Trabalhadores e caminhão andando pela cidade --- */
+.world-walker { position: absolute; left: 0; top: 0; line-height: 1; pointer-events: none; will-change: transform; }
+.world-walker-sprite { display: block; transform: translate(-50%, -88%); }
+.world-walker-sprite svg { display: block; animation: worldBob 1s ease-in-out infinite alternate; }
+
+/* --- Painel da construção tocada --- */
+.world-inspector {
+    background: var(--bank-surface-2);
+    border: 1px solid var(--bank-gold);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 14px;
+    text-align: center;
+    animation: worldFadeIn .25s ease both;
+}
+.world-inspector h4 { margin: 0 0 6px; color: var(--bank-text); font-size: 1.1em; }
+.world-inspector p { margin: 4px 0; font-size: .9em; color: var(--bank-muted); }
+.world-insp-btns { display: flex; gap: 10px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+.world-insp-btns .world-btn-action { min-height: 44px; }
+
+/* --- Celular: viewport mais baixa, lotes um pouco menores na tela --- */
+@media (max-width: 480px) {
+    .world-iso-viewport { height: 380px; }
+}
+
+/* --- Respeito a quem desliga animações no sistema --- */
+@media (prefers-reduced-motion: reduce) {
+    .world-iso-viewport .world-iso-sprite svg,
+    .world-iso-viewport .world-walker-sprite svg,
+    .world-iso-viewport .world-shimmer,
+    .world-iso-viewport .world-smoke,
+    .world-iso-viewport .world-glint { animation: none !important; }
+}
+
+/* ==========================================================================
+   SOLIDWORLD — EXPANSÃO: produção, inventário, mercado, missões, eventos,
+   rankings, visita e painel admin (SPEC §3–§11)
+   Paleta da identidade: preto elegante, dourado SolidCoin e verde.
+   ========================================================================== */
+.world-slogan {
+    text-align: center; color: #d4af37; font-weight: bold; letter-spacing: .04em;
+    font-size: .92em; margin: 2px 0 10px;
+}
+.world-desbloqueios { text-align: center; font-size: .88em; color: var(--bank-muted); margin: 0 0 10px; }
+.world-desbloqueios:empty { display: none; }
+.world-selo {
+    display: inline-block; background: rgba(212, 175, 55, .18); color: #f3c623;
+    border: 1px solid #d4af37; border-radius: 999px; padding: 2px 10px;
+    font-size: .82em; font-weight: bold; margin: 0 2px; white-space: nowrap;
+}
+.world-suspenso {
+    background: rgba(231, 76, 60, .16); border: 1px solid #e74c3c; color: #ffb3ab;
+    border-radius: 12px; padding: 12px; margin-bottom: 12px; text-align: center;
+    font-weight: bold; font-size: .92em;
+}
+
+/* --- Abas da seção --- */
+.world-tabs {
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+    margin-bottom: 14px;
+}
+.world-tab {
+    background: var(--bank-surface-2); color: var(--bank-text);
+    border: 1px solid var(--bank-border); border-radius: 999px;
+    padding: 9px 14px; font-weight: bold; font-size: .9em; cursor: pointer;
+    min-height: 40px;
+}
+.world-tab:hover { border-color: var(--bank-gold); }
+.world-tab-ativa { background: var(--bank-gold-soft); border-color: var(--bank-gold-bright); color: #f3c623; }
+.world-tabs-sub { justify-content: flex-start; }
+.world-tab-pane { animation: worldFadeIn .25s ease both; }
+.world-panel-title { color: #d4af37; text-align: center; margin: 6px 0 4px; }
+.world-panel-sub { color: var(--bank-muted); font-size: .88em; text-align: center; margin: 0 0 12px; }
+.world-panel-subtitulo { color: #ffd32a; margin: 16px 0 8px; }
+.world-lista { margin: 0; padding-left: 20px; color: var(--bank-text); font-size: .92em; }
+.world-lista li { margin-bottom: 6px; }
+
+/* --- Raridade (SPEC §5): 6 cores do servidor --- */
+.world-rar-badge {
+    display: inline-block; border: 1px solid var(--rar-cor, #9ca3af);
+    color: var(--rar-cor, #9ca3af); border-radius: 999px; padding: 1px 8px;
+    font-size: .72em; font-weight: bold; text-transform: uppercase;
+    letter-spacing: .03em; vertical-align: middle; white-space: nowrap;
+}
+.world-rar-epico, .world-rar-lendario, .world-rar-mitico {
+    box-shadow: 0 0 8px var(--rar-cor); text-shadow: 0 0 6px var(--rar-cor);
+}
+.world-rar-mitico { animation: worldRarPulse 1.6s ease-in-out infinite alternate; }
+@keyframes worldRarPulse {
+    from { box-shadow: 0 0 6px rgba(239, 68, 68, .6); }
+    to { box-shadow: 0 0 14px rgba(239, 68, 68, 1); }
+}
+.world-shop-item.world-rar-incomum { border-color: rgba(34, 197, 94, .5); }
+.world-shop-item.world-rar-raro { border-color: rgba(59, 130, 246, .55); }
+.world-shop-item.world-rar-epico { border-color: rgba(168, 85, 247, .6); box-shadow: 0 0 10px rgba(168, 85, 247, .35); }
+.world-shop-item.world-rar-lendario { border-color: rgba(212, 175, 55, .7); box-shadow: 0 0 10px rgba(212, 175, 55, .35); }
+.world-shop-item.world-rar-mitico { border-color: rgba(239, 68, 68, .8); box-shadow: 0 0 12px rgba(239, 68, 68, .45); }
+
+/* --- Cartões (receitas, missões, eventos) --- */
+.world-card-box {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    background: var(--bank-surface-2); border: 1px solid var(--bank-border);
+    border-radius: 14px; padding: 12px; margin-bottom: 10px;
+}
+.world-card-sprite { flex: 0 0 auto; }
+.world-card-sprite svg { display: block; }
+.world-card-corpo { flex: 1 1 220px; min-width: 0; }
+.world-card-linha { font-size: .88em; color: var(--bank-muted); margin-top: 3px; }
+.world-card-linha strong { color: var(--bank-text); }
+.world-card-box .world-btn-action { flex: 0 0 auto; }
+.world-btn-pequeno { padding: 8px 12px; min-height: 40px; font-size: .88em; }
+.world-btn-action:disabled { opacity: .45; cursor: not-allowed; }
+
+/* --- Inventário --- */
+.world-inv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.world-inv-item {
+    background: var(--bank-surface-2); border: 1px solid var(--bank-border);
+    border-radius: 12px; padding: 10px 8px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.world-inv-item svg { display: block; }
+.world-inv-nome { font-size: .85em; font-weight: bold; }
+.world-inv-qtd { font-size: 1.15em; color: #f3c623; }
+.world-inv-zero { opacity: .5; }
+
+/* --- Mercado e venda à cidade --- */
+.world-mercado-form {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;
+    background: var(--bank-surface-2); border: 1px solid var(--bank-border);
+    border-radius: 14px; padding: 12px; margin-bottom: 12px;
+}
+.world-mercado-form label { flex: 1 1 140px; font-size: .85em; color: var(--bank-muted); display: flex; flex-direction: column; gap: 4px; }
+.world-input {
+    background: #0b0e14; color: var(--bank-text); border: 1px solid var(--bank-border);
+    border-radius: 10px; padding: 10px; font-size: .95em; width: 100%; box-sizing: border-box;
+}
+.world-input:focus { outline: none; border-color: var(--bank-gold); }
+.world-input-qtd { width: 76px; flex: 0 0 auto; }
+.world-venda-linha {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    background: var(--bank-surface-2); border: 1px solid var(--bank-border);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
+}
+.world-venda-sprite svg { display: block; }
+.world-venda-nome { flex: 1 1 140px; font-weight: bold; font-size: .92em; min-width: 0; }
+.world-venda-qtd { font-size: .88em; color: var(--bank-muted); }
+.world-venda-preco { font-size: .92em; font-weight: bold; color: #f3c623; white-space: nowrap; }
+
+/* --- Visita a outra cidade (somente leitura) --- */
+.world-visita {
+    margin-top: 16px; background: rgba(0, 0, 0, .3); border: 1px solid var(--bank-gold);
+    border-radius: 14px; padding: 14px;
+}
+.world-visita-mapa { position: relative; overflow: hidden; margin: 0 auto 12px; max-width: 560px; }
+.world-visita-mundo { position: relative; }
+.world-visita-mundo .world-iso-tile { pointer-events: none; }
+
+/* --- Painel admin SolidWorld (admin.html) --- */
+.world-adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.world-adm-card {
+    background: rgba(0, 0, 0, .35); border: 1px solid var(--bank-border);
+    border-radius: 12px; padding: 14px; text-align: center;
+}
+.world-adm-card span { display: block; font-size: .8em; color: var(--bank-muted); margin-bottom: 4px; }
+.world-adm-card strong { font-size: 1.2em; color: #f3c623; }
+.world-adm-card strong.world-adm-verde { color: #4ade80; }
+.world-adm-form {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px;
+}
+.world-adm-form label { flex: 1 1 160px; font-size: .85em; color: #aaa; display: flex; flex-direction: column; gap: 4px; }
+.world-adm-msg { min-height: 1.2em; font-weight: bold; font-size: .92em; margin: 6px 0; }
+.world-adm-tabela-wrap { overflow-x: auto; }
+.world-adm-detalhe {
+    background: rgba(0, 0, 0, .3); border: 1px solid var(--bank-border);
+    border-radius: 12px; padding: 14px; margin-top: 12px; font-size: .92em;
+}
+.world-adm-detalhe h4 { color: #ffd32a; margin: 0 0 8px; }
+
+@media (max-width: 480px) {
+    .world-inv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .world-tab { padding: 8px 10px; font-size: .85em; }
+    .world-card-box { flex-direction: column; align-items: stretch; text-align: center; }
+    .world-card-box .world-btn-action { width: 100%; }
+    .world-venda-linha { gap: 8px; }
+    .world-input-qtd { flex: 1 1 70px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .world-rar-mitico { animation: none; }
+}

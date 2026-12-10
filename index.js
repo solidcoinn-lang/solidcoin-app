@@ -152,6 +152,16 @@ const SolidCoinGiftCard = require('./models/SolidCoinGiftCard');
 const Deposit = require('./models/Deposit');
 const SocioOrder = require('./models/SocioOrder'); 
 const PixWithdrawal = require('./models/PixWithdrawal');
+const WorldProfile = require('./models/WorldProfile');
+const WorldInventory = require('./models/WorldInventory');
+const WorldProduction = require('./models/WorldProduction');
+const WorldTreasury = require('./models/WorldTreasury');
+const WorldReward = require('./models/WorldReward');
+const WorldListing = require('./models/WorldListing');
+const WorldMission = require('./models/WorldMission');
+const WorldPlayerMission = require('./models/WorldPlayerMission');
+const WorldEvent = require('./models/WorldEvent');
+const WorldAlliance = require('./models/WorldAlliance');
 const investimentosRoutes = require('./routes/investimentos'); 
 
 const app = express();
@@ -172,6 +182,164 @@ const GAME_SC_REWARD = 1000;
 const GAME_MAX_LIVES = 5;           
 const GAME_REFILL_COST_SC = 50;     
 const GAME_BOOSTER_MOVES_COST = 20; 
+
+// =========================================================================
+// --- CONFIGURAÇÕES DO JOGO SOLIDWORLD (CONSTRUÇÃO DE MUNDO) ---
+// Catálogo é a FONTE ÚNICA da verdade: preço, nível mínimo, XP e produção
+// vivem aqui no servidor. O navegador só envia itemId + coordenadas.
+// Economia ancorada nos valores da plataforma: bônus de cadastro 250 SC,
+// NFT mais barato 1.600 SC, staking 5% ao mês, cotação ~143 SC = R$ 1,00.
+// Produção devolve ~preço/150 SC por dia; teto de 100 SC/dia por usuário.
+// =========================================================================
+const WORLD_HARVEST_CYCLE_MS = 24 * 60 * 60 * 1000; // 1 ciclo de produção = 24h
+const WORLD_DAILY_HARVEST_CAP_SC = 100;             // teto de colheita por dia/usuário
+const WORLD_HARVEST_XP = 5;                         // XP ganho por item colhido
+
+// itemId: { nome, emoji, precoSC, nivelMin, xp, producaoSC (por ciclo de 24h; 0 = não produz),
+//   precisaAgua, raridade (chave de WORLD_RARITY),
+//   producaoRecurso: { inventario: 'recursos'|'produtos', chave, quantidade } por ciclo —
+//   creditado no inventário na colheita, EM VEZ DE (trigo/minas) ou ALÉM DE (demais) SC.
+//   A galinha é caso especial: consome 1 ração do inventário na colheita e gera +2 ovos (ver /colher). }
+const WORLD_ITEMS = {
+    estrada:      { nome: 'Estrada',            emoji: '🛣️', preco: 25,   nivelMin: 1,  xp: 5,    producao: 0, precisaAgua: false, raridade: 'comum' },
+    arvore:       { nome: 'Árvore',             emoji: '🌳', preco: 30,   nivelMin: 1,  xp: 10,   producao: 1, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
+    galinha:      { nome: 'Galinha',            emoji: '🐔', preco: 40,   nivelMin: 1,  xp: 10,   producao: 1, precisaAgua: false, raridade: 'comum' },
+    pinheiro:     { nome: 'Pinheiro',           emoji: '🌲', preco: 45,   nivelMin: 2,  xp: 12,   producao: 1, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 3 } },
+    trigo:        { nome: 'Plantação de Trigo', emoji: '🌾', preco: 50,   nivelMin: 1,  xp: 10,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'trigo', quantidade: 5 } },
+    milho:        { nome: 'Plantação de Milho', emoji: '🌽', preco: 60,   nivelMin: 1,  xp: 15,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'milho', quantidade: 4 } },
+    palmeira:     { nome: 'Palmeira',           emoji: '🌴', preco: 80,   nivelMin: 4,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
+    horta:        { nome: 'Horta',              emoji: '🥕', preco: 90,   nivelMin: 2,  xp: 18,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 3 } },
+    rio:          { nome: 'Rio',                emoji: '💧', preco: 100,  nivelMin: 2,  xp: 20,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 3 } },
+    peixe:        { nome: 'Peixe',              emoji: '🐟', preco: 120,  nivelMin: 3,  xp: 25,   producao: 2, precisaAgua: true,  raridade: 'comum' },
+    pomar:        { nome: 'Pomar',              emoji: '🍎', preco: 150,  nivelMin: 4,  xp: 30,   producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
+    casa_simples: { nome: 'Casa Simples',       emoji: '🏠', preco: 200,  nivelMin: 1,  xp: 50,   producao: 0, precisaAgua: false, raridade: 'comum' },
+    ponte:        { nome: 'Ponte',              emoji: '🌉', preco: 200,  nivelMin: 4,  xp: 40,   producao: 0, precisaAgua: false, raridade: 'comum' },
+    ovelha:       { nome: 'Ovelha',             emoji: '🐑', preco: 250,  nivelMin: 4,  xp: 50,   producao: 3, precisaAgua: false, raridade: 'comum' },
+    lago:         { nome: 'Lago',               emoji: '🏞️', preco: 300,  nivelMin: 5,  xp: 60,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 5 } },
+    porco:        { nome: 'Porco',              emoji: '🐷', preco: 300,  nivelMin: 5,  xp: 60,   producao: 3, precisaAgua: false, raridade: 'comum' },
+    parque:       { nome: 'Parque',             emoji: '🌳🎡', preco: 350, nivelMin: 5,  xp: 70,   producao: 0, precisaAgua: false, raridade: 'comum' },
+    vaca:         { nome: 'Vaca',               emoji: '🐄', preco: 400,  nivelMin: 5,  xp: 80,   producao: 4, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'leite', quantidade: 2 } },
+    solar:        { nome: 'Energia Solar',      emoji: '☀️', preco: 500,  nivelMin: 6,  xp: 100,  producao: 5, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 2 } },
+    mina_pedra:   { nome: 'Mina de Pedra',      emoji: '⛏️', preco: 500,  nivelMin: 4,  xp: 100,  producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'pedra', quantidade: 4 } },
+    casa_familia: { nome: 'Casa Família',       emoji: '🏡', preco: 600,  nivelMin: 3,  xp: 150,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    reciclagem:   { nome: 'Centro de Reciclagem', emoji: '♻️', preco: 600, nivelMin: 4, xp: 120, producao: 4, precisaAgua: false, raridade: 'incomum' },
+    serraria:     { nome: 'Serraria',           emoji: '🪵', preco: 650,  nivelMin: 3,  xp: 130,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    moinho:       { nome: 'Moinho',             emoji: '🌾', preco: 700,  nivelMin: 3,  xp: 140,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    cavalo:       { nome: 'Cavalo',             emoji: '🐎', preco: 800,  nivelMin: 7,  xp: 160,  producao: 5, precisaAgua: false, raridade: 'incomum' },
+    pousada:      { nome: 'Pousada',            emoji: '🏨', preco: 800,  nivelMin: 5,  xp: 160,  producao: 5, precisaAgua: false, raridade: 'incomum' },
+    mercado:      { nome: 'Mercado',            emoji: '🏪', preco: 900,  nivelMin: 7,  xp: 180,  producao: 6, precisaAgua: false, raridade: 'incomum' },
+    padaria:      { nome: 'Padaria',            emoji: '🥖', preco: 1000, nivelMin: 4,  xp: 200,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    centro_comunitario: { nome: 'Centro Comunitário', emoji: '🏛️', preco: 1000, nivelMin: 5, xp: 200, producao: 0, precisaAgua: false, raridade: 'raro' },
+    marcenaria:   { nome: 'Marcenaria',         emoji: '🪑', preco: 1100, nivelMin: 5,  xp: 220,  producao: 0, precisaAgua: false, raridade: 'raro' },
+    escola:       { nome: 'Escola',             emoji: '🏫', preco: 1200, nivelMin: 9,  xp: 250,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    mina_metal:   { nome: 'Mina de Metal',      emoji: '⚒️', preco: 1200, nivelMin: 6,  xp: 240,  producao: 0, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'metal', quantidade: 3 } },
+    restaurante:  { nome: 'Restaurante',        emoji: '🍽️', preco: 1500, nivelMin: 6,  xp: 300,  producao: 10, precisaAgua: false, raridade: 'raro' },
+    eolica:       { nome: 'Usina Eólica',       emoji: '🌬️', preco: 1800, nivelMin: 7,  xp: 360,  producao: 12, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 4 } },
+    hospital:     { nome: 'Hospital',           emoji: '🏥', preco: 2000, nivelMin: 10, xp: 400,  producao: 0, precisaAgua: false, raridade: 'raro' },
+    fabrica:      { nome: 'Fábrica',            emoji: '🏭', preco: 2200, nivelMin: 8,  xp: 440,  producao: 15, precisaAgua: false, raridade: 'raro' },
+    mansao:       { nome: 'Mansão',             emoji: '🏰', preco: 2500, nivelMin: 8,  xp: 500,  producao: 0, precisaAgua: false, raridade: 'lendario' },
+    banco:        { nome: 'Banco',              emoji: '🏦', preco: 3000, nivelMin: 10, xp: 600,  producao: 20, precisaAgua: false, raridade: 'epico' },
+    shopping:     { nome: 'Centro Comercial',   emoji: '🛍️', preco: 4000, nivelMin: 11, xp: 800,  producao: 27, precisaAgua: false, raridade: 'epico' },
+    predio:       { nome: 'Prédio',             emoji: '🏢', preco: 5000, nivelMin: 12, xp: 1000, producao: 0, precisaAgua: false, raridade: 'lendario' },
+    torre_solidcoin: { nome: 'Torre SolidCoin', emoji: '🗼', preco: 10000, nivelMin: 15, xp: 2000, producao: 0, precisaAgua: false, raridade: 'mitico', colecionavel: true, bonusSolidariedade: true }
+};
+
+// Kit inicial gratuito (uma única vez por usuário). Valor de catálogo: 590 SC.
+const WORLD_KIT_INICIAL = [
+    { itemId: 'casa_simples', x: 4, y: 4 },
+    { itemId: 'arvore', x: 2, y: 2 }, { itemId: 'arvore', x: 2, y: 5 },
+    { itemId: 'arvore', x: 5, y: 2 }, { itemId: 'arvore', x: 5, y: 5 },
+    { itemId: 'arvore', x: 3, y: 6 },
+    { itemId: 'milho', x: 4, y: 5 },
+    { itemId: 'galinha', x: 5, y: 4 }, { itemId: 'galinha', x: 3, y: 4 },
+    { itemId: 'rio', x: 0, y: 7 }
+];
+
+// =========================================================================
+// --- EXPANSÃO SOLIDCOIN WORLD (back-end): raridade, recursos, receitas,
+// === mercado da cidade, tesouraria, missões e eventos ===
+// =========================================================================
+
+// Raridade (SPEC §5): 6 níveis. A chave vai em cada item (WORLD_ITEMS.raridade)
+// e em WORLD_PRODUCT_RARITY; o catálogo devolvido por /api/world/status já
+// inclui a raridade de cada item.
+const WORLD_RARITY = {
+    comum:    { nome: 'Comum',    cor: '#9ca3af' },
+    incomum:  { nome: 'Incomum',  cor: '#22c55e' },
+    raro:     { nome: 'Raro',     cor: '#3b82f6' },
+    epico:    { nome: 'Épico',    cor: '#a855f7' },
+    lendario: { nome: 'Lendário', cor: '#d4af37' },
+    mitico:   { nome: 'Mítico',   cor: '#ef4444' }
+};
+
+// Chaves válidas de inventário (WorldInventory). Qualquer escrita no
+// inventário passa por estas listas — nunca aceitar chave arbitrária do cliente.
+const WORLD_RECURSO_KEYS = ['agua', 'energia', 'madeira', 'pedra', 'metal', 'alimentos'];
+const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'ovos', 'leite', 'tabuas', 'moveis', 'moveis_luxo'];
+
+// Cadeias de produção — FONTE ÚNICA (servidor). inputs/outputs usam o formato
+// { recursos: { chave: qtd }, produtos: { chave: qtd } }.
+// Receita (d) do SPEC (ração → ovos) NÃO é uma receita aqui: é a colheita da
+// galinha — cada galinha colhida consome 1 ração do inventário e gera +2 ovos
+// (ver /api/world/colher). Assim a galinha continua produzindo ovos sem
+// precisar de um prédio extra.
+// Raridade dos produtos: todos Comum/Incomum, exceto 'moveis_luxo' (Raro),
+// que não tem receita — é reservado para eventos e recompensas especiais.
+const WORLD_RECIPES = {
+    farinha: { id: 'farinha', nome: 'Farinha', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { produtos: { trigo: 5 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { farinha: 3 } } },
+    pao: { id: 'pao', nome: 'Pão', buildingItemId: 'padaria', buildingNome: 'Padaria',
+        inputs: { produtos: { farinha: 3 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { pao: 4 } } },
+    racao: { id: 'racao', nome: 'Ração', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { milho: 4 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao: 3 } } },
+    tabuas: { id: 'tabuas', nome: 'Tábuas', buildingItemId: 'serraria', buildingNome: 'Serraria',
+        inputs: { recursos: { madeira: 5 } }, custoSC: 0, duracaoMin: 60, outputs: { produtos: { tabuas: 4 } } },
+    moveis: { id: 'moveis', nome: 'Móveis', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
+        inputs: { produtos: { tabuas: 4 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { moveis: 2 } } }
+};
+const WORLD_PRODUCTION_XP = 10; // XP ao coletar uma produção pronta
+
+// Preços FIXOS do "mercado da cidade" (venda direta de produtos por SC).
+// É um preço administrado pelo servidor — NÃO é o mercado entre jogadores
+// (onde cada jogador define o próprio preço). A compra é paga com o saldo
+// do admin, como a colheita; sem saldo do admin, a venda é recusada.
+const WORLD_PRODUCT_PRICES = {
+    pao: 25, farinha: 12, moveis: 90, ovos: 8, leite: 10,
+    tabuas: 15, trigo: 5, milho: 4, racao: 6
+};
+const WORLD_PRODUCT_RARITY = {
+    pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
+    tabuas: 'comum', trigo: 'comum', milho: 'comum', racao: 'comum', moveis_luxo: 'raro'
+};
+
+// Tipos de drop configuráveis pelo CEO (tabela em WorldTreasury.dropConfigs).
+const WORLD_DROP_TIPOS = ['missao', 'construcao', 'evento', 'producao_especial', 'ajuda'];
+
+// Missões iniciais (seed no primeiro acesso a /api/world/missoes).
+// tipo 'social' = missão de objetivo comunitário (conta no ranking de solidariedade).
+const WORLD_MISSOES_INICIAIS = [
+    { titulo: 'Primeira escola', descricao: 'Construa uma escola na sua cidade.', tipo: 'social', alvo: { itemId: 'escola', quantidade: 1 }, recompensaSC: 200 },
+    { titulo: 'Hospital da cidade', descricao: 'Construa um hospital na sua cidade.', tipo: 'social', alvo: { itemId: 'hospital', quantidade: 1 }, recompensaSC: 300 },
+    { titulo: 'Pão nosso de cada dia', descricao: 'Produza 20 pães na padaria.', tipo: 'produzir', alvo: { produto: 'pao', receitaId: 'pao', quantidade: 20 }, recompensaSC: 150 },
+    { titulo: 'Moradia para todos', descricao: 'Construa 5 casas simples (moradias populares).', tipo: 'social', alvo: { itemId: 'casa_simples', quantidade: 5 }, recompensaSC: 100 },
+    { titulo: 'Cidade verde', descricao: 'Plante 20 árvores na sua cidade.', tipo: 'construir', alvo: { itemId: 'arvore', quantidade: 20 }, recompensaSC: 120 },
+    { titulo: 'Energia limpa', descricao: 'Construa 3 fontes de energia limpa (solar e/ou eólica).', tipo: 'social', alvo: { itemIds: ['solar', 'eolica'], quantidade: 3 }, recompensaSC: 250 },
+    { titulo: 'Centro da comunidade', descricao: 'Construa um centro comunitário.', tipo: 'social', alvo: { itemId: 'centro_comunitario', quantidade: 1 }, recompensaSC: 200 }
+];
+
+// Evento inicial (seed no primeiro acesso a /api/world/eventos).
+const WORLD_EVENTOS_INICIAIS = [
+    { titulo: 'Alimente a cidade', descricao: 'A comunidade precisa de 500 pães. Contribua com pães do seu inventário! Cada contribuinte ganha 50 SC quando a meta for atingida e desbloqueia o selo "Padaria Comunitária".', produto: 'pao', metaColetiva: 500, recompensaSC: 50, recompensaEspecial: 'padaria_comunitaria' }
+];
+
+// Níveis infinitos: XP para subir do nível n para n+1 = 100 + 50*(n-1).
+function worldXpParaProximoNivel(level) { return 100 + 50 * (Math.max(1, level) - 1); }
+// O mapa cresce com o nível: 8x8 (nv 1-4), 10x10 (nv 5-9), 12x12 (nv 10+).
+function worldTamanhoGrade(level) {
+    if (level >= 10) return 12;
+    if (level >= 5) return 10;
+    return 8;
+}
 
 const PLANOS_SOCIO = {
     "Socio SolidCoin para Todos": { valorReais: 1, sc: 500, imagemUrl: "https://i.postimg.cc/QxzG1q50/Design-sem-nome.png" },
@@ -1639,6 +1807,1140 @@ app.post('/api/game/comprar-movimentos', checkAuthenticated, async (req, res) =>
         res.json({ sucesso: true, mensagem: "⚡ +5 Movimentos adicionados!", novoSaldo: user.saldo });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: "Erro ao comprar movimentos." });
+    }
+});
+
+// =========================================================================
+// --- ROTAS DO JOGO SOLIDWORLD (CONSTRUÇÃO DE MUNDO) ---
+// Tudo validado no servidor: preço, nível, posição e produção vivem em
+// WORLD_ITEMS. O navegador só envia itemId + coordenadas. Débito atômico
+// condicional (saldo >= preço) + estorno se a gravação do mundo falhar.
+// A produção colhida é paga com o saldo do admin (como o prêmio do
+// SolidCrush) e tem teto de WORLD_DAILY_HARVEST_CAP_SC por dia/usuário.
+// =========================================================================
+
+async function obterPerfilMundo(userId) {
+    let world = await WorldProfile.findOne({ userId });
+    if (!world) {
+        world = new WorldProfile({ userId, level: 1, xp: 0, xpTotal: 0, kitClaimed: false, cells: [] });
+    }
+    if (!world.kitClaimed) {
+        const agora = new Date();
+        for (const kit of WORLD_KIT_INICIAL) {
+            world.cells.push({ x: kit.x, y: kit.y, itemId: kit.itemId, placedAt: agora, lastCollected: agora });
+        }
+        world.kitClaimed = true;
+        await world.save();
+    }
+    return world;
+}
+
+function processarSubidaDeNivelMundo(world) {
+    let subiu = 0;
+    while (world.xp >= worldXpParaProximoNivel(world.level)) {
+        world.xp -= worldXpParaProximoNivel(world.level);
+        world.level += 1;
+        subiu += 1;
+    }
+    return subiu;
+}
+
+function serializarMundo(world, saldo) {
+    const agora = Date.now();
+    const grade = worldTamanhoGrade(world.level);
+    return {
+        level: world.level,
+        xp: world.xp,
+        xpProximo: worldXpParaProximoNivel(world.level),
+        xpTotal: world.xpTotal,
+        grade,
+        kitClaimed: world.kitClaimed,
+        totalHarvestedSC: world.totalHarvestedSC,
+        suspenso: !!world.suspenso,
+        suspensoMotivo: world.suspensoMotivo || '',
+        desbloqueios: world.desbloqueios || [],
+        totalVendasSC: world.totalVendasSC || 0,
+        totalProdutosVendidos: world.totalProdutosVendidos || 0,
+        totalContribuido: world.totalContribuido || 0,
+        saldo,
+        catalogo: WORLD_ITEMS,
+        raridades: WORLD_RARITY,
+        cicloHoras: WORLD_HARVEST_CYCLE_MS / (60 * 60 * 1000),
+        tetoDiarioSC: WORLD_DAILY_HARVEST_CAP_SC,
+        cells: world.cells.map(c => {
+            const item = WORLD_ITEMS[c.itemId] || {};
+            const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
+            const pronto = produz && (agora - new Date(c.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS;
+            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto };
+        })
+    };
+}
+
+// =========================================================================
+// --- HELPERS DA EXPANSÃO SOLIDCOIN WORLD ---
+// =========================================================================
+
+// Inventário: cria o documento na primeira vez (tudo zerado).
+async function obterInventarioMundo(userId) {
+    let inv = await WorldInventory.findOne({ userId });
+    if (!inv) {
+        inv = new WorldInventory({ userId });
+        await inv.save();
+    }
+    return inv;
+}
+
+function serializarInventario(inv) {
+    if (!inv) return { recursos: {}, produtos: {} };
+    const recursos = {}; for (const k of WORLD_RECURSO_KEYS) recursos[k] = (inv.recursos && inv.recursos[k]) || 0;
+    const produtos = {}; for (const k of WORLD_PRODUTO_KEYS) produtos[k] = (inv.produtos && inv.produtos[k]) || 0;
+    return { recursos, produtos };
+}
+
+// Decremento CONDICIONAL do inventário: só debita se houver saldo suficiente
+// em TODOS os itens pedidos (uma única operação atômica). needs =
+// [ { inventario: 'recursos'|'produtos', chave, quantidade } ].
+// Devolve true se debitou, false se faltou algum insumo.
+async function inventarioDebitarCondicional(userId, needs) {
+    const filtro = { userId };
+    const inc = {};
+    for (const n of needs) {
+        if (!['recursos', 'produtos'].includes(n.inventario)) return false;
+        const chaves = n.inventario === 'recursos' ? WORLD_RECURSO_KEYS : WORLD_PRODUTO_KEYS;
+        if (!chaves.includes(n.chave) || !Number.isInteger(n.quantidade) || n.quantidade <= 0) return false;
+        filtro[`${n.inventario}.${n.chave}`] = { $gte: n.quantidade };
+        inc[`${n.inventario}.${n.chave}`] = -n.quantidade;
+    }
+    const r = await WorldInventory.updateOne(filtro, { $inc: inc, $set: { updatedAt: new Date() } });
+    return r.modifiedCount > 0;
+}
+
+// Crédito no inventário (sempre positivo; chaves validadas contra as listas).
+async function inventarioCreditar(userId, credits) {
+    const inc = {};
+    for (const c of credits) {
+        if (!['recursos', 'produtos'].includes(c.inventario)) continue;
+        const chaves = c.inventario === 'recursos' ? WORLD_RECURSO_KEYS : WORLD_PRODUTO_KEYS;
+        if (!chaves.includes(c.chave) || !Number.isInteger(c.quantidade) || c.quantidade <= 0) continue;
+        inc[`${c.inventario}.${c.chave}`] = (inc[`${c.inventario}.${c.chave}`] || 0) + c.quantidade;
+    }
+    if (!Object.keys(inc).length) return;
+    await WorldInventory.updateOne({ userId }, { $inc: inc, $set: { updatedAt: new Date() } });
+}
+
+// Tesouraria do CEO (documento único, espelho de auditoria). Na primeira
+// inicialização, espelha o saldo real do admin.
+async function obterTesouraria() {
+    let t = await WorldTreasury.findOne({ chave: 'ceo' });
+    if (!t) {
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const saldoAdmin = admin ? admin.saldo : 0;
+        t = new WorldTreasury({ chave: 'ceo', saldoInicial: saldoAdmin, saldoDisponivel: saldoAdmin, totalDistribuido: 0 });
+        await t.save();
+    }
+    return t;
+}
+
+// ÚNICA via de distribuição de recompensas do jogo. Regras:
+// - valor deve ser inteiro positivo;
+// - o teto é o MENOR entre (saldo real do admin) e (espelho da tesouraria) e
+//   (orçamento restante, se houver teto definido). Se divergir, vale o menor.
+// - sem saldo suficiente em qualquer um: BLOQUEIA, não distribui nada.
+// - debita o admin com update atômico condicional; credita o usuário;
+//   grava Transaction dos dois lados + WorldReward com o saldo restante.
+// - se o beneficiário for o próprio admin (CEO jogando), não há transferência:
+//   registra a recompensa com valor 0 movimentado e não altera totais.
+// Devolve { ok: true, transacaoId, saldoRestante } ou { ok: false, erro }.
+async function distribuirRecompensaMundo(userId, valor, motivo) {
+    if (!Number.isInteger(valor) || valor <= 0) return { ok: false, erro: 'Valor de recompensa inválido.' };
+    const admin = await User.findOne({ email: ADMIN_EMAIL });
+    if (!admin) return { ok: false, erro: 'Conta do CEO não encontrada.' };
+    const tesouraria = await obterTesouraria();
+    const ehAdmin = String(userId) === String(admin._id);
+    if (ehAdmin) {
+        const reg = await new WorldReward({ userId, valor: 0, motivo: `${motivo} (CEO — sem transferência)`, transacaoId: null, saldoRestante: admin.saldo }).save();
+        return { ok: true, transacaoId: null, saldoRestante: admin.saldo, semTransferencia: true, recompensaId: reg._id };
+    }
+    let teto = Math.min(admin.saldo, tesouraria.saldoDisponivel);
+    if (tesouraria.orcamentoRestante !== null && tesouraria.orcamentoRestante !== undefined) {
+        teto = Math.min(teto, tesouraria.orcamentoRestante);
+    }
+    if (valor > teto) return { ok: false, erro: `Tesouraria sem saldo suficiente (disponível: ${teto} SC). Recompensa bloqueada.` };
+    const debito = await User.updateOne({ _id: admin._id, saldo: { $gte: valor } }, { $inc: { saldo: -valor } });
+    if (!debito.modifiedCount) return { ok: false, erro: 'Tesouraria sem saldo suficiente. Recompensa bloqueada.' };
+    const adminApos = await User.findById(admin._id);
+    const saldoRestante = adminApos ? adminApos.saldo : (admin.saldo - valor);
+    await User.updateOne({ _id: userId }, { $inc: { saldo: valor } });
+    const tx = await new Transaction({ userId, tipo: 'Recompensa SolidWorld', descricao: motivo, valor }).save();
+    await new Transaction({ userId: admin._id, tipo: 'Pagamento Recompensa SolidWorld', descricao: `${motivo}`, valor: -valor }).save();
+    await new WorldReward({ userId, valor, motivo, transacaoId: tx._id, saldoRestante }).save();
+    const novoRestante = (tesouraria.orcamentoRestante !== null && tesouraria.orcamentoRestante !== undefined)
+        ? Math.max(0, tesouraria.orcamentoRestante - valor) : null;
+    await WorldTreasury.updateOne({ chave: 'ceo' }, {
+        $inc: { totalDistribuido: valor },
+        $set: {
+            saldoDisponivel: novoRestante !== null ? Math.min(saldoRestante, novoRestante) : saldoRestante,
+            orcamentoRestante: novoRestante,
+            updatedAt: new Date()
+        }
+    });
+    return { ok: true, transacaoId: tx._id, saldoRestante };
+}
+
+// Progresso de uma missão a partir do estado real do jogador.
+// construir/social: nº de lotes com o(s) item(ns) do alvo.
+// produzir: unidades já produzidas (produções coletadas da receita do alvo).
+// colher: SC já colhidos no total (world.totalHarvestedSC).
+async function calcularProgressoMissao(userId, world, mission) {
+    const alvo = mission.alvo || {};
+    const meta = parseInt(alvo.quantidade, 10) || 0;
+    let progresso = 0;
+    if (mission.tipo === 'construir' || mission.tipo === 'social') {
+        const ids = alvo.itemIds || (alvo.itemId ? [alvo.itemId] : []);
+        progresso = world.cells.filter(c => ids.includes(c.itemId)).length;
+    } else if (mission.tipo === 'produzir') {
+        const receitaId = alvo.receitaId || alvo.produto;
+        const receita = WORLD_RECIPES[receitaId];
+        const porUnidade = receita && receita.outputs && receita.outputs.produtos
+            ? (receita.outputs.produtos[alvo.produto] || 0) : 0;
+        if (porUnidade > 0) {
+            const feitas = await WorldProduction.countDocuments({ userId, receitaId, status: 'coletado' });
+            progresso = feitas * porUnidade;
+        }
+    } else if (mission.tipo === 'colher') {
+        progresso = world.totalHarvestedSC || 0;
+    }
+    return Math.min(progresso, meta);
+}
+
+async function garantirSeedMissoes() {
+    const n = await WorldMission.countDocuments({});
+    if (n > 0) return;
+    await WorldMission.insertMany(WORLD_MISSOES_INICIAIS);
+}
+
+async function garantirSeedEventos() {
+    const n = await WorldEvent.countDocuments({});
+    if (n > 0) return;
+    const seed = WORLD_EVENTOS_INICIAIS.map(e => ({
+        ...e, terminaEm: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 dias
+    }));
+    await WorldEvent.insertMany(seed);
+}
+
+app.get('/api/world/status', checkAuthenticated, async (req, res) => {
+    try {
+        const world = await obterPerfilMundo(req.session.user.id);
+        const user = await User.findById(req.session.user.id);
+        const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+        const colhidoHoje = await Transaction.aggregate([
+            { $match: { userId: user._id, tipo: 'Colheita SolidWorld', valor: { $gt: 0 }, data: { $gte: inicioDia } } },
+            { $group: { _id: null, total: { $sum: '$valor' } } }
+        ]);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.colhidoHojeSC = (colhidoHoje[0] && colhidoHoje[0].total) || 0;
+        dados.userId = String(req.session.user.id); // o front usa para "meus anúncios" e visitas
+        const inv = await obterInventarioMundo(req.session.user.id);
+        dados.inventario = serializarInventario(inv);
+        res.json({ sucesso: true, mundo: dados });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o SolidWorld.' });
+    }
+});
+
+// Lista as produções em andamento/prontas do jogador (o front usa isto em
+// vez de guardar os ids só no localStorage — trocar de aparelho não perde
+// as produções pendentes). O estado 'pronto' é derivado de finishesAt.
+app.get('/api/world/producoes', checkAuthenticated, async (req, res) => {
+    try {
+        const lista = await WorldProduction.find({ userId: req.session.user.id, status: { $ne: 'coletado' } }).sort({ finishesAt: 1 }).lean();
+        const agora = Date.now();
+        res.json({ sucesso: true, producoes: lista.map(p => ({ id: p._id, receitaId: p.receitaId, buildingCellId: p.buildingCellId, buildingItemId: p.buildingItemId, inputs: p.inputs, outputs: p.outputs, custoSC: p.custoSC, startedAt: p.startedAt, finishesAt: p.finishesAt, status: (agora >= new Date(p.finishesAt).getTime() ? 'pronto' : 'produzindo') })) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as produções.' });
+    }
+});
+
+app.get('/api/world/ranking', checkAuthenticated, async (req, res) => {
+    try {
+        const perfis = await WorldProfile.find({}).populate('userId', 'nome').lean();
+        const validos = perfis.filter(p => p.userId);
+        const porId = {};
+        for (const p of validos) porId[String(p.userId._id)] = p;
+
+        // Desenvolvimento: nível + XP total (ranking original, mantido em `ranking`).
+        const desenvolvimento = [...validos]
+            .sort((a, b) => (b.level - a.level) || (b.xpTotal - a.xpTotal))
+            .slice(0, 10)
+            .map((p, idx) => ({ posicao: idx + 1, userId: String(p.userId._id), nome: p.userId.nome || 'Construtor', level: p.level || 1, xpTotal: p.xpTotal || 0 }));
+
+        // Produção: SC colhido + vendas de produtos.
+        const producao = [...validos]
+            .sort((a, b) => (b.totalHarvestedSC - a.totalHarvestedSC) || (b.totalVendasSC - a.totalVendasSC))
+            .slice(0, 10)
+            .map((p, idx) => ({ posicao: idx + 1, userId: String(p.userId._id), nome: p.userId.nome || 'Construtor', totalHarvestedSC: p.totalHarvestedSC || 0, totalVendasSC: p.totalVendasSC || 0, totalProdutosVendidos: p.totalProdutosVendidos || 0 }));
+
+        // Contribuição: unidades contribuídas a eventos comunitários.
+        const contribuicao = [...validos]
+            .sort((a, b) => (b.totalContribuido - a.totalContribuido))
+            .slice(0, 10)
+            .map((p, idx) => ({ posicao: idx + 1, userId: String(p.userId._id), nome: p.userId.nome || 'Construtor', totalContribuido: p.totalContribuido || 0 }));
+
+        // Solidariedade: 10 pontos por missão SOCIAL concluída + 1 ponto por
+        // unidade contribuída a eventos. Missões sociais = tipo 'social'.
+        const sociais = await WorldPlayerMission.find({ concluida: true }).populate('missionId', 'tipo').lean();
+        const pontosSolidariedade = {};
+        for (const pm of sociais) {
+            if (pm.missionId && pm.missionId.tipo === 'social') {
+                const id = String(pm.userId);
+                pontosSolidariedade[id] = (pontosSolidariedade[id] || 0) + 10;
+            }
+        }
+        const solidariedade = validos
+            .map(p => {
+                const id = String(p.userId._id);
+                const missoesSociais = (pontosSolidariedade[id] || 0) / 10;
+                return { p, pontos: (pontosSolidariedade[id] || 0) + (p.totalContribuido || 0), missoesSociais, totalContribuido: p.totalContribuido || 0 };
+            })
+            .sort((a, b) => b.pontos - a.pontos)
+            .slice(0, 10)
+            .map((r, idx) => ({ posicao: idx + 1, userId: String(r.p.userId._id), nome: r.p.userId.nome || 'Construtor', pontos: r.pontos, missoesSociais: r.missoesSociais, totalContribuido: r.totalContribuido }));
+
+        res.json({
+            sucesso: true,
+            ranking: desenvolvimento, // compat: o ranking original continua aqui
+            rankings: { desenvolvimento, solidariedade, producao, contribuicao }
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o ranking do SolidWorld.' });
+    }
+});
+
+app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
+    try {
+        const itemId = String(req.body.itemId || '');
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const item = WORLD_ITEMS[itemId];
+        if (!item) return res.status(400).json({ sucesso: false, mensagem: 'Item inválido.' });
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const grade = worldTamanhoGrade(world.level);
+        if (x < 0 || y < 0 || x >= grade || y >= grade) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
+        if (world.cells.some(c => c.x === x && c.y === y)) return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
+        if (world.level < item.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Este item requer nível ${item.nivelMin}. Você está no nível ${world.level}.` });
+        if (item.precisaAgua) {
+            const vizinhos = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+            const temAgua = world.cells.some(c =>
+                (c.itemId === 'rio' || c.itemId === 'lago') &&
+                vizinhos.some(([vx, vy]) => vx === c.x && vy === c.y));
+            if (!temAgua) return res.status(400).json({ sucesso: false, mensagem: 'O peixe precisa ficar ao lado de um rio ou lago.' });
+        }
+
+        // Débito ATÔMICO: só debita se o saldo for suficiente no momento da escrita.
+        const debito = await User.updateOne(
+            { _id: req.session.user.id, saldo: { $gte: item.preco } },
+            { $inc: { saldo: -item.preco } }
+        );
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Este item custa ${item.preco} SC.` });
+
+        let subiu = 0;
+        try {
+            const agora = new Date();
+            world.cells.push({ x, y, itemId, placedAt: agora, lastCollected: agora });
+            world.xp += item.xp;
+            world.xpTotal += item.xp;
+            subiu = processarSubidaDeNivelMundo(world);
+            world.updatedAt = agora;
+            await world.save();
+        } catch (eSalvar) {
+            // Estorna o débito se o mundo não foi salvo (nunca debita sem entregar).
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: item.preco } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao colocar o item. Seu saldo foi estornado.' });
+        }
+
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const promessas = [
+            new Transaction({ userId: user._id, tipo: 'Compra SolidWorld', descricao: `${item.emoji} ${item.nome} (${x},${y})`, valor: -item.preco }).save()
+        ];
+        if (admin && user.email !== ADMIN_EMAIL) {
+            admin.saldo += item.preco;
+            promessas.push(admin.save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${item.nome} (${user.nome})`, valor: item.preco }).save());
+        }
+        await Promise.all(promessas);
+
+        const dados = serializarMundo(world, user.saldo);
+        const msgNivel = subiu > 0 ? ` 🎉 Você subiu para o nível ${dados.level}!` : '';
+        res.json({
+            sucesso: true,
+            mensagem: `${item.emoji} ${item.nome} construído! +${item.xp} XP.${msgNivel}`,
+            subiuNivel: subiu > 0 ? dados.level : 0,
+            mundo: dados,
+            novoSaldo: user.saldo
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar o item.' });
+    }
+});
+
+app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
+    try {
+        const tudo = req.body.tudo === true;
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const agora = Date.now();
+
+        let alvos = world.cells.filter(c => {
+            const item = WORLD_ITEMS[c.itemId];
+            return item && ((item.producao || 0) > 0 || !!item.producaoRecurso) && (agora - new Date(c.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS;
+        });
+        if (!tudo) {
+            alvos = alvos.filter(c => c.x === x && c.y === y);
+            if (!alvos.length) return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher neste lote.' });
+        }
+        if (!alvos.length) return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher agora. A produção leva 24h.' });
+
+        // Teto diário de colheita (soma das colheitas de hoje no extrato).
+        const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+        const colhidoHojeAgg = await Transaction.aggregate([
+            { $match: { userId: world.userId, tipo: 'Colheita SolidWorld', valor: { $gt: 0 }, data: { $gte: inicioDia } } },
+            { $group: { _id: null, total: { $sum: '$valor' } } }
+        ]);
+        let restanteTeto = WORLD_DAILY_HARVEST_CAP_SC - (((colhidoHojeAgg[0] && colhidoHojeAgg[0].total) || 0));
+        if (restanteTeto <= 0) return res.status(400).json({ sucesso: false, mensagem: `Você já atingiu o teto diário de colheita (${WORLD_DAILY_HARVEST_CAP_SC} SC). Volte amanhã!` });
+
+        // Coleta item a item até o teto; o que não couber fica pronto para depois.
+        const colhidos = [];
+        let totalSC = 0;
+        for (const c of alvos) {
+            const prod = WORLD_ITEMS[c.itemId].producao;
+            if (totalSC + prod > restanteTeto) continue;
+            colhidos.push(c);
+            totalSC += prod;
+        }
+        if (!colhidos.length) return res.status(400).json({ sucesso: false, mensagem: `O teto diário de colheita (${WORLD_DAILY_HARVEST_CAP_SC} SC) não permite colher agora.` });
+
+        // Créditos de recurso da colheita: vão ao INVENTÁRIO, não ao saldo SC,
+        // e não consomem o teto diário (recurso não é SC). Itens com producao 0
+        // e producaoRecurso (trigo, minas) colhem SÓ recurso.
+        const creditosRecurso = [];
+        const invAntes = await obterInventarioMundo(world.userId);
+        let racaoDisponivel = (invAntes.produtos && invAntes.produtos.racao) || 0;
+        let ovosGerados = 0;
+        for (const c of colhidos) {
+            const item = WORLD_ITEMS[c.itemId];
+            if (item.producaoRecurso) {
+                creditosRecurso.push({ inventario: item.producaoRecurso.inventario, chave: item.producaoRecurso.chave, quantidade: item.producaoRecurso.quantidade });
+            }
+            // Galinha: 1 ração do inventário vira +2 ovos (cadeia ração → ovos).
+            if (c.itemId === 'galinha' && racaoDisponivel > 0) {
+                racaoDisponivel -= 1;
+                ovosGerados += 2;
+            }
+        }
+        const racaoConsumida = ((invAntes.produtos && invAntes.produtos.racao) || 0) - racaoDisponivel;
+        if (ovosGerados > 0) creditosRecurso.push({ inventario: 'produtos', chave: 'ovos', quantidade: ovosGerados });
+
+        // A produção é paga com o saldo do admin (nunca cria SC do nada).
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        if (user.email !== ADMIN_EMAIL && (!admin || admin.saldo < totalSC)) {
+            return res.status(400).json({ sucesso: false, mensagem: 'O cofre de recompensas está sem saldo no momento. Tente mais tarde!' });
+        }
+
+        const agoraData = new Date();
+        for (const c of colhidos) c.lastCollected = agoraData;
+        const xpGanho = colhidos.length * WORLD_HARVEST_XP;
+        world.xp += xpGanho;
+        world.xpTotal += xpGanho;
+        processarSubidaDeNivelMundo(world);
+        world.totalHarvestedSC += totalSC;
+        world.updatedAt = agoraData;
+        await world.save();
+
+        user.saldo += totalSC;
+        const promessas = [user.save()];
+        // Extrato de SC só quando há SC colhido (colheita só de recurso não gera lançamento).
+        if (totalSC > 0) {
+            promessas.push(new Transaction({ userId: user._id, tipo: 'Colheita SolidWorld', descricao: `Colheita de ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'}`, valor: totalSC }).save());
+        }
+        if (admin && user.email !== ADMIN_EMAIL && totalSC > 0) {
+            admin.saldo -= totalSC;
+            promessas.push(admin.save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Pagamento Colheita SolidWorld', descricao: `Para ${user.nome} (${colhidos.length} itens)`, valor: -totalSC }).save());
+        }
+        await Promise.all(promessas);
+        // Aplica os créditos/consumos de inventário da colheita.
+        if (racaoConsumida > 0) await inventarioDebitarCondicional(world.userId, [{ inventario: 'produtos', chave: 'racao', quantidade: racaoConsumida }]);
+        if (creditosRecurso.length) await inventarioCreditar(world.userId, creditosRecurso);
+
+        const dados = serializarMundo(world, user.saldo);
+        const resumoRecursos = creditosRecurso.length
+            ? ' Recursos: ' + creditosRecurso.map(r => `+${r.quantidade} ${r.chave}`).join(', ') + '.'
+            : '';
+        res.json({
+            sucesso: true,
+            mensagem: `🌾 Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}`,
+            mundo: dados, novoSaldo: user.saldo, totalSC, itensColhidos: colhidos.length,
+            recursosColhidos: creditosRecurso
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao colher a produção.' });
+    }
+});
+
+app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const world = await obterPerfilMundo(req.session.user.id);
+        const idx = world.cells.findIndex(c => c.x === x && c.y === y);
+        if (idx < 0) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const item = WORLD_ITEMS[world.cells[idx].itemId];
+        world.cells.splice(idx, 1);
+        world.updatedAt = new Date();
+        await world.save();
+        const user = await User.findById(req.session.user.id);
+        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido. O lote está livre (sem reembolso).`, mundo: serializarMundo(world, user ? user.saldo : 0) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao remover o item.' });
+    }
+});
+
+// =========================================================================
+// --- EXPANSÃO SOLIDCOIN WORLD: inventário, produção, mercado da cidade ---
+// =========================================================================
+
+app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
+    try {
+        const inv = await obterInventarioMundo(req.session.user.id);
+        res.json({ sucesso: true, inventario: serializarInventario(inv) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o inventário.' });
+    }
+});
+
+app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
+    try {
+        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
+    }
+});
+
+app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
+    try {
+        const receitaId = String(req.body.receitaId || '');
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const receita = WORLD_RECIPES[receitaId];
+        if (!receita) return res.status(400).json({ sucesso: false, mensagem: 'Receita inválida.' });
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula || celula.itemId !== receita.buildingItemId) return res.status(400).json({ sucesso: false, mensagem: `Você precisa de um(a) ${receita.buildingNome} neste lote para esta receita.` });
+        const needs = [];
+        for (const [chave, qtd] of Object.entries((receita.inputs && receita.inputs.recursos) || {})) needs.push({ inventario: 'recursos', chave, quantidade: qtd });
+        for (const [chave, qtd] of Object.entries((receita.inputs && receita.inputs.produtos) || {})) needs.push({ inventario: 'produtos', chave, quantidade: qtd });
+        const inv = await obterInventarioMundo(req.session.user.id);
+        for (const n of needs) {
+            const tem = (inv[n.inventario] && inv[n.inventario][n.chave]) || 0;
+            if (tem < n.quantidade) return res.status(400).json({ sucesso: false, mensagem: `Faltam insumos: ${n.quantidade} ${n.chave} (você tem ${tem}).` });
+        }
+        // Custo SC: débito atômico condicional; o valor vai para o admin.
+        if (receita.custoSC > 0) {
+            const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: receita.custoSC } }, { $inc: { saldo: -receita.custoSC } });
+            if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta produção custa ${receita.custoSC} SC.` });
+        }
+        // Consome os insumos (condicional — se falhar aqui, estorna o SC).
+        if (needs.length) {
+            const consumiu = await inventarioDebitarCondicional(req.session.user.id, needs);
+            if (!consumiu) {
+                if (receita.custoSC > 0) await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: receita.custoSC } });
+                return res.status(400).json({ sucesso: false, mensagem: 'Insumos insuficientes no inventário.' });
+            }
+        }
+        const agora = new Date();
+        const prod = await new WorldProduction({
+            userId: req.session.user.id,
+            buildingCellId: `${x},${y}`,
+            buildingItemId: receita.buildingItemId,
+            receitaId,
+            inputs: receita.inputs,
+            outputs: receita.outputs,
+            custoSC: receita.custoSC,
+            startedAt: agora,
+            finishesAt: new Date(agora.getTime() + receita.duracaoMin * 60 * 1000),
+            status: 'produzindo'
+        }).save();
+        if (receita.custoSC > 0) {
+            const user = await User.findById(req.session.user.id);
+            const admin = await User.findOne({ email: ADMIN_EMAIL });
+            const promessas = [new Transaction({ userId: user._id, tipo: 'Produção SolidWorld', descricao: `${receita.nome} (${receita.buildingNome})`, valor: -receita.custoSC }).save()];
+            if (admin && user.email !== ADMIN_EMAIL) {
+                admin.saldo += receita.custoSC;
+                promessas.push(admin.save());
+                promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Produção: ${receita.nome} (${user.nome})`, valor: receita.custoSC }).save());
+            }
+            await Promise.all(promessas);
+        }
+        res.json({ sucesso: true, mensagem: `${receita.nome} em produção! Fica pronto em ${receita.duracaoMin} min.`, producao: { id: prod._id, receitaId, buildingCellId: prod.buildingCellId, startedAt: prod.startedAt, finishesAt: prod.finishesAt, status: prod.status } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao iniciar a produção.' });
+    }
+});
+
+app.post('/api/world/coletar-producao', checkAuthenticated, async (req, res) => {
+    try {
+        const producaoId = String(req.body.producaoId || '');
+        const prod = await WorldProduction.findById(producaoId);
+        if (!prod || String(prod.userId) !== String(req.session.user.id)) return res.status(404).json({ sucesso: false, mensagem: 'Produção não encontrada.' });
+        if (prod.status === 'coletado') return res.status(400).json({ sucesso: false, mensagem: 'Esta produção já foi coletada.' });
+        if (Date.now() < new Date(prod.finishesAt).getTime()) {
+            const faltaMin = Math.ceil((new Date(prod.finishesAt).getTime() - Date.now()) / 60000);
+            return res.status(400).json({ sucesso: false, mensagem: `Ainda em produção. Falta(m) ${faltaMin} min.` });
+        }
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        // Marca como coletada numa única operação condicional (anti-duplo-clique).
+        const marcado = await WorldProduction.updateOne({ _id: prod._id, status: { $ne: 'coletado' } }, { $set: { status: 'coletado' } });
+        if (!marcado.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: 'Esta produção já foi coletada.' });
+        const credits = [];
+        for (const [chave, qtd] of Object.entries((prod.outputs && prod.outputs.recursos) || {})) credits.push({ inventario: 'recursos', chave, quantidade: qtd });
+        for (const [chave, qtd] of Object.entries((prod.outputs && prod.outputs.produtos) || {})) credits.push({ inventario: 'produtos', chave, quantidade: qtd });
+        if (credits.length) await inventarioCreditar(req.session.user.id, credits);
+        world.xp += WORLD_PRODUCTION_XP;
+        world.xpTotal += WORLD_PRODUCTION_XP;
+        const subiu = processarSubidaDeNivelMundo(world);
+        world.updatedAt = new Date();
+        await world.save();
+        const receita = WORLD_RECIPES[prod.receitaId] || {};
+        res.json({ sucesso: true, mensagem: `${receita.nome || prod.receitaId} pronto! +${WORLD_PRODUCTION_XP} XP.${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`, produtos: credits, xpGanho: WORLD_PRODUCTION_XP, subiuNivel: subiu > 0 ? world.level : 0 });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao coletar a produção.' });
+    }
+});
+
+app.post('/api/world/vender-produto', checkAuthenticated, async (req, res) => {
+    try {
+        const produto = String(req.body.produto || '');
+        const quantidade = parseInt(req.body.quantidade, 10);
+        const precoUnitario = WORLD_PRODUCT_PRICES[produto];
+        if (precoUnitario === undefined) return res.status(400).json({ sucesso: false, mensagem: 'Produto inválido para venda no mercado da cidade.' });
+        if (!Number.isInteger(quantidade) || quantidade <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const totalSC = precoUnitario * quantidade;
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        // A cidade compra com o saldo do admin (nunca cria SC do nada).
+        if (user.email !== ADMIN_EMAIL && (!admin || admin.saldo < totalSC)) {
+            return res.status(400).json({ sucesso: false, mensagem: 'O mercado da cidade está sem saldo no momento. Tente mais tarde!' });
+        }
+        const debitou = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: 'produtos', chave: produto, quantidade }]);
+        if (!debitou) return res.status(400).json({ sucesso: false, mensagem: `Você não tem ${quantidade} ${produto} no inventário.` });
+        // Debita o admin de forma atômica (vale também quando o vendedor é o
+        // próprio admin: débito + crédito no mesmo saldo = líquido zero).
+        // Se falhar, devolve os produtos ao inventário.
+        const debitoAdmin = await User.updateOne({ _id: admin._id, saldo: { $gte: totalSC } }, { $inc: { saldo: -totalSC } });
+        if (!debitoAdmin.modifiedCount) {
+            await inventarioCreditar(req.session.user.id, [{ inventario: 'produtos', chave: produto, quantidade }]);
+            return res.status(400).json({ sucesso: false, mensagem: 'O mercado da cidade está sem saldo no momento. Tente mais tarde!' });
+        }
+        const userAtual = await User.findById(req.session.user.id);
+        userAtual.saldo += totalSC;
+        await userAtual.save();
+        await new Transaction({ userId: userAtual._id, tipo: 'Venda Produto SolidWorld', descricao: `Venda ao mercado da cidade: ${quantidade}x ${produto}`, valor: totalSC }).save();
+        await new Transaction({ userId: admin._id, tipo: 'Compra Produto SolidWorld', descricao: `Mercado da cidade: ${quantidade}x ${produto} de ${userAtual.nome}`, valor: -totalSC }).save();
+        world.totalVendasSC = (world.totalVendasSC || 0) + totalSC;
+        world.totalProdutosVendidos = (world.totalProdutosVendidos || 0) + quantidade;
+        world.updatedAt = new Date();
+        await world.save();
+        res.json({ sucesso: true, mensagem: `Você vendeu ${quantidade}x ${produto} ao mercado da cidade por ${totalSC} SC!`, totalSC, novoSaldo: userAtual.saldo });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao vender o produto.' });
+    }
+});
+
+// =========================================================================
+// --- EXPANSÃO SOLIDCOIN WORLD: missões, eventos, visitas, mercado ---
+// =========================================================================
+
+app.get('/api/world/missoes', checkAuthenticated, async (req, res) => {
+    try {
+        await garantirSeedMissoes();
+        const world = await obterPerfilMundo(req.session.user.id);
+        const missoes = await WorldMission.find({ ativa: true }).sort({ criadoEm: 1 }).lean();
+        const pms = await WorldPlayerMission.find({ userId: req.session.user.id }).lean();
+        const pmPorMissao = {};
+        for (const pm of pms) pmPorMissao[String(pm.missionId)] = pm;
+        const lista = [];
+        for (const m of missoes) {
+            const progresso = await calcularProgressoMissao(req.session.user.id, world, m);
+            const meta = parseInt((m.alvo && m.alvo.quantidade) || 0, 10);
+            const concluida = progresso >= meta && meta > 0;
+            const pm = pmPorMissao[String(m._id)];
+            // Persiste o progresso (para o admin ver no painel e para o ranking).
+            await WorldPlayerMission.updateOne(
+                { userId: req.session.user.id, missionId: m._id },
+                { $set: { progresso, concluida }, $setOnInsert: { recompensaPaga: false } },
+                { upsert: true }
+            );
+            lista.push({ id: m._id, titulo: m.titulo, descricao: m.descricao, tipo: m.tipo, alvo: m.alvo, meta, progresso, concluida, recompensaSC: m.recompensaSC, recompensaPaga: !!(pm && pm.recompensaPaga), podeResgatar: concluida && !(pm && pm.recompensaPaga) });
+        }
+        res.json({ sucesso: true, missoes: lista });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as missões.' });
+    }
+});
+
+app.post('/api/world/missoes/resgatar', checkAuthenticated, async (req, res) => {
+    try {
+        const missionId = String(req.body.missionId || '');
+        const mission = await WorldMission.findById(missionId);
+        if (!mission || !mission.ativa) return res.status(404).json({ sucesso: false, mensagem: 'Missão não encontrada.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const progresso = await calcularProgressoMissao(req.session.user.id, world, mission);
+        const meta = parseInt((mission.alvo && mission.alvo.quantidade) || 0, 10);
+        if (progresso < meta) return res.status(400).json({ sucesso: false, mensagem: `Missão incompleta: ${progresso}/${meta}.` });
+        // Reivindicação idempotente: só o primeiro resgate marca recompensaPaga.
+        let claimed = null;
+        try {
+            claimed = await WorldPlayerMission.findOneAndUpdate(
+                { userId: req.session.user.id, missionId: mission._id, recompensaPaga: { $ne: true } },
+                { $set: { progresso, concluida: true, recompensaPaga: true, dataConclusao: new Date() }, $setOnInsert: { userId: req.session.user.id, missionId: mission._id } },
+                { upsert: true, new: true }
+            );
+        } catch (eDup) {
+            if (eDup && eDup.code === 11000) claimed = null;
+            else throw eDup;
+        }
+        if (!claimed) {
+            const existente = await WorldPlayerMission.findOne({ userId: req.session.user.id, missionId: mission._id });
+            if (existente && existente.recompensaPaga) return res.json({ sucesso: true, mensagem: 'Recompensa desta missão já foi resgatada.', jaResgatado: true });
+            return res.status(400).json({ sucesso: false, mensagem: 'Não foi possível resgatar a recompensa. Tente novamente.' });
+        }
+        // Paga SEMPRE pela tesouraria (nunca credita SC direto).
+        const pagto = await distribuirRecompensaMundo(req.session.user.id, mission.recompensaSC, `Missão: ${mission.titulo}`);
+        if (!pagto.ok) {
+            // Desfaz a marcação para o jogador poder tentar de novo depois.
+            await WorldPlayerMission.updateOne({ _id: claimed._id }, { $set: { recompensaPaga: false } });
+            return res.status(400).json({ sucesso: false, mensagem: pagto.erro });
+        }
+        const usuario = await User.findById(req.session.user.id);
+        res.json({ sucesso: true, mensagem: `Missão concluída! Você ganhou ${mission.recompensaSC} SC.`, recompensaSC: mission.recompensaSC, novoSaldo: usuario ? usuario.saldo : 0 });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao resgatar a missão.' });
+    }
+});
+
+app.get('/api/world/eventos', checkAuthenticated, async (req, res) => {
+    try {
+        await garantirSeedEventos();
+        const eventos = await WorldEvent.find({}).sort({ criadoEm: -1 }).lean();
+        const uid = String(req.session.user.id);
+        res.json({ sucesso: true, eventos: eventos.map(ev => {
+            const minha = (ev.contribuicoes || []).find(c => String(c.userId) === uid);
+            return { id: ev._id, titulo: ev.titulo, descricao: ev.descricao, produto: ev.produto, metaColetiva: ev.metaColetiva, progressoColetivo: ev.progressoColetivo, recompensaSC: ev.recompensaSC, recompensaEspecial: ev.recompensaEspecial, ativo: ev.ativo, terminaEm: ev.terminaEm, contribuintes: (ev.contribuicoes || []).length, minhaContribuicao: (minha && minha.quantidade) || 0, jaRecompensado: !!(ev.recompensasDistribuidas && (ev.recompensados || []).some(id => String(id) === uid)) };
+        }) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar os eventos.' });
+    }
+});
+
+app.post('/api/world/eventos/contribuir', checkAuthenticated, async (req, res) => {
+    try {
+        const eventId = String(req.body.eventId || '');
+        const quantidade = parseInt(req.body.quantidade, 10);
+        if (!Number.isInteger(quantidade) || quantidade <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida.' });
+        const ev = await WorldEvent.findById(eventId);
+        if (!ev || !ev.ativo) return res.status(404).json({ sucesso: false, mensagem: 'Evento não encontrado ou encerrado.' });
+        if (ev.terminaEm && Date.now() > new Date(ev.terminaEm).getTime()) return res.status(400).json({ sucesso: false, mensagem: 'Evento encerrado.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        if (!WORLD_PRODUTO_KEYS.includes(ev.produto)) return res.status(400).json({ sucesso: false, mensagem: 'Produto do evento inválido.' });
+        const debitou = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: 'produtos', chave: ev.produto, quantidade }]);
+        if (!debitou) return res.status(400).json({ sucesso: false, mensagem: `Você não tem ${quantidade} ${ev.produto} no inventário.` });
+        await WorldEvent.updateOne({ _id: ev._id }, { $inc: { progressoColetivo: quantidade } });
+        const ja = await WorldEvent.updateOne(
+            { _id: ev._id, 'contribuicoes.userId': req.session.user.id },
+            { $inc: { 'contribuicoes.$.quantidade': quantidade }, $set: { 'contribuicoes.$.data': new Date() } }
+        );
+        if (!ja.modifiedCount) {
+            await WorldEvent.updateOne({ _id: ev._id }, { $push: { contribuicoes: { userId: req.session.user.id, quantidade, data: new Date() } } });
+        }
+        world.totalContribuido = (world.totalContribuido || 0) + quantidade;
+        world.updatedAt = new Date();
+        await world.save();
+        // Meta atingida? Só UM processo distribui (trava atômica em recompensasDistribuidas).
+        const evAtual = await WorldEvent.findById(ev._id);
+        let metaAtingida = false;
+        let recompensados = 0;
+        if (evAtual.progressoColetivo >= evAtual.metaColetiva && !evAtual.recompensasDistribuidas) {
+            const travou = await WorldEvent.updateOne({ _id: ev._id, recompensasDistribuidas: false }, { $set: { recompensasDistribuidas: true } });
+            if (travou.modifiedCount) {
+                metaAtingida = true;
+                const contribuintes = [...new Set((evAtual.contribuicoes || []).map(c => String(c.userId)))];
+                for (const cid of contribuintes) {
+                    const pagto = await distribuirRecompensaMundo(cid, evAtual.recompensaSC, `Evento: ${evAtual.titulo}`);
+                    if (pagto.ok) {
+                        recompensados += 1;
+                        if (evAtual.recompensaEspecial) {
+                            await WorldProfile.updateOne({ userId: cid }, { $addToSet: { desbloqueios: evAtual.recompensaEspecial } });
+                        }
+                        await WorldEvent.updateOne({ _id: ev._id }, { $addToSet: { recompensados: cid } });
+                    }
+                    // Se a tesouraria ficar sem saldo no meio, os demais ficam
+                    // sem receber nesta rodada (nunca distribui sem saldo).
+                }
+                await WorldEvent.updateOne({ _id: ev._id }, { $set: { ativo: false } });
+            }
+        }
+        res.json({ sucesso: true, mensagem: metaAtingida ? `Meta atingida! ${recompensados} contribuinte(s) receberam ${evAtual.recompensaSC} SC cada.` : `Obrigado! Você contribuiu com ${quantidade} ${ev.produto}. Progresso: ${evAtual.progressoColetivo}/${evAtual.metaColetiva}.`, progressoColetivo: evAtual.progressoColetivo, metaColetiva: evAtual.metaColetiva, metaAtingida });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao contribuir para o evento.' });
+    }
+});
+
+app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
+    try {
+        const alvoId = String(req.params.userId || '');
+        if (!mongoose.Types.ObjectId.isValid(alvoId)) return res.status(400).json({ sucesso: false, mensagem: 'Usuário inválido.' });
+        const alvo = await User.findById(alvoId).select('nome');
+        if (!alvo) return res.status(404).json({ sucesso: false, mensagem: 'Usuário não encontrado.' });
+        const world = await WorldProfile.findOne({ userId: alvoId });
+        if (!world) return res.status(404).json({ sucesso: false, mensagem: 'Este usuário ainda não tem uma cidade.' });
+        // SOMENTE LEITURA: nunca devolve saldo e nenhuma ação é permitida aqui.
+        const agora = Date.now();
+        res.json({ sucesso: true, cidade: {
+            userId: alvo._id, nome: alvo.nome || 'Construtor', level: world.level, xp: world.xp, xpTotal: world.xpTotal,
+            grade: worldTamanhoGrade(world.level), totalHarvestedSC: world.totalHarvestedSC,
+            desbloqueios: world.desbloqueios || [],
+            cells: world.cells.map(c => {
+                const item = WORLD_ITEMS[c.itemId] || {};
+                const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
+                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: produz && (agora - new Date(c.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS };
+            })
+        } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao visitar a cidade.' });
+    }
+});
+
+app.get('/api/world/aliancas', checkAuthenticated, async (req, res) => {
+    try {
+        const lista = await WorldAlliance.find({}).populate('liderId', 'nome').populate('membros', 'nome').lean();
+        res.json({ sucesso: true, aliancas: lista.map(a => ({ id: a._id, nome: a.nome, lider: a.liderId ? a.liderId.nome : '', membros: (a.membros || []).map(m => m.nome || 'Construtor'), criadoEm: a.criadoEm })), aviso: 'Alianças estão na fase 2: por enquanto só é possível listar. Criação, convite e benefícios ficam para a próxima fase.' });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao listar as alianças.' });
+    }
+});
+
+app.get('/api/world/mercado', checkAuthenticated, async (req, res) => {
+    try {
+        const ativas = await WorldListing.find({ status: 'ativo' }).sort({ criadoEm: -1 }).limit(100).populate('vendedorId', 'nome').lean();
+        const historico = await WorldListing.aggregate([
+            { $match: { status: 'vendido' } },
+            { $sort: { vendidoEm: -1 } },
+            { $group: { _id: '$produto', ultimoPreco: { $first: '$precoUnitarioSC' }, precoMedio: { $avg: '$precoUnitarioSC' }, vendas: { $sum: 1 }, volumeSC: { $sum: { $multiply: ['$precoUnitarioSC', '$quantidade'] } } } }
+        ]);
+        res.json({ sucesso: true,
+            ofertas: ativas.map(o => ({ id: o._id, produto: o.produto, categoria: o.categoria, quantidade: o.quantidade, precoUnitarioSC: o.precoUnitarioSC, precoTotalSC: o.precoUnitarioSC * o.quantidade, vendedor: o.vendedorId ? o.vendedorId.nome : 'Vendedor', vendedorId: o.vendedorId ? o.vendedorId._id : null, criadoEm: o.criadoEm })),
+            historicoPrecos: historico.map(h => ({ produto: h._id, ultimoPreco: h.ultimoPreco, precoMedio: Math.round(h.precoMedio * 100) / 100, vendas: h.vendas, volumeSC: h.volumeSC }))
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o mercado.' });
+    }
+});
+
+app.post('/api/world/mercado/anunciar', checkAuthenticated, async (req, res) => {
+    try {
+        const produto = String(req.body.produto || '');
+        const quantidade = parseInt(req.body.quantidade, 10);
+        const precoUnitarioSC = parseInt(req.body.precoUnitarioSC, 10);
+        const ehProduto = WORLD_PRODUTO_KEYS.includes(produto);
+        const ehRecurso = WORLD_RECURSO_KEYS.includes(produto);
+        if (!ehProduto && !ehRecurso) return res.status(400).json({ sucesso: false, mensagem: 'Produto inválido.' });
+        if (!Number.isInteger(quantidade) || quantidade <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida.' });
+        if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) return res.status(400).json({ sucesso: false, mensagem: 'Preço unitário entre 1 e 10.000 SC.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const categoria = ehProduto ? 'produto' : 'recurso';
+        const bucket = categoria === 'produto' ? 'produtos' : 'recursos';
+        // RESERVA: remove do inventário ao anunciar (não vende o que não tem).
+        const reservou = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: bucket, chave: produto, quantidade }]);
+        if (!reservou) return res.status(400).json({ sucesso: false, mensagem: `Você não tem ${quantidade} ${produto} no inventário.` });
+        let listing;
+        try {
+            listing = await new WorldListing({ vendedorId: req.session.user.id, produto, categoria, quantidade, precoUnitarioSC, status: 'ativo' }).save();
+        } catch (eSave) {
+            await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: produto, quantidade }]);
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao criar o anúncio. Seus itens foram devolvidos.' });
+        }
+        res.json({ sucesso: true, mensagem: `Anúncio criado: ${quantidade}x ${produto} por ${precoUnitarioSC} SC cada.`, anuncio: { id: listing._id, produto, categoria, quantidade, precoUnitarioSC } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar no mercado.' });
+    }
+});
+
+app.post('/api/world/mercado/comprar', checkAuthenticated, async (req, res) => {
+    try {
+        const listingId = String(req.body.listingId || '');
+        const listing = await WorldListing.findById(listingId);
+        if (!listing || listing.status !== 'ativo') return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
+        if (String(listing.vendedorId) === String(req.session.user.id)) return res.status(400).json({ sucesso: false, mensagem: 'Você não pode comprar o próprio anúncio.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const totalSC = listing.precoUnitarioSC * listing.quantidade;
+        // Reivindica o anúncio numa única operação condicional — só um comprador vence.
+        const reivindicado = await WorldListing.findOneAndUpdate({ _id: listing._id, status: 'ativo' }, { $set: { status: 'vendido', compradorId: req.session.user.id, vendidoEm: new Date() } }, { new: true });
+        if (!reivindicado) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
+        // Débito atômico do comprador; se falhar, devolve o anúncio para 'ativo'.
+        const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: totalSC } }, { $inc: { saldo: -totalSC } });
+        if (!debito.modifiedCount) {
+            await WorldListing.updateOne({ _id: listing._id }, { $set: { status: 'ativo', compradorId: null, vendidoEm: null } });
+            return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta compra custa ${totalSC} SC.` });
+        }
+        const comprador = await User.findById(req.session.user.id);
+        const vendedor = await User.findById(listing.vendedorId);
+        vendedor.saldo += totalSC;
+        await vendedor.save();
+        const bucket = listing.categoria === 'produto' ? 'produtos' : 'recursos';
+        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: listing.produto, quantidade: listing.quantidade }]);
+        await new Transaction({ userId: comprador._id, tipo: 'Compra Mercado SolidWorld', descricao: `Comprou ${listing.quantidade}x ${listing.produto} de ${vendedor.nome}`, valor: -totalSC }).save();
+        await new Transaction({ userId: vendedor._id, tipo: 'Venda Mercado SolidWorld', descricao: `Vendeu ${listing.quantidade}x ${listing.produto} para ${comprador.nome}`, valor: totalSC }).save();
+        const worldVendedor = await WorldProfile.findOne({ userId: vendedor._id });
+        if (worldVendedor) {
+            worldVendedor.totalVendasSC = (worldVendedor.totalVendasSC || 0) + totalSC;
+            worldVendedor.totalProdutosVendidos = (worldVendedor.totalProdutosVendidos || 0) + listing.quantidade;
+            await worldVendedor.save();
+        }
+        res.json({ sucesso: true, mensagem: `Você comprou ${listing.quantidade}x ${listing.produto} por ${totalSC} SC!`, totalSC, novoSaldo: comprador.saldo });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar no mercado.' });
+    }
+});
+
+app.post('/api/world/mercado/cancelar', checkAuthenticated, async (req, res) => {
+    try {
+        const listingId = String(req.body.listingId || '');
+        const listing = await WorldListing.findById(listingId);
+        if (!listing) return res.status(404).json({ sucesso: false, mensagem: 'Anúncio não encontrado.' });
+        if (String(listing.vendedorId) !== String(req.session.user.id)) return res.status(403).json({ sucesso: false, mensagem: 'Só o vendedor pode cancelar este anúncio.' });
+        if (listing.status !== 'ativo') return res.status(400).json({ sucesso: false, mensagem: 'Só anúncios ativos podem ser cancelados.' });
+        await WorldListing.updateOne({ _id: listing._id, status: 'ativo' }, { $set: { status: 'cancelado' } });
+        // Devolve as unidades reservadas ao inventário do vendedor.
+        const bucket = listing.categoria === 'produto' ? 'produtos' : 'recursos';
+        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: listing.produto, quantidade: listing.quantidade }]);
+        res.json({ sucesso: true, mensagem: `Anúncio cancelado. ${listing.quantidade}x ${listing.produto} devolvidos ao seu inventário.` });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao cancelar o anúncio.' });
+    }
+});
+
+// =========================================================================
+// --- EXPANSÃO SOLIDCOIN WORLD: painel do CEO (isAdmin) ---
+// =========================================================================
+
+app.get('/api/admin/world/tesouraria', isAdmin, async (req, res) => {
+    try {
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const tesouraria = await obterTesouraria();
+        const ultimas = await WorldReward.find({}).sort({ data: -1 }).limit(20).populate('userId', 'nome email').lean();
+        res.json({ sucesso: true, tesouraria: {
+            saldoAdminSC: admin ? admin.saldo : 0,
+            saldoInicial: tesouraria.saldoInicial,
+            saldoDisponivel: tesouraria.saldoDisponivel,
+            totalDistribuido: tesouraria.totalDistribuido,
+            orcamentoTotal: tesouraria.orcamentoTotal,
+            orcamentoRestante: tesouraria.orcamentoRestante,
+            dropConfigs: tesouraria.dropConfigs || [],
+            atualizadoEm: tesouraria.updatedAt
+        }, ultimasDistribuicoes: ultimas.map(r => ({ id: r._id, usuario: r.userId ? r.userId.nome : '', email: r.userId ? r.userId.email : '', valor: r.valor, motivo: r.motivo, saldoRestante: r.saldoRestante, data: r.data })) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar a tesouraria.' });
+    }
+});
+
+app.post('/api/admin/world/tesouraria/orcamento', isAdmin, async (req, res) => {
+    try {
+        const valor = parseInt(req.body.valor, 10);
+        if (!Number.isInteger(valor) || valor < 0) return res.status(400).json({ sucesso: false, mensagem: 'Valor inválido.' });
+        const tesouraria = await obterTesouraria();
+        if (valor < tesouraria.totalDistribuido) return res.status(400).json({ sucesso: false, mensagem: `O orçamento não pode ser menor que o já distribuído (${tesouraria.totalDistribuido} SC).` });
+        const restante = valor - tesouraria.totalDistribuido;
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const saldoAdmin = admin ? admin.saldo : 0;
+        await WorldTreasury.updateOne({ chave: 'ceo' }, { $set: { orcamentoTotal: valor, orcamentoRestante: restante, saldoDisponivel: Math.min(saldoAdmin, restante), updatedAt: new Date() } });
+        res.json({ sucesso: true, mensagem: `Orçamento de recompensas definido: ${valor} SC no total (${restante} SC restantes). O SC continua na carteira do CEO — o orçamento é só um teto, não uma transferência.`, orcamentoTotal: valor, orcamentoRestante: restante });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao definir o orçamento.' });
+    }
+});
+
+app.get('/api/admin/world/recompensas', isAdmin, async (req, res) => {
+    try {
+        const pagina = Math.max(1, parseInt(req.query.pagina, 10) || 1);
+        const limite = Math.min(100, Math.max(1, parseInt(req.query.limite, 10) || 20));
+        const total = await WorldReward.countDocuments({});
+        const lista = await WorldReward.find({}).sort({ data: -1 }).skip((pagina - 1) * limite).limit(limite).populate('userId', 'nome email').lean();
+        res.json({ sucesso: true, pagina, limite, total, totalPaginas: Math.ceil(total / limite), recompensas: lista.map(r => ({ id: r._id, usuario: r.userId ? r.userId.nome : '', email: r.userId ? r.userId.email : '', valor: r.valor, motivo: r.motivo, transacaoId: r.transacaoId, saldoRestante: r.saldoRestante, data: r.data })) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as recompensas.' });
+    }
+});
+
+app.get('/api/admin/world/jogadores', isAdmin, async (req, res) => {
+    try {
+        const perfis = await WorldProfile.find({}).populate('userId', 'nome email saldo').lean();
+        const missoesPorUsuario = await WorldPlayerMission.aggregate([
+            { $match: { concluida: true } },
+            { $group: { _id: '$userId', concluidas: { $sum: 1 } } }
+        ]);
+        const concluidas = {};
+        for (const m of missoesPorUsuario) concluidas[String(m._id)] = m.concluidas;
+        res.json({ sucesso: true, jogadores: perfis.filter(p => p.userId).map(p => ({
+            userId: p.userId._id, nome: p.userId.nome, email: p.userId.email, saldo: p.userId.saldo,
+            level: p.level, xp: p.xp, xpTotal: p.xpTotal, construcoes: p.cells.length,
+            missoesConcluidas: concluidas[String(p.userId._id)] || 0,
+            totalHarvestedSC: p.totalHarvestedSC || 0, totalVendasSC: p.totalVendasSC || 0,
+            suspenso: !!p.suspenso, suspensoMotivo: p.suspensoMotivo || ''
+        })) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao listar os jogadores.' });
+    }
+});
+
+app.get('/api/admin/world/jogador/:userId', isAdmin, async (req, res) => {
+    try {
+        const uid = String(req.params.userId || '');
+        if (!mongoose.Types.ObjectId.isValid(uid)) return res.status(400).json({ sucesso: false, mensagem: 'Usuário inválido.' });
+        const user = await User.findById(uid);
+        if (!user) return res.status(404).json({ sucesso: false, mensagem: 'Usuário não encontrado.' });
+        const world = await WorldProfile.findOne({ userId: uid }).lean();
+        const inv = await obterInventarioMundo(uid);
+        const transacoes = await Transaction.find({ userId: uid }).sort({ data: -1 }).limit(20).lean();
+        const pms = await WorldPlayerMission.find({ userId: uid }).populate('missionId', 'titulo tipo recompensaSC').lean();
+        const producoes = await WorldProduction.find({ userId: uid }).sort({ startedAt: -1 }).limit(20).lean();
+        const anuncios = await WorldListing.find({ vendedorId: uid }).sort({ criadoEm: -1 }).limit(20).lean();
+        res.json({ sucesso: true, jogador: {
+            userId: user._id, nome: user.nome, email: user.email, saldo: user.saldo,
+            mundo: world ? serializarMundo(world, user.saldo) : null,
+            inventario: serializarInventario(inv),
+            missoes: pms.map(pm => ({ missionId: pm.missionId ? pm.missionId._id : null, titulo: pm.missionId ? pm.missionId.titulo : '', progresso: pm.progresso, concluida: pm.concluida, recompensaPaga: pm.recompensaPaga })),
+            producoes: producoes.map(p => ({ id: p._id, receitaId: p.receitaId, buildingItemId: p.buildingItemId, buildingCellId: p.buildingCellId, status: p.status, startedAt: p.startedAt, finishesAt: p.finishesAt })),
+            anuncios: anuncios.map(a => ({ id: a._id, produto: a.produto, quantidade: a.quantidade, precoUnitarioSC: a.precoUnitarioSC, status: a.status, criadoEm: a.criadoEm })),
+            transacoes: transacoes.map(t => ({ id: t._id, tipo: t.tipo, descricao: t.descricao, valor: t.valor, data: t.data }))
+        } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o jogador.' });
+    }
+});
+
+app.post('/api/admin/world/missoes', isAdmin, async (req, res) => {
+    try {
+        const { titulo, descricao, tipo, alvo, recompensaSC } = req.body || {};
+        if (!titulo || !String(titulo).trim()) return res.status(400).json({ sucesso: false, mensagem: 'Título obrigatório.' });
+        if (!['construir', 'produzir', 'colher', 'social'].includes(tipo)) return res.status(400).json({ sucesso: false, mensagem: 'Tipo inválido (construir, produzir, colher ou social).' });
+        if (!alvo || typeof alvo !== 'object' || !Number.isInteger(parseInt(alvo.quantidade, 10)) || parseInt(alvo.quantidade, 10) <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Alvo inválido: informe a quantidade da meta.' });
+        const recompensa = parseInt(recompensaSC, 10);
+        if (!Number.isInteger(recompensa) || recompensa <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Recompensa em SC inválida.' });
+        const missao = await new WorldMission({ titulo: String(titulo).trim(), descricao: String(descricao || ''), tipo, alvo, recompensaSC: recompensa, ativa: true }).save();
+        res.json({ sucesso: true, mensagem: 'Missão criada!', missao: { id: missao._id, titulo: missao.titulo, tipo: missao.tipo, alvo: missao.alvo, recompensaSC: missao.recompensaSC } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao criar a missão.' });
+    }
+});
+
+app.post('/api/admin/world/eventos', isAdmin, async (req, res) => {
+    try {
+        const { titulo, descricao, produto, metaColetiva, recompensaSC, recompensaEspecial, terminaEm } = req.body || {};
+        if (!titulo || !String(titulo).trim()) return res.status(400).json({ sucesso: false, mensagem: 'Título obrigatório.' });
+        if (!WORLD_PRODUTO_KEYS.includes(produto)) return res.status(400).json({ sucesso: false, mensagem: 'Produto do evento inválido.' });
+        const meta = parseInt(metaColetiva, 10);
+        const recompensa = parseInt(recompensaSC, 10);
+        if (!Number.isInteger(meta) || meta <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Meta coletiva inválida.' });
+        if (!Number.isInteger(recompensa) || recompensa < 0) return res.status(400).json({ sucesso: false, mensagem: 'Recompensa em SC inválida.' });
+        const ev = await new WorldEvent({ titulo: String(titulo).trim(), descricao: String(descricao || ''), produto, metaColetiva: meta, recompensaSC: recompensa, recompensaEspecial: String(recompensaEspecial || ''), ativo: true, terminaEm: terminaEm ? new Date(terminaEm) : null }).save();
+        res.json({ sucesso: true, mensagem: 'Evento criado!', evento: { id: ev._id, titulo: ev.titulo, produto: ev.produto, metaColetiva: ev.metaColetiva, recompensaSC: ev.recompensaSC } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao criar o evento.' });
+    }
+});
+
+app.post('/api/admin/world/drops', isAdmin, async (req, res) => {
+    try {
+        const tipo = String(req.body.tipo || '');
+        const valor = parseInt(req.body.valor, 10);
+        if (!WORLD_DROP_TIPOS.includes(tipo)) return res.status(400).json({ sucesso: false, mensagem: `Tipo inválido. Tipos: ${WORLD_DROP_TIPOS.join(', ')}.` });
+        if (!Number.isInteger(valor) || valor < 0) return res.status(400).json({ sucesso: false, mensagem: 'Valor em SC inválido.' });
+        const tesouraria = await obterTesouraria();
+        const configs = (tesouraria.dropConfigs || []).filter(c => c.tipo !== tipo);
+        configs.push({ tipo, valor, ativo: valor > 0, atualizadoEm: new Date() });
+        await WorldTreasury.updateOne({ chave: 'ceo' }, { $set: { dropConfigs: configs, updatedAt: new Date() } });
+        res.json({ sucesso: true, mensagem: `Drop de "${tipo}" configurado: ${valor} SC por ocorrência. (Tabela de valores — o pagamento em si sempre passa pela tesouraria, com verificação de saldo.)`, dropConfigs: configs });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao configurar o drop.' });
+    }
+});
+
+app.post('/api/admin/world/suspender', isAdmin, async (req, res) => {
+    try {
+        const userId = String(req.body.userId || '');
+        const motivo = String(req.body.motivo || '');
+        const suspender = req.body.suspenso !== false; // suspender=true por padrão; { suspenso: false } reativa
+        if (!mongoose.Types.ObjectId.isValid(userId)) return res.status(400).json({ sucesso: false, mensagem: 'Usuário inválido.' });
+        const world = await WorldProfile.findOne({ userId });
+        if (!world) return res.status(404).json({ sucesso: false, mensagem: 'Este usuário ainda não tem uma cidade.' });
+        world.suspenso = suspender;
+        world.suspensoMotivo = suspender ? motivo : '';
+        world.updatedAt = new Date();
+        await world.save();
+        res.json({ sucesso: true, mensagem: suspender ? `Cidade suspensa. Motivo: ${motivo || 'decisão do CEO'}.` : 'Cidade reativada.', suspenso: world.suspenso });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao suspender a cidade.' });
+    }
+});
+
+app.get('/api/admin/world/relatorio', isAdmin, async (req, res) => {
+    try {
+        const tesouraria = await obterTesouraria();
+        const jogadores = await WorldProfile.countDocuments({});
+        const producaoAgg = await WorldProfile.aggregate([
+            { $group: { _id: null, totalHarvestedSC: { $sum: '$totalHarvestedSC' }, totalVendasSC: { $sum: '$totalVendasSC' }, totalProdutosVendidos: { $sum: '$totalProdutosVendidos' }, totalContribuido: { $sum: '$totalContribuido' } } }
+        ]);
+        const vendasMercado = await WorldListing.aggregate([
+            { $match: { status: 'vendido' } },
+            { $group: { _id: null, vendas: { $sum: 1 }, volumeSC: { $sum: { $multiply: ['$precoUnitarioSC', '$quantidade'] } } } }
+        ]);
+        const missoesConcluidas = await WorldPlayerMission.countDocuments({ concluida: true });
+        const producoesColetadas = await WorldProduction.countDocuments({ status: 'coletado' });
+        const anunciosAtivos = await WorldListing.countDocuments({ status: 'ativo' });
+        const eventosAtivos = await WorldEvent.countDocuments({ ativo: true });
+        res.json({ sucesso: true, relatorio: {
+            jogadores,
+            scDistribuido: tesouraria.totalDistribuido || 0,
+            saldoTesourariaDisponivel: tesouraria.saldoDisponivel || 0,
+            vendasMercado: { quantidade: (vendasMercado[0] && vendasMercado[0].vendas) || 0, volumeSC: (vendasMercado[0] && vendasMercado[0].volumeSC) || 0 },
+            anunciosAtivos,
+            missoesConcluidas,
+            producaoTotalSC: (producaoAgg[0] && producaoAgg[0].totalHarvestedSC) || 0,
+            producoesColetadas,
+            vendasProdutosSC: (producaoAgg[0] && producaoAgg[0].totalVendasSC) || 0,
+            totalProdutosVendidos: (producaoAgg[0] && producaoAgg[0].totalProdutosVendidos) || 0,
+            totalContribuidoEventos: (producaoAgg[0] && producaoAgg[0].totalContribuido) || 0,
+            eventosAtivos
+        } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao gerar o relatório.' });
     }
 });
 
