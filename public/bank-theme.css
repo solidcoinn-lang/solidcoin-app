@@ -299,6 +299,9 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-shop-item-locked { opacity: .55; }
 .world-shop-sprite svg { display: block; margin: 0 auto; }
 .world-icon { display: inline-flex; vertical-align: -3px; }
+/* Reserva espaço enquanto o SVG ainda não chegou, para o globo não
+   sumir nem colapsar no botão do menu e no título do jogo. */
+.world-icon:empty { min-width: 1.25em; min-height: 1.25em; }
 .world-icon svg { display: block; }
 .world-insp-sprite { display: inline-flex; vertical-align: -10px; }
 .world-insp-sprite svg { display: block; }

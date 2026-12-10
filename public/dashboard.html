@@ -2409,6 +2409,7 @@
                 carregarRankingSolidCrush();
             }
             if(idSecao === 'sec-solidworld') {
+                worldPreencherIconesComRetry();
                 carregarStatusSolidWorld();
                 carregarRankingSolidWorld();
                 worldCarregarExpansao();
@@ -2850,6 +2851,26 @@
                 const tamanho = parseInt(el.dataset.worldSpriteSize || '20', 10);
                 el.innerHTML = worldSprite(el.dataset.worldSprite, tamanho);
             });
+        }
+
+        // Preenche os ícones estáticos do jogo (globo do botão do menu e do
+        // título, entre outros) logo no carregamento da página — sem esperar
+        // o usuário abrir o jogo nem o /api/world/status responder. Antes,
+        // os ícones só eram preenchidos dentro de worldDesenharTudo(), que
+        // só roda depois do status carregar; no menu inicial o botão ficava
+        // sem globo, e se a busca demorasse ou falhasse, continuava sem.
+        // Se world-sprites.js ainda não carregou, tenta de novo a cada
+        // 500ms por até ~5s. É idempotente (pula spans que já têm SVG),
+        // então chamar várias vezes é seguro.
+        function worldPreencherIconesComRetry() {
+            let tentativas = 0;
+            const tentar = () => {
+                worldPreencherIcones();
+                if (typeof worldSprite === 'function') return;
+                tentativas += 1;
+                if (tentativas < 10) setTimeout(tentar, 500);
+            };
+            tentar();
         }
 
         function worldMostrarMsg(texto, erro) {
@@ -5151,9 +5172,14 @@
         window.addEventListener('DOMContentLoaded', () => {
             fetchDashboardData();
             carregarDadosPoolLiquidez();
+            worldPreencherIconesComRetry();
             setInterval(fetchDashboardData, 3000);
             setInterval(carregarDadosPoolLiquidez, 8000);
         });
+
+        // Garante os ícones do jogo (globo do botão e do título) mesmo que
+        // world-sprites.js só fique pronto depois do DOMContentLoaded.
+        window.addEventListener('load', () => worldPreencherIconesComRetry());
 
         setTimeout(() => {
             const oldSocioForm = document.getElementById('socio-form');
