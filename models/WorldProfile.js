@@ -24,8 +24,34 @@ const WorldCellSchema = new mongoose.Schema({
     moradores: [{
         especie: { type: String, required: true }, // chave do animal (WORLD_ITEMS)
         compradoEm: { type: Date, default: Date.now },
-        lastCollected: { type: Date, default: Date.now } // início do ciclo de 24h do morador
-    }]
+        lastCollected: { type: Date, default: Date.now }, // início do ciclo de 24h do morador
+        // Cadeias de produção (Parte 1, 10/12/2026): para produzir, o
+        // animal precisa ser ALIMENTADO (1 comida do inventário) e receber
+        // ÁGUA (1 água do inventário) DEPOIS do início do ciclo atual
+        // (lastCollected). Sem comida ou sem água, ele só não produz — não
+        // morre. null = ainda não alimentado / sem água neste ciclo.
+        alimentadoEm: { type: Date, default: null },
+        aguaEm: { type: Date, default: null }
+    }],
+    // Cadeias de produção (Parte 1, 10/12/2026): animais ANTIGOS no mapa
+    // como célula própria usam estes dois campos na própria célula — a
+    // mesma regra de alimentação vale para eles (ver §24 das notas).
+    alimentadoEm: { type: Date, default: null },
+    aguaEm: { type: Date, default: null },
+    // NPCs moradores (Parte 2, 10/12/2026): só existe quando a célula é
+    // uma residência (casa_simples, casa_familia, pousada, mansao ou
+    // predio). Os NPCs vivem DENTRO da casa (não ocupam lote), chegam 1
+    // por dia (no primeiro /status do dia) se houver vaga e pelo menos 1
+    // serviço na cidade, e pagam aluguel 1x/dia por casa. ultimoAluguel
+    // marca o dia da última coleta; diasInsatisfeito conta os dias
+    // seguidos com satisfação < 40% (a partir de 3, 1 NPC vai embora/dia).
+    npcs: [{
+        nome: { type: String, required: true }, // nome gerado (sem repetir na casa)
+        desenho: { type: String, required: true }, // variante do sprite: npc1..npc6
+        chegouEm: { type: Date, default: Date.now }
+    }],
+    ultimoAluguel: { type: Date, default: null },
+    diasInsatisfeito: { type: Number, default: 0 }
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({
@@ -48,6 +74,10 @@ const WorldProfileSchema = new mongoose.Schema({
     // dia em que o jogador recebeu as 5 águas gratuitas (1x/dia, no
     // primeiro acesso do dia a /api/world/status).
     ultimoBonusAgua: { type: Date, default: null },
+    // NPCs moradores (Parte 2, 10/12/2026): data do último dia em que a
+    // rotina diária de NPCs rodou (chegada de 1 NPC/casa + contagem de
+    // insatisfação), no primeiro acesso do dia a /api/world/status.
+    ultimoProcessoNpc: { type: Date, default: null },
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });

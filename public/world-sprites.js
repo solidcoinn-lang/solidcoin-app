@@ -612,6 +612,14 @@
             '<path d="M20 16 h24 l1 4 h-26 Z" fill="#8a5a2b"/>' +
             '<ellipse cx="28" cy="34" rx="4" ry="6" fill="#f3c623"/><ellipse cx="38" cy="32" rx="4" ry="6" fill="#f3c623"/><ellipse cx="32" cy="42" rx="4" ry="6" fill="#f3c623"/>' +
             '<path d="M24 50 h16" stroke="#8a5a2b" stroke-width="2"/>',
+        /* Feno (Parte 1 das cadeias, 10/12/2026): fardo dourado com
+           palha — comida da vaca, da cabra, da ovelha e do cavalo. */
+        feno:
+            '<ellipse cx="32" cy="52" rx="20" ry="4" fill="rgba(0,0,0,0.28)"/>' +
+            '<rect x="14" y="34" width="36" height="16" rx="6" fill="#e8b45a"/>' +
+            '<rect x="14" y="34" width="36" height="16" rx="6" fill="none" stroke="#c98a1b" stroke-width="1.5"/>' +
+            '<path d="M20 38 h24 M20 43 h24 M20 48 h24" stroke="#c98a1b" stroke-width="1.5" stroke-linecap="round"/>' +
+            '<path d="M24 31 q2 -6 5 -6 M32 29 q2 -6 5 -6 M40 31 q2 -6 5 -6" stroke="#4ade80" stroke-width="2" fill="none" stroke-linecap="round"/>',
         tabuas:
             '<rect x="10" y="20" width="44" height="8" rx="2" fill="#a06a35"/>' +
             '<rect x="10" y="30" width="44" height="8" rx="2" fill="#c98d4e"/>' +
@@ -1068,6 +1076,40 @@
     CASAS_ANIMAIS_DEFS.forEach(function (d) {
         for (var i = 0; i < 3; i++) WORLD_SPRITES[d.tipo + '_' + d.suf[i]] = d.fn(i);
     });
+
+    /* ------------------------- NPCs MORADORES (Parte 2, 10/12/2026) ---- */
+    /* Pessoas simples em 2D, no mesmo estilo dos demais desenhos: sombra
+       no chão, corpo com camisa colorida, cabeça com pele variada e
+       cabelo/boné diferente em cada variante. Sem emoji. O desenho é
+       sorteado na chegada do NPC (npc1..npc6) e fica guardado na célula. */
+    function npcPessoa(corCamisa, corPele, cabelo) {
+        return SHADOW +
+            '<rect x="25" y="40" width="5" height="15" rx="2" fill="#2f333b"/>' +
+            '<rect x="34" y="40" width="5" height="15" rx="2" fill="#2f333b"/>' +
+            '<rect x="22" y="28" width="20" height="15" rx="5" fill="' + corCamisa + '"/>' +
+            '<rect x="22" y="28" width="20" height="15" rx="5" fill="none" stroke="rgba(0,0,0,0.25)" stroke-width="1"/>' +
+            '<circle cx="20" cy="34" r="3" fill="' + corPele + '"/>' +
+            '<circle cx="44" cy="34" r="3" fill="' + corPele + '"/>' +
+            '<circle cx="32" cy="19" r="9" fill="' + corPele + '"/>' +
+            '<circle cx="29" cy="19" r="1.2" fill="#1f2937"/><circle cx="35" cy="19" r="1.2" fill="#1f2937"/>' +
+            '<path d="M28.5 23 Q32 25.5 35.5 23" fill="none" stroke="#1f2937" stroke-width="1.2" stroke-linecap="round"/>' +
+            cabelo;
+    }
+    WORLD_SPRITES.npc1 = npcPessoa('#d4af37', '#f2c89b',
+        '<path d="M23 17 Q23 8 32 8 Q41 8 41 17 Q37 12 32 12 Q27 12 23 17" fill="#3b2f2f"/>');
+    WORLD_SPRITES.npc2 = npcPessoa('#2b7fb8', '#c98d5f',
+        '<path d="M23 16 Q24 7 32 7 Q40 7 41 16 L41 24 L38 24 Q39 13 32 12 Q25 13 26 24 L23 24 Z" fill="#1f2937"/>');
+    WORLD_SPRITES.npc3 = npcPessoa('#4ade80', '#f2c89b',
+        '<circle cx="32" cy="8" r="4" fill="#6b4226"/><path d="M23 17 Q23 8 32 8 Q41 8 41 17 Q37 12 32 12 Q27 12 23 17" fill="#6b4226"/>');
+    WORLD_SPRITES.npc4 = npcPessoa('#a855f7', '#8a5a3b',
+        '<path d="M22 14 Q22 6 32 6 Q42 6 42 14 L42 15 L38 15 Q38 10 32 10 Q26 10 26 15 Z" fill="#6b4226"/>' +
+        '<rect x="22" y="12" width="20" height="4" rx="2" fill="#d4af37"/>');
+    WORLD_SPRITES.npc5 = npcPessoa('#ef4444', '#f2c89b',
+        '<path d="M23 18 Q22 9 32 9 Q42 9 41 18 Q38 11 32 11 Q26 11 23 18" fill="#e5e7eb"/>' +
+        '<path d="M29 21 Q32 23 35 21" fill="none" stroke="#e5e7eb" stroke-width="1.4" stroke-linecap="round"/>');
+    WORLD_SPRITES.npc6 = npcPessoa('#f59e0b', '#c98d5f',
+        '<circle cx="25" cy="11" r="3.4" fill="#1f2937"/><circle cx="32" cy="9" r="3.4" fill="#1f2937"/><circle cx="39" cy="11" r="3.4" fill="#1f2937"/>' +
+        '<path d="M23 17 Q23 9 32 9 Q41 9 41 17 Q37 12 32 12 Q27 12 23 17" fill="#1f2937"/>');
 
     function worldSprite(id, tamanho, estilo) {
         var inner = WORLD_SPRITES[id];

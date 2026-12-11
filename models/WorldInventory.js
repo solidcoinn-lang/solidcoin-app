@@ -32,6 +32,10 @@ const WorldInventorySchema = new mongoose.Schema({
         // frutas → suco/geleia, madeira → cerca, tábuas → mesa/cadeira).
         mel: { type: Number, default: 0 },
         la: { type: Number, default: 0 },
+        // Cadeias de produção (Parte 1, 10/12/2026): feno é a comida da
+        // vaca, da cabra, da ovelha e do cavalo — receita do Moinho
+        // (3 trigo → 2 feno, 5 SC, 60 min) e venda à cidade por 4 SC.
+        feno: { type: Number, default: 0 },
         queijo: { type: Number, default: 0 },
         bolo: { type: Number, default: 0 },
         suco: { type: Number, default: 0 },

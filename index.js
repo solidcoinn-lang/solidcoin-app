@@ -203,7 +203,7 @@ const WORLD_HARVEST_XP = 5;                         // XP ganho por item colhido
 const WORLD_ITEMS = {
     estrada:      { nome: 'Estrada',            emoji: '🛣️', preco: 25,   nivelMin: 1,  xp: 5,    producao: 0, precisaAgua: false, raridade: 'comum' },
     arvore:       { nome: 'Árvore',             emoji: '🌳', preco: 30,   nivelMin: 1,  xp: 10,   producao: 1, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
-    galinha:      { nome: 'Galinha',            emoji: '🐔', preco: 40,   nivelMin: 1,  xp: 10,   producao: 1, precisaAgua: false, raridade: 'comum' },
+    galinha:      { nome: 'Galinha',            emoji: '🐔', preco: 40,   nivelMin: 1,  xp: 10,   producao: 1, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'ovos', quantidade: 2 } },
     pinheiro:     { nome: 'Pinheiro',           emoji: '🌲', preco: 45,   nivelMin: 2,  xp: 12,   producao: 1, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 3 } },
     trigo:        { nome: 'Plantação de Trigo', emoji: '🌾', preco: 50,   nivelMin: 1,  xp: 10,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'trigo', quantidade: 5 } },
     milho:        { nome: 'Plantação de Milho', emoji: '🌽', preco: 60,   nivelMin: 1,  xp: 15,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'milho', quantidade: 4 } },
@@ -373,24 +373,124 @@ const WORLD_ANIMAL_PLURAL = {
     ovelha: 'ovelhas', cavalo: 'cavalos'
 };
 
+// =========================================================================
+// --- CADEIAS DE PRODUÇÃO — PARTE 1 (10/12/2026) ---
+// Nenhum animal produz sem que o jogador tenha feito algo antes: cada
+// animal precisa, POR CICLO DE 24h, de 1 unidade da sua comida (debitada
+// do inventário ao alimentar) + 1 água (debitada do inventário ao dar
+// água). Sem comida ou sem água, o animal só não produz — NÃO morre. A
+// comida e a água são consumidas no momento de alimentar/dar água, nunca
+// na colheita (a galinha NÃO consome mais 1 ração extra ao colher — ver
+// /colher). Preços, XP e produções SC/recursos dos animais NÃO mudaram.
+// Comida por espécie (1 unidade por animal por ciclo):
+//   ração: galinha, pato, peru, porco, coelho, peixe, tilápia, gato, cachorro
+//   feno: vaca, cabra, ovelha, cavalo (feno = receita do Moinho, 3 trigo → 2 feno)
+//   alimentos (recurso): abelha — colhe-se da horta, do pomar e das árvores frutíferas
+// =========================================================================
+const WORLD_ALIMENTACAO_ANIMAIS = {
+    galinha:  { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    pato:     { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    peru:     { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    porco:    { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    coelho:   { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    peixe:    { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    tilapia:  { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    gato:     { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    cachorro: { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
+    vaca:     { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
+    cabra:    { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
+    ovelha:   { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
+    cavalo:   { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
+    abelha:   { comida: { inventario: 'recursos', chave: 'alimentos', quantidade: 1 } }
+};
+// Nome de exibição e dica de onde conseguir cada comida (só para as
+// mensagens de recusa — a regra vive em WORLD_ALIMENTACAO_ANIMAIS).
+const WORLD_ALIMENTO_NOMES = { racao: 'ração', feno: 'feno', alimentos: 'alimentos' };
+const WORLD_ALIMENTO_DICAS = {
+    racao: 'plante milho e faça ração na Fábrica',
+    feno: 'plante trigo e faça feno no Moinho',
+    alimentos: 'colha alimentos da horta, do pomar ou das árvores frutíferas'
+};
+// Passos para FAZER cada comida (a cadeia da comida, antes do animal).
+const WORLD_CADEIA_COMIDA = {
+    racao: ['Comprar Semente de Milho', 'Plantar milho e colher (+4 milho)', 'Fazer ração na Fábrica (4 milho → 3 ração, 10 SC, 1h)'],
+    feno: ['Comprar Semente de Trigo', 'Plantar trigo e colher (+5 trigo)', 'Fazer feno no Moinho (3 trigo → 2 feno, 5 SC, 1h)'],
+    alimentos: ['Plantar horta, pomar ou árvore frutífera (semente)', 'Regar e colher alimentos']
+};
+// Nomes de exibição de recursos/produtos (só para montar os textos das
+// cadeias no servidor — o front tem a sua própria tabela WORLD_NOMES).
+const WORLD_PRODUTO_NOMES = {
+    agua: 'Água', energia: 'Energia', madeira: 'Madeira', pedra: 'Pedra', metal: 'Metal',
+    alimentos: 'Alimentos', trigo: 'Trigo', farinha: 'Farinha', pao: 'Pão', milho: 'Milho',
+    racao: 'Ração', feno: 'Feno', ovos: 'Ovos', leite: 'Leite', tabuas: 'Tábuas',
+    moveis: 'Móveis', moveis_luxo: 'Móveis de Luxo', mel: 'Mel', la: 'Lã', queijo: 'Queijo',
+    bolo: 'Bolo', suco: 'Suco', geleia: 'Geleia', cera: 'Cera de Abelha', vela: 'Vela',
+    mesa: 'Mesa', cadeira: 'Cadeira', cerca: 'Cerca'
+};
+function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
+
+// Estado de um animal num ciclo de 24h. `estado` é o morador (casa) ou a
+// própria célula (animal antigo solto no mapa) — os dois têm
+// lastCollected, alimentadoEm e aguaEm. Regra (fonte única, servidor):
+// pronto = ciclo de 24h cumprido E alimentado E com água depois do início
+// do ciclo (lastCollected). estado: 'pronto' | 'fome' | 'sede' |
+// 'alimentado' (comida + água, aguardando o ciclo terminar).
+function worldEstadoAnimal(estado, agoraMs) {
+    const inicio = estado && estado.lastCollected ? new Date(estado.lastCollected).getTime() : 0;
+    const alimentado = !!(estado && estado.alimentadoEm && new Date(estado.alimentadoEm).getTime() >= inicio);
+    const comAgua = !!(estado && estado.aguaEm && new Date(estado.aguaEm).getTime() >= inicio);
+    const cicloPronto = !!inicio && (agoraMs - inicio) >= WORLD_HARVEST_CYCLE_MS;
+    const pronto = cicloPronto && alimentado && comAgua;
+    const estadoTxt = pronto ? 'pronto' : (!alimentado ? 'fome' : (!comAgua ? 'sede' : 'alimentado'));
+    return { alimentado, comAgua, cicloPronto, pronto, estado: estadoTxt };
+}
+
 // Morador pronto para colher? Mesmo ciclo de 24h dos itens do mapa
-// (WORLD_HARVEST_CYCLE_MS), medido pelo lastCollected DO MORADOR.
+// (WORLD_HARVEST_CYCLE_MS), medido pelo lastCollected DO MORADOR — e,
+// desde a Parte 1 das cadeias, alimentado e com água neste ciclo.
 function worldMoradorPronto(morador, agoraMs) {
     if (!morador || !morador.lastCollected) return false;
-    return (agoraMs - new Date(morador.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS;
+    return worldEstadoAnimal(morador, agoraMs).pronto;
+}
+
+// Mensagem dizendo exatamente o que falta para um animal produzir
+// (null quando nada falta além do tempo). Usada na recusa da colheita.
+function worldMensagemFaltaAnimal(nomeAnimal, especie, est) {
+    if (!est) return null;
+    const cfg = WORLD_ALIMENTACAO_ANIMAIS[especie];
+    const comidaNome = cfg ? (WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave) : 'comida';
+    if (est.estado === 'fome') return `${nomeAnimal} está com fome — alimente com 1 ${comidaNome}.`;
+    if (est.estado === 'sede') return `${nomeAnimal} está com sede — dê 1 água.`;
+    return null;
 }
 
 // Resumo de uma casa (célula com item de casa): null se a célula não for
-// uma casa. Usado pelo /status, /visitar e /colher.
+// uma casa. Usado pelo /status, /visitar e /colher. Cada morador traz o
+// seu estado de alimentação (fome/sede/alimentado/pronto) e qual comida
+// ele precisa, para o front mostrar o que falta e os botões Alimentar /
+// Dar água; `comidas` lista as comidas da casa (1 por espécie abrigada).
 function worldCasaInfo(c, agoraMs) {
     const item = WORLD_ITEMS[c.itemId] || {};
     if (!item.casaAnimal) return null;
     const casa = WORLD_CASAS_ANIMAIS[item.casaAnimal];
-    const moradores = (c.moradores || []).map(m => ({
-        especie: m.especie,
-        nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie,
-        pronto: worldMoradorPronto(m, agoraMs)
-    }));
+    const moradores = (c.moradores || []).map(m => {
+        const est = worldEstadoAnimal(m, agoraMs);
+        const cfg = WORLD_ALIMENTACAO_ANIMAIS[m.especie];
+        return {
+            especie: m.especie,
+            nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie,
+            pronto: est.pronto,
+            alimentado: est.alimentado,
+            comAgua: est.comAgua,
+            cicloPronto: est.cicloPronto,
+            estado: est.estado,
+            comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade } : null
+        };
+    });
+    const comidas = [];
+    for (const m of moradores) {
+        if (m.comida && !comidas.some(x => x.chave === m.comida.chave)) comidas.push(m.comida);
+    }
     return {
         tipo: item.casaAnimal,
         nome: casa ? casa.nome : item.casaAnimal,
@@ -398,9 +498,222 @@ function worldCasaInfo(c, agoraMs) {
         capacidade: item.capacidade || 0,
         total: moradores.length,
         prontos: moradores.filter(m => m.pronto).length,
+        comFome: moradores.filter(m => m.estado === 'fome').length,
+        comSede: moradores.filter(m => m.estado === 'sede').length,
         especies: casa ? casa.especies : [],
+        comidas,
         moradores
     };
+}
+
+// =========================================================================
+// --- NPCs MORADORES — PARTE 2 (10/12/2026) ---
+// Moradores vivem DENTRO das casas residenciais (não ocupam lote, como
+// os animais nas casas de animais). Regras (fonte única, servidor):
+// - Chegada: 1 NPC por casa por dia, no primeiro /status do dia, se
+//   houver vaga E a cidade tiver pelo menos 1 serviço.
+// - Aluguel: 1x/dia por casa, valor = nº de NPCs × aluguel da casa ×
+//   multiplicador de satisfação, limitado pelo teto diário de aluguel
+//   (100 SC/dia, mesmo valor da colheita mas contador SEPARADO) e pelo
+//   saldo da tesouraria; pago por distribuirRecompensaMundo().
+// - Satisfação = categorias de serviço presentes ÷ 5; multiplicador =
+//   0,5 + satisfação (50% sem serviços até 150% com os 5).
+// - Insatisfação: satisfação < 40% (menos de 2 categorias) por 3 dias
+//   seguidos => 1 NPC vai embora por dia (o mais recente). O contador
+//   de dias insatisfeitos é POR CASA (c.diasInsatisfeito), porque cada
+//   casa tem a sua lotação e o seu histórico — um prédio cheio não
+//   perde moradores por causa de uma casa vazia, e vice-versa. O
+//   contador só soma nos dias em que a casa TEM moradores (casa vazia
+//   não acumula dias — senão o primeiro morador iria embora no dia
+//   seguinte à chegada sem ter vivido 3 dias infeliz).
+// - Total do aluguel da casa é arredondado para baixo (SC inteiro); o
+//   valor por NPC no painel é só exibição (base × multiplicador, com
+//   até 1 casa decimal).
+// =========================================================================
+const WORLD_DAILY_RENT_CAP_SC = 100; // teto de aluguel por dia/usuário (contador separado da colheita)
+const WORLD_RESIDENCIAS = {
+    casa_simples: { capacidade: 2,  aluguel: 2 },
+    casa_familia: { capacidade: 4,  aluguel: 4 },
+    pousada:      { capacidade: 4,  aluguel: 5 },
+    mansao:       { capacidade: 6,  aluguel: 25 },
+    predio:       { capacidade: 12, aluguel: 20 }
+};
+// 5 categorias de serviço. `falta` é o texto que o NPC usa para dizer o
+// que ele quer ("quer um hospital por perto").
+const WORLD_SERVICOS_NPC = [
+    { id: 'comida',   nome: 'Comida',   itens: ['mercado', 'restaurante'],        falta: 'um mercado ou restaurante' },
+    { id: 'saude',    nome: 'Saúde',    itens: ['hospital'],                      falta: 'um hospital' },
+    { id: 'educacao', nome: 'Educação', itens: ['escola'],                        falta: 'uma escola' },
+    { id: 'lazer',    nome: 'Lazer',    itens: ['parque', 'centro_comunitario'],  falta: 'um parque ou centro comunitário' },
+    { id: 'dinheiro', nome: 'Dinheiro', itens: ['banco'],                         falta: 'um banco' }
+];
+// Nomes brasileiros variados para os NPCs (sem repetir na mesma casa).
+const WORLD_NPC_NOMES = [
+    'Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Felipe', 'Gabriela', 'Henrique',
+    'Isabela', 'João', 'Karina', 'Lucas', 'Mariana', 'Nuno', 'Olívia', 'Paulo',
+    'Rafaela', 'Sérgio', 'Tatiana', 'Ulisses', 'Valéria', 'Wagner', 'Yara', 'Zeca',
+    'Alice', 'Bernardo', 'Camila', 'Davi', 'Eduarda', 'Fernando', 'Giovana', 'Heitor',
+    'Íris', 'Jorge', 'Lívia', 'Miguel', 'Natália', 'Otávio', 'Priscila', 'Rafael',
+    'Sofia', 'Tiago', 'Vitória', 'André', 'Bruna', 'Caio', 'Débora', 'Enzo'
+];
+const WORLD_NPC_DESENHOS = ['npc1', 'npc2', 'npc3', 'npc4', 'npc5', 'npc6'];
+
+// Serviços presentes na cidade a partir das células (fonte única).
+// satisfacao = categorias presentes ÷ 5; multiplicador = 0,5 + satisfacao.
+function worldServicosNpc(world) {
+    const itens = new Set((world.cells || []).map(c => c.itemId));
+    const categorias = WORLD_SERVICOS_NPC.map(cat => ({
+        id: cat.id,
+        nome: cat.nome,
+        presente: cat.itens.some(id => itens.has(id)),
+        falta: cat.falta
+    }));
+    const presentes = categorias.filter(c => c.presente).length;
+    const satisfacao = presentes / WORLD_SERVICOS_NPC.length;
+    return {
+        categorias,
+        presentes,
+        satisfacao,
+        multiplicador: 0.5 + satisfacao,
+        faltando: categorias.filter(c => !c.presente),
+        temServico: presentes > 0
+    };
+}
+
+// Humor do NPC conforme a satisfação da cidade: feliz >= 80% (4+
+// categorias), neutro >= 40% (2-3), triste < 40% (0-1).
+function worldHumorNpc(satisfacao) {
+    if (satisfacao >= 0.8) return 'feliz';
+    if (satisfacao >= 0.4) return 'neutro';
+    return 'triste';
+}
+
+// Resumo de uma residência (célula com item de WORLD_RESIDENCIAS):
+// null se a célula não for uma residência. Cada NPC traz o seu humor, a
+// sua necessidade atual (a primeira categoria que falta, distribuída
+// entre os moradores para não pedirem todos a mesma coisa) e o aluguel
+// que paga; `aluguelDia` é o total da casa hoje (arredondado para
+// baixo) e `aluguelColetadoHoje` diz se a casa já coletou hoje.
+function worldResidenciaInfo(c, servicos, agoraMs) {
+    const cfg = WORLD_RESIDENCIAS[c.itemId];
+    if (!cfg) return null;
+    const item = WORLD_ITEMS[c.itemId] || {};
+    const npcs = (c.npcs || []).map((n, idx) => {
+        const necessidade = servicos.faltando.length
+            ? servicos.faltando[idx % servicos.faltando.length]
+            : null;
+        return {
+            nome: n.nome,
+            desenho: n.desenho,
+            chegouEm: n.chegouEm,
+            humor: worldHumorNpc(servicos.satisfacao),
+            necessidade: necessidade ? necessidade.falta : null,
+            necessidadeCategoria: necessidade ? necessidade.nome : null,
+            aluguel: Math.round(cfg.aluguel * servicos.multiplicador * 10) / 10
+        };
+    });
+    const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+    const aluguelColetadoHoje = !!(c.ultimoAluguel && new Date(c.ultimoAluguel).getTime() >= inicioDia.getTime());
+    return {
+        tipo: c.itemId,
+        nome: item.nome || c.itemId,
+        capacidade: cfg.capacidade,
+        aluguelBase: cfg.aluguel,
+        total: npcs.length,
+        vagas: Math.max(0, cfg.capacidade - npcs.length),
+        npcs,
+        satisfacao: servicos.satisfacao,
+        multiplicador: servicos.multiplicador,
+        aluguelDia: Math.floor(npcs.length * cfg.aluguel * servicos.multiplicador),
+        aluguelColetadoHoje,
+        diasInsatisfeito: c.diasInsatisfeito || 0
+    };
+}
+
+// Rotina diária dos NPCs (1x/dia, no primeiro /status do dia). Mutação
+// direta nas células do perfil (o chamador salva o perfil). Devolve os
+// avisos para o jogador (chegadas e partidas). Regras:
+// - Chegada: 1 NPC por casa com vaga, se a cidade tiver >= 1 serviço.
+//   Nome sorteado sem repetir na casa; desenho sorteado entre npc1..npc6.
+// - Insatisfação: satisfação < 40% soma 1 dia no contador DA CASA
+//   (só nos dias em que a casa tem moradores); com >= 3 dias seguidos,
+//   1 NPC vai embora por dia (o mais recente, pop). No dia em que um
+//   NPC vai embora, nenhum chega naquela casa (senão a população nunca
+//   cairia). Com satisfação >= 40% ou casa vazia, o contador zera —
+//   NPCs nunca vão embora com satisfação >= 40%.
+function worldProcessarNpcsDiario(world, servicos) {
+    const avisos = [];
+    const agora = new Date();
+    const insatisfeito = servicos.satisfacao < 0.4;
+    for (const c of world.cells) {
+        const cfg = WORLD_RESIDENCIAS[c.itemId];
+        if (!cfg) continue;
+        if (!c.npcs) c.npcs = [];
+        const item = WORLD_ITEMS[c.itemId] || {};
+        // Insatisfação (contador por casa). O contador só soma nos dias
+        // em que a casa TEM moradores insatisfeitos: uma casa vazia não
+        // acumula dias (senão o primeiro morador chegaria e iria embora
+        // no dia seguinte, sem ter vivido 3 dias infeliz). Com
+        // satisfação >= 40% ou casa vazia, o contador zera — NPCs nunca
+        // vão embora com satisfação >= 40%.
+        let partiuHoje = false;
+        if (insatisfeito && c.npcs.length > 0) {
+            c.diasInsatisfeito = (c.diasInsatisfeito || 0) + 1;
+            if (c.diasInsatisfeito >= 3 && c.npcs.length > 0) {
+                const foi = c.npcs.pop();
+                partiuHoje = true;
+                avisos.push(`${foi.nome} foi embora ${item.nome ? `da ${item.nome}` : 'da casa'} — a cidade está sem serviços suficientes há ${c.diasInsatisfeito} dias. Construa serviços para os moradores ficarem!`);
+            }
+        } else {
+            c.diasInsatisfeito = 0;
+        }
+        // Chegada (só se não houve partida hoje nesta casa).
+        if (!partiuHoje && servicos.temServico && c.npcs.length < cfg.capacidade) {
+            const nomesUsados = new Set(c.npcs.map(n => n.nome));
+            const livres = WORLD_NPC_NOMES.filter(n => !nomesUsados.has(n));
+            const nome = (livres.length ? livres : WORLD_NPC_NOMES)[Math.floor(Math.random() * (livres.length ? livres.length : WORLD_NPC_NOMES.length))];
+            const desenho = WORLD_NPC_DESENHOS[Math.floor(Math.random() * WORLD_NPC_DESENHOS.length)];
+            c.npcs.push({ nome, desenho, chegouEm: agora });
+            avisos.push(`${nome} se mudou para ${item.nome ? `a ${item.nome}` : 'a casa'}!`);
+        }
+    }
+    return avisos;
+}
+
+// Resumo dos moradores da cidade (para a aba da cidade). Tudo derivável
+// das células — sem consulta ao banco. `aluguelDiaAColetar` soma o
+// aluguel de hoje das casas que ainda não coletaram.
+function worldResumoMoradores(world, servicos, agoraMs) {
+    let total = 0;
+    let casas = 0;
+    let aluguelDiaAColetar = 0;
+    for (const c of world.cells) {
+        const info = worldResidenciaInfo(c, servicos, agoraMs);
+        if (!info) continue;
+        casas++;
+        total += info.total;
+        if (!info.aluguelColetadoHoje) aluguelDiaAColetar += info.aluguelDia;
+    }
+    return {
+        total,
+        casas,
+        satisfacao: servicos.satisfacao,
+        multiplicador: servicos.multiplicador,
+        categorias: servicos.categorias,
+        faltando: servicos.faltando.map(f => f.nome),
+        aluguelDiaAColetar,
+        tetoAluguelSC: WORLD_DAILY_RENT_CAP_SC
+    };
+}
+
+// Total de aluguel já coletado hoje (extrato): soma das recompensas de
+// aluguel do dia. Contador SEPARADO do teto de colheita.
+async function worldAluguelHoje(userId, inicioDia) {
+    const agg = await Transaction.aggregate([
+        { $match: { userId, tipo: 'Recompensa SolidWorld', descricao: /^Aluguel SolidWorld/, valor: { $gt: 0 }, data: { $gte: inicioDia } } },
+        { $group: { _id: null, total: { $sum: '$valor' } } }
+    ]);
+    return (agg[0] && agg[0].total) || 0;
 }
 
 // =========================================================================
@@ -423,7 +736,7 @@ const WORLD_RARITY = {
 // Chaves válidas de inventário (WorldInventory). Qualquer escrita no
 // inventário passa por estas listas — nunca aceitar chave arbitrária do cliente.
 const WORLD_RECURSO_KEYS = ['agua', 'energia', 'madeira', 'pedra', 'metal', 'alimentos'];
-const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'ovos', 'leite', 'tabuas', 'moveis', 'moveis_luxo',
+const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno', 'ovos', 'leite', 'tabuas', 'moveis', 'moveis_luxo',
     // Ampliação 10/12/2026: mel/lã (animais novos) + produtos das receitas novas.
     'mel', 'la', 'queijo', 'bolo', 'suco', 'geleia', 'cera', 'vela', 'mesa', 'cadeira', 'cerca'];
 
@@ -516,12 +829,16 @@ function worldCalcularPlantio(c, agoraMs) {
 
 // Pronta para colher? Planta de semente: crescimento pronto + ciclo de 24h
 // (o ciclo já estará cumprido quando o crescimento termina — dias >= 2).
+// Animal antigo solto no mapa (célula própria): a regra de alimentação da
+// Parte 1 vale para ele também — só produz alimentado e com água neste
+// ciclo (o estado vive na própria célula: alimentadoEm/aguaEm).
 // Demais itens: só o ciclo de 24h, como antes.
 function worldCelulaPronta(c, agoraMs) {
     const item = WORLD_ITEMS[c.itemId] || {};
     const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
     if (!produz) return false;
     if ((agoraMs - new Date(c.lastCollected).getTime()) < WORLD_HARVEST_CYCLE_MS) return false;
+    if (WORLD_ANIMAIS[c.itemId]) return worldEstadoAnimal(c, agoraMs).pronto;
     const plantio = worldCalcularPlantio(c, agoraMs);
     if (plantio) return plantio.pronta;
     return true;
@@ -529,10 +846,12 @@ function worldCelulaPronta(c, agoraMs) {
 
 // Cadeias de produção — FONTE ÚNICA (servidor). inputs/outputs usam o formato
 // { recursos: { chave: qtd }, produtos: { chave: qtd } }.
-// Receita (d) do SPEC (ração → ovos) NÃO é uma receita aqui: é a colheita da
-// galinha — cada galinha colhida consome 1 ração do inventário e gera +2 ovos
-// (ver /api/world/colher). Assim a galinha continua produzindo ovos sem
-// precisar de um prédio extra.
+// A galinha NÃO consome mais ração na colheita (Parte 1 das cadeias): a
+// ração é consumida ao ALIMENTAR (1 ração + 1 água por ciclo de 24h), e os
+// +2 ovos vêm do producaoRecurso da galinha (WORLD_ITEMS), como nos demais
+// animais (pato, peru, vaca, cabra, coelho, abelha). Sem comida ou sem
+// água no ciclo, o animal não fica pronto para colher (ver
+// worldEstadoAnimal) — a colheita em si não debita mais nada do inventário.
 // Raridade dos produtos: todos Comum/Incomum, exceto 'moveis_luxo' (Raro),
 // que não tem receita — é reservado para eventos e recompensas especiais.
 const WORLD_RECIPES = {
@@ -542,6 +861,10 @@ const WORLD_RECIPES = {
         inputs: { produtos: { farinha: 3 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { pao: 4 } } },
     racao: { id: 'racao', nome: 'Ração', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
         inputs: { produtos: { milho: 4 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao: 3 } } },
+    // Cadeias de produção (Parte 1, 10/12/2026): FENO é a comida da vaca,
+    // da cabra, da ovelha e do cavalo — mesma mecânica da ração, no Moinho.
+    feno: { id: 'feno', nome: 'Feno', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { produtos: { trigo: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { feno: 2 } } },
     tabuas: { id: 'tabuas', nome: 'Tábuas', buildingItemId: 'serraria', buildingNome: 'Serraria',
         inputs: { recursos: { madeira: 5 } }, custoSC: 0, duracaoMin: 60, outputs: { produtos: { tabuas: 4 } } },
     moveis: { id: 'moveis', nome: 'Móveis', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
@@ -577,19 +900,138 @@ const WORLD_PRODUCTION_XP = 10; // XP ao coletar uma produção pronta
 // do admin, como a colheita; sem saldo do admin, a venda é recusada.
 const WORLD_PRODUCT_PRICES = {
     pao: 25, farinha: 12, moveis: 90, ovos: 8, leite: 10,
-    tabuas: 15, trigo: 5, milho: 4, racao: 6,
+    tabuas: 15, trigo: 5, milho: 4, racao: 6, feno: 4,
     // Ampliação 10/12/2026: preço de venda à cidade dos produtos novos.
     mel: 10, la: 8, queijo: 30, bolo: 40, suco: 15, geleia: 20,
     cera: 12, vela: 25, mesa: 60, cadeira: 25, cerca: 12
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
-    tabuas: 'comum', trigo: 'comum', milho: 'comum', racao: 'comum', moveis_luxo: 'raro',
+    tabuas: 'comum', trigo: 'comum', milho: 'comum', racao: 'comum', feno: 'comum', moveis_luxo: 'raro',
     // Ampliação 10/12/2026: queijo e bolo são Incomum; os demais, Comum.
     mel: 'comum', la: 'comum', suco: 'comum', geleia: 'comum', cera: 'comum',
     vela: 'comum', mesa: 'comum', cadeira: 'comum', cerca: 'comum',
     queijo: 'incomum', bolo: 'incomum'
 };
+
+// =========================================================================
+// --- CADEIAS DE PRODUÇÃO — FONTE ÚNICA PARA O FRONT (Parte 1, 10/12/2026) ---
+// worldCadeias() descreve, para CADA animal, produto e recurso, a cadeia
+// completa de passos que o jogador precisa fazer antes de o item
+// "dropar". O front só EXIBE o que esta função devolve (em /status e em
+// /receitas) — a tabela NÃO é duplicada no navegador. Auditoria (nenhum
+// produto sem cadeia — ver WORLDGAME-NOTES.md §24):
+//   plantio (semente → rega → colheita): trigo, milho
+//   receita (insumos → prédio → coletar): farinha, pão, ração, feno,
+//     tábuas, móveis, queijo, bolo, suco, geleia, cera, vela, cerca, mesa, cadeira
+//   animal (comida + água → ciclo 24h → colheita): ovos, leite, mel, lã
+//   evento do CEO (sem receita, reservado): móveis de luxo
+//   recursos: água (bônus diário + rio/lago), madeira, pedra, metal,
+//     energia e alimentos (colheita de itens do mapa, 1x por ciclo de 24h)
+// =========================================================================
+function worldCadeias() {
+    // ---- Animais: comida → alimentar + água → colher após 24h ----
+    const animais = {};
+    for (const [especie, cfg] of Object.entries(WORLD_ALIMENTACAO_ANIMAIS)) {
+        const a = WORLD_ITEMS[especie] || {};
+        const comidaNome = WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave;
+        const produz = [];
+        if (a.producao) produz.push(`+${a.producao} SC`);
+        if (a.producaoRecurso) produz.push(`${a.producaoRecurso.quantidade} ${worldNomeProdutoServidor(a.producaoRecurso.chave)}`);
+        animais[especie] = {
+            comida: { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: comidaNome, quantidade: cfg.comida.quantidade },
+            agua: 1,
+            produz: produz.join(' + ') || '—',
+            passos: [
+                ...WORLD_CADEIA_COMIDA[cfg.comida.chave],
+                `Alimentar: 1 ${comidaNome} + 1 água (por animal, por ciclo de 24h)`,
+                `Colher após 24h: ${produz.join(' + ') || '—'}`
+            ]
+        };
+    }
+    // ---- Produtos: de onde vem cada um ----
+    const produtos = {};
+    for (const chave of WORLD_PRODUTO_KEYS) {
+        const receita = WORLD_RECIPES[chave];
+        if (receita) {
+            const insumos = [];
+            for (const [k, q] of Object.entries((receita.inputs && receita.inputs.recursos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            for (const [k, q] of Object.entries((receita.inputs && receita.inputs.produtos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            const saidas = [];
+            for (const [k, q] of Object.entries((receita.outputs && receita.outputs.recursos) || {})) saidas.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            for (const [k, q] of Object.entries((receita.outputs && receita.outputs.produtos) || {})) saidas.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            produtos[chave] = {
+                origem: 'receita', receitaId: chave,
+                passos: [
+                    `Juntar insumos: ${insumos.join(' + ') || '—'}`,
+                    `Produzir em ${receita.buildingNome} (${receita.duracaoMin} min, ${receita.custoSC} SC)`,
+                    `Coletar: ${saidas.join(' + ') || '—'}`
+                ]
+            };
+            continue;
+        }
+        if (WORLD_ESPECIES[chave]) {
+            const esp = WORLD_ESPECIES[chave];
+            const item = WORLD_ITEMS[chave] || {};
+            const rec = item.producaoRecurso;
+            produtos[chave] = {
+                origem: 'plantio',
+                passos: [
+                    `Comprar Semente de ${WORLD_SEMENTE_NOMES[chave] || item.nome} (mesmo preço do item, ${item.preco || 0} SC)`,
+                    'Plantar num lote livre',
+                    `Regar ${esp.regas}x em ${esp.dias} dias (1 água por rega)`,
+                    rec ? `Colher: +${rec.quantidade} ${worldNomeProdutoServidor(rec.chave)}` : 'Colher quando pronta'
+                ]
+            };
+            continue;
+        }
+        // Produto de animal: ovos, leite, mel, lã.
+        const fontesAnimal = Object.entries(WORLD_ITEMS)
+            .filter(([id, it]) => WORLD_ANIMAIS[id] && it.producaoRecurso && it.producaoRecurso.chave === chave)
+            .map(([id, it]) => ({ especie: id, nome: it.nome, sc: it.producao || 0, qtd: it.producaoRecurso.quantidade }));
+        if (fontesAnimal.length) {
+            const nomes = fontesAnimal.map(f => f.nome).join(', ');
+            const f0 = fontesAnimal[0];
+            const cfg = WORLD_ALIMENTACAO_ANIMAIS[f0.especie];
+            const comidaNome = cfg ? (WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave) : 'comida';
+            produtos[chave] = {
+                origem: 'animal', animais: fontesAnimal.map(f => f.especie),
+                passos: [
+                    ...WORLD_CADEIA_COMIDA[cfg.comida.chave],
+                    `Alimentar ${nomes} (1 ${comidaNome} + 1 água por animal, por ciclo de 24h)`,
+                    `Colher após 24h: +${f0.sc} SC + ${f0.qtd} ${worldNomeProdutoServidor(chave)} por animal`
+                ]
+            };
+            continue;
+        }
+        // Sem receita e sem outra origem na v1: reservado para eventos.
+        produtos[chave] = {
+            origem: 'evento',
+            passos: ['Sem receita — reservado para eventos e recompensas especiais do CEO']
+        };
+    }
+    // ---- Recursos: de onde vem cada um ----
+    const recursos = {};
+    for (const chave of WORLD_RECURSO_KEYS) {
+        const fontes = Object.entries(WORLD_ITEMS)
+            .filter(([, it]) => it.producaoRecurso && it.producaoRecurso.inventario === 'recursos' && it.producaoRecurso.chave === chave)
+            .map(([id, it]) => ({ itemId: id, nome: it.nome, quantidade: it.producaoRecurso.quantidade }));
+        const nomesFontes = fontes.map(f => `${f.nome} (+${f.quantidade})`).join(', ');
+        const passos = [];
+        if (chave === 'agua') {
+            passos.push(`Bônus diário: +${WORLD_AGUA_BONUS_DIARIO} águas no primeiro acesso do dia ao jogo`);
+            passos.push('Colher de Rio (+3) ou Lago (+5), 1x por ciclo de 24h');
+        } else {
+            const plantaveis = fontes.filter(f => WORLD_ESPECIES[f.itemId]).map(f => f.nome);
+            const construidos = fontes.filter(f => !WORLD_ESPECIES[f.itemId]).map(f => f.nome);
+            if (plantaveis.length) passos.push(`Plantar semente de ${plantaveis.join(', ')} e colher`);
+            if (construidos.length) passos.push(`Construir ${construidos.join(', ')} e colher`);
+            passos.push(`Colher: ${nomesFontes || '—'} por ciclo de 24h`);
+        }
+        recursos[chave] = { fontes: fontes.map(f => f.itemId), passos };
+    }
+    return { animais, produtos, recursos, aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO };
+}
 
 // Tipos de drop configuráveis pelo CEO (tabela em WorldTreasury.dropConfigs).
 const WORLD_DROP_TIPOS = ['missao', 'construcao', 'evento', 'producao_especial', 'ajuda'];
@@ -2109,8 +2551,11 @@ async function obterPerfilMundo(userId) {
             const celula = { x: kit.x, y: kit.y, itemId: kit.itemId, placedAt: agora, lastCollected: agora };
             // Kit com casa de animais: as galinhas já nascem moradoras do
             // Galinheiro Pequeno (sem custo extra) — nunca como célula solta.
+            // Cadeias de produção (Parte 1): as 2 galinhas do kit nascem
+            // ALIMENTADAS e COM ÁGUA no ciclo inicial, para o primeiro dia
+            // não travar — o próximo ciclo já exige alimentar e dar água.
             if (kit.moradores && kit.moradores.length) {
-                celula.moradores = kit.moradores.map(especie => ({ especie, compradoEm: agora, lastCollected: agora }));
+                celula.moradores = kit.moradores.map(especie => ({ especie, compradoEm: agora, lastCollected: agora, alimentadoEm: agora, aguaEm: agora }));
             }
             world.cells.push(celula);
         }
@@ -2133,6 +2578,10 @@ function processarSubidaDeNivelMundo(world) {
 function serializarMundo(world, saldo) {
     const agora = Date.now();
     const grade = worldTamanhoGrade(world.level);
+    // NPCs moradores (Parte 2, 10/12/2026): serviços e satisfação são
+    // calculados uma vez por serialização — todas as células usam os
+    // mesmos valores, como na cadeia da Parte 1.
+    const servicosNpc = worldServicosNpc(world);
     return {
         level: world.level,
         xp: world.xp,
@@ -2160,13 +2609,41 @@ function serializarMundo(world, saldo) {
         // o painel da casa. Fonte única: o servidor.
         casasAnimais: WORLD_CASAS_ANIMAIS,
         animaisCasa: WORLD_ANIMAIS,
+        // Cadeias de produção (Parte 1, 10/12/2026): a descrição da cadeia
+        // de cada animal, produto e recurso — FONTE ÚNICA no servidor; o
+        // front só exibe (loja, painel da casa, inventário, produção).
+        cadeias: worldCadeias(),
+        // NPCs moradores (Parte 2, 10/12/2026): tabelas e resumo da cidade
+        // — FONTE ÚNICA no servidor; o front só exibe (loja, painel da
+        // casa, resumo da aba da cidade).
+        residencias: WORLD_RESIDENCIAS,
+        servicosNpc: WORLD_SERVICOS_NPC.map(s => ({ id: s.id, nome: s.nome, itens: s.itens, falta: s.falta })),
+        moradores: worldResumoMoradores(world, servicosNpc, agora),
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
             const plantio = worldCalcularPlantio(c, agora);
             const casa = worldCasaInfo(c, agora);
+            const residencia = worldResidenciaInfo(c, servicosNpc, agora);
+            // Animal antigo solto no mapa (célula própria, sem casa): o
+            // front precisa do estado de alimentação dele para mostrar o
+            // que falta e os botões Alimentar / Dar água no inspetor.
+            const animal = (!casa && WORLD_ANIMAIS[c.itemId]) ? (() => {
+                const est = worldEstadoAnimal(c, agora);
+                const cfg = WORLD_ALIMENTACAO_ANIMAIS[c.itemId];
+                return {
+                    especie: c.itemId,
+                    nome: item.nome || c.itemId,
+                    pronto: est.pronto,
+                    alimentado: est.alimentado,
+                    comAgua: est.comAgua,
+                    cicloPronto: est.cicloPronto,
+                    estado: est.estado,
+                    comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade } : null
+                };
+            })() : null;
             // Casa: "pronta" = algum morador pronto para colher (o selo
             // dourado e o botão Colher usam este campo, como nas células).
-            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), plantio, casa };
+            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), plantio, casa, animal, residencia };
         })
     };
 }
@@ -2353,8 +2830,33 @@ app.get('/api/world/status', checkAuthenticated, async (req, res) => {
                 bonusAgua = { creditado: true, quantidade: WORLD_AGUA_BONUS_DIARIO };
             }
         } catch (eBonus) { /* bônus é opcional; não bloqueia o status */ }
+        // NPCs moradores (Parte 2, 10/12/2026): rotina diária 1x/dia, no
+        // primeiro acesso do dia — chegada de 1 NPC por casa com vaga
+        // (se a cidade tiver >= 1 serviço) e contagem de insatisfação.
+        // Mesma marcação condicional/atômica do bônus de água. O aviso
+        // vai no status para o front mostrar. Opcional: se falhar, o
+        // status continua normal. Atenção: o `world` em memória ainda
+        // tem o ultimoProcessoNpc antigo — ele é atualizado em memória
+        // antes do save, senão o save apagaria a marcação.
+        let npcsAvisos = [];
+        try {
+            const marcouNpc = await WorldProfile.updateOne(
+                { userId: req.session.user.id, $or: [{ ultimoProcessoNpc: null }, { ultimoProcessoNpc: { $lt: inicioDia } }] },
+                { $set: { ultimoProcessoNpc: new Date() } }
+            );
+            if (marcouNpc.modifiedCount > 0) {
+                world.ultimoProcessoNpc = new Date();
+                npcsAvisos = worldProcessarNpcsDiario(world, worldServicosNpc(world));
+                world.updatedAt = new Date();
+                await world.save();
+            }
+        } catch (eNpc) { /* rotina de NPCs é opcional; não bloqueia o status */ }
         const dados = serializarMundo(world, user ? user.saldo : 0);
         dados.colhidoHojeSC = (colhidoHoje[0] && colhidoHoje[0].total) || 0;
+        // Aluguel já coletado hoje (teto diário de aluguel, contador
+        // separado da colheita) + avisos da rotina diária de NPCs.
+        dados.aluguelHojeSC = await worldAluguelHoje(world.userId, inicioDia);
+        dados.npcsAvisos = npcsAvisos;
         dados.userId = String(req.session.user.id); // o front usa para "meus anúncios" e visitas
         const inv = await obterInventarioMundo(req.session.user.id);
         dados.inventario = serializarInventario(inv);
@@ -2512,12 +3014,18 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         await Promise.all(promessas);
 
         const dados = serializarMundo(world, user.saldo);
+        // Correção 10/12/2026 (defeito achado no teste com navegador):
+        // devolver o inventário junto com o mundo, como /status e /cuidar
+        // já fazem — senão o front sobrescreve worldData com um mundo sem
+        // inventario e as contagens da tela ficam desatualizadas.
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const msgNivel = subiu > 0 ? ` 🎉 Você subiu para o nível ${dados.level}!` : '';
         res.json({
             sucesso: true,
             mensagem: `${item.emoji} ${item.nome} construído! +${item.xp} XP.${msgNivel}`,
             subiuNivel: subiu > 0 ? dados.level : 0,
             mundo: dados,
+            inventario: dados.inventario,
             novoSaldo: user.saldo
         });
     } catch (e) {
@@ -2599,12 +3107,14 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
         await Promise.all(promessas);
 
         const dados = serializarMundo(world, user.saldo);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const msgNivel = subiu > 0 ? ` Você subiu para o nível ${dados.level}!` : '';
         res.json({
             sucesso: true,
             mensagem: `${animal.emoji} ${animal.nome} agora mora no seu ${casaDef.nome}! +${animal.xp} XP.${msgNivel}`,
             subiuNivel: subiu > 0 ? dados.level : 0,
             mundo: dados,
+            inventario: dados.inventario,
             novoSaldo: user.saldo,
             casa: { x, y, total: total + 1, capacidade }
         });
@@ -2613,8 +3123,136 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
     }
 });
 
-app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
+// =========================================================================
+// --- CADEIAS DE PRODUÇÃO — PARTE 1 (10/12/2026) ---
+// Alimentar / dar água aos animais. Rota ÚNICA com ação (em vez de duas
+// rotas separadas, para não duplicar a validação): POST
+// /api/world/animais/cuidar { x, y, acao: 'alimentar'|'dar-agua',
+// moradorIdx?, todos? }.
+// - casa (x,y): moradorIdx = índice do morador na casa; todos=true alimenta
+//   ou dá água a todos os moradores que ainda precisam neste ciclo.
+// - animal antigo solto no mapa (célula própria): sem moradorIdx/todos.
+// - 1 comida do inventário por animal alimentado; 1 água por animal com sede.
+// - recusa sem o insumo, com a dica de onde conseguir ("Falta ração no
+//   inventário — plante milho e faça ração na Fábrica."); recusa se o
+//   animal já foi alimentado ou já recebeu água neste ciclo.
+// - débito condicional do inventário (atômico) + marcação de
+//   alimentadoEm/aguaEm no servidor; se a gravação do mundo falhar, o
+//   insumo é devolvido. O servidor é a fonte da verdade — nunca confie
+//   no cliente. A comida/água é debitada AQUI, não na colheita.
+// =========================================================================
+app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
     try {
+        const acao = String(req.body.acao || '');
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const todos = req.body.todos === true;
+        const moradorIdx = (req.body.moradorIdx !== undefined && req.body.moradorIdx !== null) ? parseInt(req.body.moradorIdx, 10) : null;
+        if (acao !== 'alimentar' && acao !== 'dar-agua') return res.status(400).json({ sucesso: false, mensagem: 'Ação inválida (use alimentar ou dar-agua).' });
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const agora = Date.now();
+        // Alvos: moradores da casa (um ou todos) ou o animal solto na célula.
+        let alvos = []; // [{ estado, nome, especie }]
+        let ehCasa = false;
+        const casaItem = WORLD_ITEMS[celula.itemId];
+        if (casaItem && casaItem.casaAnimal) {
+            ehCasa = true;
+            const moradores = celula.moradores || [];
+            if (!moradores.length) return res.status(400).json({ sucesso: false, mensagem: 'Esta casa ainda não tem moradores. Compre um animal no painel da casa.' });
+            if (todos) {
+                alvos = moradores.map((m, idx) => ({ estado: m, nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie, especie: m.especie, idx }));
+            } else {
+                if (!Number.isInteger(moradorIdx) || moradorIdx < 0 || moradorIdx >= moradores.length) return res.status(400).json({ sucesso: false, mensagem: 'Animal não encontrado nesta casa.' });
+                const m = moradores[moradorIdx];
+                alvos = [{ estado: m, nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie, especie: m.especie, idx: moradorIdx }];
+            }
+        } else if (WORLD_ANIMAIS[celula.itemId]) {
+            if (todos || moradorIdx !== null) return res.status(400).json({ sucesso: false, mensagem: 'Este animal mora solto no mapa — cuide de um de cada vez, sem "todos".' });
+            alvos = [{ estado: celula, nome: casaItem.nome || celula.itemId, especie: celula.itemId, idx: null }];
+        } else {
+            return res.status(400).json({ sucesso: false, mensagem: 'Este lote não tem animal para alimentar.' });
+        }
+        // Quem ainda precisa, neste ciclo?
+        const campo = acao === 'alimentar' ? 'alimentadoEm' : 'aguaEm';
+        const pendentes = [];
+        let jaProntos = 0;
+        for (const a of alvos) {
+            const est = worldEstadoAnimal(a.estado, agora);
+            const ja = acao === 'alimentar' ? est.alimentado : est.comAgua;
+            if (ja) jaProntos++;
+            else pendentes.push(a);
+        }
+        if (!pendentes.length) {
+            if (todos) return res.status(400).json({ sucesso: false, mensagem: acao === 'alimentar' ? 'Todos os animais desta casa já foram alimentados neste ciclo.' : 'Todos os animais desta casa já receberam água neste ciclo.' });
+            return res.status(400).json({ sucesso: false, mensagem: acao === 'alimentar' ? 'Este animal já foi alimentado neste ciclo.' : 'Este animal já recebeu água neste ciclo.' });
+        }
+        // Débito do inventário: 1 comida por animal (agrupado por tipo) ou
+        // 1 água por animal. Condicional/atômico — sem insumo, nada muda.
+        const needs = [];
+        if (acao === 'alimentar') {
+            const porComida = {};
+            for (const a of pendentes) {
+                const cfg = WORLD_ALIMENTACAO_ANIMAIS[a.especie];
+                if (!cfg) return res.status(400).json({ sucesso: false, mensagem: `Não há comida definida para ${a.nome}.` });
+                const k = `${cfg.comida.inventario}:${cfg.comida.chave}`;
+                porComida[k] = porComida[k] || { inventario: cfg.comida.inventario, chave: cfg.comida.chave, quantidade: 0 };
+                porComida[k].quantidade += cfg.comida.quantidade;
+            }
+            needs.push(...Object.values(porComida));
+        } else {
+            needs.push({ inventario: 'recursos', chave: 'agua', quantidade: pendentes.length });
+        }
+        const inv = await obterInventarioMundo(req.session.user.id);
+        for (const n of needs) {
+            const tem = (inv[n.inventario] && inv[n.inventario][n.chave]) || 0;
+            if (tem < n.quantidade) {
+                if (acao === 'alimentar') {
+                    const dica = WORLD_ALIMENTO_DICAS[n.chave] || '';
+                    const nomeComida = WORLD_ALIMENTO_NOMES[n.chave] || n.chave;
+                    return res.status(400).json({ sucesso: false, mensagem: `Falta ${nomeComida} no inventário — ${dica}. (você tem ${tem}, precisa de ${n.quantidade})` });
+                }
+                return res.status(400).json({ sucesso: false, mensagem: `Falta água no inventário (você tem ${tem}, precisa de ${n.quantidade}). Colha água de um rio ou lago, ou volte amanhã para o bônus diário de ${WORLD_AGUA_BONUS_DIARIO} águas.` });
+            }
+        }
+        const debitou = await inventarioDebitarCondicional(req.session.user.id, needs);
+        if (!debitou) return res.status(400).json({ sucesso: false, mensagem: 'Insumos insuficientes no inventário.' });
+        // Marca os animais e salva; se falhar, devolve o insumo.
+        try {
+            const agoraData = new Date();
+            for (const a of pendentes) a.estado[campo] = agoraData;
+            world.updatedAt = agoraData;
+            await world.save();
+        } catch (eSalvar) {
+            await inventarioCreditar(req.session.user.id, needs);
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao cuidar do animal. Seus insumos foram devolvidos.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const invApos = await obterInventarioMundo(req.session.user.id);
+        dados.inventario = serializarInventario(invApos);
+        const n = pendentes.length;
+        const nomes = [...new Set(pendentes.map(a => a.nome))].join(', ');
+        const verbo = acao === 'alimentar' ? `Você alimentou ${nomes} (${n} ${n === 1 ? 'animal' : 'animais'})` : `Você deu água para ${nomes} (${n} ${n === 1 ? 'animal' : 'animais'})`;
+        const extra = jaProntos > 0 ? ` ${jaProntos} já ${acao === 'alimentar' ? 'estava(m) alimentado(s)' : 'tinha(m) água'} neste ciclo.` : '';
+        const faltaTempo = pendentes.some(a => !worldEstadoAnimal(a.estado, agora).cicloPronto);
+        res.json({
+            sucesso: true,
+            mensagem: `${verbo}.${extra}${faltaTempo ? ' Aguarde o ciclo de 24h para colher.' : ' Pronto para colher!'}`,
+            mundo: dados,
+            inventario: dados.inventario,
+            atendidos: n,
+            jaProntos
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao cuidar do animal.' });
+    }
+});
+
+app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
         const tudo = req.body.tudo === true;
         const x = parseInt(req.body.x, 10);
         const y = parseInt(req.body.y, 10);
@@ -2623,25 +3261,42 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
         const agora = Date.now();
 
         // Pronto para colher: ciclo de 24h cumprido E, para plantas nascidas
-        // de semente, crescimento completo (worldCelulaPronta).
+        // de semente, crescimento completo (worldCelulaPronta) E, para
+        // animais (moradores ou soltos), alimentado + com água neste ciclo
+        // (worldEstadoAnimal — Parte 1 das cadeias).
         // Unidades colhíveis: cada célula produtora pronta (como antes) E
         // cada MORADOR pronto de uma casa de animais (10/12/2026). Uma
         // unidade = 1 ciclo de 24h de 1 item ou de 1 animal; o teto diário
         // de 100 SC e o XP (+5 por unidade) valem iguais para os dois. A
         // colheita na casa soma a produção dos moradores prontos.
         let unidades = [];
+        // Animais com o ciclo de 24h cumprido mas sem comida ou sem água:
+        // não entram nas unidades e, no "colher tudo", viram um aviso.
+        let pendentesFome = 0, pendentesSede = 0;
         for (const c of world.cells) {
             const item = WORLD_ITEMS[c.itemId];
             if (!item) continue;
             if (item.casaAnimal) {
                 (c.moradores || []).forEach((m, idx) => {
-                    if (worldMoradorPronto(m, agora)) {
+                    const est = worldEstadoAnimal(m, agora);
+                    if (est.pronto) {
                         const a = WORLD_ITEMS[m.especie] || {};
                         unidades.push({ celula: c, moradorIdx: idx, itemId: m.especie, producao: a.producao || 0, producaoRecurso: a.producaoRecurso || null });
+                    } else if (est.cicloPronto) {
+                        if (est.estado === 'fome') pendentesFome++;
+                        else if (est.estado === 'sede') pendentesSede++;
                     }
                 });
-            } else if (((item.producao || 0) > 0 || !!item.producaoRecurso) && worldCelulaPronta(c, agora)) {
-                unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null });
+            } else if (((item.producao || 0) > 0 || !!item.producaoRecurso)) {
+                if (worldCelulaPronta(c, agora)) {
+                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null });
+                } else if (WORLD_ANIMAIS[c.itemId]) {
+                    const est = worldEstadoAnimal(c, agora);
+                    if (est.cicloPronto) {
+                        if (est.estado === 'fome') pendentesFome++;
+                        else if (est.estado === 'sede') pendentesSede++;
+                    }
+                }
             }
         }
         if (!tudo) {
@@ -2655,7 +3310,20 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
                 const casaAlvo = alvo ? worldCasaInfo(alvo, agora) : null;
                 if (casaAlvo) {
                     if (casaAlvo.total === 0) return res.status(400).json({ sucesso: false, mensagem: `Este ${casaAlvo.nome} ainda não tem moradores. Compre um animal no painel da casa.` });
+                    // Diz exatamente o que falta: fome, sede ou só o tempo.
+                    const primeiroFalta = (alvo.moradores || []).map(m => ({ m, est: worldEstadoAnimal(m, agora) }))
+                        .find(({ est }) => est.estado === 'fome' || est.estado === 'sede');
+                    if (primeiroFalta) {
+                        const nomeAnimal = (WORLD_ITEMS[primeiroFalta.m.especie] || {}).nome || primeiroFalta.m.especie;
+                        return res.status(400).json({ sucesso: false, mensagem: worldMensagemFaltaAnimal(nomeAnimal, primeiroFalta.m.especie, primeiroFalta.est) });
+                    }
                     return res.status(400).json({ sucesso: false, mensagem: `Nenhum animal pronto para colher neste ${casaAlvo.nome} — a produção leva 24h.` });
+                }
+                // Animal antigo solto no mapa: mesma mensagem específica.
+                if (alvo && WORLD_ANIMAIS[alvo.itemId]) {
+                    const estAlvo = worldEstadoAnimal(alvo, agora);
+                    const msgFalta = worldMensagemFaltaAnimal((WORLD_ITEMS[alvo.itemId] || {}).nome || alvo.itemId, alvo.itemId, estAlvo);
+                    if (msgFalta) return res.status(400).json({ sucesso: false, mensagem: msgFalta });
                 }
                 return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher neste lote.' });
             }
@@ -2685,22 +3353,16 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
         // e não consomem o teto diário (recurso não é SC). Itens com producao 0
         // e producaoRecurso (trigo, minas) colhem SÓ recurso.
         const creditosRecurso = [];
-        const invAntes = await obterInventarioMundo(world.userId);
-        let racaoDisponivel = (invAntes.produtos && invAntes.produtos.racao) || 0;
-        let ovosGerados = 0;
         for (const u of colhidos) {
             if (u.producaoRecurso) {
                 creditosRecurso.push({ inventario: u.producaoRecurso.inventario, chave: u.producaoRecurso.chave, quantidade: u.producaoRecurso.quantidade });
             }
-            // Galinha: 1 ração do inventário vira +2 ovos (cadeia ração → ovos).
-            // Vale também para a galinha moradora de um Galinheiro.
-            if (u.itemId === 'galinha' && racaoDisponivel > 0) {
-                racaoDisponivel -= 1;
-                ovosGerados += 2;
-            }
         }
-        const racaoConsumida = ((invAntes.produtos && invAntes.produtos.racao) || 0) - racaoDisponivel;
-        if (ovosGerados > 0) creditosRecurso.push({ inventario: 'produtos', chave: 'ovos', quantidade: ovosGerados });
+        // (Parte 1 das cadeias) A galinha NÃO consome mais ração na
+        // colheita: a ração foi consumida ao alimentar (1 ração + 1 água
+        // por ciclo), e os +2 ovos vêm do producaoRecurso da galinha
+        // (WORLD_ITEMS), como nos demais animais. A colheita não debita
+        // mais nada do inventário — só credita SC (tesouraria) e recursos.
 
         // A produção é paga com o saldo do admin (nunca cria SC do nada).
         const user = await User.findById(req.session.user.id);
@@ -2735,22 +3397,98 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {
             promessas.push(new Transaction({ userId: admin._id, tipo: 'Pagamento Colheita SolidWorld', descricao: `Para ${user.nome} (${colhidos.length} itens)`, valor: -totalSC }).save());
         }
         await Promise.all(promessas);
-        // Aplica os créditos/consumos de inventário da colheita.
-        if (racaoConsumida > 0) await inventarioDebitarCondicional(world.userId, [{ inventario: 'produtos', chave: 'racao', quantidade: racaoConsumida }]);
+        // Aplica os créditos de inventário da colheita (só créditos — a
+        // colheita não consome mais nada do inventário, ver acima).
         if (creditosRecurso.length) await inventarioCreditar(world.userId, creditosRecurso);
 
         const dados = serializarMundo(world, user.saldo);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const resumoRecursos = creditosRecurso.length
             ? ' Recursos: ' + creditosRecurso.map(r => `+${r.quantidade} ${r.chave}`).join(', ') + '.'
             : '';
+        // No "colher tudo", avisa quantos animais ficaram de fora por
+        // falta de comida ou de água (eles não morrem — só não produzem).
+        const avisoPendentes = (tudo && (pendentesFome > 0 || pendentesSede > 0))
+            ? ` ${pendentesFome > 0 ? `${pendentesFome} ${pendentesFome === 1 ? 'animal está' : 'animais estão'} com fome` : ''}${pendentesFome > 0 && pendentesSede > 0 ? ' e ' : ''}${pendentesSede > 0 ? `${pendentesSede} ${pendentesSede === 1 ? 'animal está' : 'animais estão'} com sede` : ''} — alimente e dê água para colherem no próximo ciclo.`
+            : '';
         res.json({
             sucesso: true,
-            mensagem: `🌾 Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}`,
-            mundo: dados, novoSaldo: user.saldo, totalSC, itensColhidos: colhidos.length,
+            mensagem: `🌾 Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}${avisoPendentes}`,
+            mundo: dados, inventario: dados.inventario, novoSaldo: user.saldo, totalSC, itensColhidos: colhidos.length,
             recursosColhidos: creditosRecurso
         });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao colher a produção.' });
+    }
+});
+
+// Coletar o aluguel de UMA residência (NPCs moradores, Parte 2,
+// 10/12/2026). 1x/dia por casa. Valor = nº de NPCs × aluguel da casa ×
+// multiplicador de satisfação (arredondado para baixo), limitado pelo
+// teto diário de aluguel (100 SC/dia, contador separado da colheita) e
+// pelo saldo da tesouraria. O pagamento passa por
+// distribuirRecompensaMundo() — débito real do admin/CEO, transação
+// registrada dos dois lados, nunca cria SC do nada. Sem saldo na
+// tesouraria: bloqueia e avisa que o aluguel ficou para amanhã.
+app.post('/api/world/aluguel', checkAuthenticated, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const cfg = WORLD_RESIDENCIAS[celula.itemId];
+        const item = WORLD_ITEMS[celula.itemId];
+        if (!cfg) return res.status(400).json({ sucesso: false, mensagem: 'Este item não é uma residência — só casa, pousada, mansão e prédio recebem moradores e pagam aluguel.' });
+        // Artigo da residência ("na Casa Simples" / "no Prédio";
+        // "aluguel da Casa Simples" / "aluguel do Prédio").
+        const artigoEm = celula.itemId === 'predio' ? 'no' : 'na';
+        const artigoDe = celula.itemId === 'predio' ? 'do' : 'da';
+        const npcs = celula.npcs || [];
+        if (!npcs.length) return res.status(400).json({ sucesso: false, mensagem: `Ainda não há moradores ${artigoEm} ${item ? item.nome : 'casa'}. Moradores novos chegam 1 por dia, quando a cidade tem pelo menos 1 serviço.` });
+        const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+        if (celula.ultimoAluguel && new Date(celula.ultimoAluguel).getTime() >= inicioDia.getTime()) {
+            return res.status(400).json({ sucesso: false, mensagem: 'O aluguel desta casa já foi coletado hoje. Volte amanhã!' });
+        }
+        const servicos = worldServicosNpc(world);
+        const info = worldResidenciaInfo(celula, servicos, Date.now());
+        const valor = info.aluguelDia;
+        if (valor <= 0) return res.status(400).json({ sucesso: false, mensagem: 'O aluguel de hoje desta casa é 0 SC.' });
+        // Teto diário de aluguel (contador separado da colheita).
+        const coletadoHoje = await worldAluguelHoje(world.userId, inicioDia);
+        const restanteTeto = WORLD_DAILY_RENT_CAP_SC - coletadoHoje;
+        if (restanteTeto <= 0) return res.status(400).json({ sucesso: false, mensagem: `Você já atingiu o teto diário de aluguel (${WORLD_DAILY_RENT_CAP_SC} SC). Volte amanhã!` });
+        // Saldo da tesouraria (mesmo teto de distribuirRecompensaMundo:
+        // menor entre saldo real do admin, espelho e orçamento restante).
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const tesouraria = await obterTesouraria();
+        let tetoTesouraria = Math.min(admin ? admin.saldo : 0, tesouraria.saldoDisponivel);
+        if (tesouraria.orcamentoRestante !== null && tesouraria.orcamentoRestante !== undefined) {
+            tetoTesouraria = Math.min(tetoTesouraria, tesouraria.orcamentoRestante);
+        }
+        if (tetoTesouraria <= 0) return res.status(400).json({ sucesso: false, mensagem: 'A tesouraria está sem saldo — o aluguel ficou para amanhã.' });
+        // Coleta parcial: só até o teto do dia ou até o saldo da
+        // tesouraria; o restante fica para amanhã (com aviso).
+        const valorEfetivo = Math.min(valor, restanteTeto, tetoTesouraria);
+        const pagto = await distribuirRecompensaMundo(req.session.user.id, valorEfetivo, `Aluguel SolidWorld — ${item ? item.nome : celula.itemId} (${x},${y})`);
+        if (!pagto.ok) return res.status(400).json({ sucesso: false, mensagem: 'A tesouraria está sem saldo — o aluguel ficou para amanhã.' });
+        celula.ultimoAluguel = new Date();
+        world.updatedAt = new Date();
+        await world.save();
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const coletadoApos = pagto.semTransferencia ? coletadoHoje : coletadoHoje + valorEfetivo;
+        dados.aluguelHojeSC = coletadoApos;
+        dados.npcsAvisos = [];
+        let mensagem = pagto.semTransferencia
+            ? `Aluguel registrado: ${valorEfetivo} SC ${artigoDe} ${item ? item.nome : 'casa'} (CEO — sem transferência).`
+            : `Você coletou ${valorEfetivo} SC de aluguel ${artigoDe} ${item ? item.nome : 'casa'} (${npcs.length} ${npcs.length === 1 ? 'morador' : 'moradores'})!`;
+        if (valorEfetivo < valor) mensagem += ` O aluguel do dia era ${valor} SC, mas só coube ${valorEfetivo} SC no teto diário de ${WORLD_DAILY_RENT_CAP_SC} SC ou no saldo da tesouraria — o restante fica para amanhã.`;
+        res.json({ sucesso: true, mensagem, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, valor: valorEfetivo, aluguelHojeSC: coletadoApos });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao coletar o aluguel.' });
     }
 });
 
@@ -2765,12 +3503,18 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         // Remover uma casa remove também os moradores (sem reembolso, como
         // qualquer item) — a mensagem avisa quantos animais saem junto.
         const nMoradores = (world.cells[idx].moradores || []).length;
+        // NPCs moradores (Parte 2): remover uma residência dispensa os
+        // moradores junto (sem reembolso) — a mensagem avisa quantos saem.
+        const nNpcs = (world.cells[idx].npcs || []).length;
         world.cells.splice(idx, 1);
         world.updatedAt = new Date();
         await world.save();
         const user = await User.findById(req.session.user.id);
         const avisoMoradores = nMoradores > 0 ? ` ${nMoradores} ${nMoradores === 1 ? 'animal morava' : 'animais moravam'} na casa e foram removidos junto.` : '';
-        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores} O lote está livre (sem reembolso).`, mundo: serializarMundo(world, user ? user.saldo : 0) });
+        const avisoNpcs = nNpcs > 0 ? ` ${nNpcs} ${nNpcs === 1 ? 'morador foi dispensado' : 'moradores foram dispensados'} junto.` : '';
+        const dadosRemover = serializarMundo(world, user ? user.saldo : 0);
+        dadosRemover.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores}${avisoNpcs} O lote está livre (sem reembolso).`, mundo: dadosRemover, inventario: dadosRemover.inventario });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao remover o item.' });
     }
@@ -2949,7 +3693,7 @@ app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
 
 app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     try {
-        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY });
+        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, cadeias: worldCadeias() });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
     }

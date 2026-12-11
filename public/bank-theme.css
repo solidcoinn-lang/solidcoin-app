@@ -919,6 +919,73 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-casa-morador-sprite svg { display: block; }
 .world-casa-morador em { font-style: normal; color: var(--bank-muted); margin-left: auto; font-size: .9em; }
 
+/* --- Cadeias de produção (Parte 1, 10/12/2026) --- */
+.world-cadeia { font-size: .82em; color: var(--bank-muted); margin: 6px 0; line-height: 1.5; }
+.world-cadeia strong { color: var(--bank-text); }
+.world-cadeia-seta { color: #d4af37; font-weight: bold; }
+.world-shop-cadeia { font-size: .72em; color: var(--bank-muted); text-align: center; line-height: 1.45; }
+.world-inv-cadeia { font-size: .72em; color: var(--bank-muted); line-height: 1.45; }
+.world-inv-agua { font-size: .85em; color: #7fd4ff; background: rgba(43, 127, 184, .12); border: 1px solid rgba(43, 127, 184, .4); border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; text-align: center; }
+.world-inv-agua strong { color: #f3c623; }
+.world-casa-estoque { font-size: .85em; color: var(--bank-muted); margin: 4px 0; }
+.world-animal-estado { font-size: .78em; font-weight: bold; border-radius: 8px; padding: 1px 7px; white-space: nowrap; }
+.world-animal-fome { background: rgba(255, 159, 67, .18); color: #ff9f43; border: 1px solid rgba(255, 159, 67, .6); }
+.world-animal-sede { background: rgba(127, 212, 255, .12); color: #7fd4ff; border: 1px solid rgba(127, 212, 255, .55); }
+.world-animal-ok { background: rgba(74, 222, 128, .12); color: #4ade80; border: 1px solid rgba(74, 222, 128, .5); }
+.world-animal-pronto { background: rgba(243, 198, 35, .15); color: #f3c623; border: 1px solid rgba(243, 198, 35, .65); }
+/* Morador com 2 linhas: nome + estado, e os botões Alimentar / Dar água. */
+.world-casa-morador { flex-wrap: wrap; }
+.world-casa-morador-linha { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; }
+.world-casa-morador-linha em { margin-left: auto; }
+.world-casa-morador-acoes { display: flex; gap: 6px; flex: 1 1 100%; }
+.world-casa-morador-acoes .world-btn-action { flex: 1 1 0; min-width: 0; }
+
+/* --- NPCs moradores (Parte 2, 10/12/2026) --- */
+/* Resumo dos moradores na aba da cidade. */
+.world-moradores-resumo {
+    background: var(--bank-surface-2); border: 1px solid var(--bank-border);
+    border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: .9em;
+    color: var(--bank-text);
+}
+.world-moradores-resumo h4 { margin: 0 0 6px; color: #f3c623; font-size: 1em; }
+.world-moradores-resumo p { margin: 4px 0; color: var(--bank-muted); }
+.world-moradores-resumo p strong { color: var(--bank-text); }
+.world-moradores-aviso { color: #ff9f43 !important; }
+/* NPC na linha do painel da casa: balão de necessidade (fala) e humor. */
+.world-npc-linha { flex-wrap: wrap; }
+.world-npc-balao {
+    flex: 1 1 100%; font-size: .85em; color: var(--bank-text);
+    background: rgba(212, 175, 55, .1); border: 1px solid rgba(212, 175, 55, .45);
+    border-radius: 10px; padding: 4px 8px; margin-top: 2px;
+    animation: worldBalaoPulse 2.4s ease-in-out infinite;
+}
+.world-npc-balao-ok { background: rgba(74, 222, 128, .08); border-color: rgba(74, 222, 128, .4); animation: none; }
+@keyframes worldBalaoPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .75; }
+}
+.world-npc-humor-feliz { background: rgba(74, 222, 128, .12); color: #4ade80; border: 1px solid rgba(74, 222, 128, .5); }
+.world-npc-humor-neutro { background: rgba(243, 198, 35, .12); color: #f3c623; border: 1px solid rgba(243, 198, 35, .5); }
+.world-npc-humor-triste { background: rgba(255, 107, 107, .12); color: #ff6b6b; border: 1px solid rgba(255, 107, 107, .5); }
+/* NPC parado no lote da casa: desenho pequeno no canto, com balanço
+   leve de "idle" (sem andar pelo mapa) e balão "!" quando há necessidade. */
+.world-npc-lote {
+    position: absolute; bottom: 2px; right: 2px; z-index: 4; pointer-events: none;
+    animation: worldNpcBob 2.8s ease-in-out infinite;
+}
+.world-npc-lote svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+@keyframes worldNpcBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+}
+.world-npc-balao-mini {
+    position: absolute; top: -4px; right: 16px; z-index: 5; pointer-events: none;
+    background: #d4af37; color: #000; border-radius: 50%;
+    width: 15px; height: 15px; line-height: 15px; text-align: center;
+    font-size: 11px; font-weight: bold;
+    animation: worldBalaoPulse 2.4s ease-in-out infinite;
+}
+
 /* --- Gota de água: a planta precisa de rega hoje --- */
 .world-plantio-gota {
     position: absolute; top: -8px; right: 0; z-index: 4;
