@@ -987,15 +987,15 @@
                 <div class="world-iso-toolbar">
                     <span class="world-iso-toolbar-label"><span class="world-icon" data-world-sprite="cidade" data-world-sprite-size="20"></span> Sua Cidade</span>
                     <span class="world-iso-toolbar-spacer"></span>
-                    <button type="button" class="world-zoom-btn" onclick="worldZoomCamera(1.25)" title="Aproximar">＋</button>
-                    <button type="button" class="world-zoom-btn" onclick="worldZoomCamera(0.8)" title="Afastar">－</button>
+                    <button type="button" class="world-zoom-btn" onclick="worldZoomCamera(1.12)" title="Aproximar">＋</button>
+                    <button type="button" class="world-zoom-btn" onclick="worldZoomCamera(0.9)" title="Afastar">－</button>
                     <button type="button" class="world-zoom-btn" onclick="worldCentralizarCamera()" title="Centralizar">⟳</button>
                 </div>
                 <div class="world-iso-viewport" id="world-viewport">
                     <div id="world-grid" class="world-grid world-iso-world"></div>
                     <div id="world-float-layer" class="world-float-layer"></div>
                 </div>
-                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa planta para ver o crescimento e regar • Arraste para passear pela cidade • Belisque ou use ＋/－ para zoom.</p>
+                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa planta para ver o crescimento e regar • Arraste para passear pela cidade • Belisque ou use ＋/－ para zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -3116,9 +3116,15 @@
         // artes do Town Star/Gala): cada item é um desenho 2D próprio
         // (public/world-sprites.js), com as 3 faces do prédio já no desenho.
         // =================================================================
-        const WORLD_ISO_W = 64;    // largura do losango do lote (px)
-        const WORLD_ISO_H = 32;    // altura do losango do lote (px)
+        const WORLD_ISO_W = 72;    // largura do losango do lote (px)
+        const WORLD_ISO_H = 36;    // altura do losango do lote (px)
         const WORLD_ISO_TOPO = 78; // respiro no topo do mundo p/ prédios altos
+        const WORLD_GRADE_MAXIMA = 12; // campo VISUAL do mapa: sempre 12×12
+        // Campo VISUAL do mapa: sempre mostra até 12×12. Além da grade do
+        // nível do jogador, os lotes aparecem BLOQUEADOS (cadeado + nível
+        // que desbloqueia) — a grade UTILIZÁVEL continua sendo
+        // worldData.grade (8×8 / 10×10 / 12×12) e o servidor continua
+        // recusando construir fora dela.
         let worldCam = { x: 0, y: 0, zoom: 1, fitZoom: 1 };
         let worldCameraPronta = false;
         let worldPonteiros = new Map();
@@ -3144,13 +3150,21 @@
         }
 
         // Centro do lote (x,y) em coordenadas do mundo (antes da câmera).
+        // Usa a grade VISUAL (12×12) para o losango ficar centralizado no
+        // campo inteiro, incluindo os lotes bloqueados.
         function worldIsoCentro(x, y) {
-            const n = worldData.grade;
+            const n = WORLD_GRADE_MAXIMA;
             return {
                 x: (n * WORLD_ISO_W) / 2 + (x - y) * (WORLD_ISO_W / 2),
                 y: WORLD_ISO_TOPO + (x + y) * (WORLD_ISO_H / 2)
             };
         }
+
+        // Lote BLOQUEADO (fora da grade do nível do jogador) e o nível que
+        // o desbloqueia: o anel 10×10 abre no nível 5 e o anel 12×12 abre
+        // no nível 10 — mesma regra de worldTamanhoGrade no servidor.
+        function worldNivelDesbloqueioLote(x, y) { return (x < 10 && y < 10) ? 5 : 10; }
+        function worldLoteBloqueado(x, y) { return !worldData || x >= worldData.grade || y >= worldData.grade; }
 
         function worldAplicarCamera() {
             const grid = document.getElementById('world-grid');
@@ -3215,7 +3229,10 @@
                     const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
                     if (worldPincaDist > 0 && d > 0) {
                         const r = vp.getBoundingClientRect();
-                        worldZoomCamera(d / worldPincaDist, (pts[0].x + pts[1].x) / 2 - r.left, (pts[0].y + pts[1].y) / 2 - r.top);
+                        // Pinça mais lenta: aplica só metade da variação
+                        // por movimento (o zoom de pinça estava rápido demais).
+                        const fPinca = d / worldPincaDist;
+                        worldZoomCamera(1 + (fPinca - 1) * 0.5, (pts[0].x + pts[1].x) / 2 - r.left, (pts[0].y + pts[1].y) / 2 - r.top);
                     }
                     worldPincaDist = d;
                 } else {
@@ -3234,7 +3251,8 @@
             vp.addEventListener('wheel', (e) => {
                 e.preventDefault();
                 const r = vp.getBoundingClientRect();
-                worldZoomCamera(e.deltaY < 0 ? 1.12 : 0.89, e.clientX - r.left, e.clientY - r.top);
+                // Roda mais lenta: ~10% por tick (antes ~12%).
+                worldZoomCamera(e.deltaY < 0 ? 1.10 : 0.91, e.clientX - r.left, e.clientY - r.top);
             }, { passive: false });
             // Clique no lote pela matemática isométrica inversa (os lotes são
             // divs com pointer-events:none: os retângulos 64×32 se sobrepõem
@@ -3252,7 +3270,8 @@
                 const gridEl = document.getElementById('world-grid');
                 if (!gridEl) return;
                 gridEl.querySelectorAll('.world-iso-hover').forEach(el => el.classList.remove('world-iso-hover'));
-                if (cel) {
+                // Lote bloqueado não acende como um lote livre.
+                if (cel && !worldLoteBloqueado(cel.x, cel.y)) {
                     const el = gridEl.querySelector(`[data-x="${cel.x}"][data-y="${cel.y}"]`);
                     if (el) el.classList.add('world-iso-hover');
                 }
@@ -3279,7 +3298,9 @@
             const r = vp.getBoundingClientRect();
             const wx = (clientX - r.left - worldCam.x) / worldCam.zoom;
             const wy = (clientY - r.top - worldCam.y) / worldCam.zoom;
-            const n = worldData.grade;
+            // Campo VISUAL (12×12), incluindo os lotes bloqueados — o
+            // bloqueio é tratado em worldClicarCelula, que avisa o nível.
+            const n = WORLD_GRADE_MAXIMA;
             const px = wx - (n * WORLD_ISO_W) / 2;
             const py = wy - WORLD_ISO_TOPO;
             const fx = (px / (WORLD_ISO_W / 2) + py / (WORLD_ISO_H / 2)) / 2 + 0.5;
@@ -3309,7 +3330,9 @@
         function worldDesenharCidade() {
             const grid = document.getElementById('world-grid');
             if (!grid || !worldData) return;
-            const n = worldData.grade;
+            // Desenha o campo VISUAL inteiro (12×12); os lotes fora da
+            // grade do nível aparecem bloqueados (cadeado + nível).
+            const n = WORLD_GRADE_MAXIMA;
             const W = WORLD_ISO_W, H = WORLD_ISO_H;
             grid.style.width = (n * W + 8) + 'px';
             grid.style.height = (WORLD_ISO_TOPO + n * H + 8) + 'px';
@@ -3325,7 +3348,16 @@
                     const top = centro.y - H / 2;
                     const c = mapa[`${x},${y}`];
                     const cor = ((x + y) % 2 === 0) ? '#2f7a3d' : '#2a6e37';
-                    if (c) {
+                    // Lote BLOQUEADO (fora da grade do nível): mostra o
+                    // campo futuro — mais escuro, com cadeado e o nível que
+                    // desbloqueia. Sem tabindex e sem ação: o clique só
+                    // avisa o nível (worldClicarCelula). A grade utilizável
+                    // continua sendo worldData.grade.
+                    const loteBloqueado = x >= worldData.grade || y >= worldData.grade;
+                    if (loteBloqueado) {
+                        const nivelDesbloqueio = worldNivelDesbloqueioLote(x, y);
+                        html += `<div class="world-iso-tile world-iso-locked" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" aria-label="Lote bloqueado — desbloqueia no nível ${nivelDesbloqueio}"><span class="world-iso-ground" style="background-color:#1a2b1e"></span><span class="world-iso-lock">${worldSprite('cadeado', 18)}<span>Nv ${nivelDesbloqueio}</span></span></div>`;
+                    } else if (c) {
                         const item = worldData.catalogo[c.itemId] || {};
                         const sel = worldSelectedCell && worldSelectedCell.x === x && worldSelectedCell.y === y ? ' world-cell-selected' : '';
                         const atraso = (((x * 31 + y * 17) % 10) * 0.35).toFixed(2);
@@ -3896,6 +3928,10 @@
         async function worldClicarCelula(x, y) {
             const ocupado = worldData.cells.find(c => c.x === x && c.y === y);
             if (worldArrastando) return; // foi um arraste da câmera, não um toque
+            // Lote bloqueado: não constrói, não planta, não seleciona —
+            // só avisa o nível que desbloqueia. O servidor continua sendo
+            // a fonte da regra (recusa construir fora da grade).
+            if (worldLoteBloqueado(x, y)) { worldMostrarMsg(`Este lote desbloqueia no nível ${worldNivelDesbloqueioLote(x, y)} — suba de nível para construir aqui.`, true); return; }
             if (ocupado) {
                 // Com o regador na mão, tocar numa planta rega em vez de abrir o painel.
                 if (worldRegadorAtivo) { worldRegarCelula(x, y); return; }

@@ -541,6 +541,11 @@ label { font-weight: 600; color: var(--bank-muted); }
     margin-bottom: 10px;
     cursor: grab;
 }
+/* Campo mais alto no computador: o losango 12×12 (com os lotes
+   bloqueados) cabe inteiro sem encolher, ocupando a largura da tela. */
+@media (min-width: 768px) {
+    .world-iso-viewport { height: 560px; }
+}
 .world-iso-viewport:active { cursor: grabbing; }
 #world-grid.world-iso-world {
     display: block;
@@ -559,7 +564,7 @@ label { font-weight: 600; color: var(--bank-muted); }
 /* --- Lote isométrico (losango) --- */
 .world-iso-tile {
     position: absolute;
-    width: 64px; height: 32px;
+    width: 72px; height: 36px;
     padding: 0;
     border: none;
     background: transparent;
@@ -577,6 +582,14 @@ label { font-weight: 600; color: var(--bank-muted); }
     clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .world-iso-tile:hover .world-iso-ground { filter: brightness(1.25); }
+/* Lote BLOQUEADO (fora da grade do nível): mais escuro e apagado, com
+   cadeado e o nível que desbloqueia. Não acende como um lote livre. */
+.world-iso-tile.world-iso-locked .world-iso-ground { filter: brightness(.8) saturate(.7); }
+.world-iso-tile.world-iso-locked:hover .world-iso-ground,
+.world-iso-tile.world-iso-locked.world-iso-hover .world-iso-ground { filter: brightness(.9) saturate(.7); }
+.world-iso-lock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #93a5b1; pointer-events: none; }
+.world-iso-lock svg { display: block; }
+.world-iso-lock span { font-size: 10px; font-weight: bold; line-height: 1.1; }
 .world-iso-hover .world-iso-ground { filter: brightness(1.3); }
 .world-iso-empty-hint {
     position: absolute; inset: 0;
