@@ -2841,6 +2841,7 @@
         let worldRegadorAtivo = false; // ferramenta regador selecionada (regar)
         let worldLojaCategoria = 'todas'; // aba/filtro da loja de cartas
         let worldSelectedCell = null;  // {x, y} da célula tocada (p/ remover/colher)
+        let worldColhendo = false;     // evita clique duplo enquanto a colheita responde
         let worldNivelAnterior = null; // para celebrar subida de nível
         let worldBonusAguaAvisado = false; // bônus diário de água já avisado nesta sessão
         let worldIntervaloCrescimento = null;
@@ -2900,11 +2901,15 @@
             tentar();
         }
 
-        function worldMostrarMsg(texto, erro) {
+        function worldMostrarMsg(texto, erro, rolar) {
             const el = document.getElementById('world-msg');
             if (!el) return;
             el.textContent = texto || '';
             el.style.color = erro ? '#ff6b6b' : '#22c55e';
+            // Feedback de colheita precisa ser VISTO: o #world-msg fica no
+            // topo e o botão Colher, bem abaixo — sem rolar, a recusa
+            // parecia "clicar e nada acontecer" (bug de 12/12/2026).
+            if (rolar && texto) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
 
         // Saldo atual do jogador (o mesmo saldo SolidCoin da plataforma).
@@ -3469,12 +3474,7 @@
             return `<div class="world-acao-linha"><button type="button" class="${cls}" style="${estilo}" aria-disabled="true" onclick="worldMotivoIndisponivel('${worldEscMotivo(o.motivo)}')">${o.rotulo}</button><span class="world-acao-motivo">${worldEsc(o.motivo)}</span></div>`;
         }
         function worldMotivoIndisponivel(motivo) {
-            const el = document.getElementById('world-insp-msg');
-            if (el) {
-                el.textContent = motivo;
-                el.classList.add('world-insp-msg-visivel');
-                el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }
+            worldMostrarMsgInspetor(motivo, false);
             worldMostrarMsg(motivo, true);
         }
         // Receitas de um prédio de produção (moinho tem farinha e feno,
@@ -3509,6 +3509,33 @@
                 }
             }
             return partes.join(' + ') || '—';
+        }
+
+        // Planta de espécie de semente (colheita final + 1 semente + lote
+        // livre). O servidor manda plantaSemente/sementeId na célula; o
+        // fallback usa a tabela de espécies do /status.
+        function worldEhPlantaSemente(c) {
+            return !!(c && (c.plantaSemente || (worldData && worldData.especies && worldData.especies[c.itemId])));
+        }
+        function worldNomeSementeItem(itemId) {
+            const info = worldData && worldData.sementes && worldData.sementes['semente_' + itemId];
+            return info ? info.nome : ('Semente de ' + itemId);
+        }
+        function worldRotuloColheitaPlanta(c, item) {
+            const ganhos = [];
+            if (item.producao) ganhos.push(`+${item.producao} SC`);
+            if (c.producaoRecurso) ganhos.push(`+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}`);
+            ganhos.push('+1 semente');
+            return `Colher ${ganhos.join(' ')}`;
+        }
+        function worldMostrarMsgInspetor(texto, sucesso) {
+            const el = document.getElementById('world-insp-msg');
+            if (!el) return false;
+            el.textContent = texto || '';
+            el.classList.toggle('world-insp-msg-sucesso', !!sucesso);
+            el.classList.add('world-insp-msg-visivel');
+            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            return true;
         }
 
         // Painel da construção tocada: o que produz, estado, bloco "O que
@@ -3671,12 +3698,12 @@
             }
 
             // ---------- Plantação (semente + rega) ----------
-            const nomesEstagio = ['Broto', 'Crescendo', 'Quase pronta', 'Pronta para colher'];
+            const nomesEstagio = ['Broto', 'Crescendo', 'Quase pronta', 'Pronta para a colheita final'];
             let blocoPlantio = '';
             if (plantio) {
                 const aguaQtd = worldQtdAgua();
                 const estadoRega = plantio.pronta
-                    ? `<span style="color:#4ade80">${brilho} Pronta para colher!</span>`
+                    ? `<span style="color:#4ade80">${brilho} Pronta para a colheita final!</span>`
                     : (plantio.precisaRegaHoje
                         ? `<span style="color:#7fd4ff">${gota} Precisa de rega hoje (sua água: ${aguaQtd})</span>`
                         : (plantio.regadaHoje ? 'Regada hoje — volte amanhã para regar de novo.' : 'Falta só o tempo passar — as regas já estão feitas.'));
@@ -3688,7 +3715,7 @@
                 <p>${estadoRega}</p>`;
                 // Regar
                 if (plantio.pronta) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Não precisa regar — a planta já está pronta. É só colher!' }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Não precisa regar — a planta já está pronta para a colheita final. É só colher!' }));
                 } else if (plantio.precisaRegaHoje && aguaQtd >= 1) {
                     acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água — você tem ${aguaQtd})`, fundo: '#2b7fb8', disponivel: true, onclick: 'worldRegarPeloInspetor()' }));
                 } else if (plantio.precisaRegaHoje) {
@@ -3698,9 +3725,13 @@
                 } else {
                     acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água)`, fundo: '#2b7fb8', disponivel: false, motivo: `Regas completas (${plantio.regasFeitas}/${plantio.regasNecessarias}) — falta só o tempo passar: ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} para ficar pronta.` }));
                 }
-                // Colher
-                if (plantio.pronta) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher +${item.producao || 0} SC`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                // Colher: o botão segue a prontidão DO SERVIDOR (c.pronto),
+                // nunca só o crescimento — era a divergência que habilitava
+                // o clique numa planta que o servidor ainda recusava.
+                if (c.pronto) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${worldRotuloColheitaPlanta(c, item)}`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                } else if (plantio.pronta) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${worldRotuloColheitaPlanta(c, item)}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: 'Crescimento completo, mas o servidor ainda não liberou esta colheita — feche e abra o painel para atualizar o estado.' }));
                 } else {
                     acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `Ainda crescendo (${nomesEstagio[plantio.estagio] || ''}) — faltam ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantio.regasRestantes} ${plantio.regasRestantes === 1 ? 'rega' : 'regas'} para colher.` }));
                 }
@@ -3734,16 +3765,22 @@
                 blocoFabrica = linhasAndamento + linhasReceitas;
             }
 
-            // ---------- Construção que produz por ciclo (sem casa/animal/
-            // plantio/fábrica/residência): colher quando pronta ----------
+            // ---------- Construção por ciclo OU planta do kit/legada
+            // (espécie de semente sem plantio): colher quando pronta.
+            // A planta legada é colheita final (+1 semente, lote livre);
+            // a construção reinicia o ciclo de 24h. ----------
             const produzCiclo = ((item.producao || 0) > 0 || !!c.producaoRecurso) && !casa && !c.animal && !plantio && !residencia;
             if (produzCiclo) {
+                const plantaLegada = worldEhPlantaSemente(c);
                 if (c.pronto) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher +${item.producao || 0} SC`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : `Colher +${item.producao || 0} SC`}`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
                 } else {
                     const prog = worldProgressoCiclo(c.prontoEm);
-                    if (prog) acoes.push(worldBarraProgresso(prog.pct, `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `Produção a caminho — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}.` }));
+                    if (prog) acoes.push(worldBarraProgresso(prog.pct, plantaLegada ? `Colheita final: ${Math.round(prog.pct)}%` : `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
+                    const motivo = plantaLegada
+                        ? `Planta madura aguardando a colheita final — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}. Ao colher, você ganha +1 ${worldNomeSementeItem(c.itemId)} e o lote fica livre.`
+                        : `Produção a caminho — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}.`;
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : 'Colher'}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
                 }
             }
 
@@ -3757,20 +3794,24 @@
                 ? `Abriga <strong>${casa.especies.map(e => (worldData.catalogo[e] || {}).nome || e).join(' e ')}</strong> (até ${casa.capacidade}) — os moradores produzem SC a cada ${worldData.cicloHoras || 24}h`
                 : (residencia
                     ? `Moradia para até <strong>${residencia.capacidade} moradores</strong> — cada morador paga aluguel em SC por dia (1x/dia por casa).`
-                    : ((item.producao || 0) > 0
+                    : (worldEhPlantaSemente(c)
+                        ? `${trigo} Colheita final: <strong>${item.producao ? `+${item.producao} SC` : 'sem SC'}</strong> + <strong>1 ${worldNomeSementeItem(c.itemId)}</strong> — depois o lote fica livre para uma nova plantação`
+                        : ((item.producao || 0) > 0
                         ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h`
                         : (receitasAqui.length
                             ? `Prédio de produção — escolha uma receita abaixo para produzir.`
-                            : 'Não produz SC — é moradia e decoração da sua cidade.')));
+                            : 'Não produz SC — é moradia e decoração da sua cidade.'))));
             const prodRec = c.producaoRecurso
-                ? `<p>Também produz <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> por ciclo (vai para o inventário).</p>`
+                ? (worldEhPlantaSemente(c)
+                    ? `<p>Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
+                    : `<p>Também produz <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> por ciclo (vai para o inventário).</p>`)
                 : '';
             const rar = worldRaridadeSelo(c.raridade || item.raridade);
             // Cadeia do item: planta de semente (semente → rega → colheita)
             // ou do que ele produz por ciclo (ex.: madeira, alimentos).
             let blocoCadeia = '';
-            if (plantio) {
-                const cadeiaPlantio = worldCadeiaProduto(c.itemId);
+            if (worldEhPlantaSemente(c)) {
+                const cadeiaPlantio = worldCadeiaPlanta(c.itemId) || worldCadeiaProduto(c.itemId);
                 if (cadeiaPlantio) blocoCadeia = `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaPlantio)}</p>`;
             } else if (c.producaoRecurso && !casa && !c.animal) {
                 const cadeiaRec = worldCadeiaDe(c.producaoRecurso.chave, c.producaoRecurso.inventario);
@@ -3785,9 +3826,10 @@
                         ? 'Casa vazia — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.'
                         : (residencia.aluguelColetadoHoje ? 'Aluguel de hoje já coletado.' : `Aluguel de hoje: +${residencia.aluguelDia} SC — toque em Coletar aluguel.`))
                     : (c.pronto
-                        ? `<span style="color:#4ade80">${brilho} Pronto para colher!</span>`
-                        : (plantio ? 'Ainda crescendo — regue quando precisar e aguarde os dias.'
-                            : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.'))));
+                        ? `<span style="color:#4ade80">${brilho} ${worldEhPlantaSemente(c) ? 'Pronta para a colheita final!' : 'Pronto para colher!'}</span>`
+                        : (plantio ? (plantio.pronta ? 'Crescimento completo — atualize o painel para liberar a colheita final.' : 'Ainda crescendo — regue quando precisar e aguarde os dias.')
+                            : (worldEhPlantaSemente(c) ? 'Planta madura aguardando a colheita final.'
+                            : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.')))));
             el.innerHTML = `
                 <h4><span class="world-insp-sprite">${worldSprite(c.itemId, 40)}</span> ${item.nome || c.itemId}</h4>
                 <p>${rar}</p>
@@ -3846,8 +3888,47 @@
         function worldColherPeloInspetor() {
             if (!worldSelectedCell) return;
             const { x, y } = worldSelectedCell;
+            // NÃO fecha o painel antes da resposta: sucesso e recusa são
+            // mostrados dentro dele, onde o jogador está olhando.
+            worldColherCelula(x, y, true);
+        }
+        // Depois da colheita final de uma planta: o lote ficou livre e a
+        // semente foi para o inventário — painel deixa isso óbvio e já
+        // oferece plantar a semente da colheita no mesmo lote.
+        function worldMostrarLoteLivreAposColheita(x, y, data) {
+            const el = document.getElementById('world-inspector');
+            if (!el) return;
+            const sg = (data.sementesGanhas || []).find(s => s.x === x && s.y === y) || (data.sementesGanhas || [])[0];
+            const sementeId = sg ? sg.sementeId : null;
+            const nomeSemente = sg ? sg.nome : 'Semente';
+            const qtd = sementeId ? worldQtdSemente(sementeId) : 0;
+            el.innerHTML = `
+                <h4><span class="world-insp-sprite">${sementeId ? worldSprite(sementeId, 40) : ''}</span> Lote livre!</h4>
+                <div id="world-insp-msg" class="world-insp-msg world-insp-msg-sucesso world-insp-msg-visivel" role="alert">${worldEsc(data.mensagem || 'Colheita feita!')}</div>
+                <p>A planta foi colhida e <strong>o lote (${x}, ${y}) ficou livre</strong> para uma nova plantação.</p>
+                <p><strong>+1 ${worldEsc(nomeSemente)}</strong> foi para o seu inventário (você tem <strong>${qtd}</strong>) — dá para plantar de novo com a semente da colheita, sem comprar.</p>
+                <div class="world-o-que-fazer">
+                    <h5>O QUE FAZER AQUI</h5>
+                    ${sementeId && qtd > 0 ? `<div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldPlantarSementeAqui('${sementeId}', ${x}, ${y})">Plantar ${worldEsc(nomeSemente)} aqui</button></div>` : ''}
+                    <div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#2b7fb8;color:#fff" onclick="worldTrocarAba('inventario')">Ver a semente no inventário</button></div>
+                </div>
+                <div class="world-insp-btns">
+                    <button class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldFecharInspetor()">Fechar</button>
+                </div>`;
+            el.hidden = false;
+            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        async function worldPlantarSementeAqui(sementeId, x, y) {
+            worldLimparSelecaoLoja();
+            worldSelectedSeed = sementeId;
             worldFecharInspetor();
-            worldColherCelula(x, y);
+            await worldPlantar(sementeId, x, y);
+            const cel = worldData && worldData.cells.find(c => c.x === x && c.y === y);
+            if (cel) {
+                worldSelectedCell = { x, y };
+                worldAbrirInspetor(x, y);
+                worldMostrarMsgInspetor('Semente da colheita plantada neste lote — regue quando precisar.', true);
+            }
         }
         function worldRemoverPeloInspetor() {
             if (!worldSelectedCell) return;
@@ -3916,9 +3997,9 @@
                 const semSaldo = info.preco > worldSaldoAtual();
                 const qtd = worldQtdSemente(sementeId);
                 const sel = worldSelectedSeed === sementeId ? ' world-shop-item-selected' : '';
-                const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
-                const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
-                const cadeiaSemente = worldCadeiaProduto(info.itemId);
+                const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC na colheita final</div>` : '<div class="world-shop-prod">Colheita final sem SC</div>';
+                const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} + 1 semente • lote livre</div>` : '<div class="world-shop-prod" style="color:#7fd4ff;">+ 1 semente • lote livre</div>';
+                const cadeiaSemente = worldCadeiaPlanta(info.itemId) || worldCadeiaProduto(info.itemId);
                 cartas.push(`<div class="world-shop-item world-shop-seed${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" role="button" tabindex="0" onclick="worldSelecionarSemente('${sementeId}')">
                     <span class="world-shop-sprite">${worldSprite(sementeId, 46)}</span>
                     <span class="world-shop-name">${info.nome}</span>
@@ -4204,7 +4285,13 @@
             }
         }
 
-        async function worldColherCelula(x, y) {
+        async function worldColherCelula(x, y, peloInspetor) {
+            if (worldColhendo) {
+                if (peloInspetor) worldMostrarMsgInspetor('Colheita em andamento — aguarde a resposta.', false);
+                return;
+            }
+            worldColhendo = true;
+            if (peloInspetor) worldMostrarMsgInspetor('Colhendo...', true);
             try {
                 const res = await fetch('/api/world/colher', {
                     method: 'POST',
@@ -4215,16 +4302,33 @@
                 if (data.sucesso) {
                     worldData = data.mundo;
                     if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
-                    worldSelectedCell = null;
+                    const loteLivre = (data.lotesLivres || []).some(l => l.x === x && l.y === y);
                     worldDesenharTudo();
                     if (data.totalSC) worldMostrarFloat(`+${data.totalSC} SC`, x, y, 'world-float-gold');
-                    worldMostrarMsg(data.mensagem);
+                    if (loteLivre) {
+                        worldSelectedCell = { x, y };
+                        worldMostrarLoteLivreAposColheita(x, y, data);
+                    } else if (peloInspetor && worldData.cells.some(c => c.x === x && c.y === y)) {
+                        worldSelectedCell = { x, y };
+                        worldAbrirInspetor(x, y);
+                        worldMostrarMsgInspetor(data.mensagem, true);
+                    } else {
+                        worldSelectedCell = null;
+                        worldFecharInspetor();
+                    }
+                    worldMostrarMsg(data.mensagem, false, !peloInspetor);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
-                    worldMostrarMsg(data.mensagem || 'Nada para colher.', true);
+                    const msg = data.mensagem || 'Nada para colher.';
+                    if (peloInspetor) worldMostrarMsgInspetor(msg, false);
+                    worldMostrarMsg(msg, true, !peloInspetor);
                 }
             } catch (e) {
-                worldMostrarMsg('Erro de conexão ao colher.', true);
+                const msg = 'Erro de conexão ao colher.';
+                if (peloInspetor) worldMostrarMsgInspetor(msg, false);
+                worldMostrarMsg(msg, true, !peloInspetor);
+            } finally {
+                worldColhendo = false;
             }
         }
 
@@ -4297,6 +4401,8 @@
         }
 
         async function colherTudoSolidWorld() {
+            if (worldColhendo) { worldMostrarMsg('Colheita em andamento — aguarde a resposta.', true, true); return; }
+            worldColhendo = true;
             try {
                 const res = await fetch('/api/world/colher', {
                     method: 'POST',
@@ -4306,16 +4412,20 @@
                 const data = await res.json();
                 if (data.sucesso) {
                     worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    worldSelectedCell = null;
                     worldDesenharTudo();
                     worldFecharInspetor();
                     if (data.totalSC) worldMostrarFloat(`+${data.totalSC} SC`, null, null, 'world-float-gold');
-                    worldMostrarMsg(data.mensagem);
+                    worldMostrarMsg(data.mensagem, false, true);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
-                    worldMostrarMsg(data.mensagem || 'Nada pronto para colher.', true);
+                    worldMostrarMsg(data.mensagem || 'Nada pronto para colher.', true, true);
                 }
             } catch (e) {
-                worldMostrarMsg('Erro de conexão ao colher.', true);
+                worldMostrarMsg('Erro de conexão ao colher.', true, true);
+            } finally {
+                worldColhendo = false;
             }
         }
 
@@ -4465,6 +4575,10 @@
         }
         function worldCadeiaProduto(chave) {
             const c = worldData && worldData.cadeias && worldData.cadeias.produtos && worldData.cadeias.produtos[chave];
+            return c ? c.passos : null;
+        }
+        function worldCadeiaPlanta(itemId) {
+            const c = worldData && worldData.cadeias && worldData.cadeias.plantas && worldData.cadeias.plantas[itemId];
             return c ? c.passos : null;
         }
         function worldCadeiaDe(chave, inventario) {
@@ -4873,7 +4987,7 @@
                     // Cadeia do item (fonte única: o servidor) — todo
                     // produto e recurso mostra de onde vem (Parte 1).
                     const cadeiaInv = tipo === 'produtos'
-                        ? worldCadeiaProduto(chave)
+                        ? (ehSemente ? worldCadeiaPlanta(chave.replace(/^semente_/, '')) : worldCadeiaProduto(chave))
                         : ((worldData && worldData.cadeias && worldData.cadeias.recursos && worldData.cadeias.recursos[chave]) ? worldData.cadeias.recursos[chave].passos : null);
                     return `<div class="world-inv-item${qtd <= 0 ? ' world-inv-zero' : ''}${ehSemente && qtd > 0 ? ' world-inv-semente' : ''}"${clicavel}>
                         <span class="world-inv-sprite">${(typeof worldSprite === 'function') ? worldSprite(chave, 40) : ''}</span>

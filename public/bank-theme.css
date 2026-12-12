@@ -1062,6 +1062,7 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-btn-indisponivel { opacity: .45; filter: grayscale(.5); cursor: pointer; }
 .world-insp-msg { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 159, 67, .14); border: 1px solid #ff9f43; color: #ffd9ae; font-weight: bold; font-size: .9em; text-align: center; }
 .world-insp-msg.world-insp-msg-visivel { display: block; animation: worldFadeIn .2s ease both; }
+.world-insp-msg.world-insp-msg-sucesso { background: rgba(34, 197, 94, .16); border-color: #22c55e; color: #bbf7d0; }
 .world-o-que-fazer .world-xp-wrap { margin-bottom: 6px; }
 .world-receita-linha { padding: 10px; border: 1px solid var(--bank-border); border-radius: 10px; margin-bottom: 10px; background: rgba(255, 255, 255, .03); }
 .world-receita-linha p { margin: 2px 0; font-size: .88em; }

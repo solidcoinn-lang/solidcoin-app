@@ -413,9 +413,9 @@ const WORLD_ALIMENTO_DICAS = {
 };
 // Passos para FAZER cada comida (a cadeia da comida, antes do animal).
 const WORLD_CADEIA_COMIDA = {
-    racao: ['Comprar Semente de Milho', 'Plantar milho e colher (+4 milho)', 'Fazer ração na Fábrica (4 milho → 3 ração, 10 SC, 1h)'],
-    feno: ['Comprar Semente de Trigo', 'Plantar trigo e colher (+5 trigo)', 'Fazer feno no Moinho (3 trigo → 2 feno, 5 SC, 1h)'],
-    alimentos: ['Plantar horta, pomar ou árvore frutífera (semente)', 'Regar e colher alimentos']
+    racao: ['Comprar Semente de Milho ou usar a semente da colheita anterior', 'Plantar milho, regar e colher (+4 milho + 1 Semente de Milho; lote livre)', 'Fazer ração na Fábrica (4 milho → 3 ração, 10 SC, 1h)'],
+    feno: ['Comprar Semente de Trigo ou usar a semente da colheita anterior', 'Plantar trigo, regar e colher (+5 trigo + 1 Semente de Trigo; lote livre)', 'Fazer feno no Moinho (3 trigo → 2 feno, 5 SC, 1h)'],
+    alimentos: ['Plantar horta, pomar ou árvore frutífera (semente comprada ou da colheita anterior)', 'Regar e fazer a colheita final de alimentos (+ 1 semente da espécie; lote livre)']
 };
 // Nomes de exibição de recursos/produtos (só para montar os textos das
 // cadeias no servidor — o front tem a sua própria tabela WORLD_NOMES).
@@ -754,6 +754,11 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
 // vendáveis no mercado nem na cidade — só plantam.
 // Água gratuita por dia: 5 unidades no primeiro acesso do dia ao
 // /api/world/status (1x/dia, registrado em WorldProfile.ultimoBonusAgua).
+// Colheita final (12/12/2026): planta de espécie de semente NÃO produz
+// ciclos eternos no mesmo lote. Ao colher, a planta sai do mapa, o lote
+// fica livre para uma nova plantação e o inventário recebe +1 semente da
+// própria espécie (todas as espécies), para replantar sem comprar. Vale
+// também para plantas do kit inicial/legadas quando forem colhidas.
 const WORLD_ESPECIES = {
     milho:    { dias: 2, regas: 2 },
     trigo:    { dias: 2, regas: 2 },
@@ -830,21 +835,35 @@ function worldCalcularPlantio(c, agoraMs) {
     };
 }
 
-// Pronta para colher? Planta de semente: crescimento pronto + ciclo de 24h
-// (o ciclo já estará cumprido quando o crescimento termina — dias >= 2).
-// Animal antigo solto no mapa (célula própria): a regra de alimentação da
-// Parte 1 vale para ele também — só produz alimentado e com água neste
-// ciclo (o estado vive na própria célula: alimentadoEm/aguaEm).
-// Demais itens: só o ciclo de 24h, como antes.
+// Pronta para colher?
+// - Planta nascida de semente: SOMENTE o crescimento (dias + regas). Não
+//   há um segundo ciclo de 24h por cima: era essa divergência que fazia o
+//   inspetor mostrar "Pronta para colher" (plantio.pronta) com o botão
+//   habilitado, enquanto o servidor recusava pelo lastCollected recente
+//   (ex.: planta madura já colhida na regra antiga). A colheita é final:
+//   remove a planta, libera o lote e devolve 1 semente da espécie.
+// - Planta do kit/legada (espécie de semente sem plantadoEm): continua
+//   madura e espera o ciclo de 24h desde a colocação/última colheita
+//   antiga; quando colhida, também sai do lote e rende 1 semente.
+// - Animal antigo solto: alimentação + água + ciclo (worldEstadoAnimal).
+// - Demais itens: só o ciclo de 24h, como antes.
 function worldCelulaPronta(c, agoraMs) {
     const item = WORLD_ITEMS[c.itemId] || {};
     const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
     if (!produz) return false;
-    if ((agoraMs - new Date(c.lastCollected).getTime()) < WORLD_HARVEST_CYCLE_MS) return false;
     if (WORLD_ANIMAIS[c.itemId]) return worldEstadoAnimal(c, agoraMs).pronto;
     const plantio = worldCalcularPlantio(c, agoraMs);
     if (plantio) return plantio.pronta;
-    return true;
+    return (agoraMs - new Date(c.lastCollected).getTime()) >= WORLD_HARVEST_CYCLE_MS;
+}
+
+// Planta de espécie de semente? (colheita final + 1 semente + lote livre)
+function worldEhPlantaSemente(itemId) {
+    return !!WORLD_ESPECIES[itemId];
+}
+function worldNomeSemente(itemId) {
+    const info = worldSementeInfo('semente_' + itemId);
+    return info ? info.nome : ('Semente de ' + itemId);
 }
 
 // Cadeias de produção — FONTE ÚNICA (servidor). inputs/outputs usam o formato
@@ -924,13 +943,14 @@ const WORLD_PRODUCT_RARITY = {
 // "dropar". O front só EXIBE o que esta função devolve (em /status e em
 // /receitas) — a tabela NÃO é duplicada no navegador. Auditoria (nenhum
 // produto sem cadeia — ver WORLDGAME-NOTES.md §24):
-//   plantio (semente → rega → colheita): trigo, milho
+//   plantio (semente → rega → colheita final + 1 semente + lote livre):
+//     todas as espécies de WORLD_ESPECIES (mapa `plantas` abaixo)
 //   receita (insumos → prédio → coletar): farinha, pão, ração, feno,
 //     tábuas, móveis, queijo, bolo, suco, geleia, cera, vela, cerca, mesa, cadeira
 //   animal (comida + água → ciclo 24h → colheita): ovos, leite, mel, lã
 //   evento do CEO (sem receita, reservado): móveis de luxo
 //   recursos: água (bônus diário + rio/lago), madeira, pedra, metal,
-//     energia e alimentos (colheita de itens do mapa, 1x por ciclo de 24h)
+//     energia e alimentos (plantas: colheita final; construções: ciclo 24h)
 // =========================================================================
 function worldCadeias() {
     // ---- Animais: comida → alimentar + água → colher após 24h ----
@@ -949,6 +969,26 @@ function worldCadeias() {
                 ...WORLD_CADEIA_COMIDA[cfg.comida.chave],
                 `Alimentar: 1 ${comidaNome} + 1 água (por animal, por ciclo de 24h)`,
                 `Colher após 24h: ${produz.join(' + ') || '—'}`
+            ]
+        };
+    }
+    // ---- Plantas de semente: semente → plantar → regar → colheita
+    // final (+ produção + 1 semente da espécie; o lote fica livre) ----
+    const plantas = {};
+    for (const [itemId, esp] of Object.entries(WORLD_ESPECIES)) {
+        const item = WORLD_ITEMS[itemId] || {};
+        const rec = item.producaoRecurso;
+        const ganhos = [];
+        if (item.producao) ganhos.push(`+${item.producao} SC`);
+        if (rec) ganhos.push(`+${rec.quantidade} ${worldNomeProdutoServidor(rec.chave)}`);
+        ganhos.push(`+1 ${worldNomeSemente(itemId)}`);
+        plantas[itemId] = {
+            sementeId: 'semente_' + itemId,
+            passos: [
+                `Comprar ${worldNomeSemente(itemId)} (${item.preco || 0} SC) ou usar a semente da colheita anterior`,
+                'Plantar num lote livre',
+                `Regar ${esp.regas}x em ${esp.dias} dias (1 água por rega)`,
+                `Colheita final: ${ganhos.join(' + ')} — o lote fica livre para uma nova plantação`
             ]
         };
     }
@@ -974,18 +1014,7 @@ function worldCadeias() {
             continue;
         }
         if (WORLD_ESPECIES[chave]) {
-            const esp = WORLD_ESPECIES[chave];
-            const item = WORLD_ITEMS[chave] || {};
-            const rec = item.producaoRecurso;
-            produtos[chave] = {
-                origem: 'plantio',
-                passos: [
-                    `Comprar Semente de ${WORLD_SEMENTE_NOMES[chave] || item.nome} (mesmo preço do item, ${item.preco || 0} SC)`,
-                    'Plantar num lote livre',
-                    `Regar ${esp.regas}x em ${esp.dias} dias (1 água por rega)`,
-                    rec ? `Colher: +${rec.quantidade} ${worldNomeProdutoServidor(rec.chave)}` : 'Colher quando pronta'
-                ]
-            };
+            produtos[chave] = { origem: 'plantio', passos: plantas[chave].passos };
             continue;
         }
         // Produto de animal: ovos, leite, mel, lã.
@@ -1019,21 +1048,23 @@ function worldCadeias() {
         const fontes = Object.entries(WORLD_ITEMS)
             .filter(([, it]) => it.producaoRecurso && it.producaoRecurso.inventario === 'recursos' && it.producaoRecurso.chave === chave)
             .map(([id, it]) => ({ itemId: id, nome: it.nome, quantidade: it.producaoRecurso.quantidade }));
-        const nomesFontes = fontes.map(f => `${f.nome} (+${f.quantidade})`).join(', ');
         const passos = [];
         if (chave === 'agua') {
             passos.push(`Bônus diário: +${WORLD_AGUA_BONUS_DIARIO} águas no primeiro acesso do dia ao jogo`);
             passos.push('Colher de Rio (+3) ou Lago (+5), 1x por ciclo de 24h');
         } else {
-            const plantaveis = fontes.filter(f => WORLD_ESPECIES[f.itemId]).map(f => f.nome);
-            const construidos = fontes.filter(f => !WORLD_ESPECIES[f.itemId]).map(f => f.nome);
-            if (plantaveis.length) passos.push(`Plantar semente de ${plantaveis.join(', ')} e colher`);
-            if (construidos.length) passos.push(`Construir ${construidos.join(', ')} e colher`);
-            passos.push(`Colher: ${nomesFontes || '—'} por ciclo de 24h`);
+            const plantaveis = fontes.filter(f => WORLD_ESPECIES[f.itemId]);
+            const construidos = fontes.filter(f => !WORLD_ESPECIES[f.itemId]);
+            if (plantaveis.length) {
+                passos.push(`Plantar ${plantaveis.map(f => f.nome).join(', ')} (semente comprada ou da colheita anterior), regar e fazer a colheita final (+ ${worldNomeProdutoServidor(chave)} conforme a espécie + 1 semente; lote livre)`);
+            }
+            if (construidos.length) {
+                passos.push(`Construir ${construidos.map(f => f.nome).join(', ')} e colher ${construidos.map(f => `${f.nome} (+${f.quantidade})`).join(', ')} por ciclo de 24h`);
+            }
         }
         recursos[chave] = { fontes: fontes.map(f => f.itemId), passos };
     }
-    return { animais, produtos, recursos, aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO };
+    return { animais, plantas, produtos, recursos, aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO };
 }
 
 // Tipos de drop configuráveis pelo CEO (tabela em WorldTreasury.dropConfigs).
@@ -2651,7 +2682,11 @@ function serializarMundo(world, saldo) {
             // exibição no inspetor — "fica pronto em Xh" + barra do ciclo;
             // nenhuma regra muda).
             const produzCelula = (item.producao || 0) > 0 || !!item.producaoRecurso;
-            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), prontoEm: (produzCelula && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantio, casa, animal, residencia };
+            const plantaSemente = worldEhPlantaSemente(c.itemId);
+            // Planta nascida de semente não tem ciclo de 24h por cima do
+            // crescimento (prontoEm null); kit/legada e demais itens, sim.
+            const temCiclo = produzCelula && !plantio;
+            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia };
         })
     };
 }
@@ -3260,7 +3295,33 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
     }
 });
 
-app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
+// Trava por usuário da colheita: dois cliques/requisições simultâneos do
+// mesmo jogador entram em fila; a segunda só roda depois da primeira e
+// encontra o estado já atualizado (planta removida/lote livre), sem
+// colheita duplicada nem crédito dobrado.
+const worldColheitaTravas = new Map();
+function worldTravaColheita(req, res, next) {
+    const chave = String(req.session.user.id);
+    const anterior = worldColheitaTravas.get(chave) || Promise.resolve();
+    let liberar;
+    const atual = new Promise(resolve => { liberar = resolve; });
+    const fila = anterior.then(() => atual);
+    worldColheitaTravas.set(chave, fila);
+    anterior.then(() => {
+        let liberou = false;
+        const soltar = () => {
+            if (liberou) return;
+            liberou = true;
+            liberar();
+            if (worldColheitaTravas.get(chave) === fila) worldColheitaTravas.delete(chave);
+        };
+        res.once('finish', soltar);
+        res.once('close', soltar);
+        next();
+    });
+}
+
+app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req, res) => {    try {
         const tudo = req.body.tudo === true;
         const x = parseInt(req.body.x, 10);
         const y = parseInt(req.body.y, 10);
@@ -3268,15 +3329,15 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
         const agora = Date.now();
 
-        // Pronto para colher: ciclo de 24h cumprido E, para plantas nascidas
-        // de semente, crescimento completo (worldCelulaPronta) E, para
-        // animais (moradores ou soltos), alimentado + com água neste ciclo
-        // (worldEstadoAnimal — Parte 1 das cadeias).
-        // Unidades colhíveis: cada célula produtora pronta (como antes) E
-        // cada MORADOR pronto de uma casa de animais (10/12/2026). Uma
-        // unidade = 1 ciclo de 24h de 1 item ou de 1 animal; o teto diário
-        // de 100 SC e o XP (+5 por unidade) valem iguais para os dois. A
-        // colheita na casa soma a produção dos moradores prontos.
+        // Pronto para colher (worldCelulaPronta): planta nascida de semente
+        // pelo crescimento (dias + regas, sem ciclo extra de 24h); planta
+        // do kit/legada e demais itens pelo ciclo de 24h; animais
+        // (moradores ou soltos) alimentados + com água neste ciclo.
+        // Unidades colhíveis: cada célula produtora pronta E cada MORADOR
+        // pronto de uma casa de animais. O teto diário de 100 SC e o XP
+        // (+5 por unidade) valem iguais. Planta de espécie de semente é
+        // colheita FINAL: sai do lote (lote livre) e rende +1 semente da
+        // espécie no inventário; animais/construções reiniciam o ciclo.
         let unidades = [];
         // Animais com o ciclo de 24h cumprido mas sem comida ou sem água:
         // não entram nas unidades e, no "colher tudo", viram um aviso.
@@ -3297,7 +3358,7 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
                 });
             } else if (((item.producao || 0) > 0 || !!item.producaoRecurso)) {
                 if (worldCelulaPronta(c, agora)) {
-                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null });
+                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null });
                 } else if (WORLD_ANIMAIS[c.itemId]) {
                     const est = worldEstadoAnimal(c, agora);
                     if (est.cicloPronto) {
@@ -3311,7 +3372,10 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
             unidades = unidades.filter(u => u.celula.x === x && u.celula.y === y);
             if (!unidades.length) {
                 const alvo = world.cells.find(c => c.x === x && c.y === y);
-                const plantioAlvo = alvo ? worldCalcularPlantio(alvo, agora) : null;
+                if (!alvo) {
+                    return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está livre — não há nada para colher aqui. Plante uma semente para começar uma nova plantação.' });
+                }
+                const plantioAlvo = worldCalcularPlantio(alvo, agora);
                 if (plantioAlvo && !plantioAlvo.pronta) {
                     return res.status(400).json({ sucesso: false, mensagem: `Esta planta ainda está crescendo (estágio ${plantioAlvo.estagio}/3 — faltam ${plantioAlvo.diasRestantes} ${plantioAlvo.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantioAlvo.regasRestantes} ${plantioAlvo.regasRestantes === 1 ? 'rega' : 'regas'}). Regue quando precisar e aguarde.` });
                 }
@@ -3326,6 +3390,13 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
                         return res.status(400).json({ sucesso: false, mensagem: worldMensagemFaltaAnimal(nomeAnimal, primeiroFalta.m.especie, primeiroFalta.est) });
                     }
                     return res.status(400).json({ sucesso: false, mensagem: `Nenhum animal pronto para colher neste ${casaAlvo.nome} — a produção leva 24h.` });
+                }
+                // Planta do kit/legada (sem plantadoEm): madura, mas a
+                // colheita final ainda espera o ciclo de 24h.
+                if (worldEhPlantaSemente(alvo.itemId) && !plantioAlvo) {
+                    const faltaMs = Math.max(0, new Date(alvo.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS - agora);
+                    const faltaH = Math.ceil(faltaMs / (60 * 60 * 1000));
+                    return res.status(400).json({ sucesso: false, mensagem: `Esta planta madura ainda não está pronta para a colheita final — fica pronta em ${faltaH}h. Ao colher, você ganha +1 ${worldNomeSemente(alvo.itemId)} e o lote fica livre.` });
                 }
                 // Animal antigo solto no mapa: mesma mensagem específica.
                 if (alvo && WORLD_ANIMAIS[alvo.itemId]) {
@@ -3357,15 +3428,25 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
         }
         if (!colhidos.length) return res.status(400).json({ sucesso: false, mensagem: `O teto diário de colheita (${WORLD_DAILY_HARVEST_CAP_SC} SC) não permite colher agora.` });
 
-        // Créditos de recurso da colheita: vão ao INVENTÁRIO, não ao saldo SC,
-        // e não consomem o teto diário (recurso não é SC). Itens com producao 0
-        // e producaoRecurso (trigo, minas) colhem SÓ recurso.
+        // Créditos de inventário da colheita: recurso/produto da produção
+        // + 1 semente da própria espécie por planta colhida (colheita
+        // final). Não são SC, não consomem o teto diário e a semente não
+        // envolve a tesouraria. Itens com producao 0 e producaoRecurso
+        // (trigo, minas) colhem SÓ recurso (+ semente, se for planta).
         const creditosRecurso = [];
+        const sementesGanhas = [];
         for (const u of colhidos) {
             if (u.producaoRecurso) {
                 creditosRecurso.push({ inventario: u.producaoRecurso.inventario, chave: u.producaoRecurso.chave, quantidade: u.producaoRecurso.quantidade });
             }
+            if (u.plantaSemente && u.sementeId) {
+                const creditoSemente = { inventario: 'produtos', chave: u.sementeId, quantidade: 1 };
+                creditosRecurso.push(creditoSemente);
+                sementesGanhas.push({ sementeId: u.sementeId, itemId: u.itemId, nome: worldNomeSemente(u.itemId), quantidade: 1, x: u.celula.x, y: u.celula.y });
+            }
         }
+        const plantasColhidas = colhidos.filter(u => u.plantaSemente);
+        const lotesLivres = plantasColhidas.map(u => ({ x: u.celula.x, y: u.celula.y, itemId: u.itemId, sementeId: u.sementeId }));
         // (Parte 1 das cadeias) A galinha NÃO consome mais ração na
         // colheita: a ração foi consumida ao alimentar (1 ração + 1 água
         // por ciclo), e os +2 ovos vêm do producaoRecurso da galinha
@@ -3380,10 +3461,16 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
         }
 
         const agoraData = new Date();
-        // Morador: o ciclo recomeça no MORADOR; célula: na célula (como antes).
+        // Morador/animal/construção: o ciclo recomeça. Planta de espécie
+        // de semente: colheita final — a célula SAI do mapa e o lote fica
+        // livre para uma nova plantação (nada de ciclos eternos).
+        const lotesPlantasColhidas = new Set(plantasColhidas.map(u => `${u.celula.x},${u.celula.y}`));
         for (const u of colhidos) {
             if (u.moradorIdx !== null && u.moradorIdx !== undefined) u.celula.moradores[u.moradorIdx].lastCollected = agoraData;
-            else u.celula.lastCollected = agoraData;
+            else if (!u.plantaSemente) u.celula.lastCollected = agoraData;
+        }
+        if (lotesPlantasColhidas.size) {
+            world.cells = world.cells.filter(c => !lotesPlantasColhidas.has(`${c.x},${c.y}`));
         }
         const xpGanho = colhidos.length * WORLD_HARVEST_XP;
         world.xp += xpGanho;
@@ -3411,8 +3498,17 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
 
         const dados = serializarMundo(world, user.saldo);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
-        const resumoRecursos = creditosRecurso.length
-            ? ' Recursos: ' + creditosRecurso.map(r => `+${r.quantidade} ${r.chave}`).join(', ') + '.'
+        const creditosSemSemente = creditosRecurso.filter(r => !String(r.chave).startsWith('semente_'));
+        const resumoRecursos = creditosSemSemente.length
+            ? ' Recursos: ' + creditosSemSemente.map(r => `+${r.quantidade} ${worldNomeProdutoServidor(r.chave)}`).join(', ') + '.'
+            : '';
+        const resumoSementes = sementesGanhas.length
+            ? ' Semente da colheita no inventário: ' + sementesGanhas.map(sg => `+1 ${sg.nome}`).join(', ') + '.'
+            : '';
+        const resumoLotes = lotesLivres.length
+            ? (lotesLivres.length === 1
+                ? ' O lote ficou livre para uma nova plantação.'
+                : ` Os ${lotesLivres.length} lotes das plantas ficaram livres para novas plantações.`)
             : '';
         // No "colher tudo", avisa quantos animais ficaram de fora por
         // falta de comida ou de água (eles não morrem — só não produzem).
@@ -3421,9 +3517,10 @@ app.post('/api/world/colher', checkAuthenticated, async (req, res) => {    try {
             : '';
         res.json({
             sucesso: true,
-            mensagem: `🌾 Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}${avisoPendentes}`,
+            mensagem: `🌾 Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}${resumoSementes}${resumoLotes}${avisoPendentes}`,
             mundo: dados, inventario: dados.inventario, novoSaldo: user.saldo, totalSC, itensColhidos: colhidos.length,
-            recursosColhidos: creditosRecurso
+            recursosColhidos: creditosRecurso, plantasColhidas: plantasColhidas.length,
+            sementesGanhas, lotesLivres
         });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao colher a produção.' });
