@@ -233,7 +233,10 @@ const WORLD_ITEMS = {
     casa_familia: { nome: 'Casa Família',       emoji: '🏡', preco: 600,  nivelMin: 3,  xp: 150,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     reciclagem:   { nome: 'Centro de Reciclagem', emoji: '♻️', preco: 600, nivelMin: 4, xp: 120, producao: 4, precisaAgua: false, raridade: 'incomum' },
     serraria:     { nome: 'Serraria',           emoji: '🪵', preco: 650,  nivelMin: 3,  xp: 130,  producao: 0, precisaAgua: false, raridade: 'incomum' },
-    moinho:       { nome: 'Moinho',             emoji: '🌾', preco: 700,  nivelMin: 3,  xp: 140,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    // Moinho liberado para iniciantes (12/12/2026, pedido de Amaury): é onde
+    // se faz a ração das galinhas do kit, então nível 1 e preço alcançável com
+    // o bônus de cadastro (250 SC). Antes: 700 SC, nível 3, Incomum, 140 XP.
+    moinho:       { nome: 'Moinho',             emoji: '🌾', preco: 150,  nivelMin: 1,  xp: 30,   producao: 0, precisaAgua: false, raridade: 'comum' },
     cavalo:       { nome: 'Cavalo',             emoji: '🐎', preco: 800,  nivelMin: 7,  xp: 160,  producao: 5, precisaAgua: false, raridade: 'incomum' },
     // --- Ampliação 10/12/2026: mais animais ---
     pato:         { nome: 'Pato',               emoji: '🦆', preco: 150,  nivelMin: 3,  xp: 30,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'ovos', quantidade: 2 } },
@@ -407,13 +410,13 @@ const WORLD_ALIMENTACAO_ANIMAIS = {
 // mensagens de recusa — a regra vive em WORLD_ALIMENTACAO_ANIMAIS).
 const WORLD_ALIMENTO_NOMES = { racao: 'ração', feno: 'feno', alimentos: 'alimentos' };
 const WORLD_ALIMENTO_DICAS = {
-    racao: 'plante milho e faça ração na Fábrica',
+    racao: 'plante milho e faça ração no Moinho',
     feno: 'plante trigo e faça feno no Moinho',
     alimentos: 'colha alimentos da horta, do pomar ou das árvores frutíferas'
 };
 // Passos para FAZER cada comida (a cadeia da comida, antes do animal).
 const WORLD_CADEIA_COMIDA = {
-    racao: ['Comprar Semente de Milho ou usar a semente da colheita anterior', 'Plantar milho, regar e colher (+4 milho + 1 Semente de Milho; lote livre)', 'Fazer ração na Fábrica (4 milho → 3 ração, 10 SC, 1h)'],
+    racao: ['Comprar Semente de Milho ou usar a semente da colheita anterior', 'Plantar milho, regar e colher (+4 milho + 1 Semente de Milho; lote livre)', 'Fazer ração no Moinho (4 milho → 3 ração, 10 SC, 1h)'],
     feno: ['Comprar Semente de Trigo ou usar a semente da colheita anterior', 'Plantar trigo, regar e colher (+5 trigo + 1 Semente de Trigo; lote livre)', 'Fazer feno no Moinho (3 trigo → 2 feno, 5 SC, 1h)'],
     alimentos: ['Plantar horta, pomar ou árvore frutífera (semente comprada ou da colheita anterior)', 'Regar e fazer a colheita final de alimentos (+ 1 semente da espécie; lote livre)']
 };
@@ -881,7 +884,12 @@ const WORLD_RECIPES = {
         inputs: { produtos: { trigo: 5 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { farinha: 3 } } },
     pao: { id: 'pao', nome: 'Pão', buildingItemId: 'padaria', buildingNome: 'Padaria',
         inputs: { produtos: { farinha: 3 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { pao: 4 } } },
-    racao: { id: 'racao', nome: 'Ração', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+    // Ração no Moinho (12/12/2026, pedido de Amaury): moinho → ração → galinhas
+    // do kit inicial. Antes era na Fábrica (2.200 SC, nível 8) — o iniciante
+    // travava sem conseguir alimentar as galinhas. Insumos/custo/tempo iguais.
+    // Produções de ração já em andamento na Fábrica coletam normalmente: a
+    // coleta usa os outputs gravados na produção, sem conferir o prédio.
+    racao: { id: 'racao', nome: 'Ração', buildingItemId: 'moinho', buildingNome: 'Moinho',
         inputs: { produtos: { milho: 4 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao: 3 } } },
     // Cadeias de produção (Parte 1, 10/12/2026): FENO é a comida da vaca,
     // da cabra, da ovelha e do cavalo — mesma mecânica da ração, no Moinho.
@@ -3177,7 +3185,7 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
 // - animal antigo solto no mapa (célula própria): sem moradorIdx/todos.
 // - 1 comida do inventário por animal alimentado; 1 água por animal com sede.
 // - recusa sem o insumo, com a dica de onde conseguir ("Falta ração no
-//   inventário — plante milho e faça ração na Fábrica."); recusa se o
+//   inventário — plante milho e faça ração no Moinho."); recusa se o
 //   animal já foi alimentado ou já recebeu água neste ciclo.
 // - débito condicional do inventário (atômico) + marcação de
 //   alimentadoEm/aguaEm no servidor; se a gravação do mundo falhar, o
