@@ -3427,9 +3427,93 @@
             if (!worldCameraPronta) { worldCentralizarCamera(); worldCameraPronta = true; }
             else worldAplicarCamera();
         }
+        // ---- "O que fazer aqui" (11/12/2026) -------------------------------
+        // Ao tocar num item do mapa, o inspetor lista as ações possíveis
+        // daquele item (regar, colher, alimentar, dar água, produzir,
+        // coletar, coletar aluguel), cada uma com estado. Ação que não dá
+        // para fazer agora NÃO some nem vira botão morto: aparece apagada,
+        // com o motivo em texto embaixo, e o toque mostra a mensagem no
+        // próprio painel (e no #world-msg). Nenhuma regra muda — é só a
+        // apresentação das ações que já existiam.
+        function worldFormatarFalta(ms) {
+            if (ms <= 0) return 'agora';
+            const min = Math.ceil(ms / 60000);
+            if (min < 60) return `em ${min}min`;
+            const h = Math.floor(min / 60), m = min % 60;
+            return m ? `em ${h}h ${m}min` : `em ${h}h`;
+        }
+        // Barra de progresso padrão do jogo (mesma estrutura da barra de
+        // XP): preenchimento vivo sobre trilha contrastante, com texto.
+        function worldBarraProgresso(pct, rotulo, classeFill) {
+            const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+            return `<div class="world-xp-wrap"><div class="world-xp-fill ${classeFill || ''}" style="width:${p}%;"></div><div class="world-xp-label">${worldEsc(rotulo)}</div></div>`;
+        }
+        // Progresso do ciclo de 24h até prontoEm (null se não houver).
+        function worldProgressoCiclo(prontoEm) {
+            if (!prontoEm) return null;
+            const cicloMs = (worldData.cicloHoras || 24) * 60 * 60 * 1000;
+            const falta = prontoEm - Date.now();
+            return { pct: Math.max(0, Math.min(100, (1 - falta / cicloMs) * 100)), falta };
+        }
+        function worldEscMotivo(texto) {
+            return String(texto || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        }
+        // Botão de ação do inspetor. disponivel=false: botão apagado, com
+        // o motivo embaixo e mensagem ao tocar (nunca beco silencioso).
+        function worldBotaoAcao(o) {
+            const cls = `world-btn-action${o.pequeno ? ' world-btn-pequeno' : ''}${o.disponivel ? '' : ' world-btn-indisponivel'}`;
+            const estilo = `background:${o.fundo};color:${o.cor || '#fff'};`;
+            if (o.disponivel) {
+                return `<div class="world-acao-linha"><button type="button" class="${cls}" style="${estilo}" onclick="${o.onclick}">${o.rotulo}</button></div>`;
+            }
+            return `<div class="world-acao-linha"><button type="button" class="${cls}" style="${estilo}" aria-disabled="true" onclick="worldMotivoIndisponivel('${worldEscMotivo(o.motivo)}')">${o.rotulo}</button><span class="world-acao-motivo">${worldEsc(o.motivo)}</span></div>`;
+        }
+        function worldMotivoIndisponivel(motivo) {
+            const el = document.getElementById('world-insp-msg');
+            if (el) {
+                el.textContent = motivo;
+                el.classList.add('world-insp-msg-visivel');
+                el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+            worldMostrarMsg(motivo, true);
+        }
+        // Receitas de um prédio de produção (moinho tem farinha e feno,
+        // restaurante tem suco e geleia etc.).
+        function worldReceitasDoPredio(itemId) {
+            if (!worldReceitas) return [];
+            return Object.values(worldReceitas).filter(r => r.buildingItemId === itemId);
+        }
+        // O que falta para iniciar uma receita: lista de motivos (vazia =
+        // pode produzir). Confere insumos no inventário e saldo em SC.
+        function worldFaltaParaReceita(r) {
+            const faltas = [];
+            for (const tipo of ['recursos', 'produtos']) {
+                for (const [chave, qtd] of Object.entries((r.inputs && r.inputs[tipo]) || {})) {
+                    const tem = worldQtdInventario(tipo, chave);
+                    if (tem < qtd) faltas.push(`falta ${qtd - tem} ${worldNomeProduto(chave)} (você tem ${tem} de ${qtd})`);
+                }
+            }
+            if ((r.custoSC || 0) > 0 && worldSaldoAtual() < r.custoSC) {
+                faltas.push(`saldo insuficiente: custa ${r.custoSC} SC e seu saldo é ${worldSaldoAtual()} SC`);
+            }
+            if (worldData && worldData.suspenso) faltas.push('sua cidade está suspensa');
+            return faltas;
+        }
+        function worldInsumosComEstoque(r) {
+            const partes = [];
+            for (const tipo of ['recursos', 'produtos']) {
+                for (const [chave, qtd] of Object.entries((r.inputs && r.inputs[tipo]) || {})) {
+                    const tem = worldQtdInventario(tipo, chave);
+                    const cls = tem >= qtd ? 'world-insumo-ok' : 'world-insumo-falta';
+                    partes.push(`<span class="${cls}">${qtd} ${worldEsc(worldNomeProduto(chave))} (tem ${tem})</span>`);
+                }
+            }
+            return partes.join(' + ') || '—';
+        }
 
-        // Painel da construção tocada: o que produz, estado e botões de
-        // coletar/remover. Não colhe sozinho ao tocar (antes colhia).
+        // Painel da construção tocada: o que produz, estado, bloco "O que
+        // fazer aqui" com as ações do item e botões de remover/fechar.
+        // Não colhe sozinho ao tocar (antes colhia).
         function worldAbrirInspetor(x, y) {
             const c = worldData.cells.find(cc => cc.x === x && cc.y === y);
             const el = document.getElementById('world-inspector');
@@ -3437,11 +3521,16 @@
             const item = worldData.catalogo[c.itemId] || {};
             const trigo = (typeof worldSprite === 'function') ? worldSprite('trigo', 16) : '';
             const brilho = (typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : '';
-            // Painel da CASA DE ANIMAIS (10/12/2026): moradores, capacidade,
-            // produção pronta e compra de animal dentro da casa.
+            const gota = (typeof worldSprite === 'function') ? worldSprite('agua', 16) : '';
             const casa = c.casa || null;
-            let blocoCasa = '';
+            const residencia = c.residencia || null;
+            const plantio = c.plantio || null;
+            const receitasAqui = worldReceitasDoPredio(c.itemId);
+            const acoes = []; // linhas do bloco "O que fazer aqui"
             let totalProntoSC = 0;
+
+            // ---------- Casa de animais ----------
+            let blocoCasa = '';
             if (casa) {
                 const prontos = casa.moradores.filter(m => m.pronto);
                 totalProntoSC = prontos.reduce((s, m) => s + ((worldData.catalogo[m.especie] || {}).producao || 0), 0);
@@ -3452,9 +3541,18 @@
                         ? `Falta: 1 ${m.comida ? m.comida.nome : 'comida'}`
                         : (m.estado === 'sede' ? 'Falta: 1 água' : '');
                     const qtdComida = m.comida ? worldQtdInventario(m.comida.inventario, m.comida.chave) : 0;
+                    const btnAlimentar = m.alimentado
+                        ? worldBotaoAcao({ rotulo: `Alimentar (${m.comida ? `${m.comida.nome}: ${qtdComida}` : '?'})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `${m.nome} já foi alimentado neste ciclo — a produção fica pronta ${m.prontoEm ? worldFormatarFalta(m.prontoEm - Date.now()) : 'depois do ciclo'}.` })
+                        : (qtdComida < 1
+                            ? worldBotaoAcao({ rotulo: `Alimentar (${m.comida ? `${m.comida.nome}: 0` : '?'})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `Sem ${m.comida ? m.comida.nome : 'comida'} no inventário para alimentar ${m.nome} — produza ou compre antes.` })
+                            : worldBotaoAcao({ rotulo: `Alimentar (${m.comida ? `${m.comida.nome}: ${qtdComida}` : '?'})`, fundo: '#c98d4e', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', ${idx})` }));
+                    const btnAgua = m.comAgua
+                        ? worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: `${m.nome} já bebeu água neste ciclo.` })
+                        : (aguaQtd < 1
+                            ? worldBotaoAcao({ rotulo: 'Dar água (0)', fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
+                            : worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', ${idx})` }));
                     return `<div class="world-casa-morador"><span class="world-casa-morador-linha"><span class="world-casa-morador-sprite">${worldSprite(m.especie, 22)}</span> ${m.nome} ${worldEstadoAnimalTexto(m.estado)}${falta ? ` <em>${falta}</em>` : ''}${m.pronto ? ` <em>pronto (+${a.producao || 0} SC)</em>` : ''}</span>`
-                        + `<span class="world-casa-morador-acoes"><button type="button" class="world-btn-action world-btn-pequeno" style="background:#c98d4e;color:#fff;" ${m.alimentado ? 'disabled' : ''} onclick="worldCuidarAnimal(${x}, ${y}, 'alimentar', ${idx})">Alimentar (${m.comida ? `${m.comida.nome}: ${qtdComida}` : '?'})</button>`
-                        + `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#2b7fb8;color:#fff;" ${m.comAgua ? 'disabled' : ''} onclick="worldCuidarAnimal(${x}, ${y}, 'dar-agua', ${idx})">Dar água (${aguaQtd})</button></span></div>`;
+                        + `<span class="world-casa-morador-acoes">${btnAlimentar}${btnAgua}</span></div>`;
                 }).join('');
                 const botoesAnimais = casa.especies.map(esp => {
                     const a = worldData.catalogo[esp] || {};
@@ -3466,8 +3564,6 @@
                     const motivo = cheio ? ' (cheia)' : (semNivel ? ` (nível ${a.nivelMin})` : '');
                     return `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldComprarAnimal('${esp}', ${x}, ${y})">Comprar ${a.nome || esp} (${(a.preco || 0).toLocaleString('pt-BR')} SC)${motivo}</button>`;
                 }).join('');
-                // Cadeia da casa (a do primeiro morador, ou da primeira
-                // espécie da casa) + estoque de comida/água do jogador.
                 const especieCadeia = (casa.moradores[0] && casa.moradores[0].especie) || (casa.especies && casa.especies[0]);
                 const cadeiaCasa = especieCadeia ? worldCadeiaAnimal(especieCadeia) : null;
                 const comFome = casa.comFome || 0;
@@ -3477,11 +3573,36 @@
                 ${cadeiaCasa ? `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaCasa)}</p>` : ''}
                 <p class="world-casa-estoque">Comida: ${comidasCasa || '—'} • Água: ${aguaQtd} (5 grátis/dia + rio/lago)</p>
                 <div class="world-casa-moradores">${linhas || '<span style="color:#aaa">Casa vazia — compre um animal abaixo.</span>'}</div>
-                <div class="world-insp-btns"><button type="button" class="world-btn-action world-btn-pequeno" style="background:#c98d4e;color:#fff;" ${comFome === 0 ? 'disabled' : ''} onclick="worldCuidarAnimal(${x}, ${y}, 'alimentar', null, true)">Alimentar todos (${comFome} com fome)</button><button type="button" class="world-btn-action world-btn-pequeno" style="background:#2b7fb8;color:#fff;" ${comSede === 0 ? 'disabled' : ''} onclick="worldCuidarAnimal(${x}, ${y}, 'dar-agua', null, true)">Dar água a todos (${comSede} com sede)</button></div>
                 <div class="world-insp-btns">${botoesAnimais}</div>`;
+                // Ações da casa: alimentar/dar água em todos + colher.
+                const semComidaTodos = comFome > 0 && casa.moradores.filter(m => m.estado === 'fome').every(m => !m.comida || worldQtdInventario(m.comida.inventario, m.comida.chave) < 1);
+                acoes.push(comFome === 0
+                    ? worldBotaoAcao({ rotulo: 'Alimentar todos', fundo: '#c98d4e', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com fome agora — todos já foram alimentados neste ciclo.' })
+                    : (semComidaTodos
+                        ? worldBotaoAcao({ rotulo: `Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: false, motivo: 'Sem comida no inventário para alimentar os moradores — produza ração/feno ou compre no mercado.' })
+                        : worldBotaoAcao({ rotulo: `Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', null, true)` })));
+                acoes.push(comSede === 0
+                    ? worldBotaoAcao({ rotulo: 'Dar água a todos', fundo: '#2b7fb8', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com sede agora — todos já beberam água neste ciclo.' })
+                    : (aguaQtd < 1
+                        ? worldBotaoAcao({ rotulo: `Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
+                        : worldBotaoAcao({ rotulo: `Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', null, true)` })));
+                if (prontos.length > 0) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher produção (+${totalProntoSC} SC)`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                } else {
+                    let motivoColher;
+                    if (casa.total === 0) motivoColher = 'Nada para colher — a casa está vazia.';
+                    else if (comFome > 0 || comSede > 0) motivoColher = `Nada pronto para colher — ${[comFome ? `${comFome} com fome` : '', comSede ? `${comSede} com sede` : ''].filter(Boolean).join(' e ')}. Alimente e dê água para produzir.`;
+                    else {
+                        const proximo = Math.min(...casa.moradores.map(m => m.prontoEm || Infinity));
+                        motivoColher = `Produção a caminho — fica pronta ${Number.isFinite(proximo) ? worldFormatarFalta(proximo - Date.now()) : 'depois do ciclo de 24h'}.`;
+                        const prog = worldProgressoCiclo(Number.isFinite(proximo) ? proximo : null);
+                        if (prog) acoes.push(worldBarraProgresso(prog.pct, `Produção dos moradores: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
+                    }
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher produção`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: motivoColher }));
+                }
             }
-            // Animal antigo solto no mapa (célula própria, sem casa): estado
-            // de alimentação + botões Alimentar / Dar água (Parte 1).
+
+            // ---------- Animal antigo solto no mapa ----------
             let blocoAnimal = '';
             if (c.animal) {
                 const an = c.animal;
@@ -3491,15 +3612,31 @@
                 const qtdComidaAn = an.comida ? worldQtdInventario(an.comida.inventario, an.comida.chave) : 0;
                 const cadeiaAn = worldCadeiaAnimal(an.especie);
                 blocoAnimal = `<p>${worldEstadoAnimalTexto(an.estado)}${faltaAn ? ` — ${faltaAn}` : ''}${an.pronto ? ` — pronto (+${item.producao || 0} SC)` : ''}</p>`
-                    + (cadeiaAn ? `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaAn)}</p>` : '')
-                    + `<div class="world-insp-btns"><button type="button" class="world-btn-action world-btn-pequeno" style="background:#c98d4e;color:#fff;" ${an.alimentado ? 'disabled' : ''} onclick="worldCuidarAnimal(${x}, ${y}, 'alimentar')">Alimentar (${an.comida ? `${an.comida.nome}: ${qtdComidaAn}` : '?'})</button>`
-                    + `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#2b7fb8;color:#fff;" ${an.comAgua ? 'disabled' : ''} onclick="worldCuidarAnimal(${x}, ${y}, 'dar-agua')">Dar água (${worldQtdAgua()})</button></div>`;
+                    + (cadeiaAn ? `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaAn)}</p>` : '');
+                acoes.push(an.alimentado
+                    ? worldBotaoAcao({ rotulo: `Alimentar (${an.comida ? `${an.comida.nome}: ${qtdComidaAn}` : '?'})`, fundo: '#c98d4e', disponivel: false, motivo: `Já foi alimentado neste ciclo — a produção fica pronta ${an.prontoEm ? worldFormatarFalta(an.prontoEm - Date.now()) : 'depois do ciclo'}.` })
+                    : (qtdComidaAn < 1
+                        ? worldBotaoAcao({ rotulo: `Alimentar (${an.comida ? `${an.comida.nome}: 0` : '?'})`, fundo: '#c98d4e', disponivel: false, motivo: `Sem ${an.comida ? an.comida.nome : 'comida'} no inventário — produza ou compre antes.` })
+                        : worldBotaoAcao({ rotulo: `Alimentar (${an.comida ? `${an.comida.nome}: ${qtdComidaAn}` : '?'})`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar')` })));
+                acoes.push(an.comAgua
+                    ? worldBotaoAcao({ rotulo: `Dar água (${worldQtdAgua()})`, fundo: '#2b7fb8', disponivel: false, motivo: 'Já bebeu água neste ciclo.' })
+                    : (worldQtdAgua() < 1
+                        ? worldBotaoAcao({ rotulo: 'Dar água (0)', fundo: '#2b7fb8', disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
+                        : worldBotaoAcao({ rotulo: `Dar água (${worldQtdAgua()})`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua')` })));
+                if (an.pronto) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher +${item.producao || 0} SC`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                } else {
+                    const motivo = an.estado === 'fome'
+                        ? `Nada pronto para colher — falta alimentar com 1 ${an.comida ? an.comida.nome : 'comida'}.`
+                        : (an.estado === 'sede' ? 'Nada pronto para colher — falta dar 1 água.'
+                            : `Produção a caminho — fica pronta ${an.prontoEm ? worldFormatarFalta(an.prontoEm - Date.now()) : 'depois do ciclo de 24h'}.`);
+                    const prog = worldProgressoCiclo(an.prontoEm);
+                    if (prog && an.estado === 'alimentado') acoes.push(worldBarraProgresso(prog.pct, `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
+                }
             }
-            // Painel da RESIDÊNCIA (NPCs moradores, Parte 2, 10/12/2026):
-            // moradores, humor, necessidade, aluguel do dia e botão
-            // Coletar aluguel. Não toca no painel da casa de animais
-            // (Parte 1) — os dois blocos convivem no mesmo inspetor.
-            const residencia = c.residencia || null;
+
+            // ---------- Residência com NPCs ----------
             let blocoMoradores = '';
             if (residencia) {
                 const pctSat = Math.round((residencia.satisfacao || 0) * 100);
@@ -3517,41 +3654,118 @@
                     ? `Falta ${faltandoNomes.join(', ')} para os moradores ficarem felizes.`
                     : 'Todos os serviços estão na cidade — moradores felizes!';
                 blocoMoradores = `<p><strong>Moradores:</strong> ${residencia.total}/${residencia.capacidade} • Satisfação: <strong>${pctSat}%</strong> (o aluguel paga ${Math.round(residencia.multiplicador * 100)}% do valor base)</p>
+                ${worldBarraProgresso(pctSat, `Satisfação dos moradores: ${pctSat}%`, 'world-xp-fill-verde')}
                 <p>${worldEsc(faltaTxt)}</p>
                 ${avisoInsat}
-                <div class="world-casa-moradores">${linhasNpc || '<span style="color:#aaa">Casa vazia — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.</span>'}</div>
-                <div class="world-insp-btns"><button type="button" class="world-btn-action" style="background:#d4af37;color:#000" ${residencia.total === 0 || residencia.aluguelColetadoHoje || residencia.aluguelDia <= 0 ? 'disabled' : ''} onclick="worldColetarAluguel(${x}, ${y})">Coletar aluguel (+${residencia.aluguelDia} SC hoje)</button></div>
-                ${residencia.aluguelColetadoHoje ? '<p>Aluguel de hoje já coletado — volte amanhã!</p>' : ''}`;
+                <div class="world-casa-moradores">${linhasNpc || '<span style="color:#aaa">Casa vazia — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.</span>'}</div>`;
+                if (residencia.total > 0 && !residencia.aluguelColetadoHoje && residencia.aluguelDia > 0) {
+                    acoes.push(worldBotaoAcao({ rotulo: `Coletar aluguel (+${residencia.aluguelDia} SC hoje)`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldColetarAluguel(${x}, ${y})` }));
+                } else {
+                    const motivo = residencia.total === 0
+                        ? 'Sem moradores ainda — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.'
+                        : (residencia.aluguelColetadoHoje
+                            ? 'Aluguel de hoje já coletado — volte amanhã para coletar de novo.'
+                            : 'Sem aluguel para coletar agora — volte amanhã.');
+                    acoes.push(worldBotaoAcao({ rotulo: 'Coletar aluguel', fundo: '#d4af37', cor: '#000', disponivel: false, motivo }));
+                }
             }
+
+            // ---------- Plantação (semente + rega) ----------
+            const nomesEstagio = ['Broto', 'Crescendo', 'Quase pronta', 'Pronta para colher'];
+            let blocoPlantio = '';
+            if (plantio) {
+                const aguaQtd = worldQtdAgua();
+                const estadoRega = plantio.pronta
+                    ? `<span style="color:#4ade80">${brilho} Pronta para colher!</span>`
+                    : (plantio.precisaRegaHoje
+                        ? `<span style="color:#7fd4ff">${gota} Precisa de rega hoje (sua água: ${aguaQtd})</span>`
+                        : (plantio.regadaHoje ? 'Regada hoje — volte amanhã para regar de novo.' : 'Falta só o tempo passar — as regas já estão feitas.'));
+                const pctCrescimento = plantio.pronta ? 100
+                    : Math.min(plantio.regasFeitas / Math.max(1, plantio.regasNecessarias), plantio.diasDecorridos / Math.max(1, plantio.diasNecessarios)) * 100;
+                blocoPlantio = `<p><strong>Estágio:</strong> ${nomesEstagio[plantio.estagio] || ''} (${plantio.estagio}/3)</p>
+                <p>Cresce em <strong>${plantio.diasNecessarios} dias</strong> com <strong>${plantio.regasNecessarias} regas</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
+                ${worldBarraProgresso(pctCrescimento, `Crescimento: ${Math.round(pctCrescimento)}%`, 'world-xp-fill-verde')}
+                <p>${estadoRega}</p>`;
+                // Regar
+                if (plantio.pronta) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Não precisa regar — a planta já está pronta. É só colher!' }));
+                } else if (plantio.precisaRegaHoje && aguaQtd >= 1) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água — você tem ${aguaQtd})`, fundo: '#2b7fb8', disponivel: true, onclick: 'worldRegarPeloInspetor()' }));
+                } else if (plantio.precisaRegaHoje) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água — você tem 0)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Precisa de rega hoje, mas você está sem água — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' }));
+                } else if (plantio.regadaHoje) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água)`, fundo: '#2b7fb8', disponivel: false, motivo: `Já regou hoje — volte amanhã. Faltam ${plantio.regasRestantes} ${plantio.regasRestantes === 1 ? 'rega' : 'regas'} e ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} para colher.` }));
+                } else {
+                    acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água)`, fundo: '#2b7fb8', disponivel: false, motivo: `Regas completas (${plantio.regasFeitas}/${plantio.regasNecessarias}) — falta só o tempo passar: ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} para ficar pronta.` }));
+                }
+                // Colher
+                if (plantio.pronta) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher +${item.producao || 0} SC`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                } else {
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `Ainda crescendo (${nomesEstagio[plantio.estagio] || ''}) — faltam ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantio.regasRestantes} ${plantio.regasRestantes === 1 ? 'rega' : 'regas'} para colher.` }));
+                }
+            }
+
+            // ---------- Fábrica / prédio de produção ----------
+            let blocoFabrica = '';
+            if (receitasAqui.length) {
+                const emAndamento = worldLerProducoes().filter(p => p.buildingCellId === `${x},${y}`);
+                const linhasAndamento = emAndamento.map(p => {
+                    const r = (worldReceitas && worldReceitas[p.receitaId]) || { nome: p.receitaId, outputs: {} };
+                    const fim = new Date(p.finishesAt).getTime();
+                    const inicio = new Date(p.startedAt).getTime();
+                    const prontoProd = Date.now() >= fim;
+                    const pct = prontoProd ? 100 : Math.max(0, Math.min(100, (Date.now() - inicio) / Math.max(1, fim - inicio) * 100));
+                    const barra = worldBarraProgresso(pct, prontoProd ? `${r.nome}: pronto para coletar!` : `${r.nome}: ${Math.round(pct)}% — falta ${worldFormatarContagem(fim - Date.now())}`, 'world-xp-fill-azul');
+                    const btn = prontoProd
+                        ? worldBotaoAcao({ rotulo: `Coletar ${r.nome} (${worldFormatarOutputs(r.outputs)})`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: `worldColetarProducao('${worldEsc(p.id)}')` })
+                        : worldBotaoAcao({ rotulo: `Coletar ${r.nome}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `A produção de ${r.nome} ainda não terminou — fica pronta ${worldFormatarFalta(fim - Date.now())}.` });
+                    return `<div class="world-receita-linha"><p><strong>Produzindo: ${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>${barra}${btn}</div>`;
+                }).join('');
+                const linhasReceitas = receitasAqui.map(r => {
+                    const faltas = worldFaltaParaReceita(r);
+                    const btn = faltas.length
+                        ? worldBotaoAcao({ rotulo: `Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: false, motivo: `Não dá para produzir ${r.nome} agora: ${faltas.join('; ')}.` })
+                        : worldBotaoAcao({ rotulo: `Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldProduzir('${r.id}', ${x}, ${y})` });
+                    return `<div class="world-receita-linha"><p><strong>${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>
+                    <p>Insumos: ${worldInsumosComEstoque(r)}</p>
+                    <p>Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • +10 XP ao coletar</p>${btn}</div>`;
+                }).join('');
+                blocoFabrica = linhasAndamento + linhasReceitas;
+            }
+
+            // ---------- Construção que produz por ciclo (sem casa/animal/
+            // plantio/fábrica/residência): colher quando pronta ----------
+            const produzCiclo = ((item.producao || 0) > 0 || !!c.producaoRecurso) && !casa && !c.animal && !plantio && !residencia;
+            if (produzCiclo) {
+                if (c.pronto) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher +${item.producao || 0} SC`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                } else {
+                    const prog = worldProgressoCiclo(c.prontoEm);
+                    if (prog) acoes.push(worldBarraProgresso(prog.pct, `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
+                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `Produção a caminho — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}.` }));
+                }
+            }
+
+            // ---------- Nada para fazer (serviço/decoração) ----------
+            const temAcao = acoes.length > 0 || blocoFabrica;
+            if (!temAcao) {
+                acoes.push('<p style="text-align:center;">Nada para fazer aqui agora — este item é serviço e decoração da sua cidade. Ele ajuda os moradores a ficarem felizes.</p>');
+            }
+
             const prod = casa
                 ? `Abriga <strong>${casa.especies.map(e => (worldData.catalogo[e] || {}).nome || e).join(' e ')}</strong> (até ${casa.capacidade}) — os moradores produzem SC a cada ${worldData.cicloHoras || 24}h`
                 : (residencia
                     ? `Moradia para até <strong>${residencia.capacidade} moradores</strong> — cada morador paga aluguel em SC por dia (1x/dia por casa).`
                     : ((item.producao || 0) > 0
                         ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h`
-                        : 'Não produz SC — é moradia e decoração da sua cidade.'));
+                        : (receitasAqui.length
+                            ? `Prédio de produção — escolha uma receita abaixo para produzir.`
+                            : 'Não produz SC — é moradia e decoração da sua cidade.')));
             const prodRec = c.producaoRecurso
                 ? `<p>Também produz <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> por ciclo (vai para o inventário).</p>`
                 : '';
             const rar = worldRaridadeSelo(c.raridade || item.raridade);
-            const receitaAqui = worldReceitaDoPredio(c.itemId);
-            // Painel da planta (só para plantios por semente): estágio, dias
-            // restantes, regas feitas e se precisa de rega hoje.
-            const plantio = c.plantio || null;
-            const nomesEstagio = ['Broto', 'Crescendo', 'Quase pronta', 'Pronta para colher'];
-            let blocoPlantio = '';
-            if (plantio) {
-                const gota = (typeof worldSprite === 'function') ? worldSprite('agua', 16) : '';
-                const aguaQtd = (worldData.inventario && worldData.inventario.recursos && worldData.inventario.recursos.agua) || 0;
-                const estadoRega = plantio.pronta
-                    ? `<span style="color:#4ade80">${brilho} Pronta para colher!</span>`
-                    : (plantio.precisaRegaHoje
-                        ? `<span style="color:#7fd4ff">${gota} Precisa de rega hoje (sua água: ${aguaQtd})</span>`
-                        : (plantio.regadaHoje ? 'Regada hoje — volte amanhã para regar de novo.' : 'Falta só o tempo passar — as regas já estão feitas.'));
-                blocoPlantio = `<p><strong>Estágio:</strong> ${nomesEstagio[plantio.estagio] || ''} (${plantio.estagio}/3)</p>
-                <p>Cresce em <strong>${plantio.diasNecessarios} dias</strong> com <strong>${plantio.regasNecessarias} regas</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
-                <p>${estadoRega}</p>`;
-            }
             // Cadeia do item: planta de semente (semente → rega → colheita)
             // ou do que ele produz por ciclo (ex.: madeira, alimentos).
             let blocoCadeia = '';
@@ -3574,8 +3788,6 @@
                         ? `<span style="color:#4ade80">${brilho} Pronto para colher!</span>`
                         : (plantio ? 'Ainda crescendo — regue quando precisar e aguarde os dias.'
                             : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.'))));
-            const botaoColher = c.pronto
-                ? `<button class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldColherPeloInspetor()">${trigo} Colher +${casa ? totalProntoSC : item.producao} SC</button>` : '';
             el.innerHTML = `
                 <h4><span class="world-insp-sprite">${worldSprite(c.itemId, 40)}</span> ${item.nome || c.itemId}</h4>
                 <p>${rar}</p>
@@ -3587,11 +3799,14 @@
                 ${blocoPlantio}
                 ${blocoCadeia}
                 <p>${status}</p>
+                <div class="world-o-que-fazer">
+                    <h5>O QUE FAZER AQUI</h5>
+                    ${blocoFabrica}
+                    ${acoes.join('')}
+                    <div id="world-insp-msg" class="world-insp-msg" role="alert"></div>
+                </div>
                 <p style="font-size:.82em">Lote (${x}, ${y}) • +${item.xp || 0} XP ao construir • Nível ${item.nivelMin || 1}</p>
                 <div class="world-insp-btns">
-                    ${botaoColher}
-                    ${plantio && !plantio.pronta && plantio.precisaRegaHoje ? `<button class="world-btn-action" style="background:#2b7fb8;color:#fff" onclick="worldRegarPeloInspetor()">${(typeof worldSprite === 'function') ? worldSprite('agua', 16) : ''} Regar (1 água)</button>` : ''}
-                    ${receitaAqui ? `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldFecharInspetor();worldTrocarAba('producao')">Produzir ${receitaAqui.nome}</button>` : ''}
                     <button class="world-btn-action" style="background:#e74c3c;color:#fff" onclick="worldRemoverPeloInspetor()">${(typeof worldSprite === 'function') ? worldSprite('lixeira', 16) : ''} Remover</button>
                     <button class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldFecharInspetor()">Fechar</button>
                 </div>`;
@@ -3600,6 +3815,14 @@
         function worldFecharInspetor() {
             const el = document.getElementById('world-inspector');
             if (el) el.hidden = true;
+        }
+        // Depois de produzir/coletar pelo inspetor, redesenha o painel do
+        // mesmo lote com o estado novo (produção em andamento etc.).
+        function worldReabrirInspetorSeAberto() {
+            const el = document.getElementById('world-inspector');
+            if (el && !el.hidden && worldSelectedCell && worldData) {
+                worldAbrirInspetor(worldSelectedCell.x, worldSelectedCell.y);
+            }
         }
         // Animação de rega: gotas caindo sobre o lote por ~1s.
         function worldAnimarRega(x, y) {
@@ -4464,11 +4687,15 @@
                 </div>`;
             }).join('');
         }
-        async function worldProduzir(receitaId) {
+        async function worldProduzir(receitaId, celX, celY) {
             if (worldBloqueado()) return;
             const r = worldReceitas && worldReceitas[receitaId];
             if (!r) return;
-            const lote = worldLoteDoPredio(r.buildingItemId);
+            // Do inspetor vem o lote tocado; da aba Produção, o primeiro
+            // prédio daquele tipo (comportamento de antes).
+            const lote = (Number.isInteger(celX) && Number.isInteger(celY))
+                ? { x: celX, y: celY }
+                : worldLoteDoPredio(r.buildingItemId);
             if (!lote) { worldMostrarMsg(`Você precisa de um(a) ${r.buildingNome} construído na cidade.`, true); return; }
             if (worldSaldoAtual() < (r.custoSC || 0)) { worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0); return; }
             try {
@@ -4486,6 +4713,7 @@
                     worldDesenharProducoesAndamento();
                     await carregarStatusSolidWorld();
                     await worldCarregarInventario();
+                    worldReabrirInspetorSeAberto();
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
                     worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0);
                 } else {
@@ -4575,6 +4803,7 @@
                     await carregarStatusSolidWorld();
                     await worldCarregarInventario();
                     await worldCarregarMissoes();
+                    worldReabrirInspetorSeAberto();
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível coletar.', true);
                 }

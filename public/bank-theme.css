@@ -275,9 +275,15 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-stat-box { background: rgba(0, 0, 0, .35); border: 1px solid var(--bank-border); border-radius: 12px; padding: 10px 6px; text-align: center; }
 .world-stat-box span { display: block; font-size: .78em; color: var(--bank-muted); margin-bottom: 4px; }
 .world-stat-box strong { font-size: 1.05em; color: var(--bank-text); }
-.world-xp-wrap { position: relative; background: #0b0e14; border: 1px solid var(--bank-border); border-radius: 999px; height: 26px; overflow: hidden; margin-bottom: 12px; }
-.world-xp-fill { height: 100%; background: linear-gradient(90deg, #d4af37, #f3c623); transition: width .4s ease; }
-.world-xp-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .82em; font-weight: bold; color: #0b0e14; }
+/* Barra de progresso (XP, missões, evento, crescimento, ciclo, produção):
+   trilha contrastante + preenchimento vivo + texto branco com sombra,
+   legível sobre a trilha E sobre o preenchimento (11/12/2026 — antes o
+   texto era quase preto sobre trilha quase preta e não dava para ver). */
+.world-xp-wrap { position: relative; background: #232c3f; border: 1px solid #8a6d1f; border-radius: 999px; height: 26px; overflow: hidden; margin-bottom: 12px; box-shadow: inset 0 1px 4px rgba(0, 0, 0, .55); }
+.world-xp-fill { height: 100%; background: linear-gradient(90deg, #f3c623, #ffe066); box-shadow: 0 0 10px rgba(243, 198, 35, .65); transition: width .4s ease; }
+.world-xp-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .82em; font-weight: bold; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 6px rgba(0, 0, 0, .6); }
+.world-xp-fill-verde { background: linear-gradient(90deg, #22c55e, #4ade80); box-shadow: 0 0 10px rgba(74, 222, 128, .6); }
+.world-xp-fill-azul { background: linear-gradient(90deg, #2b7fb8, #7fd4ff); box-shadow: 0 0 10px rgba(127, 212, 255, .55); }
 .world-msg { min-height: 1.2em; text-align: center; font-weight: bold; font-size: .92em; margin: 4px 0 10px; }
 .world-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 560px; margin: 0 auto 10px; background: #0d1f13; border: 1px solid #1e4630; border-radius: 14px; padding: 8px; }
 .world-cell { position: relative; aspect-ratio: 1; min-width: 0; min-height: 0; border: 1px solid rgba(255, 255, 255, .07); border-radius: 8px; background: #1d3a24; font-size: 1.25em; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
@@ -1040,3 +1046,27 @@ label { font-weight: 600; color: var(--bank-muted); }
 @media (prefers-reduced-motion: reduce) {
     .world-plantio-gota, .world-regando i { animation: none !important; }
 }
+
+/* ==========================================================================
+   SOLIDWORLD — "O que fazer aqui" no inspetor (11/12/2026)
+   Ao tocar num item do mapa, o painel lista as ações possíveis com
+   estado e motivo. Ação indisponível NÃO é botão morto: aparece apagada,
+   com o motivo em texto embaixo, e o toque mostra a mensagem no painel.
+   ========================================================================== */
+.world-o-que-fazer { margin-top: 12px; padding: 12px; background: rgba(0, 0, 0, .28); border: 1px solid var(--bank-border); border-radius: 12px; text-align: left; }
+.world-o-que-fazer h5 { margin: 0 0 10px; color: var(--bank-gold-bright, #f3c623); font-size: .95em; text-align: center; letter-spacing: .04em; }
+.world-acao-linha { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.world-acao-linha:last-child { margin-bottom: 0; }
+.world-acao-linha .world-btn-action { width: 100%; }
+.world-acao-motivo { font-size: .82em; color: #ffb86b; text-align: center; }
+.world-btn-indisponivel { opacity: .45; filter: grayscale(.5); cursor: pointer; }
+.world-insp-msg { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 159, 67, .14); border: 1px solid #ff9f43; color: #ffd9ae; font-weight: bold; font-size: .9em; text-align: center; }
+.world-insp-msg.world-insp-msg-visivel { display: block; animation: worldFadeIn .2s ease both; }
+.world-o-que-fazer .world-xp-wrap { margin-bottom: 6px; }
+.world-receita-linha { padding: 10px; border: 1px solid var(--bank-border); border-radius: 10px; margin-bottom: 10px; background: rgba(255, 255, 255, .03); }
+.world-receita-linha p { margin: 2px 0; font-size: .88em; }
+.world-insumo-falta { color: #ff9f43; font-weight: bold; }
+.world-insumo-ok { color: #4ade80; }
+/* Botões por morador (Alimentar/Dar água) lado a lado dentro da linha. */
+.world-casa-morador-acoes .world-acao-linha { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
+.world-casa-morador-acoes .world-acao-motivo { font-size: .75em; }

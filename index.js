@@ -483,6 +483,9 @@ function worldCasaInfo(c, agoraMs) {
             alimentado: est.alimentado,
             comAgua: est.comAgua,
             cicloPronto: est.cicloPronto,
+            // Quando o ciclo de 24h deste morador termina (só exibição:
+            // o front mostra "fica pronto em Xh" e a barra do ciclo).
+            prontoEm: m.lastCollected ? new Date(m.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null,
             estado: est.estado,
             comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade } : null
         };
@@ -2637,13 +2640,18 @@ function serializarMundo(world, saldo) {
                     alimentado: est.alimentado,
                     comAgua: est.comAgua,
                     cicloPronto: est.cicloPronto,
+                    prontoEm: c.lastCollected ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null,
                     estado: est.estado,
                     comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade } : null
                 };
             })() : null;
             // Casa: "pronta" = algum morador pronto para colher (o selo
             // dourado e o botão Colher usam este campo, como nas células).
-            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), plantio, casa, animal, residencia };
+            // prontoEm: quando o ciclo de 24h da célula termina (só
+            // exibição no inspetor — "fica pronto em Xh" + barra do ciclo;
+            // nenhuma regra muda).
+            const produzCelula = (item.producao || 0) > 0 || !!item.producaoRecurso;
+            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), prontoEm: (produzCelula && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantio, casa, animal, residencia };
         })
     };
 }
