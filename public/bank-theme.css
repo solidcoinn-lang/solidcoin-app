@@ -1071,3 +1071,299 @@ label { font-weight: 600; color: var(--bank-muted); }
 /* Botões por morador (Alimentar/Dar água) lado a lado dentro da linha. */
 .world-casa-morador-acoes .world-acao-linha { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
 .world-casa-morador-acoes .world-acao-motivo { font-size: .75em; }
+
+/* ==========================================================================
+   SOLIDWORLD — VISUAL DO PROTÓTIPO (15/12/2026)
+   --------------------------------------------------------------------------
+   Amaury enviou um protótipo jogável e pediu as aparências como estão
+   nele: verde bem escuro + dourado, painéis #1b2820, campo gramado claro
+   com losangos coloridos por tipo. Só aparência — nenhuma regra, preço,
+   rota ou sistema muda. Tudo escopado em #sec-solidworld, por cima das
+   regras anteriores (reversível removendo esta seção).
+   Os desenhos continuam sendo os SVG próprios (world-sprites.js): os
+   emojis do protótipo eram arte provisória e Amaury já pediu para
+   tirá-los do jogo — não voltam.
+   ========================================================================== */
+
+/* --- Fundo e painéis --- */
+#sec-solidworld .world-card {
+    background: linear-gradient(135deg, #101713, #17271d);
+    border: 1px solid #354538;
+    border-left: 1px solid #354538;
+    border-radius: 14px;
+    padding: 16px;
+    color: #f4f3e9;
+}
+#sec-solidworld .world-title {
+    color: #e6bd58; font-size: 25px; text-align: left; margin: 0 0 2px;
+}
+#sec-solidworld .world-title-nivel { color: #a9b7aa; font-size: .62em; font-weight: 600; }
+#sec-solidworld .world-slogan {
+    color: #a9b7aa; font-weight: normal; letter-spacing: 0;
+    text-align: left; margin: 0 0 8px;
+}
+#sec-solidworld .world-subtitle { color: #a9b7aa; text-align: left; }
+#sec-solidworld .world-desbloqueios { color: #a9b7aa; text-align: left; }
+#sec-solidworld .world-hint { color: #a9b7aa; }
+#sec-solidworld .world-panel-title { color: #e6bd58; }
+#sec-solidworld .world-panel-sub { color: #a9b7aa; }
+#sec-solidworld .world-panel-subtitulo { color: #e6bd58; }
+#sec-solidworld .world-shop-title { color: #e6bd58; }
+#sec-solidworld .world-shop-selected { color: #a9b7aa; }
+
+/* --- Estatísticas (.stats/.stat do protótipo) --- */
+#sec-solidworld .world-stats-bar {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px;
+}
+#sec-solidworld .world-stat-box {
+    background: #101b14; border: none; border-radius: 10px;
+    padding: 13px 10px; text-align: left;
+}
+#sec-solidworld .world-stat-box span { color: #a9b7aa; font-size: .8em; margin-bottom: 2px; }
+#sec-solidworld .world-stat-box strong { color: #e6bd58; font-size: 22px; line-height: 1.15; }
+
+/* --- Barra de progresso (legível sobre o verde escuro) --- */
+#sec-solidworld .world-xp-wrap {
+    background: #101b14; border: 1px solid #354538;
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, .6);
+}
+#sec-solidworld .world-xp-fill { background: linear-gradient(90deg, #c79a3d, #e6bd58); box-shadow: 0 0 10px rgba(230, 189, 88, .55); }
+#sec-solidworld .world-xp-fill-verde { background: linear-gradient(90deg, #4c8d55, #72b879); box-shadow: 0 0 10px rgba(114, 184, 121, .55); }
+#sec-solidworld .world-xp-fill-azul { background: linear-gradient(90deg, #347f9a, #9de4ec); box-shadow: 0 0 10px rgba(157, 228, 236, .5); }
+
+/* --- Avisos (.notice/.error do protótipo) --- */
+#sec-solidworld .world-msg:not(:empty) {
+    background: #293c2e; color: #d7efce !important;
+    border-radius: 9px; padding: 10px; margin: 10px 0;
+}
+#sec-solidworld .world-msg[style*="255, 107, 107"]:not(:empty) {
+    background: #512c2c; color: #ffdada !important;
+}
+#sec-solidworld .world-suspenso {
+    background: #512c2c; border: 1px solid #8a4a4a; color: #ffdada; border-radius: 14px;
+}
+#sec-solidworld .world-insp-msg {
+    background: #512c2c; border: 1px solid #8a4a4a; color: #ffdada; border-radius: 9px;
+}
+#sec-solidworld .world-insp-msg.world-insp-msg-sucesso {
+    background: #293c2e; border-color: #526653; color: #d7efce;
+}
+
+/* --- Botões: verde do protótipo, dourado p/ recompensa/destaque ---
+   As cores semânticas antigas vivem inline (fundo por ação); aqui elas
+   são traduzidas para a paleta do protótipo: colher/coletar/resgatar e
+   produzir/comprar (dourado antigo/verde vivo) viram dourado #9a7629;
+   água/regar mantém azul, agora harmonizado com o lago do protótipo;
+   remover mantém vermelho, mais fechado; fechar vira verde-cinza. */
+#sec-solidworld .world-btn-action {
+    background: #315c3b !important; color: #fff !important;
+    border: none; border-radius: 9px; font-weight: 700;
+}
+#sec-solidworld .world-btn-action:hover { filter: brightness(1.15); }
+#sec-solidworld .world-btn-action[style*="#22c55e"],
+#sec-solidworld .world-btn-action[style*="#d4af37"] { background: #9a7629 !important; }
+#sec-solidworld .world-btn-action[style*="#2b7fb8"] { background: #2f6f8f !important; }
+#sec-solidworld .world-btn-action[style*="#e74c3c"] { background: #8c3b34 !important; }
+#sec-solidworld .world-btn-action[style*="#2a3345"] { background: #24352a !important; }
+#sec-solidworld .world-btn-indisponivel { opacity: .45; filter: grayscale(.5); }
+#sec-solidworld .world-btn-indisponivel:hover { filter: grayscale(.5) brightness(1.1); }
+#sec-solidworld .world-shop-comprar {
+    background: #9a7629; color: #fff; border-radius: 9px; font-weight: 700;
+}
+#sec-solidworld .world-shop-comprar:hover { filter: brightness(1.15); }
+#sec-solidworld .world-zoom-btn {
+    background: #315c3b; color: #fff; border: none; border-radius: 9px;
+}
+#sec-solidworld .world-zoom-btn:hover { filter: brightness(1.15); }
+#sec-solidworld .world-iso-toolbar-label { color: #e6bd58; }
+
+/* --- Abas --- */
+#sec-solidworld .world-tab, #sec-solidworld .world-shop-tab {
+    background: #101b14; color: #f4f3e9; border: 1px solid #526653; border-radius: 20px;
+}
+#sec-solidworld .world-tab:hover, #sec-solidworld .world-shop-tab:hover { border-color: #72b879; }
+#sec-solidworld .world-tab-ativa, #sec-solidworld .world-shop-tab.world-tab-ativa {
+    background: #315c3b; border-color: #72b879; color: #fff;
+}
+
+/* --- Campo/cidade: gramado claro com borda verde-escura grossa --- */
+#sec-solidworld .world-iso-viewport {
+    background: radial-gradient(ellipse at 50% 45%, #a8d982 0%, #77b968 55%, #4c8d55 100%);
+    border: 5px solid #345f3b;
+    border-radius: 14px;
+}
+#sec-solidworld .world-sky { border: 1px solid #345f3b; border-radius: 14px; }
+#sec-solidworld .world-visita-mapa {
+    background: radial-gradient(ellipse at 50% 45%, #a8d982 0%, #77b968 55%, #4c8d55 100%);
+    border: 5px solid #345f3b; border-radius: 14px;
+}
+
+/* --- Losangos por tipo (gradiente + borda do protótipo, via SVG) --- */
+#sec-solidworld .world-iso-ground {
+    background-size: 100% 100%; background-repeat: no-repeat;
+    filter: drop-shadow(0 3px 2px rgba(36, 69, 44, .35));
+}
+#sec-solidworld .world-chao-livre-a { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23c4e89b%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%2391c66e%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%23578d4b%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-livre-b { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23b7df85%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%2386ba63%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%23578d4b%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-construcao { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23f8e5ad%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23d7ad62%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%2398733a%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-agua { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%239de4ec%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%234cacc7%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%23347f9a%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-arvore { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23b7df85%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%236ca957%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%234c7d3e%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-campo { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23e3eba8%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23b3cc72%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%237d9b4a%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-estrada { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23d8dcc9%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23a8b096%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%2377816a%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-solar { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23c2e0ef%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%2382b4cf%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%234a7d99%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-bloqueado { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%237d9b72%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%235d7f57%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%2347634a%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E"); }
+#sec-solidworld .world-chao-campo {
+    background-image: repeating-linear-gradient(90deg, rgba(90, 110, 40, .28) 0 4px, transparent 4px 10px), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2072%2036%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23e3eba8%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23b3cc72%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpolygon%20points%3D%2736%2C1.5%2070.5%2C18%2036%2C34.5%201.5%2C18%27%20fill%3D%27url%28%23g%29%27%20stroke%3D%27%237d9b4a%27%20stroke-width%3D%272%27%2F%3E%3C%2Fsvg%3E");
+}
+#sec-solidworld .world-iso-tile:hover .world-iso-ground,
+#sec-solidworld .world-iso-hover .world-iso-ground {
+    filter: drop-shadow(0 3px 2px rgba(36, 69, 44, .35)) brightness(1.12);
+}
+#sec-solidworld .world-iso-tile.world-iso-locked .world-iso-ground {
+    filter: drop-shadow(0 3px 2px rgba(36, 69, 44, .3)) brightness(.92) saturate(.75);
+}
+#sec-solidworld .world-iso-tile.world-iso-locked:hover .world-iso-ground,
+#sec-solidworld .world-iso-tile.world-iso-locked.world-iso-hover .world-iso-ground {
+    filter: drop-shadow(0 3px 2px rgba(36, 69, 44, .3)) brightness(1) saturate(.8);
+}
+#sec-solidworld .world-iso-lock { color: #2c4a33; }
+#sec-solidworld .world-iso-tile.world-cell-selected .world-iso-ground {
+    filter: drop-shadow(0 0 6px rgba(230, 189, 88, .95)) brightness(1.15);
+}
+#sec-solidworld .world-iso-tile.world-cell-ready .world-iso-ground {
+    filter: drop-shadow(0 0 6px rgba(230, 189, 88, .9)) brightness(1.08);
+}
+#sec-solidworld .world-iso-road .world-iso-ground::after {
+    border-top: 2px dashed rgba(70, 84, 60, .65);
+}
+#sec-solidworld .world-iso-empty-hint { opacity: .45; }
+/* Desenhos legíveis sobre o gramado claro: sombra suave na base. */
+#sec-solidworld .world-iso-sprite svg { filter: drop-shadow(0 2px 2px rgba(32, 53, 35, .35)); }
+#sec-solidworld .world-iso-tile.world-cell-ready .world-iso-sprite svg {
+    filter: drop-shadow(0 0 6px rgba(230, 189, 88, .9));
+}
+/* Rótulo sob o desenho (construções/casas), como o .tile span. */
+#sec-solidworld .world-iso-rotulo {
+    position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
+    z-index: 4; pointer-events: none; white-space: nowrap;
+    max-width: 96px; overflow: hidden; text-overflow: ellipsis;
+    background: rgba(16, 27, 20, .85); color: #f4f3e9;
+    border-radius: 20px; padding: 1px 7px;
+    font-size: 9.5px; font-weight: 800; line-height: 1.35;
+}
+/* Selo da casa sobe para o canto, para não brigar com o rótulo. */
+#sec-solidworld .world-casa-selo {
+    bottom: auto; top: 0; left: 0; transform: none;
+    background: rgba(16, 27, 20, .88); color: #e6bd58;
+    border: 1px solid #526653; border-radius: 20px;
+}
+#sec-solidworld .world-npc-balao-mini { background: #e6bd58; color: #203523; }
+#sec-solidworld .world-float {
+    color: #e6bd58;
+    text-shadow: 0 1px 2px #203523, 0 0 7px rgba(32, 53, 35, .75);
+}
+#sec-solidworld .world-float-green { color: #1e6b34; text-shadow: 0 1px 2px rgba(244, 243, 233, .9), 0 0 7px rgba(244, 243, 233, .8); }
+#sec-solidworld .world-float-gold { color: #9a7629; text-shadow: 0 1px 2px rgba(244, 243, 233, .9), 0 0 7px rgba(244, 243, 233, .8); }
+
+/* --- Painéis e cartões --- */
+#sec-solidworld .world-inspector,
+#sec-solidworld .world-card-box,
+#sec-solidworld .world-mercado-form,
+#sec-solidworld .world-visita,
+#sec-solidworld .world-moradores-resumo {
+    background: #1b2820; border: 1px solid #354538; border-radius: 14px; padding: 16px;
+}
+#sec-solidworld .world-inspector { border-color: #526653; }
+#sec-solidworld .world-inspector h4 { color: #e6bd58; }
+#sec-solidworld .world-inspector p { color: #a9b7aa; }
+#sec-solidworld .world-o-que-fazer {
+    background: #101b14; border: 1px solid #354538; border-radius: 14px;
+}
+#sec-solidworld .world-o-que-fazer h5 { color: #e6bd58; }
+#sec-solidworld .world-receita-linha {
+    background: #16231a; border: 1px solid #354538; border-radius: 10px;
+}
+#sec-solidworld .world-acao-motivo { color: #ffb86b; }
+#sec-solidworld .world-insumo-ok { color: #72b879; }
+#sec-solidworld .world-card-linha { color: #a9b7aa; }
+#sec-solidworld .world-card-linha strong { color: #f4f3e9; }
+#sec-solidworld .world-cadeia, #sec-solidworld .world-shop-cadeia,
+#sec-solidworld .world-inv-cadeia { color: #a9b7aa; }
+#sec-solidworld .world-cadeia strong { color: #f4f3e9; }
+#sec-solidworld .world-cadeia-seta { color: #e6bd58; }
+#sec-solidworld .world-moradores-resumo h4 { color: #e6bd58; }
+#sec-solidworld .world-moradores-resumo p { color: #a9b7aa; }
+#sec-solidworld .world-moradores-resumo p strong { color: #f4f3e9; }
+#sec-solidworld .world-casa-morador {
+    background: #101b14; border: 1px solid #354538; border-radius: 10px; color: #f4f3e9;
+}
+#sec-solidworld .world-casa-morador em { color: #a9b7aa; }
+#sec-solidworld .world-casa-estoque { color: #a9b7aa; }
+#sec-solidworld .world-npc-balao {
+    background: #293c2e; border: 1px solid #526653; color: #d7efce; border-radius: 10px;
+}
+#sec-solidworld .world-npc-balao-ok { background: #293c2e; border-color: #526653; }
+#sec-solidworld .world-ranking-box { background: #101b14; border: 1px solid #354538; border-radius: 14px; }
+#sec-solidworld .world-lista { color: #f4f3e9; }
+
+/* --- Loja de cartas e inventário --- */
+#sec-solidworld .world-shop-item, #sec-solidworld .world-inv-item {
+    background: #1b2820; border: 1px solid #354538; border-radius: 14px; color: #f4f3e9;
+}
+#sec-solidworld .world-shop-item:hover { border-color: #72b879; }
+#sec-solidworld .world-shop-item-selected {
+    border: 2px solid #e6bd58; background: rgba(230, 189, 88, .12);
+}
+#sec-solidworld .world-shop-price { color: #e6bd58; }
+#sec-solidworld .world-shop-prod { color: #72b879; }
+#sec-solidworld .world-shop-meta { color: #a9b7aa; }
+#sec-solidworld .world-shop-possui { color: #9de4ec; }
+#sec-solidworld .world-shop-possui strong { color: #e6bd58; }
+#sec-solidworld .world-shop-ferramenta { border-color: #347f9a; }
+#sec-solidworld .world-inv-semente { border-color: #347f9a; }
+#sec-solidworld .world-inv-qtd { color: #e6bd58; }
+#sec-solidworld .world-inv-agua {
+    background: rgba(52, 127, 154, .16); border: 1px solid #347f9a; color: #cdeef5;
+}
+#sec-solidworld .world-inv-agua strong { color: #e6bd58; }
+
+/* --- Mercado: itens de lista com divisória (.marketitem) --- */
+#sec-solidworld .world-venda-linha {
+    background: transparent; border: none; border-bottom: 1px solid #354538;
+    border-radius: 0; padding: 10px 2px; margin-bottom: 0;
+}
+#sec-solidworld .world-venda-nome { color: #f4f3e9; }
+#sec-solidworld .world-venda-qtd { color: #a9b7aa; }
+#sec-solidworld .world-venda-preco { color: #e6bd58; }
+#sec-solidworld .world-mercado-form label { color: #a9b7aa; }
+#sec-solidworld .world-input {
+    background: #101b14; color: #f4f3e9; border: 1px solid #526653; border-radius: 9px;
+}
+#sec-solidworld .world-input:focus { border-color: #e6bd58; }
+
+/* --- Tags/etiquetas (.tag do protótipo; raridade mantém a cor) --- */
+#sec-solidworld .world-selo {
+    background: #526653; color: #f4f3e9; border: none; border-radius: 20px;
+    font-size: 11px; padding: 3px 8px;
+}
+#sec-solidworld .world-rar-badge { background: rgba(16, 27, 20, .75); border-radius: 20px; }
+#sec-solidworld .world-animal-estado, #sec-solidworld .world-npc-humor-feliz,
+#sec-solidworld .world-npc-humor-neutro, #sec-solidworld .world-npc-humor-triste {
+    border-radius: 20px;
+}
+
+/* --- Aviso de saldo insuficiente --- */
+#sec-solidworld .world-saldo-modal-box {
+    background: #1b2820; border: 2px solid #e6bd58; border-radius: 14px; color: #f4f3e9;
+}
+#sec-solidworld .world-saldo-modal-box h3 { color: #e6bd58; }
+#sec-solidworld .world-saldo-modal-box p { color: #a9b7aa; }
+#sec-solidworld .world-saldo-modal-valores > div { background: #101b14; border-radius: 10px; }
+#sec-solidworld .world-saldo-modal-valores span { color: #a9b7aa; }
+#sec-solidworld .world-saldo-modal-falta { color: #ff9a9a; }
+
+@media (max-width: 480px) {
+    #sec-solidworld .world-card { padding: 12px; }
+    #sec-solidworld .world-title { font-size: 21px; }
+    #sec-solidworld .world-stat-box strong { font-size: 19px; }
+}

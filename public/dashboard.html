@@ -902,13 +902,13 @@
         <div id="sec-solidworld" class="feature-section">
             <button class="voltar-btn" onclick="voltarMenu()">🔙 Voltar ao Menu Inicial</button>
             <div class="card world-card">
-                <h2 class="world-title"><span class="world-icon" data-world-sprite="globo" data-world-sprite-size="26"></span> SolidWorld • Nível <span id="world-level-num">1</span></h2>
+                <h2 class="world-title"><span class="world-icon" data-world-sprite="globo" data-world-sprite-size="26"></span> SOLIDCOIN WORLD <span class="world-title-nivel">• Nível <span id="world-level-num">1</span></span></h2>
                 <p class="world-subtitle">
                     Recrie um mundo melhor: construa casas, plante árvores, crie animais e
                     cuide dos rios. Tudo é pago com seu saldo SolidCoin. Cada construção dá
                     XP — <strong>os níveis são infinitos</strong> e o mapa cresce com você!
                 </p>
-                <p class="world-slogan">CONSTRUA SEU MUNDO. MOVIMENTE A ECONOMIA. TRANSFORME VIDAS.</p>
+                <p class="world-slogan">Construa seu mundo. Movimente a economia. Transforme vidas.</p>
                 <p id="world-desbloqueios" class="world-desbloqueios"></p>
 
                 <div class="world-stats-bar">
@@ -918,7 +918,7 @@
                     </div>
                     <div class="world-stat-box">
                         <span><span class="world-icon" data-world-sprite="moeda" data-world-sprite-size="15"></span> Seu Saldo</span>
-                        <strong id="world-saldo-val" style="color: #d4af37;">... SC</strong>
+                        <strong id="world-saldo-val" style="color: #e6bd58;">... SC</strong>
                     </div>
                     <div class="world-stat-box">
                         <span><span class="world-icon" data-world-sprite="mapa" data-world-sprite-size="15"></span> Mapa</span>
@@ -3061,8 +3061,8 @@
             if (cel) {
                 const r = cel.getBoundingClientRect();
                 const v = vp.getBoundingClientRect();
-                px = r.left - v.left + r.width / 2;
-                py = r.top - v.top + r.height / 2;
+                px = r.left - v.left - vp.clientLeft + r.width / 2;
+                py = r.top - v.top - vp.clientTop + r.height / 2;
             } else {
                 px = vp.offsetWidth / 2; py = vp.offsetHeight / 3;
             }
@@ -3237,7 +3237,7 @@
                         // Pinça mais lenta: aplica só metade da variação
                         // por movimento (o zoom de pinça estava rápido demais).
                         const fPinca = d / worldPincaDist;
-                        worldZoomCamera(1 + (fPinca - 1) * 0.5, (pts[0].x + pts[1].x) / 2 - r.left, (pts[0].y + pts[1].y) / 2 - r.top);
+                        worldZoomCamera(1 + (fPinca - 1) * 0.5, (pts[0].x + pts[1].x) / 2 - r.left - vp.clientLeft, (pts[0].y + pts[1].y) / 2 - r.top - vp.clientTop);
                     }
                     worldPincaDist = d;
                 } else {
@@ -3257,7 +3257,7 @@
                 e.preventDefault();
                 const r = vp.getBoundingClientRect();
                 // Roda mais lenta: ~10% por tick (antes ~12%).
-                worldZoomCamera(e.deltaY < 0 ? 1.10 : 0.91, e.clientX - r.left, e.clientY - r.top);
+                worldZoomCamera(e.deltaY < 0 ? 1.10 : 0.91, e.clientX - r.left - vp.clientLeft, e.clientY - r.top - vp.clientTop);
             }, { passive: false });
             // Clique no lote pela matemática isométrica inversa (os lotes são
             // divs com pointer-events:none: os retângulos 64×32 se sobrepõem
@@ -3301,8 +3301,8 @@
             const vp = document.getElementById('world-viewport');
             if (!vp || !worldData) return null;
             const r = vp.getBoundingClientRect();
-            const wx = (clientX - r.left - worldCam.x) / worldCam.zoom;
-            const wy = (clientY - r.top - worldCam.y) / worldCam.zoom;
+            const wx = (clientX - r.left - vp.clientLeft - worldCam.x) / worldCam.zoom;
+            const wy = (clientY - r.top - vp.clientTop - worldCam.y) / worldCam.zoom;
             // Campo VISUAL (12×12), incluindo os lotes bloqueados — o
             // bloqueio é tratado em worldClicarCelula, que avisa o nível.
             const n = WORLD_GRADE_MAXIMA;
@@ -3330,6 +3330,33 @@
                 + '</g></svg></span>';
         }
 
+        // Chão do lote no visual do protótipo aprovado por Amaury
+        // (15/12/2026): losango claro com gradiente e borda colorida por
+        // tipo de item (construção areia, água azul, árvore verde, campo
+        // listrado, estrada cinza, livre gramado em xadrez). Só aparência:
+        // as classes .world-chao-* vivem em bank-theme.css.
+        function worldChaoClasse(itemId, x, y) {
+            const livre = ((x + y) % 2 === 0) ? 'world-chao-livre-a' : 'world-chao-livre-b';
+            if (!itemId) return livre;
+            if (itemId === 'rio' || itemId === 'lago') return 'world-chao-agua';
+            if (itemId === 'estrada' || itemId === 'ponte') return 'world-chao-estrada';
+            if (itemId === 'milho' || itemId === 'trigo' || itemId === 'horta') return 'world-chao-campo';
+            if (itemId === 'solar') return 'world-chao-solar';
+            const cat = worldCategoriaItem(itemId);
+            if (cat === 'plantas') return 'world-chao-arvore';
+            if (cat === 'construcoes' || cat === 'producao' || cat === 'especiais' || cat === 'energia_agua') return 'world-chao-construcao';
+            return livre;
+        }
+        // Rótulo pequeno e negrito sob o desenho (como o .tile span do
+        // protótipo), só em construções e casas: em todos os lotes
+        // poluiria o mapa 12×12. Estrada fica sem rótulo pelo mesmo motivo.
+        function worldRotuloLote(c, item) {
+            if (!item || !item.nome || c.itemId === 'estrada') return '';
+            const cat = worldCategoriaItem(c.itemId);
+            if (cat !== 'construcoes' && cat !== 'producao' && !c.casa && !c.residencia) return '';
+            return `<span class="world-iso-rotulo">${worldEsc(item.nome)}</span>`;
+        }
+
         // Desenha a cidade isométrica (substitui a grade quadrada). A câmera
         // é preservada entre redesenhos; só centraliza na primeira vez.
         function worldDesenharCidade() {
@@ -3352,7 +3379,6 @@
                     const left = centro.x - W / 2;
                     const top = centro.y - H / 2;
                     const c = mapa[`${x},${y}`];
-                    const cor = ((x + y) % 2 === 0) ? '#2f7a3d' : '#2a6e37';
                     // Lote BLOQUEADO (fora da grade do nível): mostra o
                     // campo futuro — mais escuro, com cadeado e o nível que
                     // desbloqueia. Sem tabindex e sem ação: o clique só
@@ -3361,7 +3387,7 @@
                     const loteBloqueado = x >= worldData.grade || y >= worldData.grade;
                     if (loteBloqueado) {
                         const nivelDesbloqueio = worldNivelDesbloqueioLote(x, y);
-                        html += `<div class="world-iso-tile world-iso-locked" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" aria-label="Lote bloqueado — desbloqueia no nível ${nivelDesbloqueio}"><span class="world-iso-ground" style="background-color:#1a2b1e"></span><span class="world-iso-lock">${worldSprite('cadeado', 18)}<span>Nv ${nivelDesbloqueio}</span></span></div>`;
+                        html += `<div class="world-iso-tile world-iso-locked" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" aria-label="Lote bloqueado — desbloqueia no nível ${nivelDesbloqueio}"><span class="world-iso-ground world-chao-bloqueado"></span><span class="world-iso-lock">${worldSprite('cadeado', 18)}<span>Nv ${nivelDesbloqueio}</span></span></div>`;
                     } else if (c) {
                         const item = worldData.catalogo[c.itemId] || {};
                         const sel = worldSelectedCell && worldSelectedCell.x === x && worldSelectedCell.y === y ? ' world-cell-selected' : '';
@@ -3391,12 +3417,14 @@
                             ? `<span class="world-npc-lote">${worldSprite(c.residencia.npcs[0].desenho, 22)}</span>`
                                 + ((c.residencia.satisfacao || 0) < 1 ? '<span class="world-npc-balao-mini" title="Um morador precisa de algo — toque na casa para ver">!</span>' : '')
                             : '';
-                        let fundo = `background-color:${cor}`;
+                        // Chão claro do protótipo por tipo de item
+                        // (worldChaoClasse); as classes extras mantêm as
+                        // ondas da água, o tracejado da estrada e as
+                        // listras do campo.
                         let extraClasse = '';
-                        if (agua) { fundo = 'background-color:#0e4d6e;background-image:linear-gradient(160deg,#0e4d6e,#14608a)'; extraClasse = ' world-cell-water'; }
-                        if (c.itemId === 'estrada') { fundo = 'background-color:#565b66'; extraClasse = ' world-iso-road'; }
-                        if (c.itemId === 'milho' || c.itemId === 'horta' || c.itemId === 'trigo') { fundo = 'background-color:#3d6b2f'; extraClasse += ' world-iso-field'; }
-                        if (c.itemId === 'solar') { fundo = 'background-color:#1d3a5f'; }
+                        if (agua) { extraClasse = ' world-cell-water'; }
+                        if (c.itemId === 'estrada') { extraClasse = ' world-iso-road'; }
+                        if (c.itemId === 'milho' || c.itemId === 'horta' || c.itemId === 'trigo') { extraClasse += ' world-iso-field'; }
                         let inner = '';
                         if (agua) {
                             // Rio/lago: a água É o próprio losango do lote
@@ -3422,9 +3450,9 @@
                                 + ((c.itemId === 'pomar' && est >= 2) ? `<span class="world-fruit">${worldSprite('maca', 14)}</span>` : '')
                                 + ((c.itemId === 'solar') ? `<span class="world-glint">${worldSprite('sparkle', 16)}</span>` : '');
                         }
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground" style="${fundo}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${gota}${seloCasa}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${gota}${seloCasa}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
-                        html += `<div class="world-iso-tile world-iso-empty" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="Lote livre (${x},${y})"><span class="world-iso-ground" style="background-color:${cor}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span></div>`;
+                        html += `<div class="world-iso-tile world-iso-empty" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="Lote livre (${x},${y})"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span></div>`;
                     }
                 }
             }
@@ -5317,17 +5345,15 @@
                     const cx = (n * W) / 2 + (x - y) * (W / 2);
                     const cy = TOPO + (x + y) * (H / 2);
                     const c = porCelula[`${x},${y}`];
-                    const cor = ((x + y) % 2 === 0) ? '#2f7a3d' : '#2a6e37';
                     if (c) {
                         // Rio/lago na visita: mesmo tratamento da cidade —
                         // a água é o losango do lote (fundo azul + ondas
                         // dentro do .world-iso-ground), sem sprite flutuante.
                         const ehAguaVisita = (c.itemId === 'rio' || c.itemId === 'lago');
-                        const fundoVisita = ehAguaVisita ? 'background-color:#0e4d6e;background-image:linear-gradient(160deg,#0e4d6e,#14608a)' : `background-color:${cor}`;
                         const spriteVisita = ehAguaVisita ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(c.itemId, 52) : ''}</span>`;
-                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground" style="${fundoVisita}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y)}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
                     } else {
-                        html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground" style="background-color:${cor}"></span></div>`;
+                        html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
                     }
                 }
             }
