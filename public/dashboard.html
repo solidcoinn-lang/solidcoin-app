@@ -3173,7 +3173,12 @@
 
         function worldAplicarCamera() {
             const grid = document.getElementById('world-grid');
-            if (grid) grid.style.transform = `translate(${worldCam.x}px, ${worldCam.y}px) scale(${worldCam.zoom})`;
+            if (grid) {
+                grid.style.transform = `translate(${worldCam.x}px, ${worldCam.y}px) scale(${worldCam.zoom})`;
+                // Zoom atual p/ o CSS contra-escalar a etiqueta do lote
+                // selecionado (nome legível mesmo no zoom de encaixe).
+                grid.style.setProperty('--world-zoom', worldCam.zoom);
+            }
         }
 
         function worldCentralizarCamera() {
@@ -3347,14 +3352,41 @@
             if (cat === 'construcoes' || cat === 'producao' || cat === 'especiais' || cat === 'energia_agua') return 'world-chao-construcao';
             return livre;
         }
-        // Rótulo pequeno e negrito sob o desenho (como o .tile span do
-        // protótipo), só em construções e casas: em todos os lotes
-        // poluiria o mapa 12×12. Estrada fica sem rótulo pelo mesmo motivo.
+        // Nome curto para a etiqueta do lote: abrevia o tamanho da casa
+        // (Pq./Md./Gd.) e os nomes compostos longos, para a etiqueta
+        // caber inteira sem invadir o lote vizinho da mesma fileira.
+        // O nome completo continua no inspetor e no aria-label.
+        function worldNomeCurtoLote(nome) {
+            let n = String(nome || '')
+                .replace(/^Tanque de Peixes/, 'Tanque')
+                .replace(/^Centro Comunitário$/, 'Comunitário')
+                .replace(/^Centro de Reciclagem$/, 'Reciclagem')
+                .replace(/^Centro Comercial$/, 'Comercial')
+                .replace(/^Torre SolidCoin$/, 'Torre S.Coin')
+                .replace(/ Pequena$/, ' Pq').replace(/ Pequeno$/, ' Pq')
+                .replace(/ Média$/, ' Md').replace(/ Médio$/, ' Md')
+                .replace(/ Grande$/, ' Gd');
+            // Teto de 13 caracteres: centros de lotes vizinhos da mesma
+            // fileira ficam a 72px; etiqueta maior que isso cobre o fim
+            // do nome do vizinho.
+            if (n.length > 13) n = n.slice(0, 12).trimEnd() + '…';
+            return n;
+        }
+        // Rótulo pequeno e negrito ACIMA do desenho, só em construções
+        // e casas: em todos os lotes poluiria o mapa 12×12. Estrada
+        // fica sem rótulo pelo mesmo motivo. Ficava embaixo do desenho
+        // (base do losango) e os lotes da frente — pintados depois,
+        // z-index maior — cortavam a etiqueta, e o selo de capacidade
+        // do vizinho cobria o nome (print do Amaury, 15/12/2026).
+        // Acima do desenho nada da frente alcança a etiqueta: o lote
+        // da frente começa 18px abaixo e o desenho dele termina abaixo
+        // da base da etiqueta.
         function worldRotuloLote(c, item) {
             if (!item || !item.nome || c.itemId === 'estrada') return '';
             const cat = worldCategoriaItem(c.itemId);
-            if (cat !== 'construcoes' && cat !== 'producao' && !c.casa && !c.residencia) return '';
-            return `<span class="world-iso-rotulo">${worldEsc(item.nome)}</span>`;
+            if (cat !== 'construcoes' && cat !== 'producao' && cat !== 'especiais'
+                && c.itemId !== 'eolica' && !c.casa && !c.residencia) return '';
+            return `<span class="world-iso-rotulo">${worldEsc(worldNomeCurtoLote(item.nome))}</span>`;
         }
 
         // Desenha a cidade isométrica (substitui a grade quadrada). A câmera
@@ -3408,7 +3440,7 @@
                         const seloCasa = c.casa
                             ? `<span class="world-casa-selo">${c.casa.total}/${c.casa.capacidade}</span>`
                             : ((c.residencia && c.residencia.total > 0)
-                                ? `<span class="world-casa-selo">${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}</span>` : '');
+                                ? `<span class="world-casa-selo">${c.residencia.total} mor.</span>` : '');
                         // NPC parado na casa (Parte 2): o primeiro morador
                         // fica parado no lote, com balão "!" quando há
                         // necessidade (satisfação < 100%). Sem movimento

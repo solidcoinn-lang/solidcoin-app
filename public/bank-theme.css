@@ -1242,18 +1242,37 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-iso-tile.world-cell-ready .world-iso-sprite svg {
     filter: drop-shadow(0 0 6px rgba(230, 189, 88, .9));
 }
-/* Rótulo sob o desenho (construções/casas), como o .tile span. */
+/* Rótulo ACIMA do desenho (construções/casas). Na base do losango os
+   lotes da frente (z-index maior) cortavam a etiqueta e o selo de
+   capacidade do vizinho cobria o nome (print do Amaury, 15/12/2026).
+   Acima do desenho (sprite de 52–56px ancorado na base do lote de
+   36px) nada da frente alcança: o vizinho da frente começa 18px
+   abaixo e o topo do desenho dele fica abaixo da etiqueta. Nome
+   abreviado em worldNomeCurtoLote para caber sem invadir a fileira. */
 #sec-solidworld .world-iso-rotulo {
-    position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
-    z-index: 4; pointer-events: none; white-space: nowrap;
-    max-width: 96px; overflow: hidden; text-overflow: ellipsis;
-    background: rgba(16, 27, 20, .85); color: #f4f3e9;
+    position: absolute; bottom: 57px; left: 50%; transform: translateX(-50%);
+    z-index: 6; pointer-events: none; white-space: nowrap;
+    max-width: 104px; overflow: hidden; text-overflow: ellipsis;
+    background: rgba(16, 27, 20, .88); color: #f4f3e9;
+    border: 1px solid rgba(230, 189, 88, .55);
     border-radius: 20px; padding: 1px 7px;
-    font-size: 9.5px; font-weight: 800; line-height: 1.35;
+    font-size: 9px; font-weight: 800; line-height: 1.35; letter-spacing: -.2px;
+    box-shadow: 0 1px 3px rgba(32, 53, 35, .45);
 }
-/* Selo da casa sobe para o canto, para não brigar com o rótulo. */
+/* Lote selecionado: etiqueta dourada e contra-escalada pelo zoom da
+   câmera (--world-zoom, posto em worldAplicarCamera), para o nome
+   ficar legível mesmo no zoom de encaixe do celular. Teto de 2× para
+   não cobrir o mapa inteiro. */
+#sec-solidworld .world-iso-tile.world-cell-selected .world-iso-rotulo {
+    background: #e6bd58; color: #203523; border-color: #9a7629;
+    transform: translateX(-50%) scale(min(2, calc(1 / var(--world-zoom, 1))));
+    transform-origin: 50% 100%;
+}
+/* Selo da casa no canto superior esquerdo, deslocado para fora do
+   losango: assim não cobre a etiqueta do vizinho de trás nem fica
+   embaixo da etiqueta da construção da frente (15/12/2026). */
 #sec-solidworld .world-casa-selo {
-    bottom: auto; top: 0; left: 0; transform: none;
+    bottom: auto; top: -6px; left: -30px; transform: none;
     background: rgba(16, 27, 20, .88); color: #e6bd58;
     border: 1px solid #526653; border-radius: 20px;
 }
