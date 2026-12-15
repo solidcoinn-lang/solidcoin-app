@@ -43,6 +43,21 @@
             '<circle cx="26" cy="49" r="2.4" fill="#8a5a2b"/><circle cx="32" cy="51" r="2.4" fill="#7a4a21"/><circle cx="38" cy="49" r="2.4" fill="#8a5a2b"/>';
     }
 
+    /* Saco de ração própria (15/12/2026, Fase B): base kraft comum,
+       faixa e selo circular na cor da espécie e a silhueta do animal no
+       selo — cada ração se reconhece de relance no inventário/mercado,
+       sem depender só do nome. O xarope de abelha é garrafa (abaixo). */
+    function racaoSaco(cor, silhueta) {
+        return '<ellipse cx="32" cy="57" rx="16" ry="3" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M19 15 h26 l3 11 -4 26 a4 4 0 0 1 -4 4 H24 a4 4 0 0 1 -4 -4 l-4 -26 Z" fill="#d9b380"/>' +
+            '<path d="M19 15 h26 l3 11 -4 26 a4 4 0 0 1 -4 4 H24 a4 4 0 0 1 -4 -4 l-4 -26 Z" fill="none" stroke="#b98d4f" stroke-width="1.5"/>' +
+            '<path d="M19 15 h26 l1.2 4.5 H17.8 Z" fill="#8a5a2b"/>' +
+            '<rect x="17.5" y="24" width="29" height="7" fill="' + cor + '"/>' +
+            '<circle cx="32" cy="42" r="10.5" fill="#fdf6e3" stroke="' + cor + '" stroke-width="2.2"/>' +
+            silhueta +
+            '<g fill="#a8842a"><circle cx="24" cy="53" r="1.7"/><circle cx="29" cy="54" r="1.7"/><circle cx="35" cy="54" r="1.7"/><circle cx="40" cy="53" r="1.7"/></g>';
+    }
+
     var WORLD_SPRITES = {
         /* ------------------------- TERRENO / ÁGUA ------------------------- */
         estrada:
@@ -119,6 +134,44 @@
             '<g stroke="#558b2f" stroke-width="1.6"><path d="M15.5 38 h5 M15.5 30 h5 M29.5 38 h5 M29.5 29 h5 M29.5 20 h5 M43.5 38 h5 M43.5 30 h5"/></g>' +
             '<path d="M18 24 Q8 18 6 8 Q14 12 19 20 M32 16 Q22 8 14 8 Q24 14 31 20 M32 16 Q42 8 50 8 Q40 14 33 20 M46 24 Q56 18 58 8 Q50 12 45 20" fill="#4ade80"/>' +
             '<path d="M18 30 Q10 28 6 20 M46 30 Q54 28 58 20" stroke="#3f9e4d" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+        /* Plantações dos ingredientes das rações (15/12/2026, Fase B).
+           O mesmo desenho serve no mapa e no inventário (como milho/
+           trigo): soja = arbusto com vagens; capim = touceira alta de
+           forragem; cenoura = fileira de cenouras com as folhas. */
+        soja:
+            SHADOW +
+            '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 50 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<path d="M18 46 Q16 32 20 24 M32 46 Q32 30 32 18 M46 46 Q48 32 44 24" stroke="#2f7a3d" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<ellipse cx="20" cy="22" rx="8" ry="6" fill="#3f9e4d" transform="rotate(-18 20 22)"/>' +
+            '<ellipse cx="44" cy="22" rx="8" ry="6" fill="#57b368" transform="rotate(18 44 22)"/>' +
+            '<ellipse cx="32" cy="16" rx="9" ry="6.5" fill="#4ade80"/>' +
+            '<ellipse cx="25" cy="30" rx="7" ry="5" fill="#57b368" transform="rotate(-14 25 30)"/>' +
+            '<ellipse cx="39" cy="30" rx="7" ry="5" fill="#3f9e4d" transform="rotate(14 39 30)"/>' +
+            '<g fill="#d9c27a" stroke="#a8842a" stroke-width="1"><ellipse cx="17" cy="36" rx="2.6" ry="5.5" transform="rotate(-16 17 36)"/><ellipse cx="27" cy="40" rx="2.6" ry="5.5" transform="rotate(10 27 40)"/><ellipse cx="37" cy="40" rx="2.6" ry="5.5" transform="rotate(-10 37 40)"/><ellipse cx="47" cy="36" rx="2.6" ry="5.5" transform="rotate(16 47 36)"/><ellipse cx="32" cy="33" rx="2.6" ry="5.5"/></g>' +
+            '<g fill="#f3e2a0"><circle cx="26.4" cy="37" r="1.1"/><circle cx="36.4" cy="37" r="1.1"/><circle cx="31.4" cy="30" r="1.1"/></g>',
+        capim:
+            SHADOW +
+            '<rect x="8" y="47" width="48" height="8" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 51 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<g fill="none" stroke-linecap="round">' +
+            '<path d="M14 47 Q8 28 6 14" stroke="#3f9e4d" stroke-width="3.4"/><path d="M20 47 Q16 24 14 8" stroke="#57b368" stroke-width="3.6"/>' +
+            '<path d="M26 47 Q24 22 24 6" stroke="#2f7a3d" stroke-width="3.6"/><path d="M32 47 Q32 20 34 5" stroke="#4ade80" stroke-width="3.8"/>' +
+            '<path d="M38 47 Q40 22 42 8" stroke="#57b368" stroke-width="3.6"/><path d="M44 47 Q48 24 50 10" stroke="#3f9e4d" stroke-width="3.4"/>' +
+            '<path d="M50 47 Q56 30 58 18" stroke="#2f7a3d" stroke-width="3.2"/>' +
+            '<path d="M17 47 Q12 34 8 28 M47 47 Q52 34 56 28" stroke="#4ade80" stroke-width="2.8"/></g>' +
+            '<g fill="#d9c27a"><ellipse cx="14" cy="9" rx="2" ry="4" transform="rotate(-12 14 9)"/><ellipse cx="34" cy="7" rx="2" ry="4.2" transform="rotate(8 34 7)"/><ellipse cx="50" cy="11" rx="2" ry="4" transform="rotate(14 50 11)"/></g>',
+        cenoura:
+            SHADOW +
+            '<rect x="8" y="42" width="48" height="13" rx="4" fill="#6b4423"/>' +
+            '<path d="M8 48 h48" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<g stroke="#3f9e4d" stroke-width="2.6" fill="none" stroke-linecap="round">' +
+            '<path d="M16 42 l-6 -12 M16 42 l0 -14 M16 42 l6 -12"/>' +
+            '<path d="M32 42 l-6 -14 M32 42 l0 -16 M32 42 l6 -14"/>' +
+            '<path d="M48 42 l-6 -12 M48 42 l0 -14 M48 42 l6 -12"/></g>' +
+            '<g fill="#57b368"><ellipse cx="10" cy="29" rx="3.4" ry="2.2" transform="rotate(-30 10 29)"/><ellipse cx="22" cy="29" rx="3.4" ry="2.2" transform="rotate(30 22 29)"/><ellipse cx="26" cy="27" rx="3.6" ry="2.4" transform="rotate(-30 26 27)"/><ellipse cx="38" cy="27" rx="3.6" ry="2.4" transform="rotate(30 38 27)"/><ellipse cx="42" cy="29" rx="3.4" ry="2.2" transform="rotate(-30 42 29)"/><ellipse cx="54" cy="29" rx="3.4" ry="2.2" transform="rotate(30 54 29)"/></g>' +
+            '<polygon points="16,40 11.5,53 20.5,53" fill="#e07830"/><polygon points="32,40 27,55 37,55" fill="#f08c3c"/><polygon points="48,40 43.5,53 52.5,53" fill="#e07830"/>' +
+            '<path d="M13.5 46 h5 M29.5 47 h5 M45.5 46 h5" stroke="#c2570f" stroke-width="1.6" stroke-linecap="round"/>',
         horta:
             SHADOW +
             '<rect x="8" y="40" width="48" height="15" rx="4" fill="#6b4423"/>' +
@@ -606,6 +659,41 @@
             '<polygon points="36,50 42,40 48,50" fill="#ffffff" stroke="#c7cedb" stroke-width="1.3"/>' +
             '<polygon points="25,32 31,22 37,32" fill="#ffffff" stroke="#c7cedb" stroke-width="1.3"/>' +
             '<circle cx="50" cy="14" r="6" fill="#f3c623"/><g stroke="#f3c623" stroke-width="2" stroke-linecap="round"><line x1="50" y1="4" x2="50" y2="7"/><line x1="50" y1="21" x2="50" y2="24"/><line x1="40" y1="14" x2="43" y2="14"/><line x1="57" y1="14" x2="60" y2="14"/></g>',
+        /* Celeiro (15/12/2026, Fase B): galpão vermelho de gambrel
+           (telhado quebrado) com porta em X, fardos de capim na frente
+           e silo ao lado — onde o capim vira ração peletizada. */
+        celeiro:
+            SHADOW +
+            '<rect x="47" y="18" width="9" height="34" rx="2" fill="#c7cedb"/>' +
+            '<path d="M47 22 a4.5 4.5 0 0 1 9 0 Z" fill="#9fb2c8"/>' +
+            '<path d="M47 30 h9 M47 39 h9" stroke="#9fb2c8" stroke-width="1.6"/>' +
+            '<polygon points="8,34 14,20 24,14 34,20 40,34 40,54 8,54" fill="#b3402e"/>' +
+            '<polygon points="24,14 34,20 40,34 40,54 24,54" fill="#8e2f24"/>' +
+            '<polygon points="5,35 12,18 24,11 36,18 43,35 37,35 32,23 24,18 16,23 11,35" fill="#5d3617"/>' +
+            '<rect x="18" y="38" width="13" height="16" fill="#7e2626" stroke="#f2d8a7" stroke-width="1.6"/>' +
+            '<path d="M18 38 L31 54 M31 38 L18 54" stroke="#f2d8a7" stroke-width="1.8"/>' +
+            '<rect x="20" y="26" width="9" height="8" fill="#f2d8a7"/><path d="M20 26 L29 34 M29 26 L20 34" stroke="#8e2f24" stroke-width="1.5"/>' +
+            '<rect x="9" y="44" width="7" height="7" fill="#bfe3f5" stroke="#f2d8a7" stroke-width="1.2"/>' +
+            '<rect x="34" y="46" width="12" height="7" rx="3" fill="#e8b45a" stroke="#c98a1b" stroke-width="1.3"/>' +
+            '<path d="M37 47 v5 M41 47 v5" stroke="#c98a1b" stroke-width="1.3"/>',
+        /* Fábrica de Rações (15/12/2026, Fase B): galpão industrial
+           verde-escuro/dourado com silos de grão, chaminé e saco de
+           ração na porta — mistura/extrusa as rações compostas. */
+        fabrica_racoes:
+            '<ellipse cx="32" cy="58" rx="22" ry="3" fill="rgba(0,0,0,0.28)"/>' +
+            '<rect x="50" y="10" width="6" height="20" fill="#8a5a2b"/><rect x="50" y="10" width="6" height="3.5" fill="#5d3617"/>' +
+            '<circle cx="53" cy="6" r="3" fill="#e8e8e8" opacity="0.85"/>' +
+            '<rect x="6" y="20" width="10" height="34" rx="2" fill="#d9b06a"/>' +
+            '<path d="M6 24 a5 5 0 0 1 10 0 Z" fill="#b98d4f"/>' +
+            '<path d="M6 32 h10 M6 41 h10" stroke="#b98d4f" stroke-width="1.6"/>' +
+            '<polygon points="16,32 26,22 36,32 36,54 16,54" fill="#2f5d3a"/>' +
+            '<polygon points="36,32 46,22 56,32 56,54 36,54" fill="#234a2d"/>' +
+            '<polygon points="13,32 26,19 39,32" fill="#d4af37"/><polygon points="36,32 46,19 59,32" fill="#a8842a"/>' +
+            '<g fill="#bfe3f5"><rect x="20" y="36" width="5" height="6"/><rect x="28" y="36" width="5" height="6"/><rect x="40" y="36" width="5" height="6"/><rect x="48" y="36" width="5" height="6"/></g>' +
+            '<rect x="24" y="45" width="8" height="9" fill="#5d3617"/>' +
+            '<path d="M40 47 h9 l1.5 5 -1.5 4 h-7 l-1.5 -4 Z" fill="#d9b380" stroke="#b98d4f" stroke-width="1.2"/>' +
+            '<rect x="40" y="50" width="9" height="3" fill="#d4af37"/>' +
+            '<circle cx="44.5" cy="53.5" r="1.6" fill="#2f5d3a"/>',
         torre_solidcoin:
             '<ellipse cx="32" cy="59" rx="20" ry="3" fill="rgba(0,0,0,0.3)"/>' +
             '<circle cx="32" cy="32" r="26" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.8"/>' +
@@ -643,6 +731,120 @@
             '<rect x="14" y="34" width="36" height="16" rx="6" fill="none" stroke="#c98a1b" stroke-width="1.5"/>' +
             '<path d="M20 38 h24 M20 43 h24 M20 48 h24" stroke="#c98a1b" stroke-width="1.5" stroke-linecap="round"/>' +
             '<path d="M24 31 q2 -6 5 -6 M32 29 q2 -6 5 -6 M40 31 q2 -6 5 -6" stroke="#4ade80" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        /* Farelo de soja (15/12/2026, Fase B): tigela do farelo moído
+           bege com grãos de soja ao lado — proteína das rações. */
+        farelo_soja:
+            '<ellipse cx="32" cy="54" rx="19" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M13 36 h38 a19 13 0 0 1 -38 0 Z" fill="#8a5a2b"/>' +
+            '<path d="M13 36 h38 a19 13 0 0 1 -38 0 Z" fill="none" stroke="#5d3617" stroke-width="1.5"/>' +
+            '<ellipse cx="32" cy="35" rx="19" ry="5" fill="#e8d5a8"/>' +
+            '<path d="M20 34 q6 -5 12 -1 q6 -4 12 1" fill="#f5e7c4"/>' +
+            '<g fill="#c9a86a"><circle cx="24" cy="34" r="1.4"/><circle cx="32" cy="32" r="1.4"/><circle cx="40" cy="34" r="1.4"/><circle cx="28" cy="36" r="1.2"/><circle cx="36" cy="36" r="1.2"/></g>' +
+            '<g fill="#d9c27a" stroke="#a8842a" stroke-width="1.2"><ellipse cx="14" cy="50" rx="3.4" ry="4.6" transform="rotate(-18 14 50)"/><ellipse cx="50" cy="50" rx="3.4" ry="4.6" transform="rotate(18 50 50)"/><ellipse cx="32" cy="52" rx="3.4" ry="4.6"/></g>' +
+            '<path d="M32 48.5 v7" stroke="#a8842a" stroke-width="1.2"/>',
+        /* ----- Rações próprias por animal (15/12/2026, Fase B) -----
+           Saco kraft + faixa/selo na cor da espécie + silhueta do animal
+           (racaoSaco). Xarope de abelha em garrafa com a abelha. */
+        racao_galinha: racaoSaco('#e03131',
+            '<ellipse cx="31" cy="44" rx="6.5" ry="5" fill="#f5f0e6" stroke="#d8cdb8" stroke-width="1.2"/>' +
+            '<circle cx="26" cy="39" r="3.6" fill="#f5f0e6" stroke="#d8cdb8" stroke-width="1.2"/>' +
+            '<path d="M23.5 36.5 q1 -3.4 2.8 -1 q1 -2.8 2.8 0 l-.6 2.6 h-4.6 Z" fill="#e03131"/>' +
+            '<polygon points="22.6,39 19,40.6 22.6,41.8" fill="#f08c3c"/><circle cx="25.4" cy="38.6" r="1" fill="#1a1a1a"/>' +
+            '<path d="M37 41 q3.4 -1 4.4 -4 q-.8 3.6 -3.4 5" fill="#e8dfce"/>'),
+        racao_pato: racaoSaco('#2f7a3d',
+            '<ellipse cx="32" cy="44" rx="6.5" ry="5" fill="#e8e8e0" stroke="#c7cedb" stroke-width="1.2"/>' +
+            '<circle cx="26.5" cy="39" r="3.6" fill="#2f7a3d"/>' +
+            '<polygon points="23,39 18.6,40.8 23,42" fill="#f08c3c"/><circle cx="25.8" cy="38.6" r="1" fill="#fff"/>' +
+            '<ellipse cx="33" cy="44" rx="3.6" ry="2.6" fill="#d8d8ce"/>'),
+        racao_peru: racaoSaco('#8a5a2b',
+            '<path d="M36 47 q7 -6 3 -13 q-2 6 -6 8 M36 47 q8 -2 7 -9 q-4 4 -8 5 M36 47 q4 -8 -1 -12 q0 6 -3 8" fill="#c98d4e"/>' +
+            '<ellipse cx="30" cy="44" rx="6" ry="5" fill="#6b4423"/>' +
+            '<circle cx="24.5" cy="39" r="3.4" fill="#6b4423"/>' +
+            '<polygon points="21.4,39 18,40.6 21.4,41.8" fill="#f3c623"/>' +
+            '<path d="M24 42.4 q1 2.6 -.6 4" stroke="#e03131" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="23.8" cy="38.6" r="1" fill="#fff"/>'),
+        racao_porco: racaoSaco('#e07f9c',
+            '<ellipse cx="32" cy="43" rx="7" ry="5.4" fill="#f2a0b5"/>' +
+            '<circle cx="25.5" cy="40" r="4" fill="#f2a0b5"/>' +
+            '<polygon points="23,37 22,33.6 25.4,35.8" fill="#f2a0b5"/><polygon points="27,36.6 28.4,33.4 29.6,36.4" fill="#f2a0b5"/>' +
+            '<ellipse cx="22.6" cy="41" rx="2.2" ry="1.8" fill="#e07f9c"/><circle cx="22" cy="41" r=".55" fill="#a34a63"/><circle cx="23.4" cy="41" r=".55" fill="#a34a63"/>' +
+            '<circle cx="25.4" cy="39" r="1" fill="#1a1a1a"/><path d="M39 42 q3.4 -1 2.4 2 q-1 2 -2.8 1" stroke="#d67f97" stroke-width="1.6" fill="none" stroke-linecap="round"/>'),
+        racao_coelho: racaoSaco('#57b368',
+            '<ellipse cx="32" cy="45" rx="6.4" ry="4.8" fill="#a8a29a"/>' +
+            '<ellipse cx="25" cy="35" rx="1.7" ry="5.4" fill="#a8a29a" transform="rotate(-10 25 35)"/>' +
+            '<ellipse cx="29.4" cy="34.6" rx="1.7" ry="5.4" fill="#a8a29a" transform="rotate(7 29.4 34.6)"/>' +
+            '<ellipse cx="25" cy="35.6" rx=".8" ry="3.4" fill="#f2c9c9" transform="rotate(-10 25 35.6)"/>' +
+            '<ellipse cx="29.4" cy="35.2" rx=".8" ry="3.4" fill="#f2c9c9" transform="rotate(7 29.4 35.2)"/>' +
+            '<circle cx="27" cy="41.6" r="3.8" fill="#a8a29a"/><circle cx="25.8" cy="41" r="1" fill="#1a1a1a"/><circle cx="24.2" cy="43" r="1.1" fill="#f2c9c9"/>' +
+            '<circle cx="38.6" cy="45" r="2.4" fill="#e8e8e0"/>'),
+        racao_vaca: racaoSaco('#2b6cb0',
+            '<ellipse cx="32" cy="44" rx="7" ry="5.2" fill="#f5f0e6" stroke="#d8cdb8" stroke-width="1.2"/>' +
+            '<ellipse cx="31" cy="42" rx="2.8" ry="2.1" fill="#2b2b2b"/><ellipse cx="36.4" cy="46" rx="2.3" ry="1.9" fill="#2b2b2b"/>' +
+            '<ellipse cx="24.6" cy="40" rx="3.8" ry="4.2" fill="#f5f0e6" stroke="#d8cdb8" stroke-width="1.2"/>' +
+            '<path d="M21.8 37 q-1.8 -3.4 .6 -4 q1.6 1.8 1 3.6 M27.4 37 q1.8 -3.4 -.6 -4 q-1.6 1.8 -1 3.6" fill="#f3c623"/>' +
+            '<ellipse cx="24.6" cy="42.6" rx="2.6" ry="1.9" fill="#f2c9c9"/><circle cx="23.6" cy="42.6" r=".55" fill="#a34a63"/><circle cx="25.6" cy="42.6" r=".55" fill="#a34a63"/>' +
+            '<circle cx="23.2" cy="39.4" r="1" fill="#1a1a1a"/><circle cx="26" cy="39.4" r="1" fill="#1a1a1a"/>'),
+        racao_cabra: racaoSaco('#a8842a',
+            '<ellipse cx="32" cy="44" rx="7" ry="5.2" fill="#f5f0e6" stroke="#d8cdb8" stroke-width="1.2"/>' +
+            '<ellipse cx="30.4" cy="42" rx="2.6" ry="2" fill="#d8cdb8"/><ellipse cx="36" cy="46" rx="2.2" ry="1.8" fill="#d8cdb8"/>' +
+            '<ellipse cx="24.6" cy="40" rx="3.8" ry="4.2" fill="#f5f0e6" stroke="#d8cdb8" stroke-width="1.2"/>' +
+            '<path d="M22 37 q-3.4 -2 -2.4 -5.6 q3.4 1.2 3.4 4.6 M27.2 37 q3.4 -2 2.4 -5.6 q-3.4 1.2 -3.4 4.6" fill="none" stroke="#a8842a" stroke-width="1.7" stroke-linecap="round"/>' +
+            '<ellipse cx="24.6" cy="42.4" rx="2.4" ry="1.9" fill="#e8dfce"/><circle cx="23.2" cy="39.4" r="1" fill="#1a1a1a"/><circle cx="26" cy="39.4" r="1" fill="#1a1a1a"/>' +
+            '<path d="M24.6 44.4 q.6 2.8 -1.2 4" stroke="#d8cdb8" stroke-width="1.8" fill="none" stroke-linecap="round"/>'),
+        racao_ovelha: racaoSaco('#7c93ad',
+            '<circle cx="32" cy="43" r="6.6" fill="#f8f8f4" stroke="#d8cdb8" stroke-width="1.2"/>' +
+            '<circle cx="26.6" cy="44" r="4" fill="#f8f8f4"/><circle cx="37.4" cy="44" r="4" fill="#f8f8f4"/>' +
+            '<circle cx="28.6" cy="38.6" r="3.6" fill="#ffffff"/><circle cx="35.4" cy="38.6" r="3.6" fill="#ffffff"/>' +
+            '<ellipse cx="24.4" cy="42" rx="3" ry="3.8" fill="#4a4a4a"/><circle cx="23.6" cy="41" r="1" fill="#fff"/>'),
+        racao_cavalo: racaoSaco('#6b4423',
+            '<ellipse cx="30" cy="45" rx="6.6" ry="4.8" fill="#8a5a2b"/>' +
+            '<rect x="26.6" y="40" width="7" height="4" rx="1.4" fill="#d4af37"/>' +
+            '<path d="M35.4 43 Q36.4 36 33.6 32.6 L31 34.6 Q32.8 38.4 32 43" fill="#8a5a2b"/>' +
+            '<path d="M33.6 32.6 q3.4 -1 4.6 2.2 l-1.6 4.2 q-3.4 0 -4.6 -2.2 Z" fill="#8a5a2b"/>' +
+            '<path d="M36.6 33.6 q-1 -4.4 1 -6.6" stroke="#5d3617" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="35.8" cy="34.8" r="1" fill="#1a1a1a"/>' +
+            '<path d="M23.6 44 q-4 1 -3.2 6 q2.2 0 3.2 -4" stroke="#5d3617" stroke-width="2.4" fill="none" stroke-linecap="round"/>'),
+        xarope_abelha:
+            '<ellipse cx="32" cy="56" rx="14" ry="2.8" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M27 14 h10 l1 7 q5 3 5 9 v18 a5 5 0 0 1 -5 5 H26 a5 5 0 0 1 -5 -5 V30 q0 -6 5 -9 Z" fill="#f3c623"/>' +
+            '<path d="M27 14 h10 l1 7 q5 3 5 9 v18 a5 5 0 0 1 -5 5 H26 a5 5 0 0 1 -5 -5 V30 q0 -6 5 -9 Z" fill="none" stroke="#a8842a" stroke-width="1.6"/>' +
+            '<rect x="25" y="8" width="14" height="7" rx="2" fill="#d4af37"/><rect x="25" y="8" width="14" height="2.6" rx="1.3" fill="#f3c623"/>' +
+            '<path d="M23 34 q9 4 18 0 v8 q-9 4 -18 0 Z" fill="#d4af37" opacity="0.75"/>' +
+            '<ellipse cx="28" cy="40" rx="4.6" ry="6" fill="#fff" opacity="0.75" transform="rotate(-28 28 40)"/>' +
+            '<ellipse cx="37" cy="39" rx="4.6" ry="6" fill="#fff" opacity="0.75" transform="rotate(28 37 39)"/>' +
+            '<ellipse cx="32" cy="44" rx="6" ry="5" fill="#f3c623" stroke="#a8842a" stroke-width="1.2"/>' +
+            '<path d="M27.4 42.4 q4.6 1.6 9.2 0 M27 45.6 q5 1.6 10 0" stroke="#2b2b2b" stroke-width="1.9" fill="none"/>' +
+            '<circle cx="36.6" cy="42.4" r="1" fill="#1a1a1a"/>',
+        racao_peixe: racaoSaco('#2b7fb8',
+            '<ellipse cx="31" cy="42" rx="7" ry="4.6" fill="#3b9bd4"/>' +
+            '<polygon points="37.4,42 42.6,38.4 42.6,45.6" fill="#2b7fb8"/>' +
+            '<path d="M32.6 38 q2 2 0 4.4 q-2.6 -2 0 -4.4" fill="#2b7fb8"/>' +
+            '<circle cx="26.4" cy="41" r="1.3" fill="#fff"/><circle cx="26.4" cy="41" r=".65" fill="#1a1a1a"/>' +
+            '<path d="M29 39.4 q-1.6 2.8 0 5.6" stroke="#1d6a9e" stroke-width="1.3" fill="none"/>' +
+            '<circle cx="24" cy="35.4" r="1.3" fill="#a8dcf9"/><circle cx="27.6" cy="33.8" r="1" fill="#d8f1ff"/>'),
+        racao_tilapia: racaoSaco('#5b6472',
+            '<ellipse cx="31" cy="42" rx="7" ry="4.6" fill="#8a94a6"/>' +
+            '<polygon points="37.4,42 42.6,38.4 42.6,45.6" fill="#6b7280"/>' +
+            '<path d="M32.6 38 q2 2 0 4.4 q-2.6 -2 0 -4.4" fill="#6b7280"/>' +
+            '<circle cx="26.4" cy="41" r="1.3" fill="#fff"/><circle cx="26.4" cy="41" r=".65" fill="#1a1a1a"/>' +
+            '<path d="M29.4 38.4 q-1.4 3.6 0 7.2 M32.8 38.4 q-1.4 3.6 0 7.2" stroke="#5b6472" stroke-width="1.3" fill="none"/>' +
+            '<circle cx="24" cy="35.4" r="1.3" fill="#a8dcf9"/>'),
+        racao_gato: racaoSaco('#f08c3c',
+            '<ellipse cx="32" cy="45" rx="6.6" ry="4.8" fill="#f08c3c"/>' +
+            '<path d="M27.4 41.4 q1.6 -1.6 3.2 0 M32 41 q1.6 -1.6 3.2 0" stroke="#c2570f" stroke-width="1.3" fill="none"/>' +
+            '<circle cx="25.6" cy="40.6" r="4" fill="#f08c3c"/>' +
+            '<polygon points="22.8,37.8 22.2,33.8 25.4,36.2" fill="#f08c3c"/><polygon points="27.6,37.2 28.8,33.4 30.2,36.8" fill="#f08c3c"/>' +
+            '<circle cx="24.4" cy="40" r="1" fill="#1a1a1a"/><circle cx="27.2" cy="40" r="1" fill="#1a1a1a"/>' +
+            '<path d="M23.4 42.4 q2.2 1.2 4.4 0" stroke="#c2570f" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+            '<path d="M38.4 44.4 q4.4 -3.2 2.2 -7.6 q-1 4.4 -4.4 5.4" stroke="#f08c3c" stroke-width="2.4" fill="none" stroke-linecap="round"/>'),
+        racao_cachorro: racaoSaco('#a06a35',
+            '<ellipse cx="32" cy="44" rx="6.8" ry="5" fill="#a06a35"/>' +
+            '<ellipse cx="30.6" cy="42" rx="2.6" ry="2" fill="#c98d4e"/>' +
+            '<ellipse cx="25" cy="40.4" rx="3.9" ry="4.3" fill="#a06a35"/>' +
+            '<ellipse cx="21.8" cy="38.4" rx="1.9" ry="3.4" fill="#5d3617" transform="rotate(-14 21.8 38.4)"/>' +
+            '<ellipse cx="28.2" cy="38.4" rx="1.9" ry="3.4" fill="#5d3617" transform="rotate(14 28.2 38.4)"/>' +
+            '<ellipse cx="24" cy="42.8" rx="2.7" ry="2" fill="#e8dfce"/><circle cx="23.4" cy="42.2" r=".9" fill="#1a1a1a"/>' +
+            '<circle cx="23.4" cy="39.4" r="1" fill="#1a1a1a"/><circle cx="26.6" cy="39.4" r="1" fill="#1a1a1a"/>' +
+            '<path d="M38.6 42.4 q4 -1 2.8 -6.4 q-1.6 4.4 -4.4 5" stroke="#a06a35" stroke-width="2.4" fill="none" stroke-linecap="round"/>'),
         tabuas:
             '<rect x="10" y="20" width="44" height="8" rx="2" fill="#a06a35"/>' +
             '<rect x="10" y="30" width="44" height="8" rx="2" fill="#c98d4e"/>' +
@@ -818,6 +1020,18 @@
             sementePacote('#7cb342',
                 '<path d="M29 41 V32 M35 41 V32" stroke="#eef3c8" stroke-width="3" stroke-linecap="round"/>' +
                 '<path d="M27.5 36.5 h3 M33.5 36.5 h3" stroke="#558b2f" stroke-width="1.4"/>'),
+        /* Sementes dos ingredientes das rações (15/12/2026, Fase B). */
+        semente_soja:
+            sementePacote('#3f9e4d',
+                '<ellipse cx="32" cy="37" rx="2.8" ry="4.6" fill="#f3e2a0"/>' +
+                '<path d="M32 33.4 v7.2" stroke="#a8842a" stroke-width="1.3"/>'),
+        semente_capim:
+            sementePacote('#57b368',
+                '<path d="M27 41 Q25 35 23 32 M32 41 V31 M37 41 Q39 35 41 32" stroke="#eaffea" stroke-width="2.2" fill="none" stroke-linecap="round"/>'),
+        semente_cenoura:
+            sementePacote('#f08c3c',
+                '<polygon points="32,34 28.6,42 35.4,42" fill="#fff"/>' +
+                '<path d="M32 34 l-3 -3.4 M32 34 l0 -4.4 M32 34 l3 -3.4" stroke="#3f9e4d" stroke-width="1.8" stroke-linecap="round"/>'),
         semente_trigo:
             sementePacote('#d4a017',
                 '<g fill="#fff3c4"><ellipse cx="32" cy="33" rx="2.6" ry="4"/><ellipse cx="25" cy="37" rx="2.4" ry="3.6" transform="rotate(-25 25 37)"/><ellipse cx="39" cy="37" rx="2.4" ry="3.6" transform="rotate(25 39 37)"/></g>'),

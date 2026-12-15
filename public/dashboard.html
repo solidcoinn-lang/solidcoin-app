@@ -1052,6 +1052,9 @@
                     <h3 class="world-panel-title">Mercado entre jogadores</h3>
                     <p class="world-panel-sub">Anuncie seus produtos e recursos com o preço que quiser (1 a 10.000 SC por unidade). Ao anunciar, as unidades ficam reservadas até a venda ou o cancelamento. O preço sugerido usa a raridade do item — é só uma referência, você decide o preço. Toque num item da lista de preços para ver o gráfico de velas das negociações reais entre jogadores.</p>
                     <div class="world-mercado-form">
+                        <label>Buscar para anunciar
+                            <input id="world-mercado-anuncio-busca" type="search" class="world-input" placeholder="Ex.: ração de pato, capim, queijo" oninput="worldFiltrarAnuncioMercado(this.value)">
+                        </label>
                         <label>Produto/recurso
                             <select id="world-mercado-produto" class="world-input" onchange="worldAtualizarSugeridoAnuncio()"></select>
                         </label>
@@ -2872,7 +2875,7 @@
         let worldNivelAnterior = null; // para celebrar subida de nível
         let worldBonusAguaAvisado = false; // bônus diário de água já avisado nesta sessão
         let worldIntervaloCrescimento = null;
-        const WORLD_PLANTAS = ['arvore', 'pinheiro', 'palmeira', 'milho', 'horta', 'pomar',
+        const WORLD_PLANTAS = ['arvore', 'pinheiro', 'palmeira', 'milho', 'horta', 'pomar', 'cana_acucar', 'soja', 'capim', 'cenoura',
             // Ampliação 10/12/2026: árvores novas.
             'eucalipto', 'limoeiro', 'mangueira', 'bananeira', 'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira'];
         // Categorias da loja de cartas (reforma das cartas, 10/12/2026).
@@ -2893,8 +2896,74 @@
             // Ampliação 10/12/2026: queijaria (receita do queijo).
             'queijaria',
             // Ingredientes da vida real (15/12/2026): salina (fonte do sal).
-            'salina'];
+            'salina',
+            // Ração própria por animal (15/12/2026, Fase A — mínimo para
+            // os prédios novos aparecerem na aba Produção; sprites e
+            // cartões são da Fase B).
+            'celeiro', 'fabrica_racoes'];
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
+        // Ração própria por animal (15/12/2026, Fase B): agrupamento de
+        // exibição do inventário, da venda à cidade e do select de
+        // anúncio (50 itens negociáveis) — só apresentação; nomes, preços
+        // e regras continuam vindo do servidor. As 14 rações ficam juntas
+        // (com os legados genéricos no fim do grupo), os ingredientes das
+        // receitas num grupo próprio e o resto como produtos da cidade.
+        const WORLD_RACOES_PROPRIAS = ['racao_galinha', 'racao_pato', 'racao_peru', 'racao_porco',
+            'racao_coelho', 'racao_vaca', 'racao_cabra', 'racao_ovelha', 'racao_cavalo',
+            'xarope_abelha', 'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro'];
+        const WORLD_GRUPOS_ITENS = [
+            { id: 'racoes', nome: 'Rações dos animais', chaves: [...WORLD_RACOES_PROPRIAS, 'racao', 'feno'] },
+            { id: 'ingredientes', nome: 'Ingredientes e colheitas', chaves: ['milho', 'trigo', 'soja', 'farelo_soja', 'capim', 'cenoura', 'cana', 'acucar', 'sal', 'fermento', 'farinha', 'ovos', 'leite', 'alimentos'] },
+            { id: 'recursos', nome: 'Recursos', chaves: ['agua', 'energia', 'madeira', 'pedra', 'metal'] },
+            { id: 'produtos', nome: 'Produtos da cidade', chaves: ['pao', 'queijo', 'bolo', 'suco', 'geleia', 'mel', 'la', 'cera', 'vela', 'tabuas', 'moveis', 'moveis_luxo', 'mesa', 'cadeira', 'cerca'] }
+        ];
+        function worldGrupoDaChave(chave) {
+            const g = WORLD_GRUPOS_ITENS.find(gr => gr.chaves.includes(chave));
+            return g ? g.id : 'produtos';
+        }
+        // Estoque da comida de um animal, separando a ração própria do
+        // legado genérico (que é consumido primeiro): "Ração de Vaca: 2 +
+        // Feno Antigo (genérico): 1 (consumido primeiro)".
+        function worldTextoEstoqueComida(comida, curto) {
+            if (!comida) return '—';
+            const propria = worldQtdInventario(comida.inventario, comida.chave);
+            let txt = `${comida.nome}: ${propria}`;
+            if (comida.legadoChave) {
+                const legado = worldQtdInventario(comida.inventario, comida.legadoChave);
+                if (legado > 0) {
+                    // Curto (balão): o aviso logo abaixo explica a ordem.
+                    txt += curto
+                        ? ` + antigo: ${legado}`
+                        : ` + ${comida.legadoNome}: ${legado} (consumido primeiro)`;
+                }
+            }
+            return txt;
+        }
+        function worldQtdComidaTotal(comida) {
+            if (!comida) return 0;
+            return worldQtdInventario(comida.inventario, comida.chave)
+                + (comida.legadoChave ? worldQtdInventario(comida.inventario, comida.legadoChave) : 0);
+        }
+        // Aviso do estoque antigo: se houver legado em estoque para alguma
+        // das comidas, ele sai antes da ração própria ao alimentar.
+        function worldAvisoLegado(comidas) {
+            const vistos = new Set();
+            const partes = [];
+            (comidas || []).forEach(cm => {
+                if (!cm || !cm.legadoChave || vistos.has(cm.legadoChave)) return;
+                vistos.add(cm.legadoChave);
+                const qtd = worldQtdInventario(cm.inventario, cm.legadoChave);
+                if (qtd > 0) partes.push(`${cm.legadoNome} (${qtd})`);
+            });
+            if (!partes.length) return '';
+            return `<p class="world-aviso-legado">Estoque antigo primeiro: ${worldEsc(partes.join(' e '))} sai antes da ração própria ao alimentar.</p>`;
+        }
+        // Onde a ração é fabricada (receita do servidor, quando carregada).
+        function worldOndeFabricaComida(comida) {
+            if (!comida || typeof worldReceitas === 'undefined' || !worldReceitas) return '';
+            const r = worldReceitas[comida.chave];
+            return r ? r.buildingNome : '';
+        }
 
         // Preenche os ícones estáticos do jogo (título, estatísticas, céu,
         // barra da cidade, botões, loja, ranking) com os desenhos SVG da
@@ -3429,7 +3498,7 @@
             if (!itemId) return livre;
             if (itemId === 'rio' || itemId === 'lago') return 'world-chao-agua';
             if (itemId === 'estrada' || itemId === 'ponte') return 'world-chao-estrada';
-            if (itemId === 'milho' || itemId === 'trigo' || itemId === 'horta') return 'world-chao-campo';
+            if (itemId === 'milho' || itemId === 'trigo' || itemId === 'horta' || itemId === 'soja' || itemId === 'capim' || itemId === 'cenoura' || itemId === 'cana_acucar') return 'world-chao-campo';
             if (itemId === 'solar') return 'world-chao-solar';
             const cat = worldCategoriaItem(itemId);
             if (cat === 'plantas') return 'world-chao-arvore';
@@ -3447,6 +3516,7 @@
                 .replace(/^Centro de Reciclagem$/, 'Reciclagem')
                 .replace(/^Centro Comercial$/, 'Comercial')
                 .replace(/^Torre SolidCoin$/, 'Torre S.Coin')
+                .replace(/^Fábrica de Rações$/, 'Fáb. Rações')
                 .replace(/ Pequena$/, ' Pq').replace(/ Pequeno$/, ' Pq')
                 .replace(/ Média$/, ' Md').replace(/ Médio$/, ' Md')
                 .replace(/ Grande$/, ' Gd');
@@ -3621,7 +3691,7 @@
             worldMostrarMsgInspetor(motivo, false);
             worldMostrarMsg(motivo, true);
         }
-        // Receitas de um prédio de produção (moinho tem farinha, ração e feno,
+        // Receitas de um prédio de produção (moinho tem farinha e ração de galinha,
         // restaurante tem suco e geleia etc.).
         function worldReceitasDoPredio(itemId) {
             if (!worldReceitas) return [];
@@ -3722,18 +3792,21 @@
                     const falta = m.estado === 'fome'
                         ? `Falta: 1 ${m.comida ? m.comida.nome : 'comida'}`
                         : (m.estado === 'sede' ? 'Falta: 1 água' : '');
-                    const qtdComida = m.comida ? worldQtdInventario(m.comida.inventario, m.comida.chave) : 0;
+                    const qtdComida = worldQtdComidaTotal(m.comida);
+                    const estoqueTxt = m.comida ? worldTextoEstoqueComida(m.comida) : '?';
+                    const ondeFabrica = worldOndeFabricaComida(m.comida);
                     const btnAlimentar = m.alimentado
-                        ? worldBotaoAcao({ rotulo: `Alimentar (${m.comida ? `${m.comida.nome}: ${qtdComida}` : '?'})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `${m.nome} já foi alimentado neste ciclo — a produção fica pronta ${m.prontoEm ? worldFormatarFalta(m.prontoEm - Date.now()) : 'depois do ciclo'}.` })
+                        ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `${m.nome} já foi alimentado neste ciclo — a produção fica pronta ${m.prontoEm ? worldFormatarFalta(m.prontoEm - Date.now()) : 'depois do ciclo'}.` })
                         : (qtdComida < 1
-                            ? worldBotaoAcao({ rotulo: `Alimentar (${m.comida ? `${m.comida.nome}: 0` : '?'})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `Sem ${m.comida ? m.comida.nome : 'comida'} no inventário para alimentar ${m.nome} — produza ou compre antes.` })
-                            : worldBotaoAcao({ rotulo: `Alimentar (${m.comida ? `${m.comida.nome}: ${qtdComida}` : '?'})`, fundo: '#c98d4e', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', ${idx})` }));
+                            ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `Falta ${m.comida ? m.comida.nome : 'comida'} no inventário para alimentar ${m.nome} — ${ondeFabrica ? `produza ${m.comida.nome} em ${ondeFabrica}` : 'produza a ração dele'} ou compre no mercado entre jogadores.` })
+                            : worldBotaoAcao({ rotulo: `Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', ${idx})` }));
                     const btnAgua = m.comAgua
                         ? worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: `${m.nome} já bebeu água neste ciclo.` })
                         : (aguaQtd < 1
                             ? worldBotaoAcao({ rotulo: 'Dar água (0)', fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
                             : worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', ${idx})` }));
                     return `<div class="world-casa-morador"><span class="world-casa-morador-linha"><span class="world-casa-morador-sprite">${worldSprite(m.especie, 22)}</span> ${m.nome} ${worldEstadoAnimalTexto(m.estado)}${falta ? ` <em>${falta}</em>` : ''}${m.pronto ? ` <em>pronto (+${a.producao || 0} SC)</em>` : ''}</span>`
+                        + (m.comida ? `<span class="world-casa-morador-comida"><span class="world-casa-morador-sprite">${worldSprite(m.comida.chave, 20)}</span> Come 1 ${worldEsc(m.comida.nome)} + 1 água/ciclo${ondeFabrica ? ` • fabrica em ${worldEsc(ondeFabrica)}` : ''} • estoque: ${worldEsc(estoqueTxt)}</span>` : '')
                         + `<span class="world-casa-morador-acoes">${btnAlimentar}${btnAgua}</span></div>`;
                 }).join('');
                 const botoesAnimais = casa.especies.map(esp => {
@@ -3746,28 +3819,61 @@
                     const motivo = cheio ? ' (cheia)' : (semNivel ? ` (nível ${a.nivelMin})` : '');
                     return `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldComprarAnimal('${esp}', ${x}, ${y})">Comprar ${a.nome || esp} (${(a.preco || 0).toLocaleString('pt-BR')} SC)${motivo}</button>`;
                 }).join('');
-                const especieCadeia = (casa.moradores[0] && casa.moradores[0].especie) || (casa.especies && casa.especies[0]);
-                const cadeiaCasa = especieCadeia ? worldCadeiaAnimal(especieCadeia) : null;
+                // Cadeia de CADA espécie da casa (casa mista tem 2 rações:
+                // curral vaca+cabra, viveiro pato+peru, tanque peixe+tilápia).
+                const especiesCasa = [...new Set((casa.moradores.length ? casa.moradores.map(m => m.especie) : (casa.especies || [])))];
+                const cadeiasCasa = especiesCasa.map(esp => {
+                    const ch = worldCadeiaAnimal(esp);
+                    const nomeEsp = (worldData.catalogo[esp] || {}).nome || esp;
+                    return ch ? `<p class="world-cadeia"><strong>Cadeia — ${worldEsc(nomeEsp)}:</strong> ${worldCadeiaPassos(ch)}</p>` : '';
+                }).join('');
                 const comFome = casa.comFome || 0;
                 const comSede = casa.comSede || 0;
-                const comidasCasa = (casa.comidas || []).map(cm => `${cm.nome}: ${worldQtdInventario(cm.inventario, cm.chave)}`).join(' • ');
+                const comidasCasaLista = casa.comidas || [];
+                const comidasCasa = comidasCasaLista.map(cm => worldTextoEstoqueComida(cm)).join(' • ');
+                const avisoLegadoCasa = worldAvisoLegado(comidasCasaLista);
                 blocoCasa = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) para colher</p>
-                ${cadeiaCasa ? `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaCasa)}</p>` : ''}
-                <p class="world-casa-estoque">Comida: ${comidasCasa || '—'} • Água: ${aguaQtd} (5 grátis/dia + rio/lago)</p>
+                ${cadeiasCasa}
+                <p class="world-casa-estoque">Comida: ${worldEsc(comidasCasa || '—')} • Água: ${aguaQtd} (5 grátis/dia + rio/lago)</p>
+                ${avisoLegadoCasa}
                 <div class="world-casa-moradores">${linhas || '<span style="color:#aaa">Casa vazia — compre um animal abaixo.</span>'}</div>
                 <div class="world-insp-btns">${botoesAnimais}</div>`;
-                // Balão: residentes em chips (nome + estado); alimentar/dar
-                // água individual e comprar animal ficam nos Detalhes.
+                // Balão: residentes em chips (nome + estado + a ração da
+                // espécie) e uma linha de estoque por ração da casa;
+                // alimentar individual e comprar animal ficam nos Detalhes.
                 const chipsCasa = casa.moradores.map(m =>
                     `<span class="world-balao-chip">${worldSprite(m.especie, 18)} ${worldEsc(m.nome)} ${worldEstadoAnimalTexto(m.estado)}</span>`).join('');
-                blocoCasaBalao = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) • Comida: ${comidasCasa || '—'} • Água: ${aguaQtd}</p>
+                const linhasComidaBalao = comidasCasaLista.map(cm =>
+                    `<span class="world-balao-comida">${worldSprite(cm.chave, 18)} ${worldEsc(worldTextoEstoqueComida(cm, true))}${worldOndeFabricaComida(cm) ? ` <em>• ${worldEsc(worldOndeFabricaComida(cm))}</em>` : ''}</span>`).join('');
+                blocoCasaBalao = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) • Água: ${aguaQtd}</p>
+                ${linhasComidaBalao ? `<div class="world-balao-comidas">${linhasComidaBalao}</div>` : ''}
+                ${avisoLegadoCasa}
                 ${chipsCasa ? `<div class="world-balao-chips">${chipsCasa}</div>` : '<p>Casa vazia — toque em Detalhes para comprar um animal.</p>'}`;
                 // Ações da casa: alimentar/dar água em todos + colher.
-                const semComidaTodos = comFome > 0 && casa.moradores.filter(m => m.estado === 'fome').every(m => !m.comida || worldQtdInventario(m.comida.inventario, m.comida.chave) < 1);
+                // "Alimentar todos" é tudo-ou-nada no servidor: simula a
+                // alocação por morador (legado genérico primeiro, ração
+                // própria depois) para o motivo citar QUEM fica sem e
+                // QUAL ração falta — casa mista pode ter uma e faltar outra.
+                const estoqueSim = {};
+                const faltasTodos = [];
+                casa.moradores.filter(m => m.estado === 'fome').forEach(m => {
+                    if (!m.comida) { faltasTodos.push(`${m.nome} (sem comida definida)`); return; }
+                    let restante = 1;
+                    [m.comida.legadoChave, m.comida.chave].forEach(chave => {
+                        if (!chave || restante <= 0) return;
+                        if (estoqueSim[chave] === undefined) estoqueSim[chave] = worldQtdInventario(m.comida.inventario, chave);
+                        const usar = Math.min(restante, estoqueSim[chave]);
+                        estoqueSim[chave] -= usar; restante -= usar;
+                    });
+                    if (restante > 0) {
+                        const onde = worldOndeFabricaComida(m.comida);
+                        faltasTodos.push(`falta ${m.comida.nome} para ${m.nome}${onde ? ` (produza em ${onde})` : ''}`);
+                    }
+                });
                 acoes.push(comFome === 0
                     ? worldBotaoAcao({ rotulo: 'Alimentar todos', fundo: '#c98d4e', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com fome agora — todos já foram alimentados neste ciclo.' })
-                    : (semComidaTodos
-                        ? worldBotaoAcao({ rotulo: `Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: false, motivo: 'Sem comida no inventário para alimentar os moradores — produza ração/feno ou compre no mercado.' })
+                    : (faltasTodos.length
+                        ? worldBotaoAcao({ rotulo: `Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: false, motivo: `Não dá para alimentar todos: ${faltasTodos.join('; ')} — ou compre no mercado entre jogadores. Estoque: ${comidasCasa || '—'}.` })
                         : worldBotaoAcao({ rotulo: `Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', null, true)` })));
                 acoes.push(comSede === 0
                     ? worldBotaoAcao({ rotulo: 'Dar água a todos', fundo: '#2b7fb8', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com sede agora — todos já beberam água neste ciclo.' })
@@ -3797,15 +3903,18 @@
                 const faltaAn = an.estado === 'fome'
                     ? `Falta: 1 ${an.comida ? an.comida.nome : 'comida'}`
                     : (an.estado === 'sede' ? 'Falta: 1 água' : '');
-                const qtdComidaAn = an.comida ? worldQtdInventario(an.comida.inventario, an.comida.chave) : 0;
+                const qtdComidaAn = worldQtdComidaTotal(an.comida);
+                const estoqueAnTxt = an.comida ? worldTextoEstoqueComida(an.comida) : '?';
+                const ondeAn = worldOndeFabricaComida(an.comida);
                 const cadeiaAn = worldCadeiaAnimal(an.especie);
                 blocoAnimal = `<p>${worldEstadoAnimalTexto(an.estado)}${faltaAn ? ` — ${faltaAn}` : ''}${an.pronto ? ` — pronto (+${item.producao || 0} SC)` : ''}</p>`
+                    + (an.comida ? `<p class="world-casa-estoque"><span class="world-casa-morador-sprite">${worldSprite(an.comida.chave, 20)}</span> Come 1 ${worldEsc(an.comida.nome)} + 1 água/ciclo${ondeAn ? ` • fabrica em ${worldEsc(ondeAn)}` : ''} • estoque: ${worldEsc(estoqueAnTxt)}</p>` + worldAvisoLegado([an.comida]) : '')
                     + (cadeiaAn ? `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaAn)}</p>` : '');
                 acoes.push(an.alimentado
-                    ? worldBotaoAcao({ rotulo: `Alimentar (${an.comida ? `${an.comida.nome}: ${qtdComidaAn}` : '?'})`, fundo: '#c98d4e', disponivel: false, motivo: `Já foi alimentado neste ciclo — a produção fica pronta ${an.prontoEm ? worldFormatarFalta(an.prontoEm - Date.now()) : 'depois do ciclo'}.` })
+                    ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: false, motivo: `Já foi alimentado neste ciclo — a produção fica pronta ${an.prontoEm ? worldFormatarFalta(an.prontoEm - Date.now()) : 'depois do ciclo'}.` })
                     : (qtdComidaAn < 1
-                        ? worldBotaoAcao({ rotulo: `Alimentar (${an.comida ? `${an.comida.nome}: 0` : '?'})`, fundo: '#c98d4e', disponivel: false, motivo: `Sem ${an.comida ? an.comida.nome : 'comida'} no inventário — produza ou compre antes.` })
-                        : worldBotaoAcao({ rotulo: `Alimentar (${an.comida ? `${an.comida.nome}: ${qtdComidaAn}` : '?'})`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar')` })));
+                        ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: false, motivo: `Falta ${an.comida ? an.comida.nome : 'comida'} no inventário — ${ondeAn ? `produza ${an.comida.nome} em ${ondeAn}` : 'produza a ração dele'} ou compre no mercado entre jogadores.` })
+                        : worldBotaoAcao({ rotulo: `Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar')` })));
                 acoes.push(an.comAgua
                     ? worldBotaoAcao({ rotulo: `Dar água (${worldQtdAgua()})`, fundo: '#2b7fb8', disponivel: false, motivo: 'Já bebeu água neste ciclo.' })
                     : (worldQtdAgua() < 1
@@ -3930,7 +4039,8 @@
                     const btn = faltas.length
                         ? worldBotaoAcao({ rotulo: `Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: false, motivo: `Não dá para produzir ${r.nome} agora: ${faltas.join('; ')}.` })
                         : worldBotaoAcao({ rotulo: `Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldProduzir('${r.id}', ${x}, ${y})` });
-                    return `<div class="world-receita-linha"><p><strong>${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>
+                    const chaveSaida = Object.keys((r.outputs && r.outputs.produtos) || {})[0] || Object.keys((r.outputs && r.outputs.recursos) || {})[0] || r.buildingItemId;
+                    return `<div class="world-receita-linha"><p><span class="world-receita-sprite">${worldSprite(chaveSaida, 26)}</span> <strong>${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>
                     <p>Insumos: ${worldInsumosComEstoque(r)}</p>
                     ${modoFinal === 'detalhes' ? worldOrigemInsumos(r) : ''}
                     <p>Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • +10 XP ao coletar</p>${btn}</div>`;
@@ -4335,18 +4445,41 @@
                 // Animal: a carta mostra a cadeia (comida → alimentar + água → colheita).
                 const cadeiaAnimalLinha = (worldData.animaisCasa && worldData.animaisCasa[id])
                     ? (() => { const ch = worldCadeiaAnimal(id); return ch ? `<div class="world-shop-cadeia">${worldCadeiaPassos(ch)}</div>` : ''; })() : '';
-                // Casa de animais: diz o que os moradores comem por ciclo.
+                // Casa de animais: a ração DE CADA espécie abrigada (casa
+                // mista tem duas) e onde cada uma é fabricada.
                 let casaComidaLinha = '';
                 if (item.casaAnimal && worldData.casasAnimais && worldData.casasAnimais[item.casaAnimal] && worldData.cadeias && worldData.cadeias.animais) {
-                    const nomes = [...new Set(worldData.casasAnimais[item.casaAnimal].especies.map(e => (worldData.cadeias.animais[e] && worldData.cadeias.animais[e].comida && worldData.cadeias.animais[e].comida.nome) || null).filter(Boolean))];
-                    if (nomes.length) casaComidaLinha = `<div class="world-shop-prod" style="color:#f3c623;">Come: 1 ${nomes.join(' ou ')} + 1 água por animal/ciclo</div>`;
+                    const partes = worldData.casasAnimais[item.casaAnimal].especies.map(e => {
+                        const cm = worldData.cadeias.animais[e] && worldData.cadeias.animais[e].comida;
+                        if (!cm) return null;
+                        const nomeEsp = (worldData.catalogo[e] || {}).nome || e;
+                        const onde = worldOndeFabricaComida(cm);
+                        return `${nomeEsp}: 1 ${cm.nome}${onde ? ` (${onde})` : ''}`;
+                    }).filter(Boolean);
+                    if (partes.length) casaComidaLinha = `<div class="world-shop-prod" style="color:#f3c623;">Come: ${partes.join(' • ')} + 1 água por animal/ciclo</div>`;
+                }
+                // Animal: a ração própria dele e onde fabrica (a cadeia
+                // completa vem logo abaixo, do servidor).
+                let animalComidaLinha = '';
+                const comidaAnimal = worldData.cadeias && worldData.cadeias.animais && worldData.cadeias.animais[id] && worldData.cadeias.animais[id].comida;
+                if (comidaAnimal) {
+                    const onde = worldOndeFabricaComida(comidaAnimal);
+                    animalComidaLinha = `<div class="world-shop-prod" style="color:#f3c623;"><span class="world-shop-comida-sprite">${worldSprite(comidaAnimal.chave, 18)}</span> Come: 1 ${worldEsc(comidaAnimal.nome)} + 1 água/ciclo${onde ? ` • fabrica em ${worldEsc(onde)}` : ''}</div>`;
+                }
+                // Prédio de produção: quais receitas ele fabrica (Moinho,
+                // Celeiro e Fábrica de Rações mostram as suas rações).
+                let predioReceitasLinha = '';
+                const receitasPredio = (typeof worldReceitas !== 'undefined' && worldReceitas)
+                    ? Object.values(worldReceitas).filter(r => r.buildingItemId === id) : [];
+                if (receitasPredio.length) {
+                    predioReceitasLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Fabrica: ${receitasPredio.map(r => worldEsc(r.nome)).join(', ')}</div>`;
                 }
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
                     <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC</span>
-                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${cadeiaAnimalLinha}
+                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${animalComidaLinha}${predioReceitasLinha}${cadeiaAnimalLinha}
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                 </button>`);
             });
@@ -4705,8 +4838,12 @@
                     worldSelectedCell = { x, y };
                     worldDesenharTudo();
                     worldAbrirInspetor(x, y);
-                    worldMostrarMsg(data.mensagem);
-                    worldMostrarMsgInspetor(data.mensagem, true);
+                    // O servidor devolve o que foi debitado (consumidos):
+                    // mostra se saiu o legado genérico ou a ração própria.
+                    const consumidosTxt = (Array.isArray(data.consumidos) && data.consumidos.length)
+                        ? ` Consumido: ${data.consumidos.map(cn => `${cn.quantidade} ${worldNomeProduto(cn.chave)}`).join(' + ')}.` : '';
+                    worldMostrarMsg(data.mensagem + consumidosTxt);
+                    worldMostrarMsgInspetor(data.mensagem + consumidosTxt, true);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível cuidar do animal.', true);
@@ -4795,7 +4932,7 @@
         const WORLD_NOMES = {
             agua: 'Água', energia: 'Energia', madeira: 'Madeira', pedra: 'Pedra',
             metal: 'Metal', alimentos: 'Alimentos', trigo: 'Trigo', farinha: 'Farinha',
-            pao: 'Pão', milho: 'Milho', racao: 'Ração', feno: 'Feno', ovos: 'Ovos', leite: 'Leite',
+            pao: 'Pão', milho: 'Milho', racao: 'Ração Antiga (genérica)', feno: 'Feno Antigo (genérico)', ovos: 'Ovos', leite: 'Leite',
             tabuas: 'Tábuas', moveis: 'Móveis', moveis_luxo: 'Móveis de Luxo',
             // Ampliação 10/12/2026: produtos novos.
             mel: 'Mel', la: 'Lã', queijo: 'Queijo', bolo: 'Bolo', suco: 'Suco',
@@ -4803,7 +4940,17 @@
             cadeira: 'Cadeira', cerca: 'Cerca',
             // Ingredientes da vida real (15/12/2026).
             cana: 'Cana-de-Açúcar', acucar: 'Açúcar', sal: 'Sal', fermento: 'Fermento',
+            // Ração própria por animal (15/12/2026, Fase A — nomes para o
+            // inventário/mercado não mostrarem a chave crua; sprites e
+            // cartões são da Fase B).
+            soja: 'Soja', farelo_soja: 'Farelo de Soja', capim: 'Capim', cenoura: 'Cenoura',
+            racao_galinha: 'Ração de Galinha', racao_pato: 'Ração de Pato', racao_peru: 'Ração de Peru',
+            racao_porco: 'Ração de Porco', racao_coelho: 'Ração de Coelho', racao_vaca: 'Ração de Vaca',
+            racao_cabra: 'Ração de Cabra', racao_ovelha: 'Ração de Ovelha', racao_cavalo: 'Ração de Cavalo',
+            xarope_abelha: 'Xarope de Abelha', racao_peixe: 'Ração de Peixe', racao_tilapia: 'Ração de Tilápia',
+            racao_gato: 'Ração de Gato', racao_cachorro: 'Ração de Cachorro',
             semente_milho: 'Semente de Milho', semente_cana_acucar: 'Semente de Cana-de-Açúcar',
+            semente_soja: 'Semente de Soja', semente_capim: 'Semente de Capim', semente_cenoura: 'Semente de Cenoura',
             semente_trigo: 'Semente de Trigo',
             semente_horta: 'Semente de Horta', semente_arvore: 'Semente de Árvore',
             semente_pinheiro: 'Semente de Pinheiro', semente_palmeira: 'Semente de Palmeira',
@@ -4831,6 +4978,7 @@
         let worldMercadoHistorico = null; // resposta de /mercado/historico/:produto
         let worldMercadoEditandoId = null;
         let worldMercadoBusca = '';
+        let worldMercadoAnuncioBusca = ''; // busca do select de anúncio (50 itens)
         let worldAliancas = null;
         let worldRankings = null;         // { desenvolvimento, solidariedade, producao, contribuicao }
         let worldAbaAtual = 'cidade';
@@ -5070,6 +5218,9 @@
                     worldRaridadeProdutos = data.raridadeProdutos || {};
                     worldDesenharReceitas();
                     worldDesenharVendaCidade();
+                    // Cartões da loja citam onde cada ração fabrica e o que
+                    // cada prédio produz — redesenha com as receitas em mãos.
+                    if (worldData) worldDesenharLoja();
                 }
             } catch (e) { /* receitas são opcionais para abrir a cidade */ }
         }
@@ -5141,23 +5292,41 @@
             if (!worldReceitas) { el.innerHTML = '<p style="color:#aaa;text-align:center;">Carregando receitas...</p>'; return; }
             const lista = Object.values(worldReceitas);
             if (!lista.length) { el.innerHTML = '<p style="color:#aaa;text-align:center;">Nenhuma receita disponível.</p>'; return; }
-            el.innerHTML = lista.map(r => {
-                const lote = worldLoteDoPredio(r.buildingItemId);
-                const temPredio = !!lote;
-                const suspenso = !!(worldData && worldData.suspenso);
-                const pode = temPredio && !suspenso;
-                const sprite = (typeof worldSprite === 'function') ? worldSprite(r.buildingItemId, 44) : '';
-                return `<div class="world-card-box world-rar-comum">
+            // Agrupado por prédio (Moinho / Celeiro / Fábrica de Rações /
+            // demais): cada grupo com o desenho do prédio e as receitas
+            // dele, cada cartão com o desenho do produto, os insumos com
+            // estoque e a origem de cada insumo (cadeia do servidor).
+            const ordemPredios = ['moinho', 'celeiro', 'fabrica_racoes'];
+            const predios = [...new Set(lista.map(r => r.buildingItemId))]
+                .sort((a, b) => {
+                    const ia = ordemPredios.indexOf(a), ib = ordemPredios.indexOf(b);
+                    if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+                    return a.localeCompare(b);
+                });
+            el.innerHTML = predios.map(predioId => {
+                const doPredio = lista.filter(r => r.buildingItemId === predioId);
+                const nomePredio = doPredio[0].buildingNome;
+                const lote = worldLoteDoPredio(predioId);
+                const cartoes = doPredio.map(r => {
+                    const temPredio = !!lote;
+                    const suspenso = !!(worldData && worldData.suspenso);
+                    const pode = temPredio && !suspenso;
+                    const chaveSaida = Object.keys((r.outputs && r.outputs.produtos) || {})[0]
+                        || Object.keys((r.outputs && r.outputs.recursos) || {})[0] || predioId;
+                    const sprite = (typeof worldSprite === 'function') ? worldSprite(chaveSaida, 44) : '';
+                    return `<div class="world-card-box world-rar-comum">
                     <span class="world-card-sprite">${sprite}</span>
                     <div class="world-card-corpo">
                         <strong>${worldEsc(r.nome)}</strong> <span style="color:#aaa;font-size:.85em">(${worldEsc(r.buildingNome)}${lote ? ` — lote (${lote.x}, ${lote.y})` : ''})</span>
-                        <div class="world-card-linha">Insumos: <strong>${worldEsc(worldFormatarInsumos(r.inputs))}</strong></div>
+                        <div class="world-card-linha">Insumos: <strong>${worldInsumosComEstoque(r)}</strong></div>
                         ${worldOrigemInsumos(r)}
                         <div class="world-card-linha">Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • Produz: <strong>${worldEsc(worldFormatarOutputs(r.outputs))}</strong> • +10 XP ao coletar</div>
                         ${!temPredio ? `<div class="world-card-linha" style="color:#ff9f43;">Construa um(a) ${worldEsc(r.buildingNome)} na cidade para usar esta receita.</div>` : ''}
                     </div>
                     <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" ${pode ? '' : 'disabled'} onclick="worldProduzir('${r.id}')">Produzir</button>
                 </div>`;
+                }).join('');
+                return `<h4 class="world-panel-subtitulo world-receitas-predio"><span class="world-receitas-predio-sprite">${worldSprite(predioId, 30)}</span> ${worldEsc(nomePredio)} <span class="world-receitas-predio-qtd">(${doPredio.length} ${doPredio.length === 1 ? 'receita' : 'receitas'}${lote ? ` • lote (${lote.x}, ${lote.y})` : ' • ainda não construído'})</span></h4>` + cartoes;
             }).join('');
         }
         async function worldProduzir(receitaId, celX, celY) {
@@ -5294,7 +5463,7 @@
             if (!el) return;
             if (!worldPrecosCidade) { el.innerHTML = '<p style="color:#aaa;text-align:center;">Carregando preços da cidade...</p>'; return; }
             const produtos = (worldInventario && worldInventario.produtos) || {};
-            el.innerHTML = Object.entries(worldPrecosCidade).map(([chave, preco]) => {
+            const linhaVenda = (chave, preco) => {
                 const tem = produtos[chave] || 0;
                 const rar = worldRaridadeProdutos ? worldRaridadeSelo(worldRaridadeProdutos[chave] || 'comum') : '';
                 return `<div class="world-venda-linha">
@@ -5305,7 +5474,24 @@
                     <input id="world-venda-qtd-${chave}" type="number" min="1" max="${Math.max(1, tem)}" value="1" class="world-input world-input-qtd" ${tem <= 0 ? 'disabled' : ''}>
                     <button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" ${tem <= 0 ? 'disabled' : ''} onclick="worldVenderProduto('${chave}')">Vender</button>
                 </div>`;
-            }).join('');
+            };
+            // Agrupado como o inventário: rações juntas, ingredientes,
+            // produtos — a lista cresceu com as 14 rações próprias.
+            const vistos = new Set();
+            let html = '';
+            for (const grupo of WORLD_GRUPOS_ITENS) {
+                const chaves = grupo.chaves.filter(k => worldPrecosCidade[k] !== undefined);
+                if (!chaves.length) continue;
+                chaves.forEach(k => vistos.add(k));
+                html += `<h4 class="world-panel-subtitulo">${grupo.nome}</h4>`
+                    + chaves.map(k => linhaVenda(k, worldPrecosCidade[k])).join('');
+            }
+            const resto = Object.keys(worldPrecosCidade).filter(k => !vistos.has(k));
+            if (resto.length) {
+                html += `<h4 class="world-panel-subtitulo">Outros</h4>`
+                    + resto.map(k => linhaVenda(k, worldPrecosCidade[k])).join('');
+            }
+            el.innerHTML = html;
         }
         async function worldVenderProduto(produto) {
             if (worldBloqueado()) return;
@@ -5339,7 +5525,9 @@
             const inv2 = inv || worldInventario;
             if (!inv2) { el.innerHTML = '<p style="color:#aaa;text-align:center;">Carregando inventário...</p>'; return; }
             const grupo = (titulo, itens, tipo) => {
-                const linhas = Object.entries(itens).map(([chave, qtd]) => {
+                const entradas = Array.isArray(itens) ? itens : Object.entries(itens);
+                if (!entradas.length) return '';
+                const linhas = entradas.map(([chave, qtd]) => {
                     const rar = tipo === 'produtos' && worldRaridadeProdutos
                         ? worldRaridadeSelo(worldRaridadeProdutos[chave] || 'comum') : '';
                     // Semente no inventário: tocar seleciona para plantar e
@@ -5365,8 +5553,31 @@
             // Origem da água (Parte 1): o jogador vê de onde vem e quanta tem.
             const aguaBonus = (worldData && worldData.aguaBonusDiario) || 5;
             const aguaQtdInv = (inv2.recursos && inv2.recursos.agua) || 0;
+            // Agrupado (15/12/2026, Fase B): as 14 rações próprias juntas
+            // (legados genéricos no fim do grupo), ingredientes, produtos,
+            // recursos e sementes — cada chave aparece uma única vez, na
+            // ordem do grupo; o que não estiver em grupo nenhum cai em
+            // Produtos da cidade (nada some do inventário).
+            const produtosInv = inv2.produtos || {};
+            const particao = { racoes: [], ingredientes: [], produtos: [], sementes: [] };
+            const chavesGrupo = id => (WORLD_GRUPOS_ITENS.find(g => g.id === id) || { chaves: [] }).chaves;
+            const ordemRacoes = chavesGrupo('racoes');
+            const ordemIngredientes = chavesGrupo('ingredientes');
+            Object.entries(produtosInv).forEach(([chave, qtd]) => {
+                if (chave.indexOf('semente_') === 0) particao.sementes.push([chave, qtd]);
+                else if (ordemRacoes.includes(chave)) particao.racoes.push([chave, qtd]);
+                else if (ordemIngredientes.includes(chave)) particao.ingredientes.push([chave, qtd]);
+                else particao.produtos.push([chave, qtd]);
+            });
+            const ordenarPor = ordem => (a, b) => ordem.indexOf(a[0]) - ordem.indexOf(b[0]);
+            particao.racoes.sort(ordenarPor(ordemRacoes));
+            particao.ingredientes.sort(ordenarPor(ordemIngredientes));
             el.innerHTML = `<p class="world-inv-agua">Água: +${aguaBonus} grátis por dia (primeiro acesso ao jogo) + rio (+3) e lago (+5) por colheita. Você tem <strong>${aguaQtdInv}</strong> agora — os animais precisam de 1 água por ciclo.</p>`
-                + grupo('Recursos', inv2.recursos || {}, 'recursos') + grupo('Produtos', inv2.produtos || {}, 'produtos');
+                + grupo('Rações dos animais', particao.racoes, 'produtos')
+                + grupo('Ingredientes e colheitas', particao.ingredientes, 'produtos')
+                + grupo('Produtos da cidade', particao.produtos, 'produtos')
+                + grupo('Recursos', inv2.recursos || {}, 'recursos')
+                + grupo('Sementes', particao.sementes, 'produtos');
         }
 
         // ---- Mercado entre jogadores -----------------------------------------
@@ -5448,24 +5659,44 @@
             if (input) { input.value = preco; input.focus(); }
         }
 
+        // Select de anúncio: 50 itens negociáveis agrupados (rações,
+        // ingredientes, recursos, produtos) + busca que filtra as opções
+        // pelo nome — sem busca, todas as 50 aparecem nos grupos.
+        function worldDesenharSelectAnuncio() {
+            const elSelect = document.getElementById('world-mercado-produto');
+            if (!elSelect) return;
+            const selecionado = elSelect.value;
+            const produtos = (worldInventario && worldInventario.produtos) || {};
+            const recursos = (worldInventario && worldInventario.recursos) || {};
+            const busca = worldMercadoAnuncioBusca;
+            const opcao = chave => {
+                const qtd = (produtos[chave] !== undefined ? produtos[chave] : recursos[chave]) || 0;
+                return `<option value="${chave}">${worldEsc(worldNomeProduto(chave))} (você tem ${qtd})</option>`;
+            };
+            const negociaveis = Object.keys(WORLD_NOMES).filter(k => k.indexOf('semente_') !== 0);
+            const vistos = new Set();
+            let html = '';
+            for (const grupo of WORLD_GRUPOS_ITENS) {
+                const chaves = grupo.chaves.filter(k => negociaveis.includes(k)
+                    && (!busca || worldNomeProduto(k).toLowerCase().includes(busca)));
+                grupo.chaves.forEach(k => vistos.add(k));
+                if (chaves.length) html += `<optgroup label="${grupo.nome}">${chaves.map(opcao).join('')}</optgroup>`;
+            }
+            const resto = negociaveis.filter(k => !vistos.has(k)
+                && (!busca || worldNomeProduto(k).toLowerCase().includes(busca)));
+            if (resto.length) html += `<optgroup label="Outros">${resto.map(opcao).join('')}</optgroup>`;
+            elSelect.innerHTML = html || '<option value="">Nenhum item com essa busca</option>';
+            if (selecionado && elSelect.querySelector(`option[value="${selecionado}"]`)) elSelect.value = selecionado;
+            worldAtualizarSugeridoAnuncio();
+        }
+        function worldFiltrarAnuncioMercado(texto) {
+            worldMercadoAnuncioBusca = String(texto || '').trim().toLowerCase();
+            worldDesenharSelectAnuncio();
+        }
         function worldDesenharMercado() {
             const elOfertas = document.getElementById('world-mercado-ofertas');
             const elMeus = document.getElementById('world-meus-anuncios');
-            const elSelect = document.getElementById('world-mercado-produto');
-            if (elSelect) {
-                const selecionado = elSelect.value;
-                const produtos = (worldInventario && worldInventario.produtos) || {};
-                const recursos = (worldInventario && worldInventario.recursos) || {};
-                const opcoes = [];
-                for (const chave of Object.keys(WORLD_NOMES)) {
-                    if (chave.indexOf('semente_') === 0) continue; // sementes não são vendáveis
-                    const qtd = (produtos[chave] !== undefined ? produtos[chave] : recursos[chave]) || 0;
-                    opcoes.push(`<option value="${chave}">${worldEsc(worldNomeProduto(chave))} (você tem ${qtd})</option>`);
-                }
-                elSelect.innerHTML = opcoes.join('');
-                if (selecionado) elSelect.value = selecionado;
-                worldAtualizarSugeridoAnuncio();
-            }
+            worldDesenharSelectAnuncio();
             if (elMeus) {
                 const meus = worldLerMeusAnuncios();
                 elMeus.innerHTML = meus.length ? meus.map(a => {

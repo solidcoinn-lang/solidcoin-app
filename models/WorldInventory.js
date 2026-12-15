@@ -52,6 +52,29 @@ const WorldInventorySchema = new mongoose.Schema({
         acucar: { type: Number, default: 0 },
         sal: { type: Number, default: 0 },
         fermento: { type: Number, default: 0 },
+        // Ração própria por animal (15/12/2026): ingredientes novos (soja,
+        // farelo de soja, capim, cenoura) + 14 rações nomeadas (uma por
+        // espécie; abelha come xarope). 'racao'/'feno' legados acima
+        // continuam no schema — estoque antigo utilizável até acabar.
+        // Inventários existentes ganham os campos novos com 0.
+        soja: { type: Number, default: 0 },
+        farelo_soja: { type: Number, default: 0 },
+        capim: { type: Number, default: 0 },
+        cenoura: { type: Number, default: 0 },
+        racao_galinha: { type: Number, default: 0 },
+        racao_pato: { type: Number, default: 0 },
+        racao_peru: { type: Number, default: 0 },
+        racao_porco: { type: Number, default: 0 },
+        racao_coelho: { type: Number, default: 0 },
+        racao_vaca: { type: Number, default: 0 },
+        racao_cabra: { type: Number, default: 0 },
+        racao_ovelha: { type: Number, default: 0 },
+        racao_cavalo: { type: Number, default: 0 },
+        xarope_abelha: { type: Number, default: 0 },
+        racao_peixe: { type: Number, default: 0 },
+        racao_tilapia: { type: Number, default: 0 },
+        racao_gato: { type: Number, default: 0 },
+        racao_cachorro: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
         moveis_luxo: { type: Number, default: 0 },
@@ -60,6 +83,10 @@ const WorldInventorySchema = new mongoose.Schema({
         // Não são vendáveis no mercado nem na cidade — só plantam.
         semente_milho: { type: Number, default: 0 },
         semente_cana_acucar: { type: Number, default: 0 },
+        // Ração própria por animal (15/12/2026): sementes dos ingredientes.
+        semente_soja: { type: Number, default: 0 },
+        semente_capim: { type: Number, default: 0 },
+        semente_cenoura: { type: Number, default: 0 },
         semente_trigo: { type: Number, default: 0 },
         semente_horta: { type: Number, default: 0 },
         semente_arvore: { type: Number, default: 0 },

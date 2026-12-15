@@ -1735,3 +1735,68 @@ label { font-weight: 600; color: var(--bank-muted); }
         width: auto; flex: 1 1 auto;
     }
 }
+
+/* ==========================================================================
+   SOLIDWORLD — RAÇÃO PRÓPRIA POR ANIMAL, FASE B (15/12/2026)
+   Interface das 14 rações: estoque por espécie no balão/detalhes, aviso
+   do legado genérico consumido primeiro, receitas agrupadas por prédio
+   (Moinho/Celeiro/Fábrica de Rações) e inventário/venda/select do
+   mercado agrupados. Só apresentação, escopado à seção do jogo.
+   ========================================================================== */
+/* Aviso do estoque antigo (ração/feno genéricos) no balão e nos detalhes. */
+#sec-solidworld .world-aviso-legado {
+    font-size: .82em; color: #ffd9ae; background: rgba(255, 159, 67, .12);
+    border: 1px solid rgba(255, 159, 67, .45); border-radius: 10px;
+    padding: 7px 9px; margin: 6px 0; line-height: 1.45;
+}
+/* Linha de estoque de cada ração da casa dentro do balão. */
+#sec-solidworld .world-balao-comidas {
+    display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px;
+}
+#sec-solidworld .world-balao-comida {
+    display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    background: #101b14; border: 1px solid #354538; border-radius: 10px;
+    padding: 4px 9px 4px 5px; font-size: .84em; color: #f4f3e9;
+    min-width: 0; overflow-wrap: anywhere;
+}
+#sec-solidworld .world-balao-comida svg { display: block; flex: 0 0 auto; }
+#sec-solidworld .world-balao-comida em { color: #a9b7aa; font-style: normal; }
+/* Chip do morador ganha a ração da espécie; chips quebram de linha em
+   vez de rolar de lado dentro do balão (casa mista no celular). */
+#sec-solidworld .world-balao-chips { flex-wrap: wrap; overflow-x: visible; }
+#sec-solidworld .world-balao-chip { flex-wrap: wrap; max-width: 100%; }
+#sec-solidworld .world-balao-chip-comida {
+    display: inline-flex; align-items: center; gap: 3px;
+    color: #e6bd58; font-size: .92em;
+}
+#sec-solidworld .world-balao-chip-comida svg { display: block; }
+/* Linha "Come 1 Ração de X + 1 água/ciclo" por morador (Detalhes). */
+#sec-solidworld .world-casa-morador-comida {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: .84em; color: #a9b7aa; margin: 3px 0 6px; line-height: 1.45;
+}
+#sec-solidworld .world-casa-morador-comida svg { display: block; flex: 0 0 auto; }
+#sec-solidworld .world-casa-estoque .world-casa-morador-sprite {
+    display: inline-flex; vertical-align: middle;
+}
+#sec-solidworld .world-casa-estoque .world-casa-morador-sprite svg { display: block; }
+/* Sprite do produto na linha de receita do inspetor do prédio. */
+#sec-solidworld .world-receita-sprite {
+    display: inline-flex; vertical-align: middle; margin-right: 2px;
+}
+#sec-solidworld .world-receita-sprite svg { display: block; }
+/* Cabeçalho de grupo de receitas por prédio (aba Produção). */
+#sec-solidworld .world-receitas-predio {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#sec-solidworld .world-receitas-predio-sprite { display: inline-flex; flex: 0 0 auto; }
+#sec-solidworld .world-receitas-predio-sprite svg { display: block; }
+#sec-solidworld .world-receitas-predio-qtd { color: #a9b7aa; font-size: .85em; font-weight: normal; }
+/* Sprite da ração no cartão do animal na loja. */
+#sec-solidworld .world-shop-comida-sprite {
+    display: inline-flex; vertical-align: middle;
+}
+#sec-solidworld .world-shop-comida-sprite svg { display: block; }
+/* Select de anúncio agrupado não pode estourar o formulário no celular. */
+#sec-solidworld .world-mercado-form label { min-width: 0; }
+#sec-solidworld .world-mercado-form select.world-input { max-width: 100%; }

@@ -212,6 +212,14 @@ const WORLD_ITEMS = {
     // açúcar (receita do Moinho). Nasce de semente (WORLD_ESPECIES: 3 dias /
     // 3 regas); colheita final +2 SC + 4 cana + 1 semente, lote livre.
     cana_acucar:  { nome: 'Plantação de Cana-de-Açúcar', emoji: '🎋', preco: 70, nivelMin: 2, xp: 15, producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'cana', quantidade: 4 } },
+    // Ração própria por animal (15/12/2026): ingredientes novos com fonte.
+    // Soja vira farelo de soja (proteína das rações compostas); capim é a
+    // forragem que o Celeiro seca/peletiza; cenoura entra na ração do
+    // coelho e do cavalo. Todos nascem de semente, nível 2 (antes dos
+    // animais que os comem: coelho/peixe/pato nível 3, herbívoros 4+).
+    soja:         { nome: 'Plantação de Soja',   emoji: '🫘', preco: 60, nivelMin: 2, xp: 15, producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'soja', quantidade: 4 } },
+    capim:        { nome: 'Plantação de Capim',  emoji: '🌿', preco: 50, nivelMin: 2, xp: 10, producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'capim', quantidade: 5 } },
+    cenoura:      { nome: 'Plantação de Cenoura', emoji: '🥕', preco: 70, nivelMin: 2, xp: 15, producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'cenoura', quantidade: 4 } },
     palmeira:     { nome: 'Palmeira',           emoji: '🌴', preco: 80,   nivelMin: 4,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
     horta:        { nome: 'Horta',              emoji: '🥕', preco: 90,   nivelMin: 2,  xp: 18,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 3 } },
     rio:          { nome: 'Rio',                emoji: '💧', preco: 100,  nivelMin: 2,  xp: 20,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 3 } },
@@ -246,6 +254,13 @@ const WORLD_ITEMS = {
     // se faz a ração das galinhas do kit, então nível 1 e preço alcançável com
     // o bônus de cadastro (250 SC). Antes: 700 SC, nível 3, Incomum, 140 XP.
     moinho:       { nome: 'Moinho',             emoji: '🌾', preco: 150,  nivelMin: 1,  xp: 30,   producao: 0, precisaAgua: false, raridade: 'comum' },
+    // Ração própria por animal (15/12/2026): dois prédios novos, nível 3
+    // (o nível dos primeiros animais que os usam — pato/coelho/peixe/
+    // tilápia) e preço de prédio de produção inicial (salina/serraria).
+    // Celeiro seca e peletiza forragem (coelho e herbívoros); a Fábrica
+    // de Rações mistura/extrusa as rações compostas e as de pet.
+    celeiro:      { nome: 'Celeiro',            emoji: '🛖', preco: 400,  nivelMin: 3,  xp: 80,   producao: 0, precisaAgua: false, raridade: 'comum' },
+    fabrica_racoes: { nome: 'Fábrica de Rações', emoji: '🏭', preco: 500, nivelMin: 3,  xp: 100,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     cavalo:       { nome: 'Cavalo',             emoji: '🐎', preco: 800,  nivelMin: 7,  xp: 160,  producao: 5, precisaAgua: false, raridade: 'incomum' },
     // --- Ampliação 10/12/2026: mais animais ---
     pato:         { nome: 'Pato',               emoji: '🦆', preco: 150,  nivelMin: 3,  xp: 30,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'ovos', quantidade: 2 } },
@@ -394,52 +409,95 @@ const WORLD_ANIMAL_PLURAL = {
 // comida e a água são consumidas no momento de alimentar/dar água, nunca
 // na colheita (a galinha NÃO consome mais 1 ração extra ao colher — ver
 // /colher). Preços, XP e produções SC/recursos dos animais NÃO mudaram.
-// Comida por espécie (1 unidade por animal por ciclo):
-//   ração: galinha, pato, peru, porco, coelho, peixe, tilápia, gato, cachorro
-//   feno: vaca, cabra, ovelha, cavalo (feno = receita do Moinho, 3 trigo → 2 feno)
-//   alimentos (recurso): abelha — colhe-se da horta, do pomar e das árvores frutíferas
+// Ração própria por animal (15/12/2026, pedido de Amaury): cada espécie
+// tem a SUA ração nomeada, com ingredientes da vida real e prédio próprio
+// (Moinho: galinha/xarope da abelha/farelo de soja; Celeiro novo: coelho
+// e herbívoros; Fábrica de Rações nova: aves aquáticas/peru/porco/peixes/
+// pets). Tabela completa em WORLDGAME-NOTES.md §39.
+// MIGRAÇÃO SEGURA: a ração genérica ('racao') e o feno genérico ('feno')
+// antigos NÃO são mais produzidos, mas o estoque existente continua
+// utilizável como comida legada das espécies que os comiam (campo
+// `legado`), vendável na cidade e negociável no mercado — ninguém perde
+// itens nem SC, anúncios antigos não quebram e produção antiga em
+// andamento coleta pelos outputs gravados. Ao alimentar, o legado é
+// consumido ANTES da ração própria (estoque finito, queima primeiro).
+// Consumo inalterado: 1 ração própria (ou 1 legada) + 1 água por ciclo.
 // =========================================================================
 const WORLD_ALIMENTACAO_ANIMAIS = {
-    galinha:  { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    pato:     { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    peru:     { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    porco:    { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    coelho:   { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    peixe:    { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    tilapia:  { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    gato:     { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    cachorro: { comida: { inventario: 'produtos', chave: 'racao', quantidade: 1 } },
-    vaca:     { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
-    cabra:    { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
-    ovelha:   { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
-    cavalo:   { comida: { inventario: 'produtos', chave: 'feno', quantidade: 1 } },
-    abelha:   { comida: { inventario: 'recursos', chave: 'alimentos', quantidade: 1 } }
+    galinha:  { comida: { inventario: 'produtos', chave: 'racao_galinha', quantidade: 1 }, legado: 'racao' },
+    pato:     { comida: { inventario: 'produtos', chave: 'racao_pato', quantidade: 1 }, legado: 'racao' },
+    peru:     { comida: { inventario: 'produtos', chave: 'racao_peru', quantidade: 1 }, legado: 'racao' },
+    porco:    { comida: { inventario: 'produtos', chave: 'racao_porco', quantidade: 1 }, legado: 'racao' },
+    coelho:   { comida: { inventario: 'produtos', chave: 'racao_coelho', quantidade: 1 }, legado: 'racao' },
+    peixe:    { comida: { inventario: 'produtos', chave: 'racao_peixe', quantidade: 1 }, legado: 'racao' },
+    tilapia:  { comida: { inventario: 'produtos', chave: 'racao_tilapia', quantidade: 1 }, legado: 'racao' },
+    gato:     { comida: { inventario: 'produtos', chave: 'racao_gato', quantidade: 1 }, legado: 'racao' },
+    cachorro: { comida: { inventario: 'produtos', chave: 'racao_cachorro', quantidade: 1 }, legado: 'racao' },
+    vaca:     { comida: { inventario: 'produtos', chave: 'racao_vaca', quantidade: 1 }, legado: 'feno' },
+    cabra:    { comida: { inventario: 'produtos', chave: 'racao_cabra', quantidade: 1 }, legado: 'feno' },
+    ovelha:   { comida: { inventario: 'produtos', chave: 'racao_ovelha', quantidade: 1 }, legado: 'feno' },
+    cavalo:   { comida: { inventario: 'produtos', chave: 'racao_cavalo', quantidade: 1 }, legado: 'feno' },
+    // Abelha: xarope de açúcar + água (alimentação real de apiário).
+    // Sem legado: 'alimentos' continua útil (suco/geleia/venda), ninguém
+    // perde estoque — e é renovável, então não pode virar comida eterna.
+    abelha:   { comida: { inventario: 'produtos', chave: 'xarope_abelha', quantidade: 1 } }
 };
-// Nome de exibição e dica de onde conseguir cada comida (só para as
-// mensagens de recusa — a regra vive em WORLD_ALIMENTACAO_ANIMAIS).
-const WORLD_ALIMENTO_NOMES = { racao: 'ração', feno: 'feno', alimentos: 'alimentos' };
-const WORLD_ALIMENTO_DICAS = {
-    racao: 'plante milho e faça ração no Moinho',
-    feno: 'plante trigo e faça feno no Moinho',
-    alimentos: 'colha alimentos da horta, do pomar ou das árvores frutíferas'
+// Nome de exibição de cada comida (só para as mensagens de recusa e para
+// o /status — a regra vive em WORLD_ALIMENTACAO_ANIMAIS). 'racao'/'feno'
+// são os nomes legados genéricos, mantidos para o estoque antigo.
+const WORLD_ALIMENTO_NOMES = {
+    racao: 'Ração Antiga (genérica)', feno: 'Feno Antigo (genérico)', alimentos: 'alimentos',
+    racao_galinha: 'Ração de Galinha', racao_pato: 'Ração de Pato', racao_peru: 'Ração de Peru',
+    racao_porco: 'Ração de Porco', racao_coelho: 'Ração de Coelho', racao_vaca: 'Ração de Vaca',
+    racao_cabra: 'Ração de Cabra', racao_ovelha: 'Ração de Ovelha', racao_cavalo: 'Ração de Cavalo',
+    xarope_abelha: 'Xarope de Abelha', racao_peixe: 'Ração de Peixe', racao_tilapia: 'Ração de Tilápia',
+    racao_gato: 'Ração de Gato', racao_cachorro: 'Ração de Cachorro'
 };
-// Passos para FAZER cada comida (a cadeia da comida, antes do animal).
-const WORLD_CADEIA_COMIDA = {
-    racao: ['Comprar Semente de Milho ou usar a semente da colheita anterior', 'Plantar milho, regar e colher (+4 milho + 1 Semente de Milho; lote livre)', 'Fazer ração no Moinho (4 milho → 3 ração, 10 SC, 1h)'],
-    feno: ['Comprar Semente de Trigo ou usar a semente da colheita anterior', 'Plantar trigo, regar e colher (+5 trigo + 1 Semente de Trigo; lote livre)', 'Fazer feno no Moinho (3 trigo → 2 feno, 5 SC, 1h)'],
-    alimentos: ['Plantar horta, pomar ou árvore frutífera (semente comprada ou da colheita anterior)', 'Regar e fazer a colheita final de alimentos (+ 1 semente da espécie; lote livre)']
-};
+// Dica de onde conseguir a comida, derivada da receita (fonte única:
+// WORLD_RECIPES, definido mais abaixo — a função só é chamada em tempo
+// de requisição, depois da inicialização do módulo).
+function worldDicaAlimento(chave) {
+    const receita = (typeof WORLD_RECIPES !== 'undefined') ? WORLD_RECIPES[chave] : null;
+    if (!receita) return 'compre no mercado entre jogadores';
+    const insumos = [];
+    for (const [k, q] of Object.entries((receita.inputs && receita.inputs.recursos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+    for (const [k, q] of Object.entries((receita.inputs && receita.inputs.produtos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+    return `produza ${receita.nome} em ${receita.buildingNome} (${insumos.join(' + ')}) ou compre no mercado entre jogadores`;
+}
+// Passos para FAZER a comida (a cadeia da comida, antes do animal),
+// derivados da receita — uma tabela só, sem duplicar 14 cadeias à mão.
+function worldCadeiaComida(chave) {
+    const receita = (typeof WORLD_RECIPES !== 'undefined') ? WORLD_RECIPES[chave] : null;
+    if (!receita) return [];
+    const insumos = [];
+    for (const [k, q] of Object.entries((receita.inputs && receita.inputs.recursos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+    for (const [k, q] of Object.entries((receita.inputs && receita.inputs.produtos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+    const saidas = [];
+    for (const [k, q] of Object.entries((receita.outputs && receita.outputs.produtos) || {})) saidas.push(`${q} ${worldNomeProdutoServidor(k)}`);
+    return [
+        `Juntar insumos: ${insumos.join(' + ') || '—'}`,
+        `Produzir em ${receita.buildingNome} (${receita.duracaoMin} min, ${receita.custoSC} SC)`,
+        `Coletar: ${saidas.join(' + ') || '—'}`
+    ];
+}
 // Nomes de exibição de recursos/produtos (só para montar os textos das
 // cadeias no servidor — o front tem a sua própria tabela WORLD_NOMES).
 const WORLD_PRODUTO_NOMES = {
     agua: 'Água', energia: 'Energia', madeira: 'Madeira', pedra: 'Pedra', metal: 'Metal',
     alimentos: 'Alimentos', trigo: 'Trigo', farinha: 'Farinha', pao: 'Pão', milho: 'Milho',
-    racao: 'Ração', feno: 'Feno', ovos: 'Ovos', leite: 'Leite', tabuas: 'Tábuas',
+    racao: 'Ração Antiga (genérica)', feno: 'Feno Antigo (genérico)', ovos: 'Ovos', leite: 'Leite', tabuas: 'Tábuas',
     moveis: 'Móveis', moveis_luxo: 'Móveis de Luxo', mel: 'Mel', la: 'Lã', queijo: 'Queijo',
     bolo: 'Bolo', suco: 'Suco', geleia: 'Geleia', cera: 'Cera de Abelha', vela: 'Vela',
     mesa: 'Mesa', cadeira: 'Cadeira', cerca: 'Cerca',
     // Ingredientes da vida real (15/12/2026).
-    cana: 'Cana-de-Açúcar', acucar: 'Açúcar', sal: 'Sal', fermento: 'Fermento'
+    cana: 'Cana-de-Açúcar', acucar: 'Açúcar', sal: 'Sal', fermento: 'Fermento',
+    // Ração própria por animal (15/12/2026).
+    soja: 'Soja', farelo_soja: 'Farelo de Soja', capim: 'Capim', cenoura: 'Cenoura',
+    racao_galinha: 'Ração de Galinha', racao_pato: 'Ração de Pato', racao_peru: 'Ração de Peru',
+    racao_porco: 'Ração de Porco', racao_coelho: 'Ração de Coelho', racao_vaca: 'Ração de Vaca',
+    racao_cabra: 'Ração de Cabra', racao_ovelha: 'Ração de Ovelha', racao_cavalo: 'Ração de Cavalo',
+    xarope_abelha: 'Xarope de Abelha', racao_peixe: 'Ração de Peixe', racao_tilapia: 'Ração de Tilápia',
+    racao_gato: 'Ração de Gato', racao_cachorro: 'Ração de Cachorro'
 };
 function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
 
@@ -501,7 +559,7 @@ function worldCasaInfo(c, agoraMs) {
             // o front mostra "fica pronto em Xh" e a barra do ciclo).
             prontoEm: m.lastCollected ? new Date(m.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null,
             estado: est.estado,
-            comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade } : null
+            comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null } : null
         };
     });
     const comidas = [];
@@ -759,7 +817,15 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
     // Ingredientes da vida real (15/12/2026): cana (plantação), açúcar
     // (Moinho), sal (Salina) e fermento (Padaria) — vendáveis na cidade e
     // no mercado entre jogadores, como os demais produtos.
-    'cana', 'acucar', 'sal', 'fermento'];
+    'cana', 'acucar', 'sal', 'fermento',
+    // Ração própria por animal (15/12/2026): ingredientes novos (soja,
+    // farelo de soja, capim, cenoura) + 14 rações nomeadas. 'racao' e
+    // 'feno' (legados genéricos) CONTINUAM na lista: estoque antigo segue
+    // vendável/negociável/utilizável até acabar (migração §39).
+    'soja', 'farelo_soja', 'capim', 'cenoura',
+    'racao_galinha', 'racao_pato', 'racao_peru', 'racao_porco', 'racao_coelho',
+    'racao_vaca', 'racao_cabra', 'racao_ovelha', 'racao_cavalo', 'xarope_abelha',
+    'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -781,6 +847,8 @@ const WORLD_ESPECIES = {
     milho:    { dias: 2, regas: 2 },
     // Ingredientes da vida real (15/12/2026): cana-de-açúcar, 3 dias/3 regas.
     cana_acucar: { dias: 3, regas: 3 },
+    // Ração própria por animal (15/12/2026).
+    soja: { dias: 3, regas: 3 }, capim: { dias: 2, regas: 2 }, cenoura: { dias: 3, regas: 3 },
     trigo:    { dias: 2, regas: 2 },
     horta:    { dias: 3, regas: 3 },
     arvore:   { dias: 5, regas: 3 },
@@ -802,7 +870,7 @@ const WORLD_AGUA_BONUS_DIARIO = 5;
 // Nome curto da espécie, para o nome da semente ("Semente de Milho" —
 // não "Semente de Plantação de Milho").
 const WORLD_SEMENTE_NOMES = {
-    milho: 'Milho', cana_acucar: 'Cana-de-Açúcar', trigo: 'Trigo', horta: 'Horta', arvore: 'Árvore',
+    milho: 'Milho', cana_acucar: 'Cana-de-Açúcar', soja: 'Soja', capim: 'Capim', cenoura: 'Cenoura', trigo: 'Trigo', horta: 'Horta', arvore: 'Árvore',
     pinheiro: 'Pinheiro', palmeira: 'Palmeira', pomar: 'Pomar',
     // Ampliação 10/12/2026.
     eucalipto: 'Eucalipto', limoeiro: 'Limoeiro', mangueira: 'Mangueira',
@@ -907,17 +975,54 @@ const WORLD_RECIPES = {
     // fermentam e rendem 2 fermento (um para o pão, um de reserva/venda).
     fermento: { id: 'fermento', nome: 'Fermento', buildingItemId: 'padaria', buildingNome: 'Padaria',
         inputs: { produtos: { farinha: 1, acucar: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { fermento: 2 } } },
-    // Ração no Moinho (12/12/2026, pedido de Amaury): moinho → ração → galinhas
-    // do kit inicial. Antes era na Fábrica (2.200 SC, nível 8) — o iniciante
-    // travava sem conseguir alimentar as galinhas. Insumos/custo/tempo iguais.
-    // Produções de ração já em andamento na Fábrica coletam normalmente: a
-    // coleta usa os outputs gravados na produção, sem conferir o prédio.
-    racao: { id: 'racao', nome: 'Ração', buildingItemId: 'moinho', buildingNome: 'Moinho',
-        inputs: { produtos: { milho: 4 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao: 3 } } },
-    // Cadeias de produção (Parte 1, 10/12/2026): FENO é a comida da vaca,
-    // da cabra, da ovelha e do cavalo — mesma mecânica da ração, no Moinho.
-    feno: { id: 'feno', nome: 'Feno', buildingItemId: 'moinho', buildingNome: 'Moinho',
-        inputs: { produtos: { trigo: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { feno: 2 } } },
+    // --- Ração própria por animal (15/12/2026, pedido de Amaury) ---
+    // Cada espécie com a SUA ração e ingredientes da vida real. Três
+    // locais: Moinho (grãos simples — galinha do iniciante INTACTA:
+    // mesmos 4 milho → 3, 10 SC, 1h da ração genérica antiga), Celeiro
+    // novo (forragem seca/peletizada: coelho e herbívoros) e Fábrica de
+    // Rações nova (compostas/extrusadas: pato, peru, porco, peixes, pets).
+    // Farelo de soja (proteína) é moído no Moinho a partir da soja.
+    // A ração genérica e o feno genérico antigos saíram das receitas:
+    // estoque/anúncios/produções antigas seguem válidos (migração §39).
+    farelo_soja: { id: 'farelo_soja', nome: 'Farelo de Soja', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { produtos: { soja: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { farelo_soja: 2 } } },
+    racao_galinha: { id: 'racao_galinha', nome: 'Ração de Galinha', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { produtos: { milho: 4 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao_galinha: 3 } } },
+    // Xarope de açúcar + água: alimentação real de apiário (abelha nv 3;
+    // cana nv 2 → açúcar no Moinho nv 1, sem beco sem saída).
+    xarope_abelha: { id: 'xarope_abelha', nome: 'Xarope de Abelha', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { recursos: { agua: 1 }, produtos: { acucar: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { xarope_abelha: 2 } } },
+    // Celeiro (400 SC, nível 3): forragem de capim seca/peletizada.
+    racao_coelho: { id: 'racao_coelho', nome: 'Ração de Coelho', buildingItemId: 'celeiro', buildingNome: 'Celeiro',
+        inputs: { produtos: { capim: 2, cenoura: 1, trigo: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { racao_coelho: 3 } } },
+    racao_vaca: { id: 'racao_vaca', nome: 'Ração de Vaca', buildingItemId: 'celeiro', buildingNome: 'Celeiro',
+        inputs: { produtos: { capim: 2, milho: 1, farelo_soja: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao_vaca: 3 } } },
+    racao_cabra: { id: 'racao_cabra', nome: 'Ração de Cabra', buildingItemId: 'celeiro', buildingNome: 'Celeiro',
+        inputs: { recursos: { alimentos: 1 }, produtos: { capim: 3, sal: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { racao_cabra: 3 } } },
+    racao_ovelha: { id: 'racao_ovelha', nome: 'Ração de Ovelha', buildingItemId: 'celeiro', buildingNome: 'Celeiro',
+        inputs: { produtos: { capim: 3, sal: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { racao_ovelha: 3 } } },
+    racao_cavalo: { id: 'racao_cavalo', nome: 'Ração de Cavalo', buildingItemId: 'celeiro', buildingNome: 'Celeiro',
+        inputs: { produtos: { capim: 2, milho: 1, cenoura: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao_cavalo: 3 } } },
+    // Fábrica de Rações (500 SC, nível 3): compostas com farelo de soja.
+    racao_pato: { id: 'racao_pato', nome: 'Ração de Pato', buildingItemId: 'fabrica_racoes', buildingNome: 'Fábrica de Rações',
+        inputs: { recursos: { alimentos: 1 }, produtos: { milho: 2, farelo_soja: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao_pato: 3 } } },
+    // Peru pede mais proteína que as outras aves: 2 farelos.
+    racao_peru: { id: 'racao_peru', nome: 'Ração de Peru', buildingItemId: 'fabrica_racoes', buildingNome: 'Fábrica de Rações',
+        inputs: { produtos: { milho: 1, farelo_soja: 2, trigo: 1 } }, custoSC: 12, duracaoMin: 60, outputs: { produtos: { racao_peru: 3 } } },
+    racao_porco: { id: 'racao_porco', nome: 'Ração de Porco', buildingItemId: 'fabrica_racoes', buildingNome: 'Fábrica de Rações',
+        inputs: { produtos: { milho: 2, farelo_soja: 1, trigo: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao_porco: 3 } } },
+    // Peixe: pellet com farinha de trigo como ligante; tilápia (herbívora)
+    // leva mais alimentos vegetais e menos proteína.
+    racao_peixe: { id: 'racao_peixe', nome: 'Ração de Peixe', buildingItemId: 'fabrica_racoes', buildingNome: 'Fábrica de Rações',
+        inputs: { produtos: { milho: 1, farelo_soja: 1, farinha: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao_peixe: 3 } } },
+    racao_tilapia: { id: 'racao_tilapia', nome: 'Ração de Tilápia', buildingItemId: 'fabrica_racoes', buildingNome: 'Fábrica de Rações',
+        inputs: { recursos: { alimentos: 2 }, produtos: { milho: 1, farelo_soja: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { racao_tilapia: 3 } } },
+    // Pets (extrusão, 2h): gato com proteína animal (ovos + leite);
+    // cachorro com milho, farelo e ovos.
+    racao_gato: { id: 'racao_gato', nome: 'Ração de Gato', buildingItemId: 'fabrica_racoes', buildingNome: 'Fábrica de Rações',
+        inputs: { produtos: { milho: 1, farelo_soja: 1, ovos: 1, leite: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { racao_gato: 3 } } },
+    racao_cachorro: { id: 'racao_cachorro', nome: 'Ração de Cachorro', buildingItemId: 'fabrica_racoes', buildingNome: 'Fábrica de Rações',
+        inputs: { produtos: { milho: 2, farelo_soja: 1, ovos: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { racao_cachorro: 3 } } },
     // Açúcar (15/12/2026): receita nova do Moinho — a cana-de-açúcar é
     // moída e vira açúcar (bolo, geleia e fermento usam).
     acucar: { id: 'acucar', nome: 'Açúcar', buildingItemId: 'moinho', buildingNome: 'Moinho',
@@ -969,7 +1074,15 @@ const WORLD_PRODUCT_PRICES = {
     mel: 10, la: 8, queijo: 30, bolo: 40, suco: 15, geleia: 20,
     cera: 12, vela: 25, mesa: 60, cadeira: 25, cerca: 12,
     // Ingredientes da vida real (15/12/2026).
-    cana: 5, acucar: 8, sal: 6, fermento: 8
+    cana: 5, acucar: 8, sal: 6, fermento: 8,
+    // Ração própria por animal (15/12/2026): preço na cidade coerente com
+    // o custo dos ingredientes (ração de galinha = 6 SC, como a genérica
+    // antiga; pets mais caras pelos ovos/leite). Legados racao/feno
+    // mantêm 6/4 SC — estoque antigo continua vendável pelo mesmo preço.
+    soja: 5, farelo_soja: 8, capim: 3, cenoura: 5,
+    racao_galinha: 6, racao_pato: 8, racao_peru: 9, racao_porco: 8, racao_coelho: 6,
+    racao_vaca: 8, racao_cabra: 6, racao_ovelha: 6, racao_cavalo: 8, xarope_abelha: 6,
+    racao_peixe: 8, racao_tilapia: 8, racao_gato: 12, racao_cachorro: 10
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
@@ -981,7 +1094,14 @@ const WORLD_PRODUCT_RARITY = {
     // Ingredientes da vida real (15/12/2026): cana, açúcar e sal são Comum
     // (como farinha/leite); fermento é Incomum — só sai da Padaria (nível 4)
     // a partir de farinha + açúcar, cadeia mais longa.
-    cana: 'comum', acucar: 'comum', sal: 'comum', fermento: 'incomum'
+    cana: 'comum', acucar: 'comum', sal: 'comum', fermento: 'incomum',
+    // Ração própria por animal (15/12/2026): Comum, exceto as de pet
+    // (Incomum — extrusão de 2h com ovos/leite, cadeia mais longa).
+    soja: 'comum', farelo_soja: 'comum', capim: 'comum', cenoura: 'comum',
+    racao_galinha: 'comum', racao_pato: 'comum', racao_peru: 'comum', racao_porco: 'comum',
+    racao_coelho: 'comum', racao_vaca: 'comum', racao_cabra: 'comum', racao_ovelha: 'comum',
+    racao_cavalo: 'comum', xarope_abelha: 'comum', racao_peixe: 'comum', racao_tilapia: 'comum',
+    racao_gato: 'incomum', racao_cachorro: 'incomum'
 };
 
 // =========================================================================
@@ -1134,11 +1254,11 @@ function worldCadeias() {
         if (a.producao) produz.push(`+${a.producao} SC`);
         if (a.producaoRecurso) produz.push(`${a.producaoRecurso.quantidade} ${worldNomeProdutoServidor(a.producaoRecurso.chave)}`);
         animais[especie] = {
-            comida: { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: comidaNome, quantidade: cfg.comida.quantidade },
+            comida: { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: comidaNome, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null },
             agua: 1,
             produz: produz.join(' + ') || '—',
             passos: [
-                ...WORLD_CADEIA_COMIDA[cfg.comida.chave],
+                ...worldCadeiaComida(cfg.comida.chave),
                 `Alimentar: 1 ${comidaNome} + 1 água (por animal, por ciclo de 24h)`,
                 `Colher após 24h: ${produz.join(' + ') || '—'}`
             ]
@@ -1201,7 +1321,7 @@ function worldCadeias() {
             produtos[chave] = {
                 origem: 'animal', animais: fontesAnimal.map(f => f.especie),
                 passos: [
-                    ...WORLD_CADEIA_COMIDA[cfg.comida.chave],
+                    ...worldCadeiaComida(cfg.comida.chave),
                     `Alimentar ${nomes} (1 ${comidaNome} + 1 água por animal, por ciclo de 24h)`,
                     `Colher após 24h: +${f0.sc} SC + ${f0.qtd} ${worldNomeProdutoServidor(chave)} por animal`
                 ]
@@ -1231,6 +1351,22 @@ function worldCadeias() {
                     ]
                 };
             }
+            continue;
+        }
+        // Legados genéricos (ração/feno antigos): sem receita nova, mas o
+        // estoque continua utilizável/vendável/negociável até acabar.
+        if (chave === 'racao' || chave === 'feno') {
+            const quem = chave === 'racao'
+                ? 'galinha, pato, peru, porco, coelho, peixe, tilápia, gato e cachorro'
+                : 'vaca, cabra, ovelha e cavalo';
+            produtos[chave] = {
+                origem: 'legado',
+                passos: [
+                    'Item antigo (genérico): não é mais produzido — cada animal agora tem a sua ração própria',
+                    `O estoque que você já tem continua alimentando: ${quem}`,
+                    'Também pode vender no mercado da cidade ou anunciar no mercado entre jogadores'
+                ]
+            };
             continue;
         }
         // Sem receita e sem outra origem na v1: reservado para eventos.
@@ -2870,7 +3006,7 @@ function serializarMundo(world, saldo) {
                     cicloPronto: est.cicloPronto,
                     prontoEm: c.lastCollected ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null,
                     estado: est.estado,
-                    comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade } : null
+                    comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null } : null
                 };
             })() : null;
             // Casa: "pronta" = algum morador pronto para colher (o selo
@@ -3015,14 +3151,12 @@ async function calcularProgressoMissao(userId, world, mission) {
         const ids = alvo.itemIds || (alvo.itemId ? [alvo.itemId] : []);
         progresso = world.cells.filter(c => ids.includes(c.itemId)).length;
     } else if (mission.tipo === 'produzir') {
+        // Soma os outputs GRAVADOS das produções coletadas (não a receita
+        // atual): missão antiga de produto cuja receita mudou/saiu (ex.:
+        // ração genérica) continua contando o que já foi produzido.
         const receitaId = alvo.receitaId || alvo.produto;
-        const receita = WORLD_RECIPES[receitaId];
-        const porUnidade = receita && receita.outputs && receita.outputs.produtos
-            ? (receita.outputs.produtos[alvo.produto] || 0) : 0;
-        if (porUnidade > 0) {
-            const feitas = await WorldProduction.countDocuments({ userId, receitaId, status: 'coletado' });
-            progresso = feitas * porUnidade;
-        }
+        const feitas = await WorldProduction.find({ userId, receitaId, status: 'coletado' }).select('outputs').lean();
+        progresso = feitas.reduce((soma, p) => soma + ((p.outputs && p.outputs.produtos && p.outputs.produtos[alvo.produto]) || 0), 0);
     } else if (mission.tipo === 'colher') {
         progresso = world.totalHarvestedSC || 0;
     }
@@ -3373,8 +3507,10 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
 //   ou dá água a todos os moradores que ainda precisam neste ciclo.
 // - animal antigo solto no mapa (célula própria): sem moradorIdx/todos.
 // - 1 comida do inventário por animal alimentado; 1 água por animal com sede.
-// - recusa sem o insumo, com a dica de onde conseguir ("Falta ração no
-//   inventário — plante milho e faça ração no Moinho."); recusa se o
+// - recusa sem a ração DA ESPÉCIE, citando o nome dela e onde produzir
+//   ("Falta Ração de Pato no inventário para alimentar Pato — produza...");
+//   estoque legado genérico (racao/feno) é aceito e consumido primeiro.
+//   Recusa se o
 //   animal já foi alimentado ou já recebeu água neste ciclo.
 // - débito condicional do inventário (atômico) + marcação de
 //   alimentadoEm/aguaEm no servidor; se a gravação do mundo falhar, o
@@ -3430,32 +3566,48 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
             if (todos) return res.status(400).json({ sucesso: false, mensagem: acao === 'alimentar' ? 'Todos os animais desta casa já foram alimentados neste ciclo.' : 'Todos os animais desta casa já receberam água neste ciclo.' });
             return res.status(400).json({ sucesso: false, mensagem: acao === 'alimentar' ? 'Este animal já foi alimentado neste ciclo.' : 'Este animal já recebeu água neste ciclo.' });
         }
-        // Débito do inventário: 1 comida por animal (agrupado por tipo) ou
-        // 1 água por animal. Condicional/atômico — sem insumo, nada muda.
+        // Débito do inventário: 1 comida por animal ou 1 água por animal.
+        // Ração própria por animal (15/12/2026): cada espécie come a SUA
+        // ração; o estoque legado genérico (racao/feno antigos) é aceito
+        // e consumido ANTES da própria (migração segura, estoque finito).
+        // Casa mista (curral vaca+cabra, viveiro pato+peru, tanque
+        // peixe+tilápia): a alocação é por animal, sobre uma cópia local
+        // do inventário; o débito real continua condicional/atômico.
+        const inv = await obterInventarioMundo(req.session.user.id);
         const needs = [];
         if (acao === 'alimentar') {
-            const porComida = {};
+            const estoque = { ...(inv.produtos && inv.produtos.toObject ? inv.produtos.toObject() : inv.produtos || {}) };
+            const porChave = {};
+            const faltas = [];
             for (const a of pendentes) {
                 const cfg = WORLD_ALIMENTACAO_ANIMAIS[a.especie];
                 if (!cfg) return res.status(400).json({ sucesso: false, mensagem: `Não há comida definida para ${a.nome}.` });
-                const k = `${cfg.comida.inventario}:${cfg.comida.chave}`;
-                porComida[k] = porComida[k] || { inventario: cfg.comida.inventario, chave: cfg.comida.chave, quantidade: 0 };
-                porComida[k].quantidade += cfg.comida.quantidade;
+                let restante = cfg.comida.quantidade;
+                for (const chave of [cfg.legado, cfg.comida.chave]) {
+                    if (!chave || restante <= 0) continue;
+                    const usar = Math.min(restante, estoque[chave] || 0);
+                    if (usar > 0) {
+                        estoque[chave] -= usar;
+                        restante -= usar;
+                        porChave[chave] = (porChave[chave] || 0) + usar;
+                    }
+                }
+                if (restante > 0) faltas.push({ animal: a, cfg, restante });
             }
-            needs.push(...Object.values(porComida));
+            if (faltas.length) {
+                const f = faltas[0];
+                const nomeComida = WORLD_ALIMENTO_NOMES[f.cfg.comida.chave] || f.cfg.comida.chave;
+                const temPropria = (inv.produtos && inv.produtos[f.cfg.comida.chave]) || 0;
+                const temLegado = f.cfg.legado ? ((inv.produtos && inv.produtos[f.cfg.legado]) || 0) : 0;
+                const detalheLegado = f.cfg.legado ? ` + ${temLegado} ${WORLD_ALIMENTO_NOMES[f.cfg.legado] || f.cfg.legado}` : '';
+                return res.status(400).json({ sucesso: false, mensagem: `Falta ${nomeComida} no inventário para alimentar ${f.animal.nome} — ${worldDicaAlimento(f.cfg.comida.chave)}. (você tem ${temPropria} ${nomeComida}${detalheLegado}, faltam ${f.restante})` });
+            }
+            for (const [chave, quantidade] of Object.entries(porChave)) needs.push({ inventario: 'produtos', chave, quantidade });
         } else {
             needs.push({ inventario: 'recursos', chave: 'agua', quantidade: pendentes.length });
-        }
-        const inv = await obterInventarioMundo(req.session.user.id);
-        for (const n of needs) {
-            const tem = (inv[n.inventario] && inv[n.inventario][n.chave]) || 0;
-            if (tem < n.quantidade) {
-                if (acao === 'alimentar') {
-                    const dica = WORLD_ALIMENTO_DICAS[n.chave] || '';
-                    const nomeComida = WORLD_ALIMENTO_NOMES[n.chave] || n.chave;
-                    return res.status(400).json({ sucesso: false, mensagem: `Falta ${nomeComida} no inventário — ${dica}. (você tem ${tem}, precisa de ${n.quantidade})` });
-                }
-                return res.status(400).json({ sucesso: false, mensagem: `Falta água no inventário (você tem ${tem}, precisa de ${n.quantidade}). Colha água de um rio ou lago, ou volte amanhã para o bônus diário de ${WORLD_AGUA_BONUS_DIARIO} águas.` });
+            const tem = (inv.recursos && inv.recursos.agua) || 0;
+            if (tem < pendentes.length) {
+                return res.status(400).json({ sucesso: false, mensagem: `Falta água no inventário (você tem ${tem}, precisa de ${pendentes.length}). Colha água de um rio ou lago, ou volte amanhã para o bônus diário de ${WORLD_AGUA_BONUS_DIARIO} águas.` });
             }
         }
         const debitou = await inventarioDebitarCondicional(req.session.user.id, needs);
@@ -3485,6 +3637,7 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
             mundo: dados,
             inventario: dados.inventario,
             atendidos: n,
+            consumidos: needs,
             jaProntos
         });
     } catch (e) {
