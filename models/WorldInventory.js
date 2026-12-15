@@ -45,6 +45,13 @@ const WorldInventorySchema = new mongoose.Schema({
         mesa: { type: Number, default: 0 },
         cadeira: { type: Number, default: 0 },
         cerca: { type: Number, default: 0 },
+        // Ingredientes da vida real (15/12/2026): cana (plantação de
+        // cana-de-açúcar), açúcar (Moinho), sal (Salina) e fermento
+        // (Padaria). Inventários existentes ganham os campos com 0.
+        cana: { type: Number, default: 0 },
+        acucar: { type: Number, default: 0 },
+        sal: { type: Number, default: 0 },
+        fermento: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
         moveis_luxo: { type: Number, default: 0 },
@@ -52,6 +59,7 @@ const WorldInventorySchema = new mongoose.Schema({
         // SC (mesmo preço do item no catálogo) e consumidas ao plantar.
         // Não são vendáveis no mercado nem na cidade — só plantam.
         semente_milho: { type: Number, default: 0 },
+        semente_cana_acucar: { type: Number, default: 0 },
         semente_trigo: { type: Number, default: 0 },
         semente_horta: { type: Number, default: 0 },
         semente_arvore: { type: Number, default: 0 },

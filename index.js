@@ -207,6 +207,10 @@ const WORLD_ITEMS = {
     pinheiro:     { nome: 'Pinheiro',           emoji: '🌲', preco: 45,   nivelMin: 2,  xp: 12,   producao: 1, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 3 } },
     trigo:        { nome: 'Plantação de Trigo', emoji: '🌾', preco: 50,   nivelMin: 1,  xp: 10,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'trigo', quantidade: 5 } },
     milho:        { nome: 'Plantação de Milho', emoji: '🌽', preco: 60,   nivelMin: 1,  xp: 15,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'milho', quantidade: 4 } },
+    // Ingredientes da vida real (15/12/2026): a cana-de-açúcar é a fonte do
+    // açúcar (receita do Moinho). Nasce de semente (WORLD_ESPECIES: 3 dias /
+    // 3 regas); colheita final +2 SC + 4 cana + 1 semente, lote livre.
+    cana_acucar:  { nome: 'Plantação de Cana-de-Açúcar', emoji: '🎋', preco: 70, nivelMin: 2, xp: 15, producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'cana', quantidade: 4 } },
     palmeira:     { nome: 'Palmeira',           emoji: '🌴', preco: 80,   nivelMin: 4,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
     horta:        { nome: 'Horta',              emoji: '🥕', preco: 90,   nivelMin: 2,  xp: 18,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 3 } },
     rio:          { nome: 'Rio',                emoji: '💧', preco: 100,  nivelMin: 2,  xp: 20,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 3 } },
@@ -230,6 +234,10 @@ const WORLD_ITEMS = {
     vaca:         { nome: 'Vaca',               emoji: '🐄', preco: 400,  nivelMin: 5,  xp: 80,   producao: 4, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'leite', quantidade: 2 } },
     solar:        { nome: 'Energia Solar',      emoji: '☀️', preco: 500,  nivelMin: 6,  xp: 100,  producao: 5, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 2 } },
     mina_pedra:   { nome: 'Mina de Pedra',      emoji: '⛏️', preco: 500,  nivelMin: 4,  xp: 100,  producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'pedra', quantidade: 4 } },
+    // Ingredientes da vida real (15/12/2026): a Salina é a fonte do sal
+    // (pão e queijo). Produção por ciclo de 24h, mesmo padrão da mina/rio/
+    // solar (producaoRecurso creditado na colheita): +2 SC + 3 sal/ciclo.
+    salina:       { nome: 'Salina',             emoji: '🧂', preco: 500,  nivelMin: 3,  xp: 100,  producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'sal', quantidade: 3 } },
     casa_familia: { nome: 'Casa Família',       emoji: '🏡', preco: 600,  nivelMin: 3,  xp: 150,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     reciclagem:   { nome: 'Centro de Reciclagem', emoji: '♻️', preco: 600, nivelMin: 4, xp: 120, producao: 4, precisaAgua: false, raridade: 'incomum' },
     serraria:     { nome: 'Serraria',           emoji: '🪵', preco: 650,  nivelMin: 3,  xp: 130,  producao: 0, precisaAgua: false, raridade: 'incomum' },
@@ -428,7 +436,9 @@ const WORLD_PRODUTO_NOMES = {
     racao: 'Ração', feno: 'Feno', ovos: 'Ovos', leite: 'Leite', tabuas: 'Tábuas',
     moveis: 'Móveis', moveis_luxo: 'Móveis de Luxo', mel: 'Mel', la: 'Lã', queijo: 'Queijo',
     bolo: 'Bolo', suco: 'Suco', geleia: 'Geleia', cera: 'Cera de Abelha', vela: 'Vela',
-    mesa: 'Mesa', cadeira: 'Cadeira', cerca: 'Cerca'
+    mesa: 'Mesa', cadeira: 'Cadeira', cerca: 'Cerca',
+    // Ingredientes da vida real (15/12/2026).
+    cana: 'Cana-de-Açúcar', acucar: 'Açúcar', sal: 'Sal', fermento: 'Fermento'
 };
 function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
 
@@ -744,7 +754,11 @@ const WORLD_RARITY = {
 const WORLD_RECURSO_KEYS = ['agua', 'energia', 'madeira', 'pedra', 'metal', 'alimentos'];
 const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno', 'ovos', 'leite', 'tabuas', 'moveis', 'moveis_luxo',
     // Ampliação 10/12/2026: mel/lã (animais novos) + produtos das receitas novas.
-    'mel', 'la', 'queijo', 'bolo', 'suco', 'geleia', 'cera', 'vela', 'mesa', 'cadeira', 'cerca'];
+    'mel', 'la', 'queijo', 'bolo', 'suco', 'geleia', 'cera', 'vela', 'mesa', 'cadeira', 'cerca',
+    // Ingredientes da vida real (15/12/2026): cana (plantação), açúcar
+    // (Moinho), sal (Salina) e fermento (Padaria) — vendáveis na cidade e
+    // no mercado entre jogadores, como os demais produtos.
+    'cana', 'acucar', 'sal', 'fermento'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -764,6 +778,8 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
 // também para plantas do kit inicial/legadas quando forem colhidas.
 const WORLD_ESPECIES = {
     milho:    { dias: 2, regas: 2 },
+    // Ingredientes da vida real (15/12/2026): cana-de-açúcar, 3 dias/3 regas.
+    cana_acucar: { dias: 3, regas: 3 },
     trigo:    { dias: 2, regas: 2 },
     horta:    { dias: 3, regas: 3 },
     arvore:   { dias: 5, regas: 3 },
@@ -785,7 +801,7 @@ const WORLD_AGUA_BONUS_DIARIO = 5;
 // Nome curto da espécie, para o nome da semente ("Semente de Milho" —
 // não "Semente de Plantação de Milho").
 const WORLD_SEMENTE_NOMES = {
-    milho: 'Milho', trigo: 'Trigo', horta: 'Horta', arvore: 'Árvore',
+    milho: 'Milho', cana_acucar: 'Cana-de-Açúcar', trigo: 'Trigo', horta: 'Horta', arvore: 'Árvore',
     pinheiro: 'Pinheiro', palmeira: 'Palmeira', pomar: 'Pomar',
     // Ampliação 10/12/2026.
     eucalipto: 'Eucalipto', limoeiro: 'Limoeiro', mangueira: 'Mangueira',
@@ -882,8 +898,14 @@ function worldNomeSemente(itemId) {
 const WORLD_RECIPES = {
     farinha: { id: 'farinha', nome: 'Farinha', buildingItemId: 'moinho', buildingNome: 'Moinho',
         inputs: { produtos: { trigo: 5 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { farinha: 3 } } },
+    // Ingredientes da vida real (15/12/2026): pão de verdade leva farinha,
+    // fermento, sal e água. Custo/tempo/saída inalterados.
     pao: { id: 'pao', nome: 'Pão', buildingItemId: 'padaria', buildingNome: 'Padaria',
-        inputs: { produtos: { farinha: 3 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { pao: 4 } } },
+        inputs: { recursos: { agua: 1 }, produtos: { farinha: 3, fermento: 1, sal: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { pao: 4 } } },
+    // Fermento (15/12/2026): receita nova da Padaria — farinha + açúcar
+    // fermentam e rendem 2 fermento (um para o pão, um de reserva/venda).
+    fermento: { id: 'fermento', nome: 'Fermento', buildingItemId: 'padaria', buildingNome: 'Padaria',
+        inputs: { produtos: { farinha: 1, acucar: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { fermento: 2 } } },
     // Ração no Moinho (12/12/2026, pedido de Amaury): moinho → ração → galinhas
     // do kit inicial. Antes era na Fábrica (2.200 SC, nível 8) — o iniciante
     // travava sem conseguir alimentar as galinhas. Insumos/custo/tempo iguais.
@@ -895,22 +917,33 @@ const WORLD_RECIPES = {
     // da cabra, da ovelha e do cavalo — mesma mecânica da ração, no Moinho.
     feno: { id: 'feno', nome: 'Feno', buildingItemId: 'moinho', buildingNome: 'Moinho',
         inputs: { produtos: { trigo: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { feno: 2 } } },
+    // Açúcar (15/12/2026): receita nova do Moinho — a cana-de-açúcar é
+    // moída e vira açúcar (bolo, geleia e fermento usam).
+    acucar: { id: 'acucar', nome: 'Açúcar', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { produtos: { cana: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { acucar: 2 } } },
     tabuas: { id: 'tabuas', nome: 'Tábuas', buildingItemId: 'serraria', buildingNome: 'Serraria',
         inputs: { recursos: { madeira: 5 } }, custoSC: 0, duracaoMin: 60, outputs: { produtos: { tabuas: 4 } } },
+    // Ingredientes da vida real (15/12/2026): móvel de verdade leva tábuas
+    // e metal (pregos/parafusos). Custo/tempo/saída inalterados.
     moveis: { id: 'moveis', nome: 'Móveis', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
-        inputs: { produtos: { tabuas: 4 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { moveis: 2 } } },
+        inputs: { recursos: { metal: 1 }, produtos: { tabuas: 4 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { moveis: 2 } } },
     // --- Ampliação 10/12/2026: completa as cadeias (leite → queijo,
     // ovos → bolo, mel → cera → vela, frutas → suco/geleia,
     // madeira → cerca, tábuas → mesa/cadeira). Mesmas regras: insumos do
     // inventário, custo SC ao admin, duração, +10 XP ao coletar. ---
+    // Ingredientes da vida real (15/12/2026): queijo leva sal; bolo leva
+    // farinha, ovos, leite e açúcar (pedido de Amaury — faltava o leite).
+    // Custo/tempo/saída inalterados nas duas.
     queijo: { id: 'queijo', nome: 'Queijo', buildingItemId: 'queijaria', buildingNome: 'Queijaria',
-        inputs: { produtos: { leite: 3 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { queijo: 2 } } },
+        inputs: { produtos: { leite: 3, sal: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { queijo: 2 } } },
     bolo: { id: 'bolo', nome: 'Bolo', buildingItemId: 'padaria', buildingNome: 'Padaria',
-        inputs: { produtos: { farinha: 2, ovos: 2 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { bolo: 2 } } },
+        inputs: { produtos: { farinha: 2, ovos: 2, leite: 1, acucar: 1 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { bolo: 2 } } },
     suco: { id: 'suco', nome: 'Suco', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
         inputs: { recursos: { alimentos: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { suco: 2 } } },
+    // Ingredientes da vida real (15/12/2026): geleia leva açúcar (o suco
+    // continua natural, sem açúcar). Custo/tempo/saída inalterados.
     geleia: { id: 'geleia', nome: 'Geleia', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
-        inputs: { recursos: { alimentos: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { geleia: 2 } } },
+        inputs: { recursos: { alimentos: 3 }, produtos: { acucar: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { geleia: 2 } } },
     cera: { id: 'cera', nome: 'Cera de Abelha', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
         inputs: { produtos: { mel: 2 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { cera: 2 } } },
     vela: { id: 'vela', nome: 'Vela', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
@@ -933,7 +966,9 @@ const WORLD_PRODUCT_PRICES = {
     tabuas: 15, trigo: 5, milho: 4, racao: 6, feno: 4,
     // Ampliação 10/12/2026: preço de venda à cidade dos produtos novos.
     mel: 10, la: 8, queijo: 30, bolo: 40, suco: 15, geleia: 20,
-    cera: 12, vela: 25, mesa: 60, cadeira: 25, cerca: 12
+    cera: 12, vela: 25, mesa: 60, cadeira: 25, cerca: 12,
+    // Ingredientes da vida real (15/12/2026).
+    cana: 5, acucar: 8, sal: 6, fermento: 8
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
@@ -941,7 +976,11 @@ const WORLD_PRODUCT_RARITY = {
     // Ampliação 10/12/2026: queijo e bolo são Incomum; os demais, Comum.
     mel: 'comum', la: 'comum', suco: 'comum', geleia: 'comum', cera: 'comum',
     vela: 'comum', mesa: 'comum', cadeira: 'comum', cerca: 'comum',
-    queijo: 'incomum', bolo: 'incomum'
+    queijo: 'incomum', bolo: 'incomum',
+    // Ingredientes da vida real (15/12/2026): cana, açúcar e sal são Comum
+    // (como farinha/leite); fermento é Incomum — só sai da Padaria (nível 4)
+    // a partir de farinha + açúcar, cadeia mais longa.
+    cana: 'comum', acucar: 'comum', sal: 'comum', fermento: 'incomum'
 };
 
 // =========================================================================
@@ -954,7 +993,10 @@ const WORLD_PRODUCT_RARITY = {
 //   plantio (semente → rega → colheita final + 1 semente + lote livre):
 //     todas as espécies de WORLD_ESPECIES (mapa `plantas` abaixo)
 //   receita (insumos → prédio → coletar): farinha, pão, ração, feno,
-//     tábuas, móveis, queijo, bolo, suco, geleia, cera, vela, cerca, mesa, cadeira
+//     tábuas, móveis, queijo, bolo, suco, geleia, cera, vela, cerca, mesa,
+//     cadeira, açúcar (cana no Moinho) e fermento (farinha+açúcar na Padaria)
+//   plantação/construção produtora (producaoRecurso): cana (plantação de
+//     cana-de-açúcar, colheita final) e sal (Salina, ciclo de 24h)
 //   animal (comida + água → ciclo 24h → colheita): ovos, leite, mel, lã
 //   evento do CEO (sem receita, reservado): móveis de luxo
 //   recursos: água (bônus diário + rio/lago), madeira, pedra, metal,
@@ -1042,6 +1084,31 @@ function worldCadeias() {
                     `Colher após 24h: +${f0.sc} SC + ${f0.qtd} ${worldNomeProdutoServidor(chave)} por animal`
                 ]
             };
+            continue;
+        }
+        // Produto de plantação/construção produtora (producaoRecurso em
+        // produtos, sem receita): cana (plantação de cana-de-açúcar —
+        // colheita final, como as demais espécies) e sal (Salina — ciclo
+        // de 24h, como mina/rio/solar). Ingredientes da vida real,
+        // 15/12/2026: sem este ramo os dois cairiam em "evento do CEO".
+        const fontesProducao = Object.entries(WORLD_ITEMS)
+            .filter(([id, it]) => !WORLD_ANIMAIS[id] && it.producaoRecurso && it.producaoRecurso.inventario === 'produtos' && it.producaoRecurso.chave === chave);
+        if (fontesProducao.length) {
+            const [fonteId, fonte] = fontesProducao[0];
+            if (WORLD_ESPECIES[fonteId]) {
+                produtos[chave] = { origem: 'plantio', passos: plantas[fonteId].passos };
+            } else {
+                const ganhos = [];
+                if (fonte.producao) ganhos.push(`+${fonte.producao} SC`);
+                ganhos.push(`+${fonte.producaoRecurso.quantidade} ${worldNomeProdutoServidor(chave)}`);
+                produtos[chave] = {
+                    origem: 'construcao', itemId: fonteId,
+                    passos: [
+                        `Construir ${fonte.nome} (${fonte.preco} SC, nível ${fonte.nivelMin})`,
+                        `Colher a cada ciclo de 24h: ${ganhos.join(' + ')}`
+                    ]
+                };
+            }
             continue;
         }
         // Sem receita e sem outra origem na v1: reservado para eventos.
@@ -3830,7 +3897,7 @@ app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
         const inv = await obterInventarioMundo(req.session.user.id);
         for (const n of needs) {
             const tem = (inv[n.inventario] && inv[n.inventario][n.chave]) || 0;
-            if (tem < n.quantidade) return res.status(400).json({ sucesso: false, mensagem: `Faltam insumos: ${n.quantidade} ${n.chave} (você tem ${tem}).` });
+            if (tem < n.quantidade) return res.status(400).json({ sucesso: false, mensagem: `Faltam insumos: ${n.quantidade} ${worldNomeProdutoServidor(n.chave)} (você tem ${tem}).` });
         }
         // Custo SC: débito atômico condicional; o valor vai para o admin.
         if (receita.custoSC > 0) {

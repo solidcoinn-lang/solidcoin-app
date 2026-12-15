@@ -961,13 +961,16 @@
                 </div>
                 <div id="world-suspenso-banner" class="world-suspenso" hidden></div>
 
-                <div class="world-tabs" role="tablist" aria-label="Seções do SolidWorld">
-                    <button type="button" class="world-tab world-tab-ativa" data-world-aba="cidade" onclick="worldTrocarAba('cidade')">Cidade</button>
-                    <button type="button" class="world-tab" data-world-aba="producao" onclick="worldTrocarAba('producao')">Produção</button>
-                    <button type="button" class="world-tab" data-world-aba="inventario" onclick="worldTrocarAba('inventario')">Inventário</button>
-                    <button type="button" class="world-tab" data-world-aba="mercado" onclick="worldTrocarAba('mercado')">Mercado</button>
-                    <button type="button" class="world-tab" data-world-aba="missoes" onclick="worldTrocarAba('missoes')">Missões</button>
-                    <button type="button" class="world-tab" data-world-aba="rankings" onclick="worldTrocarAba('rankings')">Rankings</button>
+                <!-- Abas principais em pílulas com ícone (15/12/2026): uma
+                     linha só, rolável no celular; fixa (sticky) no topo da
+                     seção ao rolar o conteúdo. -->
+                <div class="world-tabs world-tabs-principais" role="tablist" aria-label="Seções do SolidWorld">
+                    <button type="button" class="world-tab world-tab-ativa" data-world-aba="cidade" onclick="worldTrocarAba('cidade')"><span class="world-tab-icone" data-world-sprite="cidade" data-world-sprite-size="20"></span><span>Cidade</span></button>
+                    <button type="button" class="world-tab" data-world-aba="producao" onclick="worldTrocarAba('producao')"><span class="world-tab-icone" data-world-sprite="fabrica" data-world-sprite-size="20"></span><span>Produção</span></button>
+                    <button type="button" class="world-tab" data-world-aba="inventario" onclick="worldTrocarAba('inventario')"><span class="world-tab-icone" data-world-sprite="aba_caixa" data-world-sprite-size="20"></span><span>Inventário</span></button>
+                    <button type="button" class="world-tab" data-world-aba="mercado" onclick="worldTrocarAba('mercado')"><span class="world-tab-icone" data-world-sprite="carrinho" data-world-sprite-size="20"></span><span>Mercado</span></button>
+                    <button type="button" class="world-tab" data-world-aba="missoes" onclick="worldTrocarAba('missoes')"><span class="world-tab-icone" data-world-sprite="aba_alvo" data-world-sprite-size="20"></span><span>Missões</span></button>
+                    <button type="button" class="world-tab" data-world-aba="rankings" onclick="worldTrocarAba('rankings')"><span class="world-tab-icone" data-world-sprite="trofeu" data-world-sprite-size="20"></span><span>Rankings</span></button>
                 </div>
 
                 <div id="world-tab-cidade" class="world-tab-pane">
@@ -994,8 +997,13 @@
                 <div class="world-iso-viewport" id="world-viewport">
                     <div id="world-grid" class="world-grid world-iso-world"></div>
                     <div id="world-float-layer" class="world-float-layer"></div>
+                    <!-- Balão de ações no local (15/12/2026): ao tocar num
+                         lote ocupado, as ações aparecem aqui, ancoradas no
+                         lote (worldAbrirInspetor modo 'balao'). O painel
+                         abaixo vira o "Detalhes". -->
+                    <div id="world-balao" class="world-balao" hidden></div>
                 </div>
-                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa planta para ver o crescimento e regar • Arraste para passear pela cidade • Belisque ou use ＋/－ para zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
+                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • Arraste para passear pela cidade • Belisque ou use ＋/－ para zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -2841,6 +2849,11 @@
         let worldRegadorAtivo = false; // ferramenta regador selecionada (regar)
         let worldLojaCategoria = 'todas'; // aba/filtro da loja de cartas
         let worldSelectedCell = null;  // {x, y} da célula tocada (p/ remover/colher)
+        // Painel de ações do lote (15/12/2026): 'balao' = balão flutuante
+        // ancorado no lote (caminho principal); 'detalhes' = painel antigo
+        // abaixo do mapa, aberto pelo botão Detalhes do balão.
+        let worldPainelModo = null;    // null | 'balao' | 'detalhes'
+        let worldPainelCell = null;    // {x, y} do lote com painel aberto
         let worldColhendo = false;     // evita clique duplo enquanto a colheita responde
         let worldNivelAnterior = null; // para celebrar subida de nível
         let worldBonusAguaAvisado = false; // bônus diário de água já avisado nesta sessão
@@ -2864,7 +2877,9 @@
         const WORLD_LOJA_ENERGIA_AGUA = ['rio', 'lago', 'solar', 'eolica'];
         const WORLD_LOJA_PRODUCAO = ['moinho', 'padaria', 'serraria', 'marcenaria', 'fabrica', 'reciclagem', 'mina_pedra', 'mina_metal', 'restaurante',
             // Ampliação 10/12/2026: queijaria (receita do queijo).
-            'queijaria'];
+            'queijaria',
+            // Ingredientes da vida real (15/12/2026): salina (fonte do sal).
+            'salina'];
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
 
         // Preenche os ícones estáticos do jogo (título, estatísticas, céu,
@@ -3028,6 +3043,12 @@
             worldDesenharResumoMoradores();
             worldIniciarCamera();
             worldDesenharLoja();
+            // Cartões de receita/venda dependem do status (prédios da
+            // cidade + cadeias dos insumos): se as receitas chegaram antes
+            // do status, redesenha agora com os dados completos — sem isso
+            // o cartão dizia "Construa um Moinho" tendo moinho e a origem
+            // dos ingredientes não aparecia (15/12/2026).
+            if (typeof worldReceitas !== 'undefined' && worldReceitas) { worldDesenharReceitas(); worldDesenharVendaCidade(); }
             if (worldNivelAnterior !== null && worldData.level > worldNivelAnterior) worldCelebrarNivel(worldData.level);
             worldNivelAnterior = worldData.level;
             worldIniciarCrescimento();
@@ -3179,6 +3200,8 @@
                 // selecionado (nome legível mesmo no zoom de encaixe).
                 grid.style.setProperty('--world-zoom', worldCam.zoom);
             }
+            // O balão acompanha o lote ao arrastar/dar zoom (ancorado).
+            if (typeof worldReposicionarBalao === 'function') worldReposicionarBalao();
         }
 
         function worldCentralizarCamera() {
@@ -3296,6 +3319,38 @@
             });
             window.addEventListener('resize', () => {
                 if (worldData && worldCam.zoom === worldCam.fitZoom) worldCentralizarCamera();
+                worldReposicionarBalao();
+            });
+            // Balão de ações: toques dentro dele NÃO arrastam o mapa nem
+            // viram clique no lote; a roda rola o conteúdo do balão.
+            const balao = document.getElementById('world-balao');
+            if (balao) {
+                balao.addEventListener('pointerdown', (e) => e.stopPropagation());
+                balao.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // Toque no fundo do balão (fora de botão) vale como
+                    // toque no mapa naquele ponto: o balão cobre lotes
+                    // vizinhos e tocar neles troca o balão de lote.
+                    if (e.target.closest('button, a, input, select, textarea')) return;
+                    const corpo = e.target.closest('.world-balao-corpo');
+                    if (corpo && e.offsetX > corpo.clientWidth) return; // barra de rolagem
+                    const cel = worldCelulaEm(e.clientX, e.clientY);
+                    if (cel && !(worldPainelCell && cel.x === worldPainelCell.x && cel.y === worldPainelCell.y)) {
+                        worldClicarCelula(cel.x, cel.y);
+                    }
+                });
+                balao.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+            }
+            // Tocar fora fecha o balão (o clique no mapa é tratado pelo
+            // viewport: outro lote abre o balão nele; lote livre constrói/
+            // planta/avisa). Barra de zoom e modal de saldo não fecham.
+            document.addEventListener('click', (e) => {
+                if (worldPainelModo !== 'balao') return;
+                if (e.target.closest && e.target.closest('#world-balao, #world-viewport, .world-iso-toolbar, #world-saldo-modal')) return;
+                worldFecharBalao();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && worldPainelModo === 'balao') worldFecharBalao();
             });
         }
 
@@ -3588,23 +3643,33 @@
             ganhos.push('+1 semente');
             return `Colher ${ganhos.join(' ')}`;
         }
+        // Mensagem dentro do painel aberto (balão ou Detalhes) — é onde o
+        // jogador está olhando depois de uma ação.
         function worldMostrarMsgInspetor(texto, sucesso) {
-            const el = document.getElementById('world-insp-msg');
+            const el = document.getElementById(worldPainelModo === 'balao' ? 'world-balao-msg' : 'world-insp-msg');
             if (!el) return false;
             el.textContent = texto || '';
             el.classList.toggle('world-insp-msg-sucesso', !!sucesso);
             el.classList.add('world-insp-msg-visivel');
-            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            if (worldPainelModo !== 'balao') el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            else { const corpo = el.closest('.world-balao-corpo'); if (corpo) corpo.scrollTop += el.getBoundingClientRect().top - corpo.getBoundingClientRect().top - 8; }
             return true;
         }
 
         // Painel da construção tocada: o que produz, estado, bloco "O que
         // fazer aqui" com as ações do item e botões de remover/fechar.
         // Não colhe sozinho ao tocar (antes colhia).
-        function worldAbrirInspetor(x, y) {
+        // modo 'balao' (padrão ao tocar no lote): balão flutuante ancorado
+        // no lote, com resumo compacto + ações principais + botão Detalhes.
+        // modo 'detalhes': painel completo abaixo do mapa (listas longas,
+        // comprar animal, origem dos insumos, remover). Sem modo explícito,
+        // mantém o modo atual do mesmo lote (refresh depois de uma ação).
+        function worldAbrirInspetor(x, y, modo) {
             const c = worldData.cells.find(cc => cc.x === x && cc.y === y);
             const el = document.getElementById('world-inspector');
             if (!c || !el) return;
+            const modoFinal = modo || ((worldPainelModo === 'detalhes' && worldPainelCell
+                && worldPainelCell.x === x && worldPainelCell.y === y) ? 'detalhes' : 'balao');
             const item = worldData.catalogo[c.itemId] || {};
             const trigo = (typeof worldSprite === 'function') ? worldSprite('trigo', 16) : '';
             const brilho = (typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : '';
@@ -3618,6 +3683,7 @@
 
             // ---------- Casa de animais ----------
             let blocoCasa = '';
+            let blocoCasaBalao = '';
             if (casa) {
                 const prontos = casa.moradores.filter(m => m.pronto);
                 totalProntoSC = prontos.reduce((s, m) => s + ((worldData.catalogo[m.especie] || {}).producao || 0), 0);
@@ -3661,6 +3727,12 @@
                 <p class="world-casa-estoque">Comida: ${comidasCasa || '—'} • Água: ${aguaQtd} (5 grátis/dia + rio/lago)</p>
                 <div class="world-casa-moradores">${linhas || '<span style="color:#aaa">Casa vazia — compre um animal abaixo.</span>'}</div>
                 <div class="world-insp-btns">${botoesAnimais}</div>`;
+                // Balão: residentes em chips (nome + estado); alimentar/dar
+                // água individual e comprar animal ficam nos Detalhes.
+                const chipsCasa = casa.moradores.map(m =>
+                    `<span class="world-balao-chip">${worldSprite(m.especie, 18)} ${worldEsc(m.nome)} ${worldEstadoAnimalTexto(m.estado)}</span>`).join('');
+                blocoCasaBalao = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) • Comida: ${comidasCasa || '—'} • Água: ${aguaQtd}</p>
+                ${chipsCasa ? `<div class="world-balao-chips">${chipsCasa}</div>` : '<p>Casa vazia — toque em Detalhes para comprar um animal.</p>'}`;
                 // Ações da casa: alimentar/dar água em todos + colher.
                 const semComidaTodos = comFome > 0 && casa.moradores.filter(m => m.estado === 'fome').every(m => !m.comida || worldQtdInventario(m.comida.inventario, m.comida.chave) < 1);
                 acoes.push(comFome === 0
@@ -3725,6 +3797,7 @@
 
             // ---------- Residência com NPCs ----------
             let blocoMoradores = '';
+            let blocoMoradoresBalao = '';
             if (residencia) {
                 const pctSat = Math.round((residencia.satisfacao || 0) * 100);
                 const faltandoNomes = (worldData.moradores && worldData.moradores.faltando) || [];
@@ -3745,6 +3818,12 @@
                 <p>${worldEsc(faltaTxt)}</p>
                 ${avisoInsat}
                 <div class="world-casa-moradores">${linhasNpc || '<span style="color:#aaa">Casa vazia — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.</span>'}</div>`;
+                const chipsNpc = residencia.npcs.map(n =>
+                    `<span class="world-balao-chip">${worldSprite(n.desenho, 18)} ${worldEsc(n.nome)} ${worldHumorNpcTexto(n.humor)}</span>`).join('');
+                blocoMoradoresBalao = `<p><strong>Moradores:</strong> ${residencia.total}/${residencia.capacidade} • Satisfação: <strong>${pctSat}%</strong></p>
+                ${worldBarraProgresso(pctSat, `Satisfação dos moradores: ${pctSat}%`, 'world-xp-fill-verde')}
+                <p>${worldEsc(faltaTxt)}</p>
+                ${chipsNpc ? `<div class="world-balao-chips">${chipsNpc}</div>` : '<p>Casa vazia — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.</p>'}`;
                 if (residencia.total > 0 && !residencia.aluguelColetadoHoje && residencia.aluguelDia > 0) {
                     acoes.push(worldBotaoAcao({ rotulo: `Coletar aluguel (+${residencia.aluguelDia} SC hoje)`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldColetarAluguel(${x}, ${y})` }));
                 } else {
@@ -3760,6 +3839,7 @@
             // ---------- Plantação (semente + rega) ----------
             const nomesEstagio = ['Broto', 'Crescendo', 'Quase pronta', 'Pronta para a colheita final'];
             let blocoPlantio = '';
+            let blocoPlantioBalao = '';
             if (plantio) {
                 const aguaQtd = worldQtdAgua();
                 const estadoRega = plantio.pronta
@@ -3771,6 +3851,9 @@
                     : Math.min(plantio.regasFeitas / Math.max(1, plantio.regasNecessarias), plantio.diasDecorridos / Math.max(1, plantio.diasNecessarios)) * 100;
                 blocoPlantio = `<p><strong>Estágio:</strong> ${nomesEstagio[plantio.estagio] || ''} (${plantio.estagio}/3)</p>
                 <p>Cresce em <strong>${plantio.diasNecessarios} dias</strong> com <strong>${plantio.regasNecessarias} regas</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
+                ${worldBarraProgresso(pctCrescimento, `Crescimento: ${Math.round(pctCrescimento)}%`, 'world-xp-fill-verde')}
+                <p>${estadoRega}</p>`;
+                blocoPlantioBalao = `<p><strong>${nomesEstagio[plantio.estagio] || ''}</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
                 ${worldBarraProgresso(pctCrescimento, `Crescimento: ${Math.round(pctCrescimento)}%`, 'world-xp-fill-verde')}
                 <p>${estadoRega}</p>`;
                 // Regar
@@ -3820,6 +3903,7 @@
                         : worldBotaoAcao({ rotulo: `Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldProduzir('${r.id}', ${x}, ${y})` });
                     return `<div class="world-receita-linha"><p><strong>${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>
                     <p>Insumos: ${worldInsumosComEstoque(r)}</p>
+                    ${modoFinal === 'detalhes' ? worldOrigemInsumos(r) : ''}
                     <p>Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • +10 XP ao coletar</p>${btn}</div>`;
                 }).join('');
                 blocoFabrica = linhasAndamento + linhasReceitas;
@@ -3890,6 +3974,39 @@
                         : (plantio ? (plantio.pronta ? 'Crescimento completo — atualize o painel para liberar a colheita final.' : 'Ainda crescendo — regue quando precisar e aguarde os dias.')
                             : (worldEhPlantaSemente(c) ? 'Planta madura aguardando a colheita final.'
                             : ((item.producao || 0) > 0 ? 'Produzindo… volte depois do ciclo para colher.' : 'Construído e firme na cidade.')))));
+            worldPainelCell = { x, y };
+            if (modoFinal === 'balao') {
+                // Resumo compacto por tipo; o resto (listas, cadeia, origem
+                // dos insumos, comprar animal, remover) fica nos Detalhes.
+                const resumoBalao = casa ? blocoCasaBalao
+                    : (residencia ? blocoMoradoresBalao
+                    : (plantio ? blocoPlantioBalao
+                    : (c.animal ? blocoAnimal
+                    : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))));
+                worldRenderBalao(x, y, `
+                    <div class="world-balao-cabecalho">
+                        <span class="world-balao-sprite">${worldSprite(c.itemId, 34)}</span>
+                        <h4>${worldEsc(item.nome || c.itemId)} ${rar}</h4>
+                        <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
+                    </div>
+                    <div class="world-balao-corpo">
+                        ${resumoBalao}
+                        ${(receitasAqui.length || casa || residencia || plantio) ? '' : `<p>${status}</p>`}
+                        <div class="world-o-que-fazer">
+                            <h5>O QUE FAZER AQUI</h5>
+                            <div id="world-balao-msg" class="world-insp-msg" role="alert"></div>
+                            ${blocoFabrica}
+                            ${acoes.join('')}
+                        </div>
+                    </div>
+                    <div class="world-balao-rodape">
+                        <button type="button" class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldAbrirDetalhes(${x}, ${y})">Detalhes</button>
+                    </div>`);
+                el.hidden = true;
+                return;
+            }
+            worldPainelModo = 'detalhes';
+            worldFecharBalao(true);
             el.innerHTML = `
                 <h4><span class="world-insp-sprite">${worldSprite(c.itemId, 40)}</span> ${item.nome || c.itemId}</h4>
                 <p>${rar}</p>
@@ -3914,16 +4031,82 @@
                 </div>`;
             el.hidden = false;
         }
-        function worldFecharInspetor() {
+        // ---- Balão de ações no local -------------------------------------
+        // Renderiza o balão ancorado no lote (x,y) e posiciona sem sair do
+        // viewport do mapa: prefere acima do lote (setinha para baixo);
+        // perto do topo abre abaixo; nas bordas, encosta com margem.
+        function worldRenderBalao(x, y, innerHtml) {
+            const balao = document.getElementById('world-balao');
+            if (!balao) return;
+            worldPainelModo = 'balao';
+            worldPainelCell = { x, y };
+            balao.innerHTML = innerHtml;
+            balao.hidden = false;
+            worldReposicionarBalao();
+        }
+        function worldReposicionarBalao() {
+            const balao = document.getElementById('world-balao');
+            const vp = document.getElementById('world-viewport');
+            if (!balao || balao.hidden || !vp || !worldPainelCell) return;
+            const centro = worldIsoCentro(worldPainelCell.x, worldPainelCell.y);
+            // Coordenadas do lote dentro do viewport (mesma origem do
+            // #world-grid: caixa de preenchimento, sem a borda).
+            const cx = worldCam.x + centro.x * worldCam.zoom;
+            const cy = worldCam.y + centro.y * worldCam.zoom;
+            const bw = balao.offsetWidth, bh = balao.offsetHeight;
+            const vw = vp.clientWidth, vh = vp.clientHeight;
+            const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+            const left = clamp(cx - bw / 2, 8, Math.max(8, vw - bw - 8));
+            let top = cy - bh - 22;
+            let acima = true;
+            if (top < 8) { top = cy + 22; acima = false; }
+            top = clamp(top, 8, Math.max(8, vh - bh - 8));
+            balao.style.left = left + 'px';
+            balao.style.top = top + 'px';
+            balao.classList.toggle('world-balao-acima', acima);
+            balao.classList.toggle('world-balao-abaixo', !acima);
+            balao.style.setProperty('--seta-x', clamp(cx - left, 22, Math.max(22, bw - 22)) + 'px');
+        }
+        // Aviso curto no balão (lote bloqueado / lote livre sem carta).
+        function worldMostrarBalaoAviso(x, y, spriteId, titulo, texto) {
+            worldSelectedCell = { x, y };
+            worldRenderBalao(x, y, `
+                <div class="world-balao-cabecalho">
+                    <span class="world-balao-sprite">${worldSprite(spriteId, 34)}</span>
+                    <h4>${worldEsc(titulo)}</h4>
+                    <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
+                </div>
+                <div class="world-balao-corpo"><p>${worldEsc(texto)}</p></div>`);
             const el = document.getElementById('world-inspector');
             if (el) el.hidden = true;
         }
-        // Depois de produzir/coletar pelo inspetor, redesenha o painel do
-        // mesmo lote com o estado novo (produção em andamento etc.).
-        function worldReabrirInspetorSeAberto() {
+        function worldAbrirDetalhes(x, y) {
+            worldAbrirInspetor(x, y, 'detalhes');
             const el = document.getElementById('world-inspector');
-            if (el && !el.hidden && worldSelectedCell && worldData) {
-                worldAbrirInspetor(worldSelectedCell.x, worldSelectedCell.y);
+            if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        // manterEstado: só esconde o balão (troca para Detalhes) sem apagar
+        // o modo/célula do painel.
+        function worldFecharBalao(manterEstado) {
+            const balao = document.getElementById('world-balao');
+            if (balao) balao.hidden = true;
+            if (!manterEstado && worldPainelModo === 'balao') {
+                worldPainelModo = null;
+                worldPainelCell = null;
+            }
+        }
+        function worldFecharInspetor() {
+            const el = document.getElementById('world-inspector');
+            if (el) el.hidden = true;
+            worldFecharBalao();
+            worldPainelModo = null;
+            worldPainelCell = null;
+        }
+        // Depois de produzir/coletar pelo painel, redesenha o mesmo lote no
+        // mesmo modo (balão continua no lugar, com o estado novo).
+        function worldReabrirInspetorSeAberto() {
+            if (worldPainelModo && worldPainelCell && worldData) {
+                worldAbrirInspetor(worldPainelCell.x, worldPainelCell.y);
             }
         }
         // Animação de rega: gotas caindo sobre o lote por ~1s.
@@ -3942,8 +4125,8 @@
         function worldRegarPeloInspetor() {
             if (!worldSelectedCell) return;
             const { x, y } = worldSelectedCell;
-            worldFecharInspetor();
-            worldRegarCelula(x, y);
+            // Não fecha: o balão/painel atualiza no lugar com a mensagem.
+            worldRegarCelula(x, y, true);
         }
         function worldColherPeloInspetor() {
             if (!worldSelectedCell) return;
@@ -3962,23 +4145,38 @@
             const sementeId = sg ? sg.sementeId : null;
             const nomeSemente = sg ? sg.nome : 'Semente';
             const qtd = sementeId ? worldQtdSemente(sementeId) : 0;
-            el.innerHTML = `
-                <h4><span class="world-insp-sprite">${sementeId ? worldSprite(sementeId, 40) : ''}</span> Lote livre!</h4>
-                <div id="world-insp-msg" class="world-insp-msg world-insp-msg-sucesso world-insp-msg-visivel" role="alert">${worldEsc(data.mensagem || 'Colheita feita!')}</div>
+            const corpo = `
+                <div class="world-insp-msg world-insp-msg-sucesso world-insp-msg-visivel" role="alert">${worldEsc(data.mensagem || 'Colheita feita!')}</div>
                 <p>A planta foi colhida e <strong>o lote (${x}, ${y}) ficou livre</strong> para uma nova plantação.</p>
                 <p><strong>+1 ${worldEsc(nomeSemente)}</strong> foi para o seu inventário (você tem <strong>${qtd}</strong>) — dá para plantar de novo com a semente da colheita, sem comprar.</p>
                 <div class="world-o-que-fazer">
                     <h5>O QUE FAZER AQUI</h5>
                     ${sementeId && qtd > 0 ? `<div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldPlantarSementeAqui('${sementeId}', ${x}, ${y})">Plantar ${worldEsc(nomeSemente)} aqui</button></div>` : ''}
                     <div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#2b7fb8;color:#fff" onclick="worldTrocarAba('inventario')">Ver a semente no inventário</button></div>
-                </div>
+                </div>`;
+            if (worldPainelModo === 'detalhes') {
+                el.innerHTML = `
+                <h4><span class="world-insp-sprite">${sementeId ? worldSprite(sementeId, 40) : ''}</span> Lote livre!</h4>
+                ${corpo}
                 <div class="world-insp-btns">
                     <button class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldFecharInspetor()">Fechar</button>
                 </div>`;
-            el.hidden = false;
-            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                el.hidden = false;
+                el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                return;
+            }
+            // Balão continua no lote, agora livre, oferecendo replantar.
+            el.hidden = true;
+            worldRenderBalao(x, y, `
+                <div class="world-balao-cabecalho">
+                    <span class="world-balao-sprite">${sementeId ? worldSprite(sementeId, 34) : ''}</span>
+                    <h4>Lote livre!</h4>
+                    <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
+                </div>
+                <div class="world-balao-corpo">${corpo}</div>`);
         }
         async function worldPlantarSementeAqui(sementeId, x, y) {
+            const modo = worldPainelModo === 'detalhes' ? 'detalhes' : 'balao';
             worldLimparSelecaoLoja();
             worldSelectedSeed = sementeId;
             worldFecharInspetor();
@@ -3986,7 +4184,7 @@
             const cel = worldData && worldData.cells.find(c => c.x === x && c.y === y);
             if (cel) {
                 worldSelectedCell = { x, y };
-                worldAbrirInspetor(x, y);
+                worldAbrirInspetor(x, y, modo);
                 worldMostrarMsgInspetor('Semente da colheita plantada neste lote — regue quando precisar.', true);
             }
         }
@@ -4267,7 +4465,7 @@
             }
         }
 
-        async function worldRegarCelula(x, y) {
+        async function worldRegarCelula(x, y, peloPainel) {
             if (worldBloqueado()) return;
             try {
                 const res = await fetch('/api/world/regar', {
@@ -4281,11 +4479,18 @@
                     worldDesenharTudo();
                     worldAnimarRega(x, y);
                     worldMostrarMsg(data.mensagem);
+                    if (peloPainel) {
+                        worldSelectedCell = { x, y };
+                        worldAbrirInspetor(x, y);
+                        worldMostrarMsgInspetor(data.mensagem, true);
+                    }
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível regar.', true);
+                    if (peloPainel) worldMostrarMsgInspetor(data.mensagem || 'Não foi possível regar.', false);
                 }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao regar.', true);
+                if (peloPainel) worldMostrarMsgInspetor('Erro de conexão ao regar.', false);
             }
         }
 
@@ -4295,7 +4500,12 @@
             // Lote bloqueado: não constrói, não planta, não seleciona —
             // só avisa o nível que desbloqueia. O servidor continua sendo
             // a fonte da regra (recusa construir fora da grade).
-            if (worldLoteBloqueado(x, y)) { worldMostrarMsg(`Este lote desbloqueia no nível ${worldNivelDesbloqueioLote(x, y)} — suba de nível para construir aqui.`, true); return; }
+            if (worldLoteBloqueado(x, y)) {
+                const aviso = `Este lote desbloqueia no nível ${worldNivelDesbloqueioLote(x, y)} — suba de nível para construir aqui.`;
+                worldMostrarMsg(aviso, true);
+                worldMostrarBalaoAviso(x, y, 'cadeado', 'Lote bloqueado', aviso);
+                return;
+            }
             if (ocupado) {
                 // Com o regador na mão, tocar numa planta rega em vez de abrir o painel.
                 if (worldRegadorAtivo) { worldRegarCelula(x, y); return; }
@@ -4304,19 +4514,23 @@
                 worldSelectedSeed = null;
                 worldDesenharLoja();
                 worldDesenharCidade();
-                worldAbrirInspetor(x, y);
+                // Ações no local: balão ancorado no lote tocado.
+                worldAbrirInspetor(x, y, 'balao');
                 return;
             }
             // Lote livre: plantar a semente selecionada (consome a semente).
-            if (worldSelectedSeed) { worldPlantar(worldSelectedSeed, x, y); return; }
+            if (worldSelectedSeed) { worldFecharInspetor(); worldPlantar(worldSelectedSeed, x, y); return; }
             if (worldRegadorAtivo) {
                 worldMostrarMsg('O regador só funciona numa planta — toque numa planta da cidade.', true);
+                worldMostrarBalaoAviso(x, y, 'regador', 'Lote livre', 'O regador só funciona numa planta — toque numa planta da cidade para regar.');
                 return;
             }
             if (!worldSelectedItem) {
                 worldMostrarMsg('Escolha primeiro uma carta na loja para construir ou plantar neste lote.', true);
+                worldMostrarBalaoAviso(x, y, 'broto', 'Lote livre', 'Escolha primeiro uma carta na loja (abaixo do mapa) e depois toque neste lote para construir ou plantar.');
                 return;
             }
+            worldFecharInspetor();
             const item = worldData.catalogo[worldSelectedItem];
             if (worldSaldoAtual() < (item.preco || 0)) { worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0); return; }
             try {
@@ -4414,6 +4628,7 @@
                     worldDesenharTudo();
                     worldAbrirInspetor(x, y);
                     worldMostrarMsg(data.mensagem);
+                    worldMostrarMsgInspetor(data.mensagem, true);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
@@ -4451,12 +4666,15 @@
                     worldDesenharTudo();
                     worldAbrirInspetor(x, y);
                     worldMostrarMsg(data.mensagem);
+                    worldMostrarMsgInspetor(data.mensagem, true);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível cuidar do animal.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível cuidar do animal.', false);
                 }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao cuidar do animal.', true);
+                worldMostrarMsgInspetor('Erro de conexão ao cuidar do animal.', false);
             }
         }
 
@@ -4543,7 +4761,10 @@
             mel: 'Mel', la: 'Lã', queijo: 'Queijo', bolo: 'Bolo', suco: 'Suco',
             geleia: 'Geleia', cera: 'Cera de Abelha', vela: 'Vela', mesa: 'Mesa',
             cadeira: 'Cadeira', cerca: 'Cerca',
-            semente_milho: 'Semente de Milho', semente_trigo: 'Semente de Trigo',
+            // Ingredientes da vida real (15/12/2026).
+            cana: 'Cana-de-Açúcar', acucar: 'Açúcar', sal: 'Sal', fermento: 'Fermento',
+            semente_milho: 'Semente de Milho', semente_cana_acucar: 'Semente de Cana-de-Açúcar',
+            semente_trigo: 'Semente de Trigo',
             semente_horta: 'Semente de Horta', semente_arvore: 'Semente de Árvore',
             semente_pinheiro: 'Semente de Pinheiro', semente_palmeira: 'Semente de Palmeira',
             semente_pomar: 'Semente de Pomar',
@@ -4647,6 +4868,20 @@
             if (inventario === 'recursos') return (c.recursos && c.recursos[chave] && c.recursos[chave].passos) || null;
             return worldCadeiaProduto(chave);
         }
+        // De onde vem cada insumo de uma receita (ingredientes da vida
+        // real, 15/12/2026): uma linha por insumo com a cadeia do servidor
+        // (ex.: no bolo, de onde vêm farinha, ovos, leite e açúcar).
+        // Usado no cartão da receita e no painel do prédio de produção.
+        function worldOrigemInsumos(r) {
+            const linhas = [];
+            for (const tipo of ['recursos', 'produtos']) {
+                for (const chave of Object.keys((r.inputs && r.inputs[tipo]) || {})) {
+                    const passos = worldCadeiaDe(chave, tipo);
+                    if (passos) linhas.push(`<div class="world-card-linha world-cadeia"><strong>${worldEsc(worldNomeProduto(chave))}:</strong> ${worldCadeiaPassos(passos)}</div>`);
+                }
+            }
+            return linhas.join('');
+        }
         // Estado de um animal (vem do servidor em c.casa.moradores e em
         // c.animal): fome / sede / alimentado / pronto.
         function worldEstadoAnimalTexto(estado) {
@@ -4720,14 +4955,14 @@
                     body: JSON.stringify({ x, y })
                 });
                 const data = await res.json();
-                if (!data.sucesso) { worldMostrarMsg(data.mensagem || 'Não foi possível coletar o aluguel.', true); return; }
+                if (!data.sucesso) { worldMostrarMsg(data.mensagem || 'Não foi possível coletar o aluguel.', true); worldMostrarMsgInspetor(data.mensagem || 'Não foi possível coletar o aluguel.', false); return; }
                 worldData = data.mundo;
                 if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
                 worldMostrarMsg(data.mensagem);
                 worldMostrarFloat(`+${data.valor} SC`, x, y, 'world-float-gold');
                 worldDesenharTudo();
                 const c = worldData.cells.find(cc => cc.x === x && cc.y === y);
-                if (c) { worldSelectedCell = { x, y }; worldAbrirInspetor(x, y); }
+                if (c) { worldSelectedCell = { x, y }; worldAbrirInspetor(x, y); worldMostrarMsgInspetor(data.mensagem, true); }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao coletar o aluguel.', true);
             }
@@ -4742,6 +4977,14 @@
             worldAbaAtual = aba;
             document.querySelectorAll('#sec-solidworld [data-world-aba]').forEach(b =>
                 b.classList.toggle('world-tab-ativa', b.dataset.worldAba === aba));
+            // Pílula ativa sempre visível: rola só a barra de abas (sem
+            // rolar a página) até centralizar a aba escolhida no celular.
+            const barraAbas = document.querySelector('#sec-solidworld .world-tabs-principais');
+            const pilulaAtiva = barraAbas && barraAbas.querySelector(`[data-world-aba="${aba}"]`);
+            if (barraAbas && pilulaAtiva && barraAbas.scrollWidth > barraAbas.clientWidth) {
+                barraAbas.scrollTo({ left: pilulaAtiva.offsetLeft - (barraAbas.clientWidth - pilulaAtiva.offsetWidth) / 2, behavior: 'smooth' });
+            }
+            if (aba !== 'cidade') worldFecharBalao();
             ['cidade', 'producao', 'inventario', 'mercado', 'missoes', 'rankings'].forEach(a => {
                 const el = document.getElementById(`world-tab-${a}`);
                 if (el) el.hidden = (a !== aba);
@@ -4854,6 +5097,7 @@
                     <div class="world-card-corpo">
                         <strong>${worldEsc(r.nome)}</strong> <span style="color:#aaa;font-size:.85em">(${worldEsc(r.buildingNome)}${lote ? ` — lote (${lote.x}, ${lote.y})` : ''})</span>
                         <div class="world-card-linha">Insumos: <strong>${worldEsc(worldFormatarInsumos(r.inputs))}</strong></div>
+                        ${worldOrigemInsumos(r)}
                         <div class="world-card-linha">Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • Produz: <strong>${worldEsc(worldFormatarOutputs(r.outputs))}</strong> • +10 XP ao coletar</div>
                         ${!temPredio ? `<div class="world-card-linha" style="color:#ff9f43;">Construa um(a) ${worldEsc(r.buildingNome)} na cidade para usar esta receita.</div>` : ''}
                     </div>
@@ -4888,10 +5132,12 @@
                     await carregarStatusSolidWorld();
                     await worldCarregarInventario();
                     worldReabrirInspetorSeAberto();
+                    worldMostrarMsgInspetor(data.mensagem, true);
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
                     worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível iniciar a produção.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível iniciar a produção.', false);
                 }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao produzir.', true);
@@ -4978,8 +5224,10 @@
                     await worldCarregarInventario();
                     await worldCarregarMissoes();
                     worldReabrirInspetorSeAberto();
+                    worldMostrarMsgInspetor(data.mensagem, true);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível coletar.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível coletar.', false);
                 }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao coletar a produção.', true);

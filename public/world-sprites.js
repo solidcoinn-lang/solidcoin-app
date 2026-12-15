@@ -109,6 +109,16 @@
             '<path d="M20 26 Q12 22 10 14 M20 30 Q28 26 30 18 M32 22 Q24 18 22 10 M32 26 Q40 22 42 14 M44 26 Q52 22 54 14 M44 30 Q36 26 34 18" stroke="#57b368" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
             '<ellipse cx="20" cy="34" rx="3.4" ry="6" fill="#f3c623"/><ellipse cx="32" cy="30" rx="3.4" ry="6" fill="#f3c623"/><ellipse cx="44" cy="34" rx="3.4" ry="6" fill="#f3c623"/>' +
             '<path d="M17 32 h6 M29 28 h6 M41 32 h6" stroke="#d4af37" stroke-width="1.2"/>',
+        /* Plantação de cana-de-açúcar (15/12/2026): colmos altos e
+           segmentados em verde-amarelado, folhas longas arqueadas. */
+        cana_acucar:
+            SHADOW +
+            '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 50 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<g stroke-linecap="round"><path d="M18 46 V22" stroke="#7cb342" stroke-width="4.5"/><path d="M32 46 V14" stroke="#8bc34a" stroke-width="5"/><path d="M46 46 V22" stroke="#7cb342" stroke-width="4.5"/></g>' +
+            '<g stroke="#558b2f" stroke-width="1.6"><path d="M15.5 38 h5 M15.5 30 h5 M29.5 38 h5 M29.5 29 h5 M29.5 20 h5 M43.5 38 h5 M43.5 30 h5"/></g>' +
+            '<path d="M18 24 Q8 18 6 8 Q14 12 19 20 M32 16 Q22 8 14 8 Q24 14 31 20 M32 16 Q42 8 50 8 Q40 14 33 20 M46 24 Q56 18 58 8 Q50 12 45 20" fill="#4ade80"/>' +
+            '<path d="M18 30 Q10 28 6 20 M46 30 Q54 28 58 20" stroke="#3f9e4d" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
         horta:
             SHADOW +
             '<rect x="8" y="40" width="48" height="15" rx="4" fill="#6b4423"/>' +
@@ -583,6 +593,19 @@
             '<path d="M24 54 a8 8 0 0 1 16 0" fill="none" stroke="#f3c623" stroke-width="1.5"/>' +
             '<path d="M26 30 l4 -3 3 4 -4 3 Z M38 26 l4 -3 3 4 -4 3 Z M34 38 l4 -3 3 4 -4 3 Z" fill="#f3c623" stroke="#a8842a" stroke-width="1"/>' +
             '<circle cx="20" cy="40" r="2.5" fill="#c7cedb"/>',
+        /* Salina (15/12/2026): tanques rasos de evaporação em degraus,
+           água azul-clara, montinhos de sal branco e cerca de madeira. */
+        salina:
+            SHADOW +
+            '<polygon points="2,48 32,32 62,48 32,61" fill="#d9c9a3"/>' +
+            '<polygon points="7,45 32,33 57,45 32,57" fill="#bfe3f5"/>' +
+            '<polygon points="14,42 32,34 50,42 32,51" fill="#7fd4ff" opacity="0.75"/>' +
+            '<path d="M10 38 h44 M15 30 h34" stroke="#8a5a2b" stroke-width="2.6" stroke-linecap="round"/>' +
+            '<path d="M12 38 v-8 M52 38 v-8 M18 30 v-7 M46 30 v-7" stroke="#8a5a2b" stroke-width="2.4" stroke-linecap="round"/>' +
+            '<polygon points="20,46 27,34 34,46" fill="#ffffff" stroke="#c7cedb" stroke-width="1.3"/>' +
+            '<polygon points="36,50 42,40 48,50" fill="#ffffff" stroke="#c7cedb" stroke-width="1.3"/>' +
+            '<polygon points="25,32 31,22 37,32" fill="#ffffff" stroke="#c7cedb" stroke-width="1.3"/>' +
+            '<circle cx="50" cy="14" r="6" fill="#f3c623"/><g stroke="#f3c623" stroke-width="2" stroke-linecap="round"><line x1="50" y1="4" x2="50" y2="7"/><line x1="50" y1="21" x2="50" y2="24"/><line x1="40" y1="14" x2="43" y2="14"/><line x1="57" y1="14" x2="60" y2="14"/></g>',
         torre_solidcoin:
             '<ellipse cx="32" cy="59" rx="20" ry="3" fill="rgba(0,0,0,0.3)"/>' +
             '<circle cx="32" cy="32" r="26" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.8"/>' +
@@ -734,6 +757,42 @@
             '<g fill="#a06a35"><rect x="12" y="16" width="6" height="32"/><rect x="29" y="16" width="6" height="32"/><rect x="46" y="16" width="6" height="32"/></g>' +
             '<g fill="#c98d4e"><rect x="8" y="24" width="48" height="5" rx="2"/><rect x="8" y="38" width="48" height="5" rx="2"/></g>' +
             '<polygon points="12,16 15,10 18,16"/><polygon points="29,16 32,10 35,16"/><polygon points="46,16 49,10 52,16"/>',
+        /* ----- Ingredientes da vida real (15/12/2026) ----- */
+        /* Cana-de-açúcar colhida: feixe de colmos cortados, amarrado. */
+        cana:
+            '<ellipse cx="32" cy="54" rx="18" ry="3.5" fill="rgba(0,0,0,0.22)"/>' +
+            '<g stroke-linecap="round"><path d="M20 52 L28 16" stroke="#7cb342" stroke-width="5.5"/><path d="M30 53 L36 13" stroke="#8bc34a" stroke-width="6"/><path d="M40 52 L44 17" stroke="#7cb342" stroke-width="5.5"/></g>' +
+            '<g stroke="#558b2f" stroke-width="1.7"><path d="M23 40 l5 1 M25.5 28 l5 1 M32.5 41 l5.5 1 M34 28 l5.5 1 M35.5 17 l5 1 M41.5 39 l5 1 M43 27 l5 1"/></g>' +
+            '<ellipse cx="28" cy="15" rx="3" ry="2" fill="#eef3c8"/><ellipse cx="36" cy="12" rx="3.2" ry="2.1" fill="#f7f9d8"/><ellipse cx="44" cy="16" rx="3" ry="2" fill="#eef3c8"/>' +
+            '<rect x="17" y="42" width="30" height="5" rx="2.5" fill="#c98a1b" transform="rotate(-4 32 44)"/>' +
+            '<path d="M36 13 Q46 6 54 8 Q46 13 38 16" fill="#4ade80"/>',
+        /* Açúcar: pote de vidro com açúcar branco e cubos ao lado. */
+        acucar:
+            '<ellipse cx="30" cy="55" rx="17" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M18 20 h24 l2 8 -2 22 a4 4 0 0 1 -4 4 H22 a4 4 0 0 1 -4 -4 l-2 -22 Z" fill="#eaf6ff" stroke="#b9d6ea" stroke-width="1.6"/>' +
+            '<path d="M17.5 30 h25 l-1.5 20 a4 4 0 0 1 -4 4 H23 a4 4 0 0 1 -4 -4 Z" fill="#ffffff"/>' +
+            '<rect x="16" y="13" width="28" height="8" rx="3" fill="#d4af37"/>' +
+            '<rect x="16" y="13" width="28" height="3" rx="1.5" fill="#f3c623"/>' +
+            '<path d="M22 38 q8 -4 16 0" stroke="#dbe7f0" stroke-width="2" fill="none"/>' +
+            '<g fill="#ffffff" stroke="#c7cedb" stroke-width="1.3"><rect x="42" y="42" width="10" height="10" rx="1.5" transform="rotate(8 47 47)"/><rect x="38" y="50" width="9" height="9" rx="1.5" transform="rotate(-6 42 54)"/></g>',
+        /* Sal: saleiro de vidro com tampa azul e montinho de sal. */
+        sal:
+            '<ellipse cx="32" cy="55" rx="16" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M23 24 h18 l3 26 a4 4 0 0 1 -4 4 H24 a4 4 0 0 1 -4 -4 Z" fill="#eaf6ff" stroke="#b9d6ea" stroke-width="1.6"/>' +
+            '<path d="M21.5 36 h21 l1.5 14 a4 4 0 0 1 -4 4 H24 a4 4 0 0 1 -4 -4 Z" fill="#ffffff"/>' +
+            '<path d="M23 24 h18 l1 6 H22 Z" fill="#2b7fb8"/>' +
+            '<rect x="24" y="14" width="16" height="10" rx="3" fill="#9fb2c8"/>' +
+            '<g fill="#5b6472"><circle cx="28" cy="19" r="1.3"/><circle cx="32" cy="17.5" r="1.3"/><circle cx="36" cy="19" r="1.3"/><circle cx="30" cy="21.5" r="1.2"/><circle cx="34" cy="21.5" r="1.2"/></g>' +
+            '<polygon points="44,54 49,47 54,54" fill="#ffffff" stroke="#c7cedb" stroke-width="1.2"/>',
+        /* Fermento: bloco bege de fermento fresco com bolhas subindo. */
+        fermento:
+            '<ellipse cx="32" cy="54" rx="19" ry="3.5" fill="rgba(0,0,0,0.22)"/>' +
+            '<polygon points="16,34 40,26 50,34 50,50 16,50" fill="#e8d5a8"/>' +
+            '<polygon points="40,26 50,34 50,50 40,50" fill="#d9be82"/>' +
+            '<polygon points="16,34 40,26 50,34 26,42" fill="#f5e7c4"/>' +
+            '<g fill="#c9a86a"><circle cx="26" cy="44" r="2"/><circle cx="35" cy="40" r="1.6"/><circle cx="30" cy="36" r="1.4"/><circle cx="44" cy="44" r="1.7"/></g>' +
+            '<g fill="none" stroke="#7fd4ff" stroke-width="1.7"><circle cx="24" cy="22" r="3.4"/><circle cx="34" cy="15" r="4.4"/><circle cx="44" cy="21" r="2.8"/></g>' +
+            '<g fill="#d8f1ff"><circle cx="22.8" cy="20.8" r="1"/><circle cx="32.4" cy="13.4" r="1.3"/><circle cx="43" cy="20" r="0.9"/></g>',
 
         /* ------------------------- OUTROS ITENS ------------------------- */
         solar:
@@ -755,6 +814,10 @@
             sementePacote('#f3c623',
                 '<ellipse cx="32" cy="37" rx="3.2" ry="4.5" fill="#fff7cc"/>' +
                 '<path d="M29 33 h6" stroke="#d4af37" stroke-width="1.2"/>'),
+        semente_cana_acucar:
+            sementePacote('#7cb342',
+                '<path d="M29 41 V32 M35 41 V32" stroke="#eef3c8" stroke-width="3" stroke-linecap="round"/>' +
+                '<path d="M27.5 36.5 h3 M33.5 36.5 h3" stroke="#558b2f" stroke-width="1.4"/>'),
         semente_trigo:
             sementePacote('#d4a017',
                 '<g fill="#fff3c4"><ellipse cx="32" cy="33" rx="2.6" ry="4"/><ellipse cx="25" cy="37" rx="2.4" ry="3.6" transform="rotate(-25 25 37)"/><ellipse cx="39" cy="37" rx="2.4" ry="3.6" transform="rotate(25 39 37)"/></g>'),
@@ -894,7 +957,21 @@
             '<rect x="10" y="14" width="44" height="36" rx="3" fill="#f2d8a7"/>' +
             '<path d="M24 14 v36 M40 14 v36" stroke="#d9b06a" stroke-width="2"/>' +
             '<path d="M14 26 Q22 20 30 26 T46 26" fill="none" stroke="#2b7fb8" stroke-width="2.5"/>' +
-            '<path d="M32 24 a6 6 0 1 1 -0.1 0 M32 30 L32 40" fill="#e03131" stroke="#e03131" stroke-width="2"/>'
+            '<path d="M32 24 a6 6 0 1 1 -0.1 0 M32 30 L32 40" fill="#e03131" stroke="#e03131" stroke-width="2"/>',
+        /* Ícones das abas principais (15/12/2026): caixa do inventário e
+           alvo das missões — os demais reusam cidade/fabrica/carrinho/
+           trofeu. Desenhos simples, legíveis a 20px na pílula da aba. */
+        aba_caixa:
+            '<path d="M12 24 L32 14 L52 24 V46 L32 56 L12 46 Z" fill="#c98d4e"/>' +
+            '<path d="M12 24 L32 34 L52 24 M32 34 V56" fill="none" stroke="#8a5a2b" stroke-width="2.5"/>' +
+            '<path d="M22 19 L42 29 M42 19 L22 29" stroke="#e8c07a" stroke-width="3"/>' +
+            '<path d="M12 24 L32 14 L52 24 V46 L32 56 L12 46 Z" fill="none" stroke="#8a5a2b" stroke-width="2"/>',
+        aba_alvo:
+            '<circle cx="30" cy="34" r="20" fill="#f4f3e9" stroke="#c0392b" stroke-width="3"/>' +
+            '<circle cx="30" cy="34" r="13" fill="#e74c3c"/>' +
+            '<circle cx="30" cy="34" r="6.5" fill="#f4f3e9"/>' +
+            '<path d="M30 34 L50 14" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/>' +
+            '<path d="M50 14 l-9 1 M50 14 l-1 9" stroke="#d4af37" stroke-width="4" stroke-linecap="round"/>'
     };
 
     /* ------------------- CASAS DE ANIMAIS (10/12/2026) -------------------

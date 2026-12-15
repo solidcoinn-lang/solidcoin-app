@@ -1386,3 +1386,120 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld .world-title { font-size: 21px; }
     #sec-solidworld .world-stat-box strong { font-size: 19px; }
 }
+
+/* ==========================================================================
+   SOLIDWORLD — ABAS EM PÍLULAS + BALÃO DE AÇÕES NO LOCAL (15/12/2026)
+   Pedido de Amaury com referências Hay Day: (1) navegação organizada em
+   pílulas com ícone numa linha só (rolável no celular, fixa no topo da
+   seção); (2) tocar num lote abre um balão flutuante ancorado no lote com
+   as ações ali mesmo — o painel antigo vira o "Detalhes". Só apresentação:
+   nenhuma regra, preço ou validação muda.
+   ========================================================================== */
+
+/* --- Abas principais: uma linha, rolável, sticky dentro da seção --- */
+#sec-solidworld .world-tabs-principais {
+    position: sticky; top: 8px; z-index: 60;
+    flex-wrap: nowrap; justify-content: flex-start;
+    overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px; margin: 0 0 14px;
+    background: rgba(16, 23, 19, .94);
+    border: 1px solid #354538; border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+    scrollbar-width: thin; scrollbar-color: #9a7629 #101b14;
+}
+#sec-solidworld .world-tabs-principais::-webkit-scrollbar { height: 6px; }
+#sec-solidworld .world-tabs-principais::-webkit-scrollbar-track { background: #101b14; border-radius: 999px; }
+#sec-solidworld .world-tabs-principais::-webkit-scrollbar-thumb { background: #9a7629; border-radius: 999px; }
+/* width:auto desfaz o button{width:100%} global do styles.css — era ele
+   que esticava cada aba na largura toda (lista empilhada). */
+#sec-solidworld .world-tab, #sec-solidworld .world-shop-tab { width: auto; }
+#sec-solidworld .world-tabs-principais .world-tab {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 16px 8px 10px; min-height: 44px;
+    border-radius: 999px; font-size: .95em; white-space: nowrap;
+}
+#sec-solidworld .world-tab-icone { display: inline-flex; flex: 0 0 auto; }
+#sec-solidworld .world-tab-icone svg { display: block; }
+#sec-solidworld .world-tabs-principais .world-tab-ativa {
+    background: linear-gradient(180deg, #3d7048, #315c3b);
+    border-color: #e6bd58; color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(230, 189, 88, .55), 0 2px 8px rgba(0, 0, 0, .35);
+}
+/* No PC as 6 pílulas dividem a linha igualmente: todas visíveis, sem
+   rolagem, qualquer que seja a largura do cartão. */
+@media (min-width: 768px) {
+    #sec-solidworld .world-tabs-principais { justify-content: center; overflow-x: visible; }
+    #sec-solidworld .world-tabs-principais .world-tab {
+        flex: 1 1 0; justify-content: center; min-width: 0;
+        padding: 8px 6px; font-size: .92em;
+    }
+}
+
+/* --- Balão de ações ancorado no lote (dentro do viewport do mapa) --- */
+#sec-solidworld .world-balao {
+    position: absolute; z-index: 500;
+    width: min(330px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    display: flex; flex-direction: column;
+    background: #1b2820; color: #f4f3e9;
+    border: 2px solid #e6bd58; border-radius: 16px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+    animation: worldFadeIn .18s ease both;
+    touch-action: pan-y; cursor: default; text-align: left;
+}
+#sec-solidworld .world-balao[hidden] { display: none; }
+/* Setinha apontando para o lote (--seta-x = posição horizontal dela). */
+#sec-solidworld .world-balao::after {
+    content: ""; position: absolute; left: var(--seta-x, 50%);
+    width: 16px; height: 16px; margin-left: -8px;
+    background: #1b2820; transform: rotate(45deg);
+}
+#sec-solidworld .world-balao-acima::after {
+    bottom: -10px; border-right: 2px solid #e6bd58; border-bottom: 2px solid #e6bd58;
+}
+#sec-solidworld .world-balao-abaixo::after {
+    top: -10px; border-left: 2px solid #e6bd58; border-top: 2px solid #e6bd58;
+}
+#sec-solidworld .world-balao-cabecalho {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 8px 6px 12px; border-bottom: 1px solid #354538;
+}
+#sec-solidworld .world-balao-cabecalho h4 {
+    margin: 0; flex: 1 1 auto; min-width: 0; color: #e6bd58;
+    font-size: 1.02em; line-height: 1.2;
+}
+#sec-solidworld .world-balao-sprite { flex: 0 0 auto; display: inline-flex; }
+#sec-solidworld .world-balao-fechar {
+    flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+    background: #101b14; color: #f4f3e9; border: 1px solid #526653;
+    font-size: 1.15em; font-weight: bold; cursor: pointer; line-height: 1;
+}
+#sec-solidworld .world-balao-fechar:hover { border-color: #e6bd58; color: #e6bd58; }
+#sec-solidworld .world-balao-corpo {
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 8px 10px 10px; min-height: 0;
+}
+#sec-solidworld .world-balao-corpo p { margin: 4px 0; font-size: .9em; color: #a9b7aa; }
+#sec-solidworld .world-balao-corpo p strong { color: #f4f3e9; }
+#sec-solidworld .world-balao .world-o-que-fazer { margin-top: 8px; padding: 8px; }
+#sec-solidworld .world-balao .world-o-que-fazer h5 { margin-bottom: 6px; }
+#sec-solidworld .world-balao .world-acao-linha { margin-bottom: 8px; }
+#sec-solidworld .world-balao .world-insp-msg { margin: 0 0 8px; }
+#sec-solidworld .world-balao .world-btn-action { min-height: 46px; }
+#sec-solidworld .world-balao-rodape { padding: 0 12px 12px; }
+#sec-solidworld .world-balao-rodape .world-btn-action { width: 100%; min-height: 44px; }
+/* Residentes em chips compactos (nome + estado) dentro do balão. */
+#sec-solidworld .world-balao-chips {
+    display: flex; flex-wrap: nowrap; gap: 6px; margin: 6px 0 2px;
+    overflow-x: auto; padding-bottom: 4px;
+}
+#sec-solidworld .world-balao-chip {
+    display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
+    background: #101b14; border: 1px solid #354538; border-radius: 999px;
+    padding: 3px 9px 3px 4px; font-size: .8em; color: #f4f3e9;
+}
+#sec-solidworld .world-balao-chip svg { display: block; }
+@media (prefers-reduced-motion: reduce) {
+    #sec-solidworld .world-balao { animation: none; }
+}
