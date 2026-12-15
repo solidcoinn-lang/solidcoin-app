@@ -743,33 +743,60 @@
                 </div>
                 <div id="world-adm-jogador-detalhe"></div>
 
-                <h3 style="color: #22c55e; margin-top: 25px;">Criar missão</h3>
-                <div class="world-adm-form">
-                    <label>Título <input type="text" id="world-adm-missao-titulo" class="input-admin" placeholder="Ex: Plante 10 árvores"></label>
-                    <label>Descrição <input type="text" id="world-adm-missao-desc" class="input-admin" placeholder="Descrição da missão"></label>
-                    <label>Tipo
-                        <select id="world-adm-missao-tipo" class="input-admin">
-                            <option value="construir">Construir</option>
-                            <option value="produzir">Produzir</option>
-                            <option value="colher">Colher</option>
-                            <option value="social">Social</option>
+                <h3 style="color: #22c55e; margin-top: 25px;">Missões e eventos</h3>
+                <p style="color:#aaa;font-size:.85em;">Todas as missões e eventos do jogo aparecem aqui. Edite título, descrição, objetivo, meta e recompensa, desative o que não deve mais aparecer aos jogadores e crie missões e eventos novos. Quem já resgatou não resgata de novo e editar nunca paga retroativo — toda recompensa continua saindo da tesouraria do CEO.</p>
+                <h4 style="color: #ffd32a;">Missões</h4>
+                <div id="world-adm-missoes-lista"><p style="color:#aaa;">Carregando missões...</p></div>
+                <h4 style="color: #ffd32a;">Nova missão</h4>
+                <div class="world-adm-form" id="world-adm-nova-missao">
+                    <label>Título <input type="text" id="world-adm-missao-titulo" class="input-admin" placeholder="Ex: Mestre queijeiro"></label>
+                    <label>Descrição <input type="text" id="world-adm-missao-desc" class="input-admin" placeholder="Ex: Produza 10 queijos na Queijaria."></label>
+                    <label>Tipo de objetivo
+                        <select id="world-adm-missao-tipo" class="input-admin" onchange="worldAdmMissaoTipoMudou('nova')">
+                            <option value="construir">Construir / ter na cidade</option>
+                            <option value="social">Social (conta na solidariedade)</option>
+                            <option value="produzir">Produzir item</option>
+                            <option value="colher">Colher SC no total</option>
                         </select>
                     </label>
-                    <label>Alvo (itemId ou produto) <input type="text" id="world-adm-missao-alvo" class="input-admin" placeholder="Ex: arvore"></label>
+                    <label data-alvo-item>Construção / item
+                        <select id="world-adm-missao-item" class="input-admin"></select>
+                    </label>
+                    <label data-alvo-item>Ou também (opcional)
+                        <select id="world-adm-missao-item2" class="input-admin"></select>
+                    </label>
+                    <label data-alvo-produto style="display:none;">Produto a produzir
+                        <select id="world-adm-missao-produto" class="input-admin"></select>
+                    </label>
                     <label>Meta (quantidade) <input type="number" id="world-adm-missao-meta" class="input-admin" min="1" step="1" placeholder="Ex: 10"></label>
-                    <label>Recompensa (SC) <input type="number" id="world-adm-missao-recompensa" class="input-admin" min="1" step="1" placeholder="Ex: 120"></label>
+                    <label>Recompensa (SC) <input type="number" id="world-adm-missao-recompensa" class="input-admin" min="0" step="1" placeholder="Ex: 180"></label>
+                    <label>Começa ativa
+                        <select id="world-adm-missao-ativa" class="input-admin">
+                            <option value="sim">Sim — aparece aos jogadores</option>
+                            <option value="nao">Não — fica escondida</option>
+                        </select>
+                    </label>
                     <button onclick="worldAdmCriarMissao()" class="btn-admin" style="background:#22c55e;color:#000;">Criar missão</button>
                 </div>
-
-                <h3 style="color: #22c55e; margin-top: 25px;">Criar evento</h3>
-                <div class="world-adm-form">
-                    <label>Título <input type="text" id="world-adm-evento-titulo" class="input-admin" placeholder="Ex: Alimente a cidade 2"></label>
-                    <label>Descrição <input type="text" id="world-adm-evento-desc" class="input-admin" placeholder="Descrição do evento"></label>
-                    <label>Produto <input type="text" id="world-adm-evento-produto" class="input-admin" placeholder="Ex: pao"></label>
-                    <label>Meta coletiva <input type="number" id="world-adm-evento-meta" class="input-admin" min="1" step="1" placeholder="Ex: 500"></label>
-                    <label>Recompensa por contribuinte (SC) <input type="number" id="world-adm-evento-recompensa" class="input-admin" min="0" step="1" placeholder="Ex: 50"></label>
-                    <label>Recompensa especial (selo) <input type="text" id="world-adm-evento-especial" class="input-admin" placeholder="Ex: padaria_comunitaria"></label>
+                <h4 style="color: #ffd32a;">Eventos comunitários</h4>
+                <div id="world-adm-eventos-lista"><p style="color:#aaa;">Carregando eventos...</p></div>
+                <h4 style="color: #ffd32a;">Novo evento</h4>
+                <div class="world-adm-form" id="world-adm-novo-evento">
+                    <label>Título <input type="text" id="world-adm-evento-titulo" class="input-admin" placeholder="Ex: Festa do queijo"></label>
+                    <label>Descrição <input type="text" id="world-adm-evento-desc" class="input-admin" placeholder="Ex: A comunidade precisa de 100 queijos!"></label>
+                    <label>Produto da contribuição
+                        <select id="world-adm-evento-produto" class="input-admin"></select>
+                    </label>
+                    <label>Meta coletiva <input type="number" id="world-adm-evento-meta" class="input-admin" min="1" step="1" placeholder="Ex: 100"></label>
+                    <label>Recompensa por contribuinte (SC) <input type="number" id="world-adm-evento-recompensa" class="input-admin" min="0" step="1" placeholder="Ex: 80"></label>
+                    <label>Selo (opcional) <input type="text" id="world-adm-evento-especial" class="input-admin" placeholder="Ex: festa_do_queijo"></label>
                     <label>Termina em <input type="date" id="world-adm-evento-fim" class="input-admin"></label>
+                    <label>Começa ativo
+                        <select id="world-adm-evento-ativo" class="input-admin">
+                            <option value="sim">Sim — aparece aos jogadores</option>
+                            <option value="nao">Não — fica escondido</option>
+                        </select>
+                    </label>
                     <button onclick="worldAdmCriarEvento()" class="btn-admin" style="background:#22c55e;color:#000;">Criar evento</button>
                 </div>
 
@@ -882,7 +909,8 @@
         async function worldAdmCarregarTudo() {
             await Promise.all([
                 worldAdmCarregarTesouraria(), worldAdmCarregarRelatorio(),
-                worldAdmCarregarJogadores(), worldAdmCarregarRecompensas(1)
+                worldAdmCarregarJogadores(), worldAdmCarregarRecompensas(1),
+                worldAdmCarregarMissoes()
             ]);
         }
 
@@ -1019,50 +1047,328 @@
             }
         }
 
-        async function worldAdmCriarMissao() {
-            const titulo = document.getElementById('world-adm-missao-titulo').value.trim();
-            const descricao = document.getElementById('world-adm-missao-desc').value.trim();
-            const tipo = document.getElementById('world-adm-missao-tipo').value;
-            const alvoChave = document.getElementById('world-adm-missao-alvo').value.trim();
-            const quantidade = parseInt(document.getElementById('world-adm-missao-meta').value, 10);
-            const recompensaSC = parseInt(document.getElementById('world-adm-missao-recompensa').value, 10);
-            if (!titulo) { worldAdmMsg('Informe o título da missão.', true); return; }
-            if (!alvoChave || !Number.isInteger(quantidade) || quantidade <= 0) { worldAdmMsg('Informe o alvo e uma meta válida.', true); return; }
-            if (!Number.isInteger(recompensaSC) || recompensaSC <= 0) { worldAdmMsg('Informe uma recompensa válida em SC.', true); return; }
+        // --- Missões e eventos no Painel do CEO (15/12/2026) ---
+        // Lista TODAS (ativas e inativas), edição inline e criação com
+        // selects do catálogo real (itens do mapa, receitas, produtos).
+        let worldAdmMissoes = [];
+        let worldAdmEventos = [];
+        let worldAdmCatalogo = { itens: [], receitas: [], produtos: [] };
+
+        function worldAdmTipoNome(tipo) {
+            return { construir: 'Construção', social: 'Social', produzir: 'Produção', colher: 'Colheita' }[tipo] || tipo;
+        }
+        function worldAdmOpcoesItens(selecionado, comVazio) {
+            return (comVazio ? `<option value="">— nenhum —</option>` : '') +
+                worldAdmCatalogo.itens.map(i =>
+                    `<option value="${worldAdmEsc(i.id)}"${i.id === selecionado ? ' selected' : ''}>${worldAdmEsc(i.nome)} (nível ${i.nivelMin})</option>`).join('');
+        }
+        function worldAdmOpcoesReceitas(selecionado) {
+            return worldAdmCatalogo.receitas.map(r =>
+                `<option value="${worldAdmEsc(r.produto)}"${r.produto === selecionado ? ' selected' : ''}>${worldAdmEsc(r.nome)} — ${worldAdmEsc(r.predio)} (+${r.porUnidade} por produção)</option>`).join('');
+        }
+        function worldAdmOpcoesProdutos(selecionado) {
+            return worldAdmCatalogo.produtos.map(p =>
+                `<option value="${worldAdmEsc(p.id)}"${p.id === selecionado ? ' selected' : ''}>${worldAdmEsc(p.nome)}</option>`).join('');
+        }
+        // Mostra/esconde os campos de alvo conforme o tipo de objetivo.
+        // prefixo: 'nova' (formulário de criação) ou o id da missão (edição).
+        function worldAdmMissaoTipoMudou(prefixo) {
+            const raiz = prefixo === 'nova'
+                ? document.getElementById('world-adm-nova-missao')
+                : document.getElementById('world-adm-editar-missao-' + prefixo);
+            if (!raiz) return;
+            const tipo = raiz.querySelector('[data-campo="tipo"], #world-adm-missao-tipo').value;
+            raiz.querySelectorAll('[data-alvo-item]').forEach(el => { el.style.display = (tipo === 'construir' || tipo === 'social') ? '' : 'none'; });
+            raiz.querySelectorAll('[data-alvo-produto]').forEach(el => { el.style.display = tipo === 'produzir' ? '' : 'none'; });
+        }
+        function worldAdmLerMissao(raiz, prefixo) {
+            const campo = nome => raiz.querySelector(`[data-campo="${nome}"]`);
+            const tipo = prefixo === 'nova' ? document.getElementById('world-adm-missao-tipo').value : campo('tipo').value;
+            const quantidade = parseInt(prefixo === 'nova' ? document.getElementById('world-adm-missao-meta').value : campo('meta').value, 10);
             const alvo = { quantidade };
-            if (tipo === 'produzir') alvo.produto = alvoChave;
-            else if (tipo === 'colher') alvo.quantidade = quantidade;
-            else alvo.itemId = alvoChave;
+            if (tipo === 'produzir') {
+                alvo.produto = prefixo === 'nova' ? document.getElementById('world-adm-missao-produto').value : campo('produto').value;
+            } else if (tipo === 'construir' || tipo === 'social') {
+                const item1 = prefixo === 'nova' ? document.getElementById('world-adm-missao-item').value : campo('item').value;
+                const item2 = prefixo === 'nova' ? document.getElementById('world-adm-missao-item2').value : campo('item2').value;
+                const ids = [item1, item2].filter(Boolean);
+                if (ids.length > 1) alvo.itemIds = ids; else alvo.itemId = ids[0];
+            }
+            return {
+                titulo: (prefixo === 'nova' ? document.getElementById('world-adm-missao-titulo').value : campo('titulo').value).trim(),
+                descricao: (prefixo === 'nova' ? document.getElementById('world-adm-missao-desc').value : campo('descricao').value).trim(),
+                tipo, alvo,
+                recompensaSC: parseInt(prefixo === 'nova' ? document.getElementById('world-adm-missao-recompensa').value : campo('recompensa').value, 10),
+                ativa: (prefixo === 'nova' ? document.getElementById('world-adm-missao-ativa').value : campo('ativa').value) === 'sim'
+            };
+        }
+
+        async function worldAdmCarregarMissoes() {
+            const elM = document.getElementById('world-adm-missoes-lista');
+            const elE = document.getElementById('world-adm-eventos-lista');
+            if (!elM || !elE) return;
+            try {
+                const res = await fetch('/api/admin/world/missoes');
+                const data = await res.json();
+                if (!data.sucesso) {
+                    elM.innerHTML = '<p style="color:#ff6b6b;">' + worldAdmEsc(data.mensagem || 'Erro ao listar as missões.') + '</p>';
+                    elE.innerHTML = '';
+                    return;
+                }
+                worldAdmMissoes = data.missoes || [];
+                worldAdmEventos = data.eventos || [];
+                worldAdmCatalogo = data.catalogo || worldAdmCatalogo;
+                // Selects dos formulários de criação (preserva a escolha atual).
+                const selItem = document.getElementById('world-adm-missao-item');
+                const selItem2 = document.getElementById('world-adm-missao-item2');
+                const selProd = document.getElementById('world-adm-missao-produto');
+                const selEvProd = document.getElementById('world-adm-evento-produto');
+                if (selItem) selItem.innerHTML = worldAdmOpcoesItens(selItem.value, false);
+                if (selItem2) selItem2.innerHTML = worldAdmOpcoesItens(selItem2.value, true);
+                if (selProd) selProd.innerHTML = worldAdmOpcoesReceitas(selProd.value);
+                if (selEvProd) selEvProd.innerHTML = worldAdmOpcoesProdutos(selEvProd.value || 'pao');
+                worldAdmMissaoTipoMudou('nova');
+                worldAdmDesenharMissoes();
+                worldAdmDesenharEventos();
+            } catch (e) {
+                elM.innerHTML = '<p style="color:#ff6b6b;">Erro de conexão ao listar as missões.</p>';
+            }
+        }
+
+        function worldAdmDesenharMissoes() {
+            const el = document.getElementById('world-adm-missoes-lista');
+            if (!el) return;
+            el.innerHTML = worldAdmMissoes.length ? worldAdmMissoes.map(m => `
+                <div class="world-adm-missao-card${m.ativa ? '' : ' world-adm-inativa'}">
+                    <div class="world-adm-missao-topo">
+                        <strong>${worldAdmEsc(m.titulo)}</strong>
+                        <span class="world-adm-badge">${worldAdmEsc(worldAdmTipoNome(m.tipo))}</span>
+                        <span class="world-adm-badge ${m.ativa ? 'world-adm-badge-ativa' : 'world-adm-badge-inativa'}">${m.ativa ? 'Ativa' : 'Inativa'}</span>
+                    </div>
+                    <p>${worldAdmEsc(m.descricao || '')}</p>
+                    <p class="world-adm-missao-meta">Objetivo: <strong>${worldAdmEsc(m.objetivo)}</strong> • Recompensa: <strong>${worldAdmNum(m.recompensaSC)} SC</strong> • ${worldAdmNum(m.jogadores)} jogador(es) acompanhando • ${worldAdmNum(m.concluidas)} concluíram • ${worldAdmNum(m.resgatadas)} resgataram</p>
+                    <div class="world-adm-missao-acoes">
+                        <button onclick="worldAdmAlternarEditarMissao('${worldAdmEsc(m.id)}')" class="btn-admin" style="background:#333;color:#fcff52;border:1px solid #fcff52;">Editar</button>
+                        <button onclick="worldAdmAlternarAtivaMissao('${worldAdmEsc(m.id)}', ${m.ativa ? 'false' : 'true'})" class="btn-admin" style="background:${m.ativa ? '#7f1d1d' : '#22c55e'};color:${m.ativa ? '#fff' : '#000'};">${m.ativa ? 'Desativar' : 'Reativar'}</button>
+                    </div>
+                    <div id="world-adm-editar-missao-${worldAdmEsc(m.id)}" style="display:none;"></div>
+                </div>`).join('')
+                : '<p style="color:#aaa;">Nenhuma missão cadastrada ainda.</p>';
+        }
+
+        function worldAdmAlternarEditarMissao(id) {
+            const caixa = document.getElementById('world-adm-editar-missao-' + id);
+            const m = worldAdmMissoes.find(x => String(x.id) === String(id));
+            if (!caixa || !m) return;
+            if (caixa.style.display !== 'none') { caixa.style.display = 'none'; caixa.innerHTML = ''; return; }
+            const ids = (m.alvo && m.alvo.itemIds) || (m.alvo && m.alvo.itemId ? [m.alvo.itemId] : []);
+            caixa.innerHTML = `
+                <div class="world-adm-form world-adm-editar-form">
+                    <label>Título <input type="text" data-campo="titulo" class="input-admin" value="${worldAdmEsc(m.titulo)}"></label>
+                    <label>Descrição <input type="text" data-campo="descricao" class="input-admin" value="${worldAdmEsc(m.descricao || '')}"></label>
+                    <label>Tipo de objetivo
+                        <select data-campo="tipo" class="input-admin" onchange="worldAdmMissaoTipoMudou('${worldAdmEsc(m.id)}')">
+                            <option value="construir"${m.tipo === 'construir' ? ' selected' : ''}>Construir / ter na cidade</option>
+                            <option value="social"${m.tipo === 'social' ? ' selected' : ''}>Social (conta na solidariedade)</option>
+                            <option value="produzir"${m.tipo === 'produzir' ? ' selected' : ''}>Produzir item</option>
+                            <option value="colher"${m.tipo === 'colher' ? ' selected' : ''}>Colher SC no total</option>
+                        </select>
+                    </label>
+                    <label data-alvo-item>Construção / item
+                        <select data-campo="item" class="input-admin">${worldAdmOpcoesItens(ids[0] || '', false)}</select>
+                    </label>
+                    <label data-alvo-item>Ou também (opcional)
+                        <select data-campo="item2" class="input-admin">${worldAdmOpcoesItens(ids[1] || '', true)}</select>
+                    </label>
+                    <label data-alvo-produto>Produto a produzir
+                        <select data-campo="produto" class="input-admin">${worldAdmOpcoesReceitas((m.alvo && m.alvo.produto) || '')}</select>
+                    </label>
+                    <label>Meta (quantidade) <input type="number" data-campo="meta" class="input-admin" min="1" step="1" value="${m.meta}"></label>
+                    <label>Recompensa (SC) <input type="number" data-campo="recompensa" class="input-admin" min="0" step="1" value="${m.recompensaSC}"></label>
+                    <label>Ativa
+                        <select data-campo="ativa" class="input-admin">
+                            <option value="sim"${m.ativa ? ' selected' : ''}>Sim — aparece aos jogadores</option>
+                            <option value="nao"${m.ativa ? '' : ' selected'}>Não — fica escondida</option>
+                        </select>
+                    </label>
+                    <button onclick="worldAdmSalvarMissao('${worldAdmEsc(m.id)}')" class="btn-admin" style="background:#22c55e;color:#000;">Salvar edição</button>
+                    <button onclick="worldAdmAlternarEditarMissao('${worldAdmEsc(m.id)}')" class="btn-admin" style="background:#333;color:#fff;">Cancelar</button>
+                </div>`;
+            caixa.style.display = '';
+            worldAdmMissaoTipoMudou(id);
+        }
+
+        async function worldAdmSalvarMissao(id) {
+            const caixa = document.getElementById('world-adm-editar-missao-' + id);
+            if (!caixa) return;
+            const dados = worldAdmLerMissao(caixa, id);
+            if (!dados.titulo) { worldAdmMsg('Informe o título da missão.', true); return; }
+            try {
+                const res = await fetch(`/api/admin/world/missoes/${encodeURIComponent(id)}/editar`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dados)
+                });
+                const data = await res.json();
+                if (data.sucesso) { worldAdmMsg(data.mensagem); await worldAdmCarregarMissoes(); }
+                else worldAdmMsg(data.mensagem || 'Não foi possível editar a missão.', true);
+            } catch (e) { worldAdmMsg('Erro de conexão ao editar a missão.', true); }
+        }
+
+        async function worldAdmAlternarAtivaMissao(id, ativa) {
+            try {
+                const res = await fetch(`/api/admin/world/missoes/${encodeURIComponent(id)}/editar`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ativa })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldAdmMsg(ativa ? 'Missão reativada — voltou a aparecer aos jogadores.' : 'Missão desativada — sumiu da aba dos jogadores, sem apagar resgates.');
+                    await worldAdmCarregarMissoes();
+                } else worldAdmMsg(data.mensagem || 'Não foi possível atualizar a missão.', true);
+            } catch (e) { worldAdmMsg('Erro de conexão ao atualizar a missão.', true); }
+        }
+
+        async function worldAdmCriarMissao() {
+            const raiz = document.getElementById('world-adm-nova-missao');
+            const dados = worldAdmLerMissao(raiz, 'nova');
+            if (!dados.titulo) { worldAdmMsg('Informe o título da missão.', true); return; }
+            if (!Number.isInteger(dados.alvo.quantidade) || dados.alvo.quantidade < 1) { worldAdmMsg('Informe uma meta válida (1 em diante).', true); return; }
+            if (!Number.isInteger(dados.recompensaSC) || dados.recompensaSC < 0) { worldAdmMsg('Informe uma recompensa válida em SC (0 ou mais).', true); return; }
             try {
                 const res = await fetch('/api/admin/world/missoes', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ titulo, descricao, tipo, alvo, recompensaSC })
+                    body: JSON.stringify(dados)
                 });
                 const data = await res.json();
-                if (data.sucesso) worldAdmMsg(data.mensagem);
-                else worldAdmMsg(data.mensagem || 'Não foi possível criar a missão.', true);
+                if (data.sucesso) {
+                    worldAdmMsg(data.mensagem);
+                    document.getElementById('world-adm-missao-titulo').value = '';
+                    document.getElementById('world-adm-missao-desc').value = '';
+                    await worldAdmCarregarMissoes();
+                } else worldAdmMsg(data.mensagem || 'Não foi possível criar a missão.', true);
             } catch (e) { worldAdmMsg('Erro de conexão ao criar a missão.', true); }
         }
 
+        function worldAdmDesenharEventos() {
+            const el = document.getElementById('world-adm-eventos-lista');
+            if (!el) return;
+            el.innerHTML = worldAdmEventos.length ? worldAdmEventos.map(ev => {
+                const pct = ev.metaColetiva > 0 ? Math.min(100, Math.round((ev.progressoColetivo / ev.metaColetiva) * 100)) : 0;
+                const estado = ev.recompensasDistribuidas ? 'Concluído (recompensas distribuídas)' : (ev.ativo ? 'Ativo' : 'Inativo');
+                return `
+                <div class="world-adm-missao-card${ev.ativo ? '' : ' world-adm-inativa'}">
+                    <div class="world-adm-missao-topo">
+                        <strong>${worldAdmEsc(ev.titulo)}</strong>
+                        <span class="world-adm-badge">Evento</span>
+                        <span class="world-adm-badge ${ev.ativo ? 'world-adm-badge-ativa' : 'world-adm-badge-inativa'}">${worldAdmEsc(estado)}</span>
+                    </div>
+                    <p>${worldAdmEsc(ev.descricao || '')}</p>
+                    <div class="world-adm-barra"><div style="width:${pct}%;"></div><span>${worldAdmNum(ev.progressoColetivo)} / ${worldAdmNum(ev.metaColetiva)} ${worldAdmEsc(ev.produtoNome)}</span></div>
+                    <p class="world-adm-missao-meta">Recompensa por contribuinte: <strong>${worldAdmNum(ev.recompensaSC)} SC</strong>${ev.recompensaEspecial ? ` • Selo: <strong>${worldAdmEsc(ev.recompensaEspecial)}</strong>` : ''} • ${worldAdmNum(ev.contribuintes)} contribuinte(s) • ${worldAdmNum(ev.recompensados)} recompensado(s)${ev.terminaEm ? ` • Termina em ${new Date(ev.terminaEm).toLocaleDateString('pt-BR')}` : ' • Sem prazo'}</p>
+                    <div class="world-adm-missao-acoes">
+                        <button onclick="worldAdmAlternarEditarEvento('${worldAdmEsc(ev.id)}')" class="btn-admin" style="background:#333;color:#fcff52;border:1px solid #fcff52;">Editar</button>
+                        ${ev.recompensasDistribuidas ? '' : `<button onclick="worldAdmAlternarAtivoEvento('${worldAdmEsc(ev.id)}', ${ev.ativo ? 'false' : 'true'})" class="btn-admin" style="background:${ev.ativo ? '#7f1d1d' : '#22c55e'};color:${ev.ativo ? '#fff' : '#000'};">${ev.ativo ? 'Desativar' : 'Reativar'}</button>`}
+                    </div>
+                    <div id="world-adm-editar-evento-${worldAdmEsc(ev.id)}" style="display:none;"></div>
+                </div>`;
+            }).join('')
+                : '<p style="color:#aaa;">Nenhum evento cadastrado ainda.</p>';
+        }
+
+        function worldAdmAlternarEditarEvento(id) {
+            const caixa = document.getElementById('world-adm-editar-evento-' + id);
+            const ev = worldAdmEventos.find(x => String(x.id) === String(id));
+            if (!caixa || !ev) return;
+            if (caixa.style.display !== 'none') { caixa.style.display = 'none'; caixa.innerHTML = ''; return; }
+            const fim = ev.terminaEm ? new Date(ev.terminaEm).toISOString().slice(0, 10) : '';
+            const travado = ev.recompensasDistribuidas;
+            caixa.innerHTML = `
+                <div class="world-adm-form world-adm-editar-form">
+                    <label>Título <input type="text" data-campo="titulo" class="input-admin" value="${worldAdmEsc(ev.titulo)}"></label>
+                    <label>Descrição <input type="text" data-campo="descricao" class="input-admin" value="${worldAdmEsc(ev.descricao || '')}"></label>
+                    <label>Produto da contribuição
+                        <select data-campo="produto" class="input-admin" ${travado ? 'disabled' : ''}>${worldAdmOpcoesProdutos(ev.produto)}</select>
+                    </label>
+                    <label>Meta coletiva <input type="number" data-campo="meta" class="input-admin" min="1" step="1" value="${ev.metaColetiva}" ${travado ? 'disabled' : ''}></label>
+                    <label>Recompensa por contribuinte (SC) <input type="number" data-campo="recompensa" class="input-admin" min="0" step="1" value="${ev.recompensaSC}" ${travado ? 'disabled' : ''}></label>
+                    <label>Selo (opcional) <input type="text" data-campo="especial" class="input-admin" value="${worldAdmEsc(ev.recompensaEspecial || '')}" ${travado ? 'disabled' : ''}></label>
+                    <label>Termina em <input type="date" data-campo="fim" class="input-admin" value="${fim}" ${travado ? 'disabled' : ''}></label>
+                    <label>Ativo
+                        <select data-campo="ativo" class="input-admin" ${travado ? 'disabled' : ''}>
+                            <option value="sim"${ev.ativo ? ' selected' : ''}>Sim — aparece aos jogadores</option>
+                            <option value="nao"${ev.ativo ? '' : ' selected'}>Não — fica escondido</option>
+                        </select>
+                    </label>
+                    <button onclick="worldAdmSalvarEvento('${worldAdmEsc(ev.id)}')" class="btn-admin" style="background:#22c55e;color:#000;">Salvar edição</button>
+                    <button onclick="worldAdmAlternarEditarEvento('${worldAdmEsc(ev.id)}')" class="btn-admin" style="background:#333;color:#fff;">Cancelar</button>
+                    ${travado ? '<p style="color:#aaa;font-size:.85em;flex:1 1 100%;">Recompensas já distribuídas: só título e descrição podem mudar.</p>' : ''}
+                </div>`;
+            caixa.style.display = '';
+        }
+
+        function worldAdmLerEvento(raiz, prefixo) {
+            const campo = nome => raiz.querySelector(`[data-campo="${nome}"]`);
+            const fim = prefixo === 'novo' ? document.getElementById('world-adm-evento-fim').value : campo('fim').value;
+            return {
+                titulo: (prefixo === 'novo' ? document.getElementById('world-adm-evento-titulo').value : campo('titulo').value).trim(),
+                descricao: (prefixo === 'novo' ? document.getElementById('world-adm-evento-desc').value : campo('descricao').value).trim(),
+                produto: prefixo === 'novo' ? document.getElementById('world-adm-evento-produto').value : campo('produto').value,
+                metaColetiva: parseInt(prefixo === 'novo' ? document.getElementById('world-adm-evento-meta').value : campo('meta').value, 10),
+                recompensaSC: parseInt(prefixo === 'novo' ? document.getElementById('world-adm-evento-recompensa').value : campo('recompensa').value, 10),
+                recompensaEspecial: (prefixo === 'novo' ? document.getElementById('world-adm-evento-especial').value : campo('especial').value).trim(),
+                terminaEm: fim ? new Date(fim + 'T23:59:59').toISOString() : null,
+                ativo: (prefixo === 'novo' ? document.getElementById('world-adm-evento-ativo').value : campo('ativo').value) === 'sim'
+            };
+        }
+
+        async function worldAdmSalvarEvento(id) {
+            const caixa = document.getElementById('world-adm-editar-evento-' + id);
+            if (!caixa) return;
+            const dados = worldAdmLerEvento(caixa, id);
+            if (!dados.titulo) { worldAdmMsg('Informe o título do evento.', true); return; }
+            try {
+                const res = await fetch(`/api/admin/world/eventos/${encodeURIComponent(id)}/editar`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dados)
+                });
+                const data = await res.json();
+                if (data.sucesso) { worldAdmMsg(data.mensagem); await worldAdmCarregarMissoes(); }
+                else worldAdmMsg(data.mensagem || 'Não foi possível editar o evento.', true);
+            } catch (e) { worldAdmMsg('Erro de conexão ao editar o evento.', true); }
+        }
+
+        async function worldAdmAlternarAtivoEvento(id, ativo) {
+            try {
+                const res = await fetch(`/api/admin/world/eventos/${encodeURIComponent(id)}/editar`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ativo })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldAdmMsg(ativo ? 'Evento reativado — voltou a aparecer aos jogadores.' : 'Evento desativado — sumiu da aba dos jogadores, sem apagar contribuições.');
+                    await worldAdmCarregarMissoes();
+                } else worldAdmMsg(data.mensagem || 'Não foi possível atualizar o evento.', true);
+            } catch (e) { worldAdmMsg('Erro de conexão ao atualizar o evento.', true); }
+        }
+
         async function worldAdmCriarEvento() {
-            const titulo = document.getElementById('world-adm-evento-titulo').value.trim();
-            const descricao = document.getElementById('world-adm-evento-desc').value.trim();
-            const produto = document.getElementById('world-adm-evento-produto').value.trim();
-            const metaColetiva = parseInt(document.getElementById('world-adm-evento-meta').value, 10);
-            const recompensaSC = parseInt(document.getElementById('world-adm-evento-recompensa').value, 10);
-            const recompensaEspecial = document.getElementById('world-adm-evento-especial').value.trim();
-            const fim = document.getElementById('world-adm-evento-fim').value;
-            if (!titulo || !produto) { worldAdmMsg('Informe o título e o produto do evento.', true); return; }
-            if (!Number.isInteger(metaColetiva) || metaColetiva <= 0) { worldAdmMsg('Informe uma meta coletiva válida.', true); return; }
-            if (!Number.isInteger(recompensaSC) || recompensaSC < 0) { worldAdmMsg('Informe uma recompensa válida em SC.', true); return; }
+            const raiz = document.getElementById('world-adm-novo-evento');
+            const dados = worldAdmLerEvento(raiz, 'novo');
+            if (!dados.titulo) { worldAdmMsg('Informe o título do evento.', true); return; }
+            if (!Number.isInteger(dados.metaColetiva) || dados.metaColetiva < 1) { worldAdmMsg('Informe uma meta coletiva válida (1 em diante).', true); return; }
+            if (!Number.isInteger(dados.recompensaSC) || dados.recompensaSC < 0) { worldAdmMsg('Informe uma recompensa válida em SC (0 ou mais).', true); return; }
             try {
                 const res = await fetch('/api/admin/world/eventos', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ titulo, descricao, produto, metaColetiva, recompensaSC, recompensaEspecial, terminaEm: fim ? new Date(fim + 'T23:59:59').toISOString() : undefined })
+                    body: JSON.stringify(dados)
                 });
                 const data = await res.json();
-                if (data.sucesso) worldAdmMsg(data.mensagem);
-                else worldAdmMsg(data.mensagem || 'Não foi possível criar o evento.', true);
+                if (data.sucesso) {
+                    worldAdmMsg(data.mensagem);
+                    document.getElementById('world-adm-evento-titulo').value = '';
+                    document.getElementById('world-adm-evento-desc').value = '';
+                    await worldAdmCarregarMissoes();
+                } else worldAdmMsg(data.mensagem || 'Não foi possível criar o evento.', true);
             } catch (e) { worldAdmMsg('Erro de conexão ao criar o evento.', true); }
         }
 

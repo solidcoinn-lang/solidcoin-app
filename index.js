@@ -4178,25 +4178,44 @@ app.post('/api/world/missoes/resgatar', checkAuthenticated, async (req, res) => 
         const progresso = await calcularProgressoMissao(req.session.user.id, world, mission);
         const meta = parseInt((mission.alvo && mission.alvo.quantidade) || 0, 10);
         if (progresso < meta) return res.status(400).json({ sucesso: false, mensagem: `Missão incompleta: ${progresso}/${meta}.` });
-        // Reivindicação idempotente: só o primeiro resgate marca recompensaPaga.
+        // Reivindicação idempotente: só o primeiro resgate marca
+        // recompensaPaga. Sem upsert: documento existente é reivindicado
+        // por _id com condição; documento novo é inserido uma vez (o
+        // índice único barra a corrida). Upsert com filtro
+        // recompensaPaga != true inseria um SEGUNDO documento quando o
+        // índice ainda não existia, pagando duas vezes.
         let claimed = null;
-        try {
+        const existentePm = await WorldPlayerMission.findOne({ userId: req.session.user.id, missionId: mission._id });
+        if (existentePm && existentePm.recompensaPaga) {
+            return res.json({ sucesso: true, mensagem: 'Recompensa desta missão já foi resgatada.', jaResgatado: true });
+        }
+        if (existentePm) {
             claimed = await WorldPlayerMission.findOneAndUpdate(
-                { userId: req.session.user.id, missionId: mission._id, recompensaPaga: { $ne: true } },
-                { $set: { progresso, concluida: true, recompensaPaga: true, dataConclusao: new Date() }, $setOnInsert: { userId: req.session.user.id, missionId: mission._id } },
-                { upsert: true, new: true }
+                { _id: existentePm._id, recompensaPaga: { $ne: true } },
+                { $set: { progresso, concluida: true, recompensaPaga: true, dataConclusao: new Date() } },
+                { new: true }
             );
-        } catch (eDup) {
-            if (eDup && eDup.code === 11000) claimed = null;
-            else throw eDup;
+        } else {
+            try {
+                claimed = await new WorldPlayerMission({
+                    userId: req.session.user.id, missionId: mission._id,
+                    progresso, concluida: true, recompensaPaga: true, dataConclusao: new Date()
+                }).save();
+            } catch (eDup) {
+                if (eDup && eDup.code === 11000) claimed = null;
+                else throw eDup;
+            }
         }
         if (!claimed) {
             const existente = await WorldPlayerMission.findOne({ userId: req.session.user.id, missionId: mission._id });
             if (existente && existente.recompensaPaga) return res.json({ sucesso: true, mensagem: 'Recompensa desta missão já foi resgatada.', jaResgatado: true });
             return res.status(400).json({ sucesso: false, mensagem: 'Não foi possível resgatar a recompensa. Tente novamente.' });
         }
-        // Paga SEMPRE pela tesouraria (nunca credita SC direto).
-        const pagto = await distribuirRecompensaMundo(req.session.user.id, mission.recompensaSC, `Missão: ${mission.titulo}`);
+        // Paga SEMPRE pela tesouraria (nunca credita SC direto). Recompensa
+        // 0 (missão só de honra, criada pelo CEO) não movimenta SC.
+        const pagto = mission.recompensaSC > 0
+            ? await distribuirRecompensaMundo(req.session.user.id, mission.recompensaSC, `Missão: ${mission.titulo}`)
+            : { ok: true };
         if (!pagto.ok) {
             // Desfaz a marcação para o jogador poder tentar de novo depois.
             await WorldPlayerMission.updateOne({ _id: claimed._id }, { $set: { recompensaPaga: false } });
@@ -4212,7 +4231,8 @@ app.post('/api/world/missoes/resgatar', checkAuthenticated, async (req, res) => 
 app.get('/api/world/eventos', checkAuthenticated, async (req, res) => {
     try {
         await garantirSeedEventos();
-        const eventos = await WorldEvent.find({}).sort({ criadoEm: -1 }).lean();
+        const todos = await WorldEvent.find({}).sort({ criadoEm: -1 }).lean();
+        const eventos = todos.filter(ev => ev.ativo || ev.recompensasDistribuidas);
         const uid = String(req.session.user.id);
         res.json({ sucesso: true, eventos: eventos.map(ev => {
             const minha = (ev.contribuicoes || []).find(c => String(c.userId) === uid);
@@ -4257,7 +4277,9 @@ app.post('/api/world/eventos/contribuir', checkAuthenticated, async (req, res) =
                 metaAtingida = true;
                 const contribuintes = [...new Set((evAtual.contribuicoes || []).map(c => String(c.userId)))];
                 for (const cid of contribuintes) {
-                    const pagto = await distribuirRecompensaMundo(cid, evAtual.recompensaSC, `Evento: ${evAtual.titulo}`);
+                    const pagto = evAtual.recompensaSC > 0
+                        ? await distribuirRecompensaMundo(cid, evAtual.recompensaSC, `Evento: ${evAtual.titulo}`)
+                        : { ok: true };
                     if (pagto.ok) {
                         recompensados += 1;
                         if (evAtual.recompensaEspecial) {
@@ -4673,34 +4695,231 @@ app.get('/api/admin/world/jogador/:userId', isAdmin, async (req, res) => {
     }
 });
 
+// --- Missões e eventos no Painel do CEO (15/12/2026) ----------------------
+// O CEO vê TODAS as missões/eventos (ativos e inativos), edita e cria.
+// O motor de objetivos já era parametrizado (tipo + alvo + quantidade):
+//   construir/social: alvo { itemId | itemIds, quantidade } — lotes no mapa
+//   produzir:         alvo { produto, receitaId, quantidade } — produções
+//   colher:           alvo { quantidade } — SC colhidos no total
+// Editar nunca paga retroativo nem apaga resgates: WorldPlayerMission
+// (recompensaPaga) e contribuicoes/recompensados ficam intactos.
+// Recompensa 0 é permitida (missão/evento só de honra/selo, sem SC).
+function worldMissaoObjetivoTexto(m) {
+    const alvo = m.alvo || {};
+    const meta = parseInt(alvo.quantidade, 10) || 0;
+    if (m.tipo === 'produzir') return `Produzir ${meta} ${worldNomeProdutoServidor(alvo.produto || '')}`;
+    if (m.tipo === 'colher') return `Colher ${meta} SC no total`;
+    const ids = alvo.itemIds || (alvo.itemId ? [alvo.itemId] : []);
+    const nomes = ids.map(id => (WORLD_ITEMS[id] && WORLD_ITEMS[id].nome) || id).join(' e/ou ');
+    return `${m.tipo === 'social' ? 'Social: ter' : 'Ter'} ${meta}× ${nomes}`;
+}
+
+// Valida e normaliza os dados de uma missão vindos do Painel do CEO.
+// Devolve { erro } ou { dados } prontos para gravar.
+function validarMissaoAdmin(body) {
+    const b = body || {};
+    const titulo = String(b.titulo || '').trim().slice(0, 120);
+    if (!titulo) return { erro: 'Título obrigatório.' };
+    const descricao = String(b.descricao || '').trim().slice(0, 500);
+    const tipo = String(b.tipo || '');
+    if (!['construir', 'produzir', 'colher', 'social'].includes(tipo)) return { erro: 'Tipo inválido (construir, produzir, colher ou social).' };
+    const recompensaSC = parseInt(b.recompensaSC, 10);
+    if (!Number.isInteger(recompensaSC) || recompensaSC < 0 || recompensaSC > 1000000) return { erro: 'Recompensa inválida: informe um valor de 0 a 1.000.000 SC.' };
+    const alvoBruto = (b.alvo && typeof b.alvo === 'object') ? b.alvo : {};
+    const quantidade = parseInt(alvoBruto.quantidade, 10);
+    if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1000000) return { erro: 'Meta inválida: informe uma quantidade de 1 em diante.' };
+    let alvo;
+    if (tipo === 'colher') {
+        alvo = { quantidade };
+    } else if (tipo === 'produzir') {
+        const produto = String(alvoBruto.produto || '');
+        const receita = Object.values(WORLD_RECIPES).find(r => r.outputs && r.outputs.produtos && r.outputs.produtos[produto] > 0);
+        if (!receita) return { erro: 'Produto inválido: escolha um produto que tenha receita de produção.' };
+        alvo = { produto, receitaId: receita.id, quantidade };
+    } else {
+        const idsBrutos = Array.isArray(alvoBruto.itemIds) && alvoBruto.itemIds.length
+            ? alvoBruto.itemIds : (alvoBruto.itemId ? [alvoBruto.itemId] : []);
+        const ids = [...new Set(idsBrutos.map(id => String(id)))];
+        if (!ids.length || ids.length > 4) return { erro: 'Escolha de 1 a 4 construções/itens para o objetivo.' };
+        for (const id of ids) {
+            if (!WORLD_ITEMS[id]) return { erro: `Item desconhecido no objetivo: ${id}.` };
+            // Animais vivem nas casas (não são lotes do mapa): missão de
+            // "ter X animais" nunca progrediria contando lotes.
+            if (WORLD_ANIMAIS[id]) return { erro: `"${WORLD_ITEMS[id].nome}" é um animal e vive na casa dele — escolha a casa ou outra construção para o objetivo.` };
+        }
+        alvo = ids.length === 1 ? { itemId: ids[0], quantidade } : { itemIds: ids, quantidade };
+    }
+    const ativa = b.ativa === undefined ? true : !!b.ativa;
+    return { dados: { titulo, descricao, tipo, alvo, recompensaSC, ativa } };
+}
+
+// Valida e normaliza os dados de um evento comunitário do Painel do CEO.
+function validarEventoAdmin(body) {
+    const b = body || {};
+    const titulo = String(b.titulo || '').trim().slice(0, 120);
+    if (!titulo) return { erro: 'Título obrigatório.' };
+    const descricao = String(b.descricao || '').trim().slice(0, 500);
+    const produto = String(b.produto || '');
+    if (!WORLD_PRODUTO_KEYS.includes(produto)) return { erro: 'Produto do evento inválido.' };
+    const metaColetiva = parseInt(b.metaColetiva, 10);
+    if (!Number.isInteger(metaColetiva) || metaColetiva < 1 || metaColetiva > 10000000) return { erro: 'Meta coletiva inválida: informe uma quantidade de 1 em diante.' };
+    const recompensaSC = parseInt(b.recompensaSC, 10);
+    if (!Number.isInteger(recompensaSC) || recompensaSC < 0 || recompensaSC > 1000000) return { erro: 'Recompensa inválida: informe um valor de 0 a 1.000.000 SC por contribuinte.' };
+    const recompensaEspecial = String(b.recompensaEspecial || '').trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+    let terminaEm = null;
+    if (b.terminaEm) {
+        terminaEm = new Date(b.terminaEm);
+        if (isNaN(terminaEm.getTime())) return { erro: 'Data de término inválida.' };
+    }
+    const ativo = b.ativo === undefined ? true : !!b.ativo;
+    return { dados: { titulo, descricao, produto, metaColetiva, recompensaSC, recompensaEspecial, terminaEm, ativo } };
+}
+
+function serializarMissaoAdmin(m, stats) {
+    const s = stats || {};
+    return {
+        id: m._id, titulo: m.titulo, descricao: m.descricao || '', tipo: m.tipo, alvo: m.alvo,
+        objetivo: worldMissaoObjetivoTexto(m), meta: parseInt((m.alvo && m.alvo.quantidade) || 0, 10),
+        recompensaSC: m.recompensaSC, ativa: !!m.ativa, criadoEm: m.criadoEm,
+        jogadores: s.jogadores || 0, concluidas: s.concluidas || 0, resgatadas: s.resgatadas || 0
+    };
+}
+function serializarEventoAdmin(ev) {
+    return {
+        id: ev._id, titulo: ev.titulo, descricao: ev.descricao || '', produto: ev.produto,
+        produtoNome: worldNomeProdutoServidor(ev.produto),
+        metaColetiva: ev.metaColetiva, progressoColetivo: ev.progressoColetivo || 0,
+        recompensaSC: ev.recompensaSC, recompensaEspecial: ev.recompensaEspecial || '',
+        ativo: !!ev.ativo, terminaEm: ev.terminaEm, criadoEm: ev.criadoEm,
+        contribuintes: (ev.contribuicoes || []).length,
+        recompensados: (ev.recompensados || []).length,
+        recompensasDistribuidas: !!ev.recompensasDistribuidas
+    };
+}
+
+// Lista TODAS as missões e eventos + catálogo para os formulários do CEO.
+app.get('/api/admin/world/missoes', isAdmin, async (req, res) => {
+    try {
+        await garantirSeedMissoes();
+        await garantirSeedEventos();
+        const missoes = await WorldMission.find({}).sort({ criadoEm: 1 }).lean();
+        const eventos = await WorldEvent.find({}).sort({ criadoEm: 1 }).lean();
+        const agg = await WorldPlayerMission.aggregate([
+            { $group: { _id: '$missionId', jogadores: { $sum: 1 },
+                concluidas: { $sum: { $cond: ['$concluida', 1, 0] } },
+                resgatadas: { $sum: { $cond: ['$recompensaPaga', 1, 0] } } } }
+        ]);
+        const statsPorMissao = {};
+        for (const a of agg) statsPorMissao[String(a._id)] = a;
+        res.json({ sucesso: true,
+            missoes: missoes.map(m => serializarMissaoAdmin(m, statsPorMissao[String(m._id)])),
+            eventos: eventos.map(serializarEventoAdmin),
+            catalogo: {
+                // Construções/itens que ocupam lote no mapa (animais fora:
+                // vivem nas casas e não contam como lote).
+                itens: Object.entries(WORLD_ITEMS)
+                    .filter(([id]) => !WORLD_ANIMAIS[id])
+                    .map(([id, item]) => ({ id, nome: item.nome, nivelMin: item.nivelMin }))
+                    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+                receitas: Object.values(WORLD_RECIPES).map(r => ({
+                    produto: Object.keys(r.outputs.produtos)[0], nome: r.nome,
+                    receitaId: r.id, predio: r.buildingNome,
+                    porUnidade: Object.values(r.outputs.produtos)[0]
+                })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+                produtos: WORLD_PRODUTO_KEYS.map(k => ({ id: k, nome: worldNomeProdutoServidor(k) }))
+                    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+            }
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao listar as missões.' });
+    }
+});
+
 app.post('/api/admin/world/missoes', isAdmin, async (req, res) => {
     try {
-        const { titulo, descricao, tipo, alvo, recompensaSC } = req.body || {};
-        if (!titulo || !String(titulo).trim()) return res.status(400).json({ sucesso: false, mensagem: 'Título obrigatório.' });
-        if (!['construir', 'produzir', 'colher', 'social'].includes(tipo)) return res.status(400).json({ sucesso: false, mensagem: 'Tipo inválido (construir, produzir, colher ou social).' });
-        if (!alvo || typeof alvo !== 'object' || !Number.isInteger(parseInt(alvo.quantidade, 10)) || parseInt(alvo.quantidade, 10) <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Alvo inválido: informe a quantidade da meta.' });
-        const recompensa = parseInt(recompensaSC, 10);
-        if (!Number.isInteger(recompensa) || recompensa <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Recompensa em SC inválida.' });
-        const missao = await new WorldMission({ titulo: String(titulo).trim(), descricao: String(descricao || ''), tipo, alvo, recompensaSC: recompensa, ativa: true }).save();
-        res.json({ sucesso: true, mensagem: 'Missão criada!', missao: { id: missao._id, titulo: missao.titulo, tipo: missao.tipo, alvo: missao.alvo, recompensaSC: missao.recompensaSC } });
+        const v = validarMissaoAdmin(req.body);
+        if (v.erro) return res.status(400).json({ sucesso: false, mensagem: v.erro });
+        const missao = await new WorldMission(v.dados).save();
+        res.json({ sucesso: true, mensagem: `Missão "${missao.titulo}" criada${missao.ativa ? ' e já aparece na aba Missões dos jogadores' : ' (inativa — ative para aparecer aos jogadores)'}!`, missao: serializarMissaoAdmin(missao.toObject(), null) });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao criar a missão.' });
     }
 });
 
+// Editar missão (aceita campos parciais: o que não vier fica como está).
+// Não apaga resgates nem paga retroativo; desativar só esconde do jogador.
+app.post('/api/admin/world/missoes/:id/editar', isAdmin, async (req, res) => {
+    try {
+        const id = String(req.params.id || '');
+        if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ sucesso: false, mensagem: 'Missão inválida.' });
+        const atual = await WorldMission.findById(id).lean();
+        if (!atual) return res.status(404).json({ sucesso: false, mensagem: 'Missão não encontrada.' });
+        const b = req.body || {};
+        const mesclado = {
+            titulo: b.titulo !== undefined ? b.titulo : atual.titulo,
+            descricao: b.descricao !== undefined ? b.descricao : atual.descricao,
+            tipo: b.tipo !== undefined ? b.tipo : atual.tipo,
+            alvo: b.alvo !== undefined ? b.alvo : atual.alvo,
+            recompensaSC: b.recompensaSC !== undefined ? b.recompensaSC : atual.recompensaSC,
+            ativa: b.ativa !== undefined ? b.ativa : atual.ativa
+        };
+        const v = validarMissaoAdmin(mesclado);
+        if (v.erro) return res.status(400).json({ sucesso: false, mensagem: v.erro });
+        const missao = await WorldMission.findByIdAndUpdate(id, { $set: v.dados }, { new: true }).lean();
+        res.json({ sucesso: true, mensagem: `Missão "${missao.titulo}" atualizada! Quem já resgatou não resgata de novo e nada é pago retroativo.`, missao: serializarMissaoAdmin(missao, null) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao editar a missão.' });
+    }
+});
+
 app.post('/api/admin/world/eventos', isAdmin, async (req, res) => {
     try {
-        const { titulo, descricao, produto, metaColetiva, recompensaSC, recompensaEspecial, terminaEm } = req.body || {};
-        if (!titulo || !String(titulo).trim()) return res.status(400).json({ sucesso: false, mensagem: 'Título obrigatório.' });
-        if (!WORLD_PRODUTO_KEYS.includes(produto)) return res.status(400).json({ sucesso: false, mensagem: 'Produto do evento inválido.' });
-        const meta = parseInt(metaColetiva, 10);
-        const recompensa = parseInt(recompensaSC, 10);
-        if (!Number.isInteger(meta) || meta <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Meta coletiva inválida.' });
-        if (!Number.isInteger(recompensa) || recompensa < 0) return res.status(400).json({ sucesso: false, mensagem: 'Recompensa em SC inválida.' });
-        const ev = await new WorldEvent({ titulo: String(titulo).trim(), descricao: String(descricao || ''), produto, metaColetiva: meta, recompensaSC: recompensa, recompensaEspecial: String(recompensaEspecial || ''), ativo: true, terminaEm: terminaEm ? new Date(terminaEm) : null }).save();
-        res.json({ sucesso: true, mensagem: 'Evento criado!', evento: { id: ev._id, titulo: ev.titulo, produto: ev.produto, metaColetiva: ev.metaColetiva, recompensaSC: ev.recompensaSC } });
+        const v = validarEventoAdmin(req.body);
+        if (v.erro) return res.status(400).json({ sucesso: false, mensagem: v.erro });
+        const ev = await new WorldEvent(v.dados).save();
+        res.json({ sucesso: true, mensagem: `Evento "${ev.titulo}" criado${ev.ativo ? ' e já aparece na aba Missões dos jogadores' : ' (inativo — ative para aparecer aos jogadores)'}!`, evento: serializarEventoAdmin(ev.toObject()) });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao criar o evento.' });
+    }
+});
+
+// Editar evento (campos parciais). Depois que as recompensas foram
+// distribuídas, produto/meta/recompensa/prazo não mudam mais (histórico);
+// título/descrição continuam editáveis. Baixar a meta para um valor já
+// atingido distribui na próxima contribuição.
+app.post('/api/admin/world/eventos/:id/editar', isAdmin, async (req, res) => {
+    try {
+        const id = String(req.params.id || '');
+        if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ sucesso: false, mensagem: 'Evento inválido.' });
+        const atual = await WorldEvent.findById(id).lean();
+        if (!atual) return res.status(404).json({ sucesso: false, mensagem: 'Evento não encontrado.' });
+        const b = req.body || {};
+        const mesclado = {
+            titulo: b.titulo !== undefined ? b.titulo : atual.titulo,
+            descricao: b.descricao !== undefined ? b.descricao : atual.descricao,
+            produto: b.produto !== undefined ? b.produto : atual.produto,
+            metaColetiva: b.metaColetiva !== undefined ? b.metaColetiva : atual.metaColetiva,
+            recompensaSC: b.recompensaSC !== undefined ? b.recompensaSC : atual.recompensaSC,
+            recompensaEspecial: b.recompensaEspecial !== undefined ? b.recompensaEspecial : atual.recompensaEspecial,
+            terminaEm: b.terminaEm !== undefined ? b.terminaEm : atual.terminaEm,
+            ativo: b.ativo !== undefined ? b.ativo : atual.ativo
+        };
+        const v = validarEventoAdmin(mesclado);
+        if (v.erro) return res.status(400).json({ sucesso: false, mensagem: v.erro });
+        if (atual.recompensasDistribuidas) {
+            const d = v.dados;
+            if (d.produto !== atual.produto || d.metaColetiva !== atual.metaColetiva ||
+                d.recompensaSC !== atual.recompensaSC || d.recompensaEspecial !== (atual.recompensaEspecial || '') ||
+                String(d.terminaEm || '') !== String(atual.terminaEm || '') || d.ativo) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Este evento já distribuiu as recompensas: só título e descrição podem ser editados.' });
+            }
+        }
+        const ev = await WorldEvent.findByIdAndUpdate(id, { $set: v.dados }, { new: true }).lean();
+        const metaJaAtingida = ev.ativo && !ev.recompensasDistribuidas && (ev.progressoColetivo || 0) >= ev.metaColetiva;
+        res.json({ sucesso: true, mensagem: `Evento "${ev.titulo}" atualizado!${metaJaAtingida ? ' A meta já está atingida: as recompensas saem na próxima contribuição.' : ''}`, evento: serializarEventoAdmin(ev) });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao editar o evento.' });
     }
 });
 

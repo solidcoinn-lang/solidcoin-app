@@ -5844,19 +5844,24 @@
             const el = document.getElementById('world-eventos');
             if (!el) return;
             if (!worldEventos.length) { el.innerHTML = '<p style="color:#aaa;text-align:center;">Nenhum evento ativo no momento.</p>'; return; }
-            const temSelo = worldData && (worldData.desbloqueios || []).includes('padaria_comunitaria');
+            const desbloqueios = (worldData && worldData.desbloqueios) || [];
             el.innerHTML = worldEventos.map(ev => {
                 const pct = ev.metaColetiva > 0 ? Math.min(100, Math.round((ev.progressoColetivo / ev.metaColetiva) * 100)) : 0;
                 const encerrado = !ev.ativo;
+                // Selo de qualquer evento (criado pelo CEO): mostra se o
+                // jogador já desbloqueou o selo deste evento.
+                const seloNome = ev.recompensaEspecial === 'padaria_comunitaria' ? 'Padaria Comunitária'
+                    : String(ev.recompensaEspecial || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                const temSelo = !!ev.recompensaEspecial && desbloqueios.includes(ev.recompensaEspecial);
                 return `<div class="world-card-box">
                     <div class="world-card-corpo">
-                        <strong>${worldEsc(ev.titulo)}</strong> ${temSelo && ev.recompensaEspecial === 'padaria_comunitaria' ? '<span class="world-selo">Selo: Padaria Comunitária</span>' : ''}
+                        <strong>${worldEsc(ev.titulo)}</strong> ${temSelo ? `<span class="world-selo">Selo: ${worldEsc(seloNome)}</span>` : ''}
                         <div class="world-card-linha">${worldEsc(ev.descricao || '')}</div>
                         <div class="world-xp-wrap" style="margin:8px 0 4px;"><div class="world-xp-fill" style="width:${pct}%;background:linear-gradient(90deg,#22c55e,#4ade80);"></div><div class="world-xp-label">${ev.progressoColetivo} / ${ev.metaColetiva} ${worldEsc(worldNomeProduto(ev.produto))}</div></div>
                         <div class="world-card-linha">${ev.contribuintes || 0} contribuinte(s) • Sua contribuição: <strong>${ev.minhaContribuicao || 0}</strong> • Recompensa por contribuinte: <strong>${ev.recompensaSC} SC</strong>${ev.jaRecompensado ? ' • você já recebeu' : ''}</div>
                         ${ev.terminaEm ? `<div class="world-card-linha" style="font-size:.82em">Termina em ${new Date(ev.terminaEm).toLocaleDateString('pt-BR')}</div>` : ''}
                     </div>
-                    ${encerrado ? '' : `<span style="display:flex;gap:6px;align-items:center;"><input id="world-evento-qtd-${worldEsc(ev.id)}" type="number" min="1" value="1" class="world-input world-input-qtd" aria-label="Quantidade para contribuir"><button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" onclick="worldContribuirEvento('${worldEsc(ev.id)}')">Contribuir</button></span>`}
+                    ${encerrado ? '' : `<span class="world-evento-acoes"><input id="world-evento-qtd-${worldEsc(ev.id)}" type="number" min="1" value="1" class="world-input world-input-qtd" aria-label="Quantidade para contribuir"><button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" onclick="worldContribuirEvento('${worldEsc(ev.id)}')">Contribuir</button></span>`}
                 </div>`;
             }).join('');
         }
