@@ -990,9 +990,6 @@
                 <div class="world-iso-toolbar">
                     <span class="world-iso-toolbar-label"><span class="world-icon" data-world-sprite="cidade" data-world-sprite-size="20"></span> Sua Cidade</span>
                     <span class="world-iso-toolbar-spacer"></span>
-                    <button type="button" class="world-zoom-btn" onclick="worldZoomCamera(1.12)" title="Aproximar">＋</button>
-                    <button type="button" class="world-zoom-btn" onclick="worldZoomCamera(0.9)" title="Afastar">－</button>
-                    <button type="button" class="world-zoom-btn" onclick="worldCentralizarCamera()" title="Centralizar">⟳</button>
                 </div>
                 <div class="world-iso-viewport" id="world-viewport">
                     <div id="world-grid" class="world-grid world-iso-world"></div>
@@ -1002,8 +999,18 @@
                          lote (worldAbrirInspetor modo 'balao'). O painel
                          abaixo vira o "Detalhes". -->
                     <div id="world-balao" class="world-balao" hidden></div>
+                    <!-- Zoom por botões (15/12/2026, pedido do Amaury): a
+                         pinça de dois dedos atrapalhava, então o zoom é
+                         pelos botões grandes ＋/－ sobre o mapa, com a
+                         porcentagem (100% = encaixe inicial do campo). -->
+                    <div class="world-zoom-controles" id="world-zoom-controles">
+                        <button type="button" class="world-zoom-btn" id="world-zoom-mais" onclick="worldZoomCamera(1.15)" title="Aumentar o zoom" aria-label="Aumentar o zoom">＋</button>
+                        <span class="world-zoom-pct" id="world-zoom-pct" aria-live="polite">100%</span>
+                        <button type="button" class="world-zoom-btn" id="world-zoom-menos" onclick="worldZoomCamera(1 / 1.15)" title="Diminuir o zoom" aria-label="Diminuir o zoom">－</button>
+                        <button type="button" class="world-zoom-btn world-zoom-centro" id="world-zoom-centro" onclick="worldCentralizarCamera()" title="Centralizar o mapa (100%)" aria-label="Centralizar o mapa">⟳</button>
+                    </div>
                 </div>
-                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • Arraste para passear pela cidade • Belisque ou use ＋/－ para zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
+                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • Arraste para passear pela cidade • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -3154,7 +3161,6 @@
         let worldCam = { x: 0, y: 0, zoom: 1, fitZoom: 1 };
         let worldCameraPronta = false;
         let worldPonteiros = new Map();
-        let worldPincaDist = 0;
         let worldArrastando = false;
         let worldCameraIniciada = false;
 
@@ -3192,6 +3198,15 @@
         function worldNivelDesbloqueioLote(x, y) { return (x < 10 && y < 10) ? 5 : 10; }
         function worldLoteBloqueado(x, y) { return !worldData || x >= worldData.grade || y >= worldData.grade; }
 
+        // Porcentagem do zoom exibida nos botões sobre o mapa:
+        // 100% = zoom de encaixe inicial (campo inteiro na tela, o que
+        // o botão ⟳ restaura); aproximar passa de 100%. A escala real
+        // continua limitada a 0,35–2,2 em worldZoomCamera.
+        function worldZoomPorcentagem() {
+            if (!worldCam.fitZoom) return 100;
+            return Math.round((worldCam.zoom / worldCam.fitZoom) * 100);
+        }
+
         function worldAplicarCamera() {
             const grid = document.getElementById('world-grid');
             if (grid) {
@@ -3200,6 +3215,13 @@
                 // selecionado (nome legível mesmo no zoom de encaixe).
                 grid.style.setProperty('--world-zoom', worldCam.zoom);
             }
+            // Porcentagem + botões desabilitados nos limites do zoom.
+            const pct = document.getElementById('world-zoom-pct');
+            if (pct) pct.textContent = worldZoomPorcentagem() + '%';
+            const mais = document.getElementById('world-zoom-mais');
+            if (mais) mais.disabled = worldCam.zoom >= 2.2;
+            const menos = document.getElementById('world-zoom-menos');
+            if (menos) menos.disabled = worldCam.zoom <= 0.35;
             // O balão acompanha o lote ao arrastar/dar zoom (ancorado).
             if (typeof worldReposicionarBalao === 'function') worldReposicionarBalao();
         }
@@ -3233,7 +3255,12 @@
             worldAplicarCamera();
         }
 
-        // Câmera: arrastar com 1 dedo/mouse, pinça com 2 dedos, roda do mouse.
+        // Câmera: arrastar com 1 dedo/mouse e roda do mouse no PC.
+        // Zoom por pinça (2 dedos) DESATIVADO a pedido do Amaury
+        // (15/12/2026: "biliscando está atrapalhando muito") — o zoom é
+        // pelos botões ＋/－ sobre o mapa, com a porcentagem exibida.
+        // Com 2 dedos na tela o mapa fica parado (nem zoom nem arraste)
+        // e o toque não vira clique em lote.
         // Um toque sem arrastar continua sendo um clique no lote (o clique é
         // suprimido por 150ms depois de um arraste, via worldArrastando).
         // Sem setPointerCapture: a captura mudaria o alvo do clique para o
@@ -3245,38 +3272,26 @@
             let inicio = null;
             vp.addEventListener('pointerdown', (e) => {
                 worldPonteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
-                if (worldPonteiros.size === 2) {
-                    const pts = [...worldPonteiros.values()];
-                    worldPincaDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-                }
                 inicio = { x: e.clientX, y: e.clientY };
-                worldArrastando = false;
+                // Segundo dedo: não é toque em lote (e não dá zoom).
+                worldArrastando = worldPonteiros.size >= 2;
             });
             window.addEventListener('pointermove', (e) => {
                 if (!worldPonteiros.has(e.pointerId)) return;
                 const prev = worldPonteiros.get(e.pointerId);
                 worldPonteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
                 if (inicio && Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) > 8) worldArrastando = true;
-                if (worldPonteiros.size === 2) {
-                    const pts = [...worldPonteiros.values()];
-                    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-                    if (worldPincaDist > 0 && d > 0) {
-                        const r = vp.getBoundingClientRect();
-                        // Pinça mais lenta: aplica só metade da variação
-                        // por movimento (o zoom de pinça estava rápido demais).
-                        const fPinca = d / worldPincaDist;
-                        worldZoomCamera(1 + (fPinca - 1) * 0.5, (pts[0].x + pts[1].x) / 2 - r.left - vp.clientLeft, (pts[0].y + pts[1].y) / 2 - r.top - vp.clientTop);
-                    }
-                    worldPincaDist = d;
-                } else {
-                    worldCam.x += e.clientX - prev.x;
-                    worldCam.y += e.clientY - prev.y;
-                    worldAplicarCamera();
+                if (worldPonteiros.size >= 2) {
+                    // Pinça desativada: 2 dedos não mudam zoom nem posição.
+                    worldArrastando = true;
+                    return;
                 }
+                worldCam.x += e.clientX - prev.x;
+                worldCam.y += e.clientY - prev.y;
+                worldAplicarCamera();
             });
             const fimPonteiro = (e) => {
                 worldPonteiros.delete(e.pointerId);
-                if (worldPonteiros.size < 2) worldPincaDist = 0;
                 if (worldPonteiros.size === 0) setTimeout(() => { worldArrastando = false; }, 150);
             };
             window.addEventListener('pointerup', fimPonteiro);
@@ -3321,6 +3336,13 @@
                 if (worldData && worldCam.zoom === worldCam.fitZoom) worldCentralizarCamera();
                 worldReposicionarBalao();
             });
+            // Botões de zoom sobre o mapa: toques neles NÃO arrastam o
+            // mapa nem viram clique no lote embaixo.
+            const zoomControles = document.getElementById('world-zoom-controles');
+            if (zoomControles) {
+                zoomControles.addEventListener('pointerdown', (e) => e.stopPropagation());
+                zoomControles.addEventListener('click', (e) => e.stopPropagation());
+            }
             // Balão de ações: toques dentro dele NÃO arrastam o mapa nem
             // viram clique no lote; a roda rola o conteúdo do balão.
             const balao = document.getElementById('world-balao');
@@ -4042,6 +4064,7 @@
             worldPainelCell = { x, y };
             balao.innerHTML = innerHtml;
             balao.hidden = false;
+            worldZoomControlesVisibilidade();
             worldReposicionarBalao();
         }
         function worldReposicionarBalao() {
@@ -4087,9 +4110,19 @@
         }
         // manterEstado: só esconde o balão (troca para Detalhes) sem apagar
         // o modo/célula do painel.
+        // Botões de zoom somem enquanto o balão de ações está aberto
+        // (15/12/2026, pedido do Amaury ao ver o preview: os botões
+        // ficavam na frente do balão — "não precisa o botão aparecer
+        // quando abrir") e voltam ao fechar, com a porcentagem atual.
+        function worldZoomControlesVisibilidade() {
+            const controles = document.getElementById('world-zoom-controles');
+            const balao = document.getElementById('world-balao');
+            if (controles) controles.classList.toggle('world-zoom-oculto', !!(balao && !balao.hidden));
+        }
         function worldFecharBalao(manterEstado) {
             const balao = document.getElementById('world-balao');
             if (balao) balao.hidden = true;
+            worldZoomControlesVisibilidade();
             if (!manterEstado && worldPainelModo === 'balao') {
                 worldPainelModo = null;
                 worldPainelCell = null;

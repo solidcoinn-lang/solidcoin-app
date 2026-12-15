@@ -1503,3 +1503,55 @@ label { font-weight: 600; color: var(--bank-muted); }
 @media (prefers-reduced-motion: reduce) {
     #sec-solidworld .world-balao { animation: none; }
 }
+
+/* --- Zoom por botões sobre o mapa (15/12/2026, pedido do Amaury) ---
+   Pinça de dois dedos desativada; botões grandes no canto inferior
+   direito do campo, com a porcentagem (100% = encaixe inicial).
+   Com o balão de ações aberto os botões somem (fade rápido, sem
+   bloquear toque) para não ficarem na frente do balão — pedido do
+   Amaury ao ver o preview: "não precisa o botão aparecer quando
+   abrir". Ao fechar o balão eles voltam no mesmo lugar. */
+#sec-solidworld .world-zoom-controles {
+    position: absolute; right: 10px; bottom: 10px; z-index: 600;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    touch-action: manipulation;
+    transition: opacity .18s ease, visibility .18s;
+}
+#sec-solidworld .world-zoom-controles.world-zoom-oculto {
+    opacity: 0; visibility: hidden; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    #sec-solidworld .world-zoom-controles { transition: none; }
+}
+#sec-solidworld .world-zoom-controles .world-zoom-btn {
+    width: 54px; height: 54px; border-radius: 50%;
+    background: #315c3b; color: #fff;
+    border: 2px solid #e6bd58;
+    font-size: 1.7em; font-weight: 800; line-height: 1;
+    cursor: pointer; padding: 0;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+    display: flex; align-items: center; justify-content: center;
+}
+#sec-solidworld .world-zoom-controles .world-zoom-btn:hover { filter: brightness(1.15); }
+#sec-solidworld .world-zoom-controles .world-zoom-btn:active { transform: scale(.92); }
+#sec-solidworld .world-zoom-controles .world-zoom-btn:disabled {
+    opacity: .4; filter: grayscale(.6); cursor: not-allowed; transform: none;
+}
+#sec-solidworld .world-zoom-controles .world-zoom-centro {
+    width: 46px; height: 46px; font-size: 1.35em;
+    background: #1b2820; color: #e6bd58; margin-top: 2px;
+}
+#sec-solidworld .world-zoom-pct {
+    min-width: 58px; text-align: center;
+    background: rgba(16, 27, 20, .92); color: #e6bd58;
+    border: 1px solid #526653; border-radius: 20px;
+    padding: 3px 8px; font-size: .95em; font-weight: 800;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+    pointer-events: none; user-select: none;
+}
+/* No celular o balão usa a largura toda do campo (margem de 8px de
+   cada lado): os botões de zoom somem enquanto ele está aberto, então
+   não é mais preciso reservar a coluna deles à direita. */
+@media (max-width: 600px) {
+    #sec-solidworld .world-balao { width: min(330px, calc(100% - 16px)); }
+}
