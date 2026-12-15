@@ -3976,6 +3976,159 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
 });
 
 // =========================================================================
+// --- MOVER CONSTRUÇÕES DE LUGAR (15/12/2026, pedido do Amaury) ---
+// POST /api/world/mover { origemX, origemY, destinoX, destinoY }
+// (aceita também { x, y } como origem, padrão das outras rotas).
+// Mover é GRÁTIS: nenhum SC se move, nenhum XP, nenhuma contagem de
+// missão muda — a célula só troca de lote, com TODO o estado dentro dela
+// (moradores animais e o ciclo de cada um, NPCs e ultimoAluguel,
+// plantadoEm/regas, lastCollected, alimentadoEm/aguaEm). As produções em
+// andamento da construção acompanham: WorldProduction.buildingCellId
+// ("x,y") é atualizado para o lote novo, senão a coleta/front perderiam
+// o vínculo com o prédio.
+//
+// O que pode mover: TUDO que ocupa lote — construções, serviços,
+// decorações, estrada, casas de animais (animais vão dentro), casas com
+// NPCs (moradores vão junto), plantações em crescimento (estágio e
+// regas preservados — o estado vive na célula), animais antigos soltos
+// no mapa (legados pré-casas, com o ciclo deles) e rio/lago.
+// Restrições validadas no servidor:
+// - destino dentro do campo 12×12, livre e na área liberada pelo nível
+//   (lote bloqueado Nv 5/Nv 10 é recusado dizendo o nível);
+// - item com precisaAgua (Tanque de Peixes) só para lote ao lado de
+//   rio/lago — mesma regra da compra;
+// - rio/lago só move se nenhum Tanque de Peixes ficar longe da água:
+//   a validação simula a cidade DEPOIS da mudança e recusa se algum
+//   item precisaAgua perder a vizinhança de água (opção segura: nada
+//   fica em estado inválido; o jogador move o tanque antes, ou escolhe
+//   um lote que continue ao lado dele).
+// Sem checagem de nivelMin do item: ele já é do jogador (o kit tem rio
+// nível 2 num jogador nível 1, por exemplo) — mover não é comprar.
+// Atomicidade: a troca de lote é um updateOne CONDICIONAL (origem ainda
+// tem o mesmo item E destino continua livre no momento da escrita);
+// se outra ação ocupou o destino no meio do caminho, nada se move, nada
+// se perde nem duplica, e a recusa diz o motivo. Erros trazem `codigo`
+// estável para a interface, além da mensagem em pt-BR.
+// =========================================================================
+app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
+    const erro = (status, codigo, mensagem, extra) =>
+        res.status(status).json({ sucesso: false, codigo, mensagem, ...(extra || {}) });
+    try {
+        const corpo = req.body || {};
+        const origemX = Number(corpo.origemX !== undefined ? corpo.origemX : corpo.x);
+        const origemY = Number(corpo.origemY !== undefined ? corpo.origemY : corpo.y);
+        const destinoX = Number(corpo.destinoX);
+        const destinoY = Number(corpo.destinoY);
+        if (![origemX, origemY, destinoX, destinoY].every(Number.isInteger)) {
+            return erro(400, 'posicao_invalida', 'Posição inválida.');
+        }
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return erro(403, 'cidade_suspensa', `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.`);
+
+        const celula = world.cells.find(c => c.x === origemX && c.y === origemY);
+        if (!celula) return erro(400, 'origem_vazia', 'Não há nada neste lote para mover.');
+        const item = WORLD_ITEMS[celula.itemId] || {};
+        const nomeItem = item.nome || celula.itemId;
+        if (origemX === destinoX && origemY === destinoY) {
+            return erro(400, 'mesmo_lote', `${nomeItem} já está neste lote. Escolha outro lote livre para mover.`);
+        }
+        // Campo visual é sempre 12×12; a área utilizável cresce com o
+        // nível (8×8 nv 1–4, 10×10 nv 5–9, 12×12 nv 10+).
+        if (destinoX < 0 || destinoY < 0 || destinoX >= 12 || destinoY >= 12) {
+            return erro(400, 'fora_do_campo', 'Este lote fica fora do campo da sua cidade.');
+        }
+        const grade = worldTamanhoGrade(world.level);
+        if (destinoX >= grade || destinoY >= grade) {
+            const nivelDesbloqueio = Math.max(destinoX, destinoY) >= 10 ? 10 : 5;
+            return erro(400, 'lote_bloqueado',
+                `Este lote desbloqueia no nível ${nivelDesbloqueio} — suba de nível para mover construções para cá.`,
+                { nivelDesbloqueio });
+        }
+        const ocupante = world.cells.find(c => c.x === destinoX && c.y === destinoY);
+        if (ocupante) {
+            const nomeOcupante = (WORLD_ITEMS[ocupante.itemId] || {}).nome || ocupante.itemId;
+            return erro(400, 'destino_ocupado', `Este lote já está ocupado por ${nomeOcupante}. Escolha um lote livre.`);
+        }
+        // Vizinhança de água DEPOIS da mudança (cobre o tanque movido e
+        // o rio/lago movido para longe de um tanque que dependia dele).
+        const depois = world.cells.map(c => (c === celula)
+            ? { x: destinoX, y: destinoY, itemId: c.itemId }
+            : { x: c.x, y: c.y, itemId: c.itemId });
+        const aguas = new Set(depois.filter(c => c.itemId === 'rio' || c.itemId === 'lago').map(c => `${c.x},${c.y}`));
+        const semAgua = depois.find(c => (WORLD_ITEMS[c.itemId] || {}).precisaAgua &&
+            ![[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]].some(([vx, vy]) => aguas.has(`${vx},${vy}`)));
+        if (semAgua) {
+            const nomeSemAgua = (WORLD_ITEMS[semAgua.itemId] || {}).nome || semAgua.itemId;
+            if (semAgua.x === destinoX && semAgua.y === destinoY) {
+                return erro(400, 'precisa_agua', `${nomeItem} precisa ficar ao lado de um rio ou lago.`);
+            }
+            return erro(400, 'agua_dependente',
+                `Não dá para mover ${nomeItem} para cá: ${nomeSemAgua} ficaria longe da água. Mova ${nomeSemAgua} primeiro ou escolha um lote que continue ao lado dele.`);
+        }
+
+        // Troca de lote CONDICIONAL: só grava se a origem ainda tiver o
+        // mesmo item e o destino continuar livre. Só x/y mudam — todo o
+        // estado da célula (moradores, NPCs, plantio, ciclos) fica.
+        const agora = new Date();
+        const moveu = await WorldProfile.updateOne(
+            {
+                userId: req.session.user.id,
+                cells: { $elemMatch: { x: origemX, y: origemY, itemId: celula.itemId } },
+                $nor: [{ cells: { $elemMatch: { x: destinoX, y: destinoY } } }]
+            },
+            { $set: { 'cells.$.x': destinoX, 'cells.$.y': destinoY, updatedAt: agora } }
+        );
+        if (!moveu.modifiedCount) {
+            // Corrida: algo mudou entre a leitura e a escrita. Relê para
+            // dizer o motivo certo, sem ter movido nada.
+            const atual = await WorldProfile.findOne({ userId: req.session.user.id }).lean();
+            const celulas = (atual && atual.cells) || [];
+            if (!celulas.some(c => c.x === origemX && c.y === origemY && c.itemId === celula.itemId)) {
+                return erro(400, 'origem_vazia', 'Não há nada neste lote para mover.');
+            }
+            return erro(400, 'destino_ocupado', 'Este lote acabou de ser ocupado. Escolha um lote livre.');
+        }
+        // Produções em andamento/prontas da construção acompanham o lote
+        // novo. Se isto falhar, desfaz a mudança de lote (mesmo update
+        // condicional, ao contrário) para nunca deixar produção órfã.
+        try {
+            await WorldProduction.updateMany(
+                { userId: req.session.user.id, buildingCellId: `${origemX},${origemY}`, buildingItemId: celula.itemId, status: { $ne: 'coletado' } },
+                { $set: { buildingCellId: `${destinoX},${destinoY}` } }
+            );
+        } catch (eProd) {
+            await WorldProfile.updateOne(
+                {
+                    userId: req.session.user.id,
+                    cells: { $elemMatch: { x: destinoX, y: destinoY, itemId: celula.itemId } },
+                    $nor: [{ cells: { $elemMatch: { x: origemX, y: origemY } } }]
+                },
+                { $set: { 'cells.$.x': origemX, 'cells.$.y': origemY, updatedAt: new Date() } }
+            ).catch(() => {});
+            return erro(500, 'erro_interno', 'Erro ao mover. Nada foi alterado — tente de novo.');
+        }
+
+        const mundoAtual = await WorldProfile.findOne({ userId: req.session.user.id });
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(mundoAtual, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        res.json({
+            sucesso: true,
+            mensagem: `${item.emoji ? item.emoji + ' ' : ''}${nomeItem} movido para o novo lote! Mover é grátis — nada mudou além do lugar.`,
+            movido: {
+                itemId: celula.itemId, nome: nomeItem,
+                de: { x: origemX, y: origemY }, para: { x: destinoX, y: destinoY }
+            },
+            mundo: dados,
+            inventario: dados.inventario,
+            novoSaldo: user ? user.saldo : 0
+        });
+    } catch (e) {
+        return erro(500, 'erro_interno', 'Erro ao mover a construção.');
+    }
+});
+
+// =========================================================================
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Tudo validado no servidor: preço da semente = preço do item no catálogo
 // (WORLD_ITEMS, fonte única); plantar consome a semente e não cobra SC;

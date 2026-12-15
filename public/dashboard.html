@@ -999,6 +999,18 @@
                          lote (worldAbrirInspetor modo 'balao'). O painel
                          abaixo vira o "Detalhes". -->
                     <div id="world-balao" class="world-balao" hidden></div>
+                    <!-- Modo mover (15/12/2026): barra fixa no topo do mapa
+                         enquanto o jogador escolhe o lote de destino.
+                         Os lotes livres válidos acendem em verde no mapa;
+                         Cancelar/Esc/tocar no item sai sem mover. -->
+                    <div id="world-mover-barra" class="world-mover-barra" hidden>
+                        <span class="world-mover-icone" id="world-mover-icone" aria-hidden="true"></span>
+                        <span class="world-mover-textos">
+                            <span id="world-mover-texto" class="world-mover-texto"></span>
+                            <span id="world-mover-msg" class="world-mover-msg" role="alert"></span>
+                        </span>
+                        <button type="button" id="world-mover-cancelar" class="world-mover-cancelar" onclick="worldCancelarModoMover()">Cancelar</button>
+                    </div>
                     <!-- Zoom por botões (15/12/2026, pedido do Amaury): a
                          pinça de dois dedos atrapalhava, então o zoom é
                          pelos botões grandes ＋/－ sobre o mapa, com a
@@ -1010,7 +1022,7 @@
                         <button type="button" class="world-zoom-btn world-zoom-centro" id="world-zoom-centro" onclick="worldCentralizarCamera()" title="Centralizar o mapa (100%)" aria-label="Centralizar o mapa">⟳</button>
                     </div>
                 </div>
-                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • Arraste para passear pela cidade • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
+                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • No balão, "Mover de lugar" reorganiza a cidade de graça: toque num lote livre aceso em verde • Arraste para passear pela cidade • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -2871,6 +2883,11 @@
         // abaixo do mapa, aberto pelo botão Detalhes do balão.
         let worldPainelModo = null;    // null | 'balao' | 'detalhes'
         let worldPainelCell = null;    // {x, y} do lote com painel aberto
+        // Modo mover (15/12/2026): {x, y, itemId, nome, enviando} do item
+        // que está sendo movido de lugar, ou null fora do modo. O balão
+        // fecha ao entrar; os lotes válidos acendem em verde e tocar num
+        // deles chama POST /api/world/mover (grátis, servidor valida).
+        let worldMover = null;
         let worldColhendo = false;     // evita clique duplo enquanto a colheita responde
         let worldNivelAnterior = null; // para celebrar subida de nível
         let worldBonusAguaAvisado = false; // bônus diário de água já avisado nesta sessão
@@ -3394,8 +3411,9 @@
                 const gridEl = document.getElementById('world-grid');
                 if (!gridEl) return;
                 gridEl.querySelectorAll('.world-iso-hover').forEach(el => el.classList.remove('world-iso-hover'));
-                // Lote bloqueado não acende como um lote livre.
-                if (cel && !worldLoteBloqueado(cel.x, cel.y)) {
+                // Lote bloqueado não acende como um lote livre. No modo
+                // mover, só lote válido (verde) acende com o mouse.
+                if (cel && !worldLoteBloqueado(cel.x, cel.y) && (!worldMover || worldMoverDestinoValido(cel.x, cel.y))) {
                     const el = gridEl.querySelector(`[data-x="${cel.x}"][data-y="${cel.y}"]`);
                     if (el) el.classList.add('world-iso-hover');
                 }
@@ -3439,16 +3457,34 @@
                 });
                 balao.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
             }
+            // Barra do modo mover: toques nela NÃO arrastam o mapa nem
+            // viram clique no lote embaixo (o Cancelar continua clicável).
+            const moverBarra = document.getElementById('world-mover-barra');
+            if (moverBarra) {
+                moverBarra.addEventListener('pointerdown', (e) => e.stopPropagation());
+                moverBarra.addEventListener('click', (e) => e.stopPropagation());
+            }
             // Tocar fora fecha o balão (o clique no mapa é tratado pelo
             // viewport: outro lote abre o balão nele; lote livre constrói/
             // planta/avisa). Barra de zoom e modal de saldo não fecham.
+            // No modo mover, tocar fora do mapa sai do modo sem mover
+            // (sem reabrir o balão: o jogador foi fazer outra coisa).
             document.addEventListener('click', (e) => {
+                // O botão "Mover de lugar" dos Detalhes fica fora do mapa:
+                // o clique que ENTRA no modo não pode sair dele ao borbulhar.
+                if (worldMover && !worldArrastando
+                    && !(e.target.closest && e.target.closest('#world-viewport, #world-saldo-modal, .world-btn-mover'))) {
+                    worldSairModoMover();
+                }
                 if (worldPainelModo !== 'balao') return;
                 if (e.target.closest && e.target.closest('#world-balao, #world-viewport, .world-iso-toolbar, #world-saldo-modal')) return;
                 worldFecharBalao();
             });
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && worldPainelModo === 'balao') worldFecharBalao();
+                if (e.key !== 'Escape') return;
+                // Esc no modo mover cancela e reabre o balão no item.
+                if (worldMover) { worldCancelarModoMover(); return; }
+                if (worldPainelModo === 'balao') worldFecharBalao();
             });
         }
 
@@ -3555,6 +3591,9 @@
             grid.style.width = (n * W + 8) + 'px';
             grid.style.height = (WORLD_ISO_TOPO + n * H + 8) + 'px';
             grid.classList.toggle('world-iso-building', !!(worldSelectedItem || worldSelectedSeed));
+            // Modo mover: a classe no grid liga os destaques dos lotes
+            // (válido verde, inválido/ocupado apagado, origem dourada).
+            grid.classList.toggle('world-movendo', !!worldMover);
             const mapa = {};
             worldData.cells.forEach(c => { mapa[`${c.x},${c.y}`] = c; });
             let html = '';
@@ -3573,7 +3612,9 @@
                     const loteBloqueado = x >= worldData.grade || y >= worldData.grade;
                     if (loteBloqueado) {
                         const nivelDesbloqueio = worldNivelDesbloqueioLote(x, y);
-                        html += `<div class="world-iso-tile world-iso-locked" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" aria-label="Lote bloqueado — desbloqueia no nível ${nivelDesbloqueio}"><span class="world-iso-ground world-chao-bloqueado"></span><span class="world-iso-lock">${worldSprite('cadeado', 18)}<span>Nv ${nivelDesbloqueio}</span></span></div>`;
+                        // No modo mover o lote bloqueado fica ainda mais apagado.
+                        const apagadoMover = worldMover ? ' world-mover-apagado' : '';
+                        html += `<div class="world-iso-tile world-iso-locked${apagadoMover}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" aria-label="Lote bloqueado — desbloqueia no nível ${nivelDesbloqueio}"><span class="world-iso-ground world-chao-bloqueado"></span><span class="world-iso-lock">${worldSprite('cadeado', 18)}<span>Nv ${nivelDesbloqueio}</span></span></div>`;
                     } else if (c) {
                         const item = worldData.catalogo[c.itemId] || {};
                         const sel = worldSelectedCell && worldSelectedCell.x === x && worldSelectedCell.y === y ? ' world-cell-selected' : '';
@@ -3636,9 +3677,23 @@
                                 + ((c.itemId === 'pomar' && est >= 2) ? `<span class="world-fruit">${worldSprite('maca', 14)}</span>` : '')
                                 + ((c.itemId === 'solar') ? `<span class="world-glint">${worldSprite('sparkle', 16)}</span>` : '');
                         }
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.pronto ? ' — pronto para colher!' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${gota}${seloCasa}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        // Modo mover: a origem pulsa dourada com a etiqueta
+                        // "Movendo"; os outros lotes ocupados ficam apagados.
+                        const ehOrigemMover = !!(worldMover && worldMover.x === x && worldMover.y === y);
+                        const classeMover = ehOrigemMover ? ' world-mover-origem' : (worldMover ? ' world-mover-apagado' : '');
+                        const etiquetaMover = ehOrigemMover ? '<span class="world-mover-etiqueta">Movendo</span>' : '';
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
-                        html += `<div class="world-iso-tile world-iso-empty" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="Lote livre (${x},${y})"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span></div>`;
+                        // Modo mover: lote livre válido acende em verde com
+                        // alvo no centro; livre inválido (ex.: tanque longe
+                        // da água) fica apagado, sem alvo.
+                        const destinoValido = !!(worldMover && worldMoverDestinoValido(x, y));
+                        const classeMoverLivre = worldMover ? (destinoValido ? ' world-mover-valido' : ' world-mover-invalido') : '';
+                        const alvoMover = destinoValido ? '<span class="world-mover-alvo" aria-hidden="true"></span>' : '';
+                        const ariaLivre = destinoValido
+                            ? `Lote livre — toque para mover ${worldEsc(worldMover.nome)} para cá`
+                            : `Lote livre (${x},${y})`;
+                        html += `<div class="world-iso-tile world-iso-empty${classeMoverLivre}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${ariaLivre}"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span>${alvoMover}</div>`;
                     }
                 }
             }
@@ -4139,6 +4194,7 @@
                         </div>
                     </div>
                     <div class="world-balao-rodape">
+                        <button type="button" class="world-btn-action world-btn-mover" style="background:#315c3b;color:#fff" onclick="worldEntrarModoMover(${x}, ${y})">${worldIconeMover(18)} Mover de lugar</button>
                         <button type="button" class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldAbrirDetalhes(${x}, ${y})">Detalhes</button>
                     </div>`);
                 el.hidden = true;
@@ -4165,6 +4221,7 @@
                 </div>
                 <p style="font-size:.82em">Lote (${x}, ${y}) • +${item.xp || 0} XP ao construir • Nível ${item.nivelMin || 1}</p>
                 <div class="world-insp-btns">
+                    <button class="world-btn-action world-btn-mover" style="background:#315c3b;color:#fff" onclick="worldEntrarModoMover(${x}, ${y})">${worldIconeMover(18)} Mover de lugar</button>
                     <button class="world-btn-action" style="background:#e74c3c;color:#fff" onclick="worldRemoverPeloInspetor()">${(typeof worldSprite === 'function') ? worldSprite('lixeira', 16) : ''} Remover</button>
                     <button class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldFecharInspetor()">Fechar</button>
                 </div>`;
@@ -4342,6 +4399,221 @@
             if (!worldSelectedCell) return;
             worldFecharInspetor();
             removerSelecionadoSolidWorld();
+        }
+
+        // ---- Mover construções de lugar (15/12/2026) --------------------
+        // Botão "Mover de lugar" no balão e nos Detalhes. Ao entrar, o
+        // balão/painel fecha (os botões de zoom voltam — eles só somem
+        // com o balão aberto — e ficam visíveis durante o modo, para o
+        // jogador aproximar e escolher o destino), a barra do modo
+        // aparece no topo do mapa e os lotes livres VÁLIDOS acendem em
+        // verde; ocupados, bloqueados por nível e inválidos pela regra
+        // da água ficam apagados. Tocar num lote verde move de graça via
+        // POST /api/world/mover; tocar no próprio item, em Cancelar ou
+        // Esc cancela e reabre o balão no item; tocar fora do mapa sai
+        // sem mover e sem reabrir. Arrastar o mapa não move (o clique
+        // depois do arraste já é suprimido pela câmera). Depois de
+        // mover, o balão reabre no lote novo com a confirmação — o
+        // jogador vê onde o item foi parar e já pode agir ali.
+        // O destaque é só visual (mesmas regras do servidor: livre +
+        // área liberada pelo nível + vizinhança de água); quem valida
+        // de verdade é o servidor, e a recusa dele aparece na barra sem
+        // sair do modo (o mapa é atualizado para o destaque acompanhar).
+        function worldIconeMover(tamanho) {
+            const t = tamanho || 18;
+            return `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="#e6bd58" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18M3 12h18"/><path d="M8.5 6.5 12 3l3.5 3.5M8.5 17.5 12 21l3.5-3.5M6.5 8.5 3 12l3.5 3.5M17.5 8.5 21 12l-3.5 3.5"/></svg>`;
+        }
+        // Destino válido no destaque visual? Espelha o servidor: lote
+        // livre, dentro da grade do nível, diferente da origem e, depois
+        // da mudança, nenhum item que precisa de água (Tanque de Peixes)
+        // longe de rio/lago — cobre o tanque movido e o rio/lago movido
+        // para longe de um tanque que dependia dele.
+        function worldMoverDestinoValido(x, y) {
+            if (!worldMover || !worldData) return false;
+            if (x === worldMover.x && y === worldMover.y) return false;
+            if (worldLoteBloqueado(x, y)) return false;
+            if (worldData.cells.some(c => c.x === x && c.y === y)) return false;
+            const depois = worldData.cells.map(c => (c.x === worldMover.x && c.y === worldMover.y)
+                ? { x, y, itemId: c.itemId }
+                : { x: c.x, y: c.y, itemId: c.itemId });
+            const aguas = new Set(depois.filter(c => c.itemId === 'rio' || c.itemId === 'lago').map(c => `${c.x},${c.y}`));
+            return !depois.some(c => ((worldData.catalogo[c.itemId] || {}).precisaAgua)
+                && ![[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]].some(([vx, vy]) => aguas.has(`${vx},${vy}`)));
+        }
+        function worldMoverContarValidos() {
+            let n = 0;
+            for (let x = 0; x < WORLD_GRADE_MAXIMA; x++)
+                for (let y = 0; y < WORLD_GRADE_MAXIMA; y++)
+                    if (worldMoverDestinoValido(x, y)) n++;
+            return n;
+        }
+        // Motivo (texto pronto) de um lote NÃO ser destino válido, para
+        // tocar num lote apagado explicar em vez de não fazer nada.
+        function worldMoverMotivoInvalido(x, y) {
+            const nome = worldMover ? worldMover.nome : 'o item';
+            if (worldLoteBloqueado(x, y)) {
+                return `Este lote desbloqueia no nível ${worldNivelDesbloqueioLote(x, y)} — escolha um lote livre aceso em verde.`;
+            }
+            const ocupante = worldData.cells.find(c => c.x === x && c.y === y);
+            if (ocupante) {
+                const nomeOcupante = (worldData.catalogo[ocupante.itemId] || {}).nome || ocupante.itemId;
+                return `Este lote já está ocupado por ${nomeOcupante}. Escolha um lote livre aceso em verde.`;
+            }
+            const item = worldData.catalogo[worldMover.itemId] || {};
+            if (item.precisaAgua) return `${nome} precisa ficar ao lado de um rio ou lago — os lotes acesos em verde são os que servem.`;
+            if (worldMover.itemId === 'rio' || worldMover.itemId === 'lago') {
+                return `Não dá para mover ${nome} para cá: um Tanque de Peixes ficaria longe da água. Escolha um lote aceso em verde.`;
+            }
+            return 'Este lote não serve de destino — escolha um lote livre aceso em verde.';
+        }
+        function worldMoverMostrarBarra(msgErro) {
+            const barra = document.getElementById('world-mover-barra');
+            if (!barra || !worldMover) return;
+            const icone = document.getElementById('world-mover-icone');
+            if (icone) icone.innerHTML = (typeof worldSprite === 'function') ? worldSprite(worldMover.itemId, 34) : '';
+            const texto = document.getElementById('world-mover-texto');
+            if (texto) texto.textContent = worldMover.enviando
+                ? `Movendo ${worldMover.nome}...`
+                : `Toque num lote livre aceso em verde para mover ${worldMover.nome} (grátis).`;
+            const msg = document.getElementById('world-mover-msg');
+            if (msg) msg.textContent = msgErro || '';
+            const cancelar = document.getElementById('world-mover-cancelar');
+            if (cancelar) cancelar.disabled = !!worldMover.enviando;
+            barra.hidden = false;
+        }
+        function worldEntrarModoMover(x, y) {
+            if (!worldData) return;
+            const c = worldData.cells.find(cc => cc.x === x && cc.y === y);
+            if (!c) return;
+            if (worldBloqueado()) { worldMostrarMsgInspetor('Sua cidade está suspensa — não dá para mover construções agora.', false); return; }
+            const nome = (worldData.catalogo[c.itemId] || {}).nome || c.itemId;
+            worldMover = { x, y, itemId: c.itemId, nome, enviando: false };
+            if (worldMoverContarValidos() === 0) {
+                // Sem destino possível não entra no modo: explica no
+                // painel aberto (balão ou Detalhes), onde o jogador está.
+                worldMover = null;
+                const item = worldData.catalogo[c.itemId] || {};
+                const motivo = item.precisaAgua
+                    ? `Não há lote livre ao lado de rio ou lago para mover ${nome} agora. Libere um lote perto da água e tente de novo.`
+                    : `Não há lote livre na área liberada para mover ${nome} agora. Remova algo ou suba de nível para liberar mais lotes.`;
+                if (!worldMostrarMsgInspetor(motivo, false)) worldMostrarMsg(motivo, true);
+                return;
+            }
+            worldLimparSelecaoLoja();
+            worldSelectedCell = { x, y };
+            worldFecharInspetor();
+            worldDesenharLoja();
+            worldDesenharCidade();
+            worldMoverMostrarBarra('');
+            worldMostrarMsg(`Movendo ${nome}: toque num lote livre aceso em verde. Mover é grátis!`);
+            const vp = document.getElementById('world-viewport');
+            if (vp) vp.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        // Sai do modo sem mover. reabrirBalao=true (Cancelar/Esc/tocar no
+        // item) volta para o balão do item, onde o jogador estava.
+        function worldSairModoMover(reabrirBalao) {
+            if (!worldMover) return;
+            const { x, y } = worldMover;
+            worldMover = null;
+            const barra = document.getElementById('world-mover-barra');
+            if (barra) barra.hidden = true;
+            worldDesenharCidade();
+            if (reabrirBalao && worldData && worldData.cells.some(c => c.x === x && c.y === y)) {
+                worldSelectedCell = { x, y };
+                worldDesenharCidade();
+                worldAbrirInspetor(x, y, 'balao');
+            }
+        }
+        function worldCancelarModoMover() {
+            if (!worldMover || worldMover.enviando) return;
+            const nome = worldMover.nome;
+            worldSairModoMover(true);
+            worldMostrarMsg(`Mover ${nome} cancelado — continua no mesmo lote.`);
+        }
+        // Toque num lote durante o modo mover (chamado por
+        // worldClicarCelula): origem cancela, destino válido move,
+        // destino inválido explica o motivo na barra e continua no modo.
+        function worldClicarCelulaMover(x, y) {
+            if (!worldMover || worldMover.enviando) return;
+            if (x === worldMover.x && y === worldMover.y) { worldCancelarModoMover(); return; }
+            if (!worldMoverDestinoValido(x, y)) {
+                const motivo = worldMoverMotivoInvalido(x, y);
+                worldMoverMostrarBarra(motivo);
+                worldMostrarMsg(motivo, true);
+                return;
+            }
+            worldMoverPara(x, y);
+        }
+        async function worldMoverPara(destinoX, destinoY) {
+            if (!worldMover || worldMover.enviando) return;
+            const origem = { x: worldMover.x, y: worldMover.y, itemId: worldMover.itemId, nome: worldMover.nome };
+            worldMover.enviando = true;
+            worldMoverMostrarBarra('');
+            try {
+                const res = await fetch('/api/world/mover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ origemX: origem.x, origemY: origem.y, destinoX, destinoY })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    worldMover = null;
+                    const barra = document.getElementById('world-mover-barra');
+                    if (barra) barra.hidden = true;
+                    // Produções acompanham o lote novo no servidor; o
+                    // cache local precisa acompanhar antes de reabrir o
+                    // balão da fábrica no lugar novo.
+                    if (typeof worldSincronizarProducoes === 'function') await worldSincronizarProducoes();
+                    worldSelectedCell = { x: destinoX, y: destinoY };
+                    worldDesenharTudo();
+                    worldAnimarPop(destinoX, destinoY);
+                    // Confirmação composta aqui (a mensagem do servidor
+                    // traz o emoji do item; a interface usa só desenhos).
+                    const confirmacao = `${origem.nome} movido para o novo lote! Mover é grátis — nada mudou além do lugar.`;
+                    worldAbrirInspetor(destinoX, destinoY, 'balao');
+                    worldMostrarMsgInspetor(confirmacao, true);
+                    worldMostrarMsg(confirmacao);
+                    if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                    return;
+                }
+                // Recusa do servidor (ex.: destino acabou de ser ocupado):
+                // mostra a mensagem dele na barra e CONTINUA no modo,
+                // com o mapa atualizado para o destaque acompanhar — a
+                // menos que o item não esteja mais na origem ou a cidade
+                // tenha sido suspensa; aí sai do modo.
+                const mensagem = data.mensagem || 'Não foi possível mover. Escolha outro lote livre.';
+                if (worldMover) worldMover.enviando = false;
+                if (data.codigo === 'cidade_suspensa') {
+                    worldSairModoMover(false);
+                    await carregarStatusSolidWorld(true);
+                    worldMostrarMsg(mensagem, true);
+                    return;
+                }
+                try {
+                    const resStatus = await fetch('/api/world/status');
+                    const dataStatus = await resStatus.json();
+                    if (dataStatus.sucesso) worldData = dataStatus.mundo;
+                } catch (eStatus) { /* mantém o mapa atual */ }
+                const aindaNaOrigem = worldData.cells.some(c => c.x === origem.x && c.y === origem.y && c.itemId === origem.itemId);
+                if (!aindaNaOrigem || !worldMover) {
+                    worldSairModoMover(false);
+                    worldDesenharTudo();
+                    worldMostrarMsg(mensagem, true);
+                    return;
+                }
+                worldDesenharTudo();
+                worldMoverMostrarBarra(mensagem);
+                worldMostrarMsg(mensagem, true);
+            } catch (e) {
+                if (worldMover) {
+                    worldMover.enviando = false;
+                    worldMoverMostrarBarra('Erro de conexão ao mover — nada foi alterado. Toque de novo no lote de destino.');
+                }
+                worldMostrarMsg('Erro de conexão ao mover.', true);
+            }
         }
 
         // Loja de CARTAS (reforma das cartas, 10/12/2026): abas/filtros por
@@ -4670,6 +4942,10 @@
         async function worldClicarCelula(x, y) {
             const ocupado = worldData.cells.find(c => c.x === x && c.y === y);
             if (worldArrastando) return; // foi um arraste da câmera, não um toque
+            // Modo mover: o toque escolhe o destino (ou cancela na
+            // origem / explica o motivo num lote apagado) — nunca
+            // constrói, planta ou abre outro balão no meio do caminho.
+            if (worldMover) { worldClicarCelulaMover(x, y); return; }
             // Lote bloqueado: não constrói, não planta, não seleciona —
             // só avisa o nível que desbloqueia. O servidor continua sendo
             // a fonte da regra (recusa construir fora da grade).
@@ -5177,7 +5453,7 @@
             if (barraAbas && pilulaAtiva && barraAbas.scrollWidth > barraAbas.clientWidth) {
                 barraAbas.scrollTo({ left: pilulaAtiva.offsetLeft - (barraAbas.clientWidth - pilulaAtiva.offsetWidth) / 2, behavior: 'smooth' });
             }
-            if (aba !== 'cidade') worldFecharBalao();
+            if (aba !== 'cidade') { worldFecharBalao(); worldSairModoMover(false); }
             ['cidade', 'producao', 'inventario', 'mercado', 'missoes', 'rankings'].forEach(a => {
                 const el = document.getElementById(`world-tab-${a}`);
                 if (el) el.hidden = (a !== aba);
