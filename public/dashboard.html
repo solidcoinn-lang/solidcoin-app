@@ -1050,10 +1050,10 @@
                 <!-- Mercado entre jogadores -->
                 <div id="world-tab-mercado" class="world-tab-pane" hidden>
                     <h3 class="world-panel-title">Mercado entre jogadores</h3>
-                    <p class="world-panel-sub">Anuncie seus produtos e recursos com o preço que quiser (1 a 10.000 SC por unidade). Ao anunciar, as unidades ficam reservadas até a venda ou o cancelamento.</p>
+                    <p class="world-panel-sub">Anuncie seus produtos e recursos com o preço que quiser (1 a 10.000 SC por unidade). Ao anunciar, as unidades ficam reservadas até a venda ou o cancelamento. O preço sugerido usa a raridade do item — é só uma referência, você decide o preço. Toque num item da lista de preços para ver o gráfico de velas das negociações reais entre jogadores.</p>
                     <div class="world-mercado-form">
                         <label>Produto/recurso
-                            <select id="world-mercado-produto" class="world-input"></select>
+                            <select id="world-mercado-produto" class="world-input" onchange="worldAtualizarSugeridoAnuncio()"></select>
                         </label>
                         <label>Quantidade
                             <input id="world-mercado-qtd" type="number" min="1" value="1" class="world-input">
@@ -1062,13 +1062,20 @@
                             <input id="world-mercado-preco" type="number" min="1" max="10000" value="10" class="world-input">
                         </label>
                         <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" onclick="worldAnunciarMercado()">Anunciar</button>
+                        <div id="world-mercado-sugerido" class="world-mercado-sugerido"></div>
                     </div>
                     <h4 class="world-panel-subtitulo">Meus anúncios</h4>
                     <div id="world-meus-anuncios"><p style="color:#aaa;">Nenhum anúncio seu por aqui ainda.</p></div>
                     <h4 class="world-panel-subtitulo">Ofertas de outros jogadores</h4>
                     <div id="world-mercado-ofertas"><p style="color:#aaa;text-align:center;">Carregando ofertas...</p></div>
-                    <h4 class="world-panel-subtitulo">Histórico de preços</h4>
-                    <div id="world-mercado-historico"><p style="color:#aaa;">Sem vendas registradas ainda.</p></div>
+                    <h4 class="world-panel-subtitulo">Preços, variação e gráfico de velas</h4>
+                    <p class="world-panel-sub" style="text-align:left;">Último preço negociado entre jogadores, valorização ou desvalorização (verde sobe, vermelho cai), menor oferta ativa e preço sugerido por raridade. Toque num item para abrir o gráfico.</p>
+                    <div class="world-mercado-busca">
+                        <input id="world-mercado-busca" type="search" class="world-input" placeholder="Buscar item (ex.: queijo, pão, metal)" oninput="worldBuscarItemMercado(this.value)">
+                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldAtualizarMercado()">Atualizar</button>
+                    </div>
+                    <div id="world-mercado-itens"><p style="color:#aaa;">Carregando itens...</p></div>
+                    <div id="world-mercado-grafico"></div>
                 </div>
 
                 <!-- Missões e eventos sociais -->
@@ -4818,7 +4825,12 @@
         let worldInventario = null;       // { recursos, produtos }
         let worldMissoes = [];
         let worldEventos = [];
-        let worldMercado = null;          // { ofertas, historicoPrecos }
+        let worldMercado = null;          // { ofertas, historicoPrecos, itens, multiplicadoresRaridade }
+        let worldMercadoItemSel = null;   // produto do gráfico de velas
+        let worldMercadoPeriodo = 'auto'; // auto|dia|hora|negociacao
+        let worldMercadoHistorico = null; // resposta de /mercado/historico/:produto
+        let worldMercadoEditandoId = null;
+        let worldMercadoBusca = '';
         let worldAliancas = null;
         let worldRankings = null;         // { desenvolvimento, solidariedade, producao, contribuicao }
         let worldAbaAtual = 'cidade';
@@ -5092,7 +5104,17 @@
                 if (data.sucesso) {
                     worldMercado = data;
                     worldPodarMeusAnuncios();
+                    // Sem seleção ainda: abre o item mais negociado (se houver).
+                    if (!worldMercadoItemSel && Array.isArray(data.itens)) {
+                        const comTrades = data.itens.filter(i => i.negociacoes > 0)
+                            .sort((a, b) => b.negociacoes - a.negociacoes)[0];
+                        if (comTrades) worldMercadoItemSel = comTrades.produto;
+                    }
                     worldDesenharMercado();
+                    // O gráfico "se move": recarrega as velas do item aberto
+                    // a cada atualização do mercado (anunciar/editar/comprar/
+                    // cancelar/Atualizar), sem recarregar a página.
+                    if (worldMercadoItemSel) await worldCarregarHistoricoMercado();
                 }
             } catch (e) { /* opcional */ }
         }
@@ -5355,8 +5377,7 @@
         function worldLerMeusAnuncios() {
             if (worldData && worldData.userId && worldMercado && Array.isArray(worldMercado.ofertas)) {
                 return worldMercado.ofertas
-                    .filter(o => String(o.vendedorId || '') === String(worldData.userId))
-                    .map(o => ({ id: o.id, produto: o.produto, quantidade: o.quantidade, precoUnitarioSC: o.precoUnitarioSC }));
+                    .filter(o => o.meuAnuncio || String(o.vendedorId || '') === String(worldData.userId));
             }
             try { return JSON.parse(localStorage.getItem('solidworld-meus-anuncios') || '[]'); }
             catch (e) { return []; }
@@ -5372,12 +5393,67 @@
             const ativos = new Set(worldMercado.ofertas.map(o => String(o.id)));
             worldSalvarMeusAnuncios(worldLerMeusAnuncios().filter(a => ativos.has(String(a.id))));
         }
+
+        // ---- Preço sugerido por raridade + variação % ---------------------
+        // O servidor calcula (GET /mercado -> itens[]); aqui só se exibe.
+        // Multiplicadores: comum 1,2x, incomum 1,5x, raro 2,0x, épico 3,0x,
+        // lendário 4,5x, mítico 7,0x sobre o preço da cidade (ou base de
+        // referência quando a cidade não compra o item).
+        function worldItemMercado(produto) {
+            return ((worldMercado && worldMercado.itens) || []).find(i => i.produto === produto) || null;
+        }
+        function worldFmtMult(m) {
+            return (m === null || m === undefined) ? '' : String(Number(m).toFixed(1)).replace('.', ',') + '×';
+        }
+        function worldTextoSugerido(item) {
+            if (!item) return '';
+            const rar = item.raridadeNome || worldRaridadeInfo(item.raridade).nome;
+            const base = item.fontePrecoBase === 'referencia'
+                ? `${worldFmtMult(item.multiplicadorRaridade)} a base de referência de ${item.precoBaseSC} SC — a cidade não compra este item`
+                : `${worldFmtMult(item.multiplicadorRaridade)} o preço da cidade de ${item.precoCidadeSC} SC`;
+            return `Preço sugerido: <strong>${item.precoSugeridoSC} SC</strong> (raridade ${worldEsc(rar)}, ${base})`;
+        }
+        function worldTextoUltimoMenor(item) {
+            if (!item) return '';
+            const partes = [];
+            partes.push(item.ultimoPreco !== null && item.ultimoPreco !== undefined
+                ? `Último preço negociado: <strong>${item.ultimoPreco} SC</strong>`
+                : 'Sem negociações ainda neste item');
+            if (item.menorOfertaAtiva !== null && item.menorOfertaAtiva !== undefined) {
+                partes.push(`Menor oferta atual: <strong>${item.menorOfertaAtiva} SC</strong>`);
+            }
+            return partes.join(' • ');
+        }
+        // Variação % com seta em texto (sem emoji): verde alta, vermelho queda.
+        function worldHtmlVariacao(pct, rotulo) {
+            if (pct === null || pct === undefined) return `<span class="world-var-neutra">—${rotulo ? ' ' + rotulo : ''}</span>`;
+            const num = Number(pct);
+            const txt = (num > 0 ? '+' : '') + num.toFixed(2).replace('.', ',') + '%';
+            if (num > 0) return `<span class="world-var-alta">▲ ${txt}${rotulo ? ' ' + rotulo : ''}</span>`;
+            if (num < 0) return `<span class="world-var-baixa">▼ ${txt}${rotulo ? ' ' + rotulo : ''}</span>`;
+            return `<span class="world-var-neutra">0,00%${rotulo ? ' ' + rotulo : ''}</span>`;
+        }
+        function worldAtualizarSugeridoAnuncio() {
+            const el = document.getElementById('world-mercado-sugerido');
+            const sel = document.getElementById('world-mercado-produto');
+            if (!el || !sel) return;
+            const item = worldItemMercado(sel.value);
+            if (!item) { el.innerHTML = ''; return; }
+            el.innerHTML = `<span>${worldTextoSugerido(item)}. Você pode anunciar por outro preço.</span>
+                <span class="world-mercado-sugerido-extra">${worldTextoUltimoMenor(item)}</span>
+                <button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldUsarPrecoSugerido('world-mercado-preco', ${item.precoSugeridoSC})">Usar preço sugerido</button>`;
+        }
+        function worldUsarPrecoSugerido(inputId, preco) {
+            const input = document.getElementById(inputId);
+            if (input) { input.value = preco; input.focus(); }
+        }
+
         function worldDesenharMercado() {
             const elOfertas = document.getElementById('world-mercado-ofertas');
-            const elHist = document.getElementById('world-mercado-historico');
             const elMeus = document.getElementById('world-meus-anuncios');
             const elSelect = document.getElementById('world-mercado-produto');
             if (elSelect) {
+                const selecionado = elSelect.value;
                 const produtos = (worldInventario && worldInventario.produtos) || {};
                 const recursos = (worldInventario && worldInventario.recursos) || {};
                 const opcoes = [];
@@ -5387,17 +5463,44 @@
                     opcoes.push(`<option value="${chave}">${worldEsc(worldNomeProduto(chave))} (você tem ${qtd})</option>`);
                 }
                 elSelect.innerHTML = opcoes.join('');
+                if (selecionado) elSelect.value = selecionado;
+                worldAtualizarSugeridoAnuncio();
             }
             if (elMeus) {
                 const meus = worldLerMeusAnuncios();
-                elMeus.innerHTML = meus.length ? meus.map(a => `
+                elMeus.innerHTML = meus.length ? meus.map(a => {
+                    const item = worldItemMercado(a.produto);
+                    const editando = String(worldMercadoEditandoId || '') === String(a.id);
+                    const form = editando ? `
+                    <div class="world-editar-form" id="world-editar-form-${worldEsc(a.id)}">
+                        <p class="world-editar-titulo">Editar ordem — ${worldEsc(worldNomeProduto(a.produto))}</p>
+                        <p class="world-editar-info">${item ? worldTextoSugerido(item) + '<br>' + worldTextoUltimoMenor(item) : ''}</p>
+                        <div class="world-editar-campos">
+                            <label>Preço por unidade (SC)
+                                <input id="world-editar-preco-${worldEsc(a.id)}" type="number" min="1" max="10000" value="${a.precoUnitarioSC}" class="world-input">
+                            </label>
+                            <label>Quantidade
+                                <input id="world-editar-qtd-${worldEsc(a.id)}" type="number" min="1" value="${a.quantidade}" class="world-input">
+                            </label>
+                        </div>
+                        <p class="world-editar-ajuda">Aumentar a quantidade reserva mais unidades do seu inventário; diminuir devolve a diferença. Editar não move SC.</p>
+                        <div class="world-editar-botoes">
+                            ${item ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldUsarPrecoSugerido('world-editar-preco-${worldEsc(a.id)}', ${item.precoSugeridoSC})">Usar preço sugerido</button>` : ''}
+                            <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldSalvarEdicaoMercado('${worldEsc(a.id)}')">Salvar edição</button>
+                            <button type="button" class="world-btn-action world-btn-pequeno" style="background:#526653;color:#fff;" onclick="worldFecharEdicaoMercado()">Voltar</button>
+                        </div>
+                        <p class="world-editar-erro" id="world-editar-erro-${worldEsc(a.id)}" role="alert"></p>
+                    </div>` : '';
+                    return `
                     <div class="world-venda-linha">
                         <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(a.produto, 34) : ''}</span>
-                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(a.produto))}</span>
-                        <span class="world-venda-qtd">${a.quantidade} un. × ${a.precoUnitarioSC} SC</span>
+                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(a.produto))} ${a.raridade ? worldRaridadeSelo(a.raridade) : ''}</span>
+                        <span class="world-venda-qtd">${a.quantidade} un. × ${a.precoUnitarioSC} SC${a.editadoEm ? ' • editado' : ''}</span>
                         <span class="world-venda-preco">Total: ${a.quantidade * a.precoUnitarioSC} SC</span>
+                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldAbrirEdicaoMercado('${worldEsc(a.id)}')">Editar ordem</button>
                         <button type="button" class="world-btn-action world-btn-pequeno" style="background:#e74c3c;color:#fff;" onclick="worldCancelarMercado('${worldEsc(a.id)}')">Cancelar</button>
-                    </div>`).join('')
+                    </div>${form}`;
+                }).join('')
                     : '<p style="color:#aaa;">Nenhum anúncio seu por aqui ainda.</p>';
             }
             if (elOfertas) {
@@ -5407,20 +5510,213 @@
                 elOfertas.innerHTML = alheias.length ? alheias.map(o => `
                     <div class="world-venda-linha">
                         <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(o.produto, 34) : ''}</span>
-                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span></span>
-                        <span class="world-venda-qtd">${o.quantidade} un. • ${worldEsc(o.vendedor || 'Vendedor')}</span>
+                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} ${o.raridade ? worldRaridadeSelo(o.raridade) : ''} <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span></span>
+                        <span class="world-venda-qtd">${o.quantidade} un. • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
                         <span class="world-venda-preco">${o.precoUnitarioSC} SC / un. (total ${o.precoTotalSC} SC)</span>
                         <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">Comprar</button>
                     </div>`).join('')
                     : '<p style="color:#aaa;">Nenhuma oferta de outros jogadores no momento.</p>';
             }
-            if (elHist) {
-                const hist = (worldMercado && worldMercado.historicoPrecos) || [];
-                elHist.innerHTML = hist.length
-                    ? `<div style="overflow-x:auto;"><table class="crush-ranking-table"><thead><tr><th>Produto</th><th>Último preço</th><th>Preço médio</th><th>Vendas</th><th>Volume</th></tr></thead><tbody>${hist.map(h => `<tr><td>${worldEsc(worldNomeProduto(h.produto))}</td><td>${h.ultimoPreco} SC</td><td>${h.precoMedio} SC</td><td>${h.vendas}</td><td>${h.volumeSC} SC</td></tr>`).join('')}</tbody></table></div>`
-                    : '<p style="color:#aaa;">Sem vendas registradas ainda.</p>';
+            worldDesenharItensMercado();
+        }
+
+        // ---- Lista de itens negociáveis: último preço, variação, sugerido --
+        function worldBuscarItemMercado(texto) {
+            worldMercadoBusca = String(texto || '').trim().toLowerCase();
+            worldDesenharItensMercado();
+        }
+        function worldDesenharItensMercado() {
+            const el = document.getElementById('world-mercado-itens');
+            if (!el) return;
+            const itens = ((worldMercado && worldMercado.itens) || []).slice()
+                .sort((a, b) => (b.negociacoes - a.negociacoes) || (b.ofertasAtivas - a.ofertasAtivas) || a.nome.localeCompare(b.nome));
+            const filtrados = worldMercadoBusca
+                ? itens.filter(i => i.nome.toLowerCase().includes(worldMercadoBusca))
+                : itens;
+            if (!filtrados.length) {
+                el.innerHTML = '<p style="color:#aaa;">Nenhum item encontrado com essa busca.</p>';
+                return;
+            }
+            el.innerHTML = '<div class="world-mercado-itens-grid">' + filtrados.map(i => {
+                const ativa = worldMercadoItemSel === i.produto;
+                const ultimo = (i.ultimoPreco !== null && i.ultimoPreco !== undefined)
+                    ? `<strong>${i.ultimoPreco} SC</strong>` : '<span class="world-var-neutra">sem negociações ainda</span>';
+                const variacao = (i.variacao24hPct !== null && i.variacao24hPct !== undefined)
+                    ? worldHtmlVariacao(i.variacao24hPct, '24h')
+                    : worldHtmlVariacao(i.variacaoTotalPct, 'total');
+                const menor = (i.menorOfertaAtiva !== null && i.menorOfertaAtiva !== undefined)
+                    ? `Menor oferta: ${i.menorOfertaAtiva} SC` : 'Sem ofertas ativas';
+                return `<button type="button" class="world-mercado-item${ativa ? ' world-mercado-item-ativa' : ''}" onclick="worldSelecionarItemMercado('${worldEsc(i.produto)}')" aria-pressed="${ativa}">
+                    <span class="world-mercado-item-topo">
+                        <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(i.produto, 30) : ''}</span>
+                        <span class="world-mercado-item-nome">${worldEsc(i.nome)}</span>
+                        ${worldRaridadeSelo(i.raridade)}
+                    </span>
+                    <span class="world-mercado-item-preco">${ultimo} ${variacao}</span>
+                    <span class="world-mercado-item-meta">${menor} • Sugerido: ${i.precoSugeridoSC} SC</span>
+                </button>`;
+            }).join('') + '</div>';
+        }
+
+        // ---- Gráfico de velas (SVG próprio, sem biblioteca externa) --------
+        async function worldSelecionarItemMercado(produto) {
+            worldMercadoItemSel = produto;
+            worldDesenharItensMercado();
+            await worldCarregarHistoricoMercado();
+            const el = document.getElementById('world-mercado-grafico');
+            if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        async function worldTrocarPeriodoMercado(periodo) {
+            worldMercadoPeriodo = periodo;
+            await worldCarregarHistoricoMercado();
+        }
+        async function worldAtualizarMercado() {
+            await worldCarregarMercado();
+            worldMostrarMsg('Mercado atualizado.');
+        }
+        async function worldCarregarHistoricoMercado() {
+            if (!worldMercadoItemSel) return;
+            try {
+                const res = await fetch(`/api/world/mercado/historico/${encodeURIComponent(worldMercadoItemSel)}?periodo=${worldMercadoPeriodo}&limite=50`);
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldMercadoHistorico = data;
+                    worldDesenharGraficoMercado();
+                }
+            } catch (e) { /* gráfico é consulta; lista segue valendo */ }
+        }
+        function worldFmtDataVela(iso, periodo) {
+            const d = new Date(iso);
+            if (isNaN(d)) return '';
+            const p = n => String(n).padStart(2, '0');
+            const data = `${p(d.getDate())}/${p(d.getMonth() + 1)}`;
+            return periodo === 'dia' ? data : `${data} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+        function worldSvgVelas(velas, periodo) {
+            const W = 720, H = 320, mL = 58, mR = 14, mT = 16, mB = 38;
+            const areaW = W - mL - mR, areaH = H - mT - mB;
+            let min = Math.min(...velas.map(v => v.minima));
+            let max = Math.max(...velas.map(v => v.maxima));
+            if (min === max) { min = Math.max(0, min - 1); max = max + 1; }
+            const folga = (max - min) * 0.12;
+            min = Math.max(0, min - folga); max = max + folga;
+            const y = preco => mT + (max - preco) / (max - min) * areaH;
+            const slot = areaW / velas.length;
+            const corpoW = Math.max(3, Math.min(30, slot * 0.62));
+            let svg = `<svg class="world-grafico-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de velas de preços">`;
+            // Grade + escala de preços (4 linhas).
+            for (let g = 0; g <= 4; g++) {
+                const preco = min + (max - min) * g / 4;
+                const gy = y(preco);
+                svg += `<line x1="${mL}" y1="${gy.toFixed(1)}" x2="${W - mR}" y2="${gy.toFixed(1)}" class="world-grafico-grade"/>`
+                    + `<text x="${mL - 6}" y="${(gy + 4).toFixed(1)}" text-anchor="end" class="world-grafico-eixo">${Math.round(preco)} SC</text>`;
+            }
+            // Linha do último preço (fechamento da última vela).
+            const ultimo = velas[velas.length - 1].fechamento;
+            svg += `<line x1="${mL}" y1="${y(ultimo).toFixed(1)}" x2="${W - mR}" y2="${y(ultimo).toFixed(1)}" class="world-grafico-ultimo"/>`;
+            velas.forEach((v, idx) => {
+                const cx = mL + slot * idx + slot / 2;
+                const alta = v.fechamento > v.abertura;
+                const queda = v.fechamento < v.abertura;
+                const cor = alta ? '#22c55e' : queda ? '#ef4444' : '#e6bd58';
+                const topo = y(Math.max(v.abertura, v.fechamento));
+                const base = y(Math.min(v.abertura, v.fechamento));
+                svg += `<line x1="${cx.toFixed(1)}" y1="${y(v.maxima).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y(v.minima).toFixed(1)}" stroke="${cor}" stroke-width="2"/>`
+                    + `<rect x="${(cx - corpoW / 2).toFixed(1)}" y="${topo.toFixed(1)}" width="${corpoW.toFixed(1)}" height="${Math.max(4, base - topo).toFixed(1)}" fill="${cor}" rx="1">`
+                    + `<title>${worldFmtDataVela(v.inicio, periodo)} — abertura ${v.abertura} SC, máxima ${v.maxima} SC, mínima ${v.minima} SC, fechamento ${v.fechamento} SC (${v.negociacoes} negociação${v.negociacoes === 1 ? '' : 'ões'}, ${v.volumeUnidades} un.)</title></rect>`;
+            });
+            // Datas: primeira, do meio e última vela.
+            const indices = [...new Set([0, Math.floor((velas.length - 1) / 2), velas.length - 1])];
+            for (const idx of indices) {
+                const cx = mL + slot * idx + slot / 2;
+                const ancora = idx === 0 ? 'start' : idx === velas.length - 1 ? 'end' : 'middle';
+                const tx = idx === 0 ? mL : idx === velas.length - 1 ? W - mR : cx;
+                svg += `<text x="${tx.toFixed(1)}" y="${H - 12}" text-anchor="${ancora}" class="world-grafico-eixo">${worldFmtDataVela(velas[idx].inicio, periodo)}</text>`;
+            }
+            return svg + '</svg>';
+        }
+        function worldDesenharGraficoMercado() {
+            const el = document.getElementById('world-mercado-grafico');
+            if (!el) return;
+            const h = worldMercadoHistorico;
+            if (!h || h.produto !== worldMercadoItemSel) { el.innerHTML = ''; return; }
+            const r = h.resumo || {};
+            const periodos = [['auto', 'Automático'], ['dia', 'Por dia'], ['hora', 'Por hora'], ['negociacao', 'Por negociação']];
+            const botoes = periodos.map(([valor, rotulo]) =>
+                `<button type="button" class="world-periodo-btn${worldMercadoPeriodo === valor ? ' world-periodo-btn-ativa' : ''}" onclick="worldTrocarPeriodoMercado('${valor}')">${rotulo}</button>`).join('');
+            const cabecalho = `<div class="world-grafico-cabecalho">
+                    <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(h.produto, 36) : ''}</span>
+                    <div class="world-grafico-titulo">
+                        <strong>${worldEsc(h.nome)}</strong> ${worldRaridadeSelo(h.raridade)}
+                        <div class="world-grafico-sub">${worldTextoSugerido(h)}</div>
+                    </div>
+                    <div class="world-periodo-btns">${botoes}</div>
+                </div>`;
+            if (!h.velas || !h.velas.length) {
+                el.innerHTML = `<div class="world-grafico-box">${cabecalho}
+                    <p class="world-grafico-vazio">Ainda sem negociações deste item — o gráfico aparece após a primeira venda entre jogadores.</p>
+                    <p class="world-grafico-sub">${(r.menorOfertaAtiva !== null && r.menorOfertaAtiva !== undefined) ? `Menor oferta atual: <strong>${r.menorOfertaAtiva} SC</strong>.` : 'Nenhuma oferta ativa deste item no momento.'}</p>
+                </div>`;
+                return;
+            }
+            const recentes = (h.negociacoesRecentes || []).slice(0, 5).map(n =>
+                `<div class="world-grafico-recente"><span>${worldFmtDataVela(n.criadoEm, 'negociacao')}</span><span>${n.quantidade} un. × ${n.precoUnitarioSC} SC</span><strong>${n.totalSC} SC</strong></div>`).join('');
+            el.innerHTML = `<div class="world-grafico-box">${cabecalho}
+                <div class="world-grafico-stats">
+                    <div><span>Último preço</span><strong>${r.ultimoPreco} SC</strong></div>
+                    <div><span>Variação 24h</span><strong>${worldHtmlVariacao(r.variacao24hPct)}</strong></div>
+                    <div><span>Variação total</span><strong>${worldHtmlVariacao(r.variacaoTotalPct)}</strong></div>
+                    <div><span>Negociações</span><strong>${r.negociacoes}</strong></div>
+                    <div><span>Volume</span><strong>${r.volumeUnidades} un. • ${r.volumeSC} SC</strong></div>
+                    <div><span>Menor oferta</span><strong>${(r.menorOfertaAtiva !== null && r.menorOfertaAtiva !== undefined) ? r.menorOfertaAtiva + ' SC' : '—'}</strong></div>
+                </div>
+                ${worldSvgVelas(h.velas, h.periodo)}
+                <p class="world-grafico-legenda">Cada vela resume as negociações do período: abertura, máxima, mínima e fechamento por unidade. Verde = fechou acima da abertura; vermelho = fechou abaixo. A linha tracejada marca o último preço. Comprar, anunciar, editar ou cancelar atualiza o gráfico sem recarregar a página.</p>
+                ${recentes ? `<h5 class="world-grafico-recentes-titulo">Negociações recentes</h5>${recentes}` : ''}
+            </div>`;
+        }
+
+        // ---- Editar ordem ---------------------------------------------------
+        function worldAbrirEdicaoMercado(listingId) {
+            worldMercadoEditandoId = listingId;
+            worldDesenharMercado();
+            const input = document.getElementById('world-editar-preco-' + listingId);
+            if (input) { input.focus(); input.select(); }
+        }
+        function worldFecharEdicaoMercado() {
+            worldMercadoEditandoId = null;
+            worldDesenharMercado();
+        }
+        async function worldSalvarEdicaoMercado(listingId) {
+            if (worldBloqueado()) return;
+            const precoUnitarioSC = parseInt(document.getElementById('world-editar-preco-' + listingId).value, 10);
+            const quantidade = parseInt(document.getElementById('world-editar-qtd-' + listingId).value, 10);
+            const elErro = document.getElementById('world-editar-erro-' + listingId);
+            const mostrarErro = msg => { if (elErro) elErro.textContent = msg; };
+            if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) { mostrarErro('Preço unitário entre 1 e 10.000 SC.'); return; }
+            if (!Number.isInteger(quantidade) || quantidade < 1) { mostrarErro('Quantidade mínima: 1 unidade.'); return; }
+            try {
+                const res = await fetch('/api/world/mercado/editar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ listingId, precoUnitarioSC, quantidade })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldMercadoEditandoId = null;
+                    if (data.anuncio && data.anuncio.produto) worldMercadoItemSel = data.anuncio.produto;
+                    worldMostrarMsg(data.mensagem || 'Ordem atualizada.');
+                    await worldCarregarMercado();
+                    await worldCarregarInventario();
+                    await carregarStatusSolidWorld();
+                } else {
+                    mostrarErro(data.mensagem || 'Não foi possível editar a ordem.');
+                }
+            } catch (e) {
+                mostrarErro('Erro de conexão ao editar a ordem.');
             }
         }
+
         async function worldAnunciarMercado() {
             if (worldBloqueado()) return;
             const produto = document.getElementById('world-mercado-produto').value;
@@ -5439,6 +5735,7 @@
                     const meus = worldLerMeusAnuncios();
                     meus.push({ id: data.anuncio.id, produto: data.anuncio.produto, quantidade: data.anuncio.quantidade, precoUnitarioSC: data.anuncio.precoUnitarioSC });
                     worldSalvarMeusAnuncios(meus);
+                    worldMercadoItemSel = data.anuncio.produto;
                     worldMostrarMsg(data.mensagem);
                     await worldCarregarMercado();
                     await worldCarregarInventario();
@@ -5465,6 +5762,7 @@
                 });
                 const data = await res.json();
                 if (data.sucesso) {
+                    if (oferta) worldMercadoItemSel = oferta.produto;
                     worldMostrarMsg(data.mensagem);
                     await worldCarregarMercado();
                     await worldCarregarInventario();
@@ -5487,6 +5785,7 @@
                 });
                 const data = await res.json();
                 if (data.sucesso) {
+                    if (String(worldMercadoEditandoId || '') === String(listingId)) worldMercadoEditandoId = null;
                     worldSalvarMeusAnuncios(worldLerMeusAnuncios().filter(a => String(a.id) !== String(listingId)));
                     worldMostrarMsg(data.mensagem);
                     await worldCarregarMercado();
@@ -5499,7 +5798,6 @@
                 worldMostrarMsg('Erro de conexão ao cancelar.', true);
             }
         }
-
         // ---- Missões e eventos -------------------------------------------------
         function worldDesenharMissoes() {
             const el = document.getElementById('world-missoes');

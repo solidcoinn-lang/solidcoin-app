@@ -1555,3 +1555,102 @@ label { font-weight: 600; color: var(--bank-muted); }
 @media (max-width: 600px) {
     #sec-solidworld .world-balao { width: min(330px, calc(100% - 16px)); }
 }
+
+/* ==========================================================================
+   SOLIDWORLD — MERCADO: EDITAR ORDEM, PREÇO SUGERIDO E VELAS (15/12/2026)
+   Verde/dourado do protótipo; gráfico SVG próprio, sem biblioteca.
+   ========================================================================== */
+#sec-solidworld .world-mercado-sugerido {
+    flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+    background: rgba(230, 189, 88, .08); border: 1px solid #6b5a2a; border-radius: 10px;
+    padding: 10px 12px; color: #f4f3e9; font-size: .9em;
+}
+#sec-solidworld .world-mercado-sugerido strong { color: #e6bd58; }
+#sec-solidworld .world-mercado-sugerido-extra { color: #a9b7aa; }
+#sec-solidworld .world-mercado-sugerido .world-btn-action { margin-left: auto; }
+
+#sec-solidworld .world-editar-form {
+    background: #16231a; border: 1px solid #e6bd58; border-radius: 12px;
+    padding: 12px; margin: 4px 0 12px; color: #f4f3e9;
+}
+#sec-solidworld .world-editar-titulo { margin: 0 0 4px; font-weight: bold; color: #e6bd58; }
+#sec-solidworld .world-editar-info { margin: 0 0 10px; font-size: .88em; color: #a9b7aa; }
+#sec-solidworld .world-editar-info strong { color: #f4f3e9; }
+#sec-solidworld .world-editar-campos { display: flex; gap: 10px; flex-wrap: wrap; }
+#sec-solidworld .world-editar-campos label {
+    flex: 1 1 140px; font-size: .85em; color: #a9b7aa;
+    display: flex; flex-direction: column; gap: 4px;
+}
+#sec-solidworld .world-editar-ajuda { margin: 8px 0 0; font-size: .82em; color: #a9b7aa; }
+#sec-solidworld .world-editar-botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+#sec-solidworld .world-editar-erro { margin: 8px 0 0; color: #ff9a9a; font-weight: bold; font-size: .9em; }
+#sec-solidworld .world-editar-erro:empty { margin: 0; }
+
+#sec-solidworld .world-mercado-busca { display: flex; gap: 8px; margin-bottom: 10px; }
+#sec-solidworld .world-mercado-busca .world-input { flex: 1 1 auto; min-width: 0; }
+#sec-solidworld .world-mercado-itens-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 8px; margin-bottom: 12px;
+}
+#sec-solidworld .world-mercado-item {
+    display: flex; flex-direction: column; align-items: stretch; gap: 3px;
+    background: #1b2820; border: 1px solid #354538; border-radius: 12px;
+    padding: 10px 12px; color: #f4f3e9; text-align: left; cursor: pointer;
+    font: inherit; min-width: 0;
+}
+#sec-solidworld .world-mercado-item:hover { border-color: #72b879; }
+#sec-solidworld .world-mercado-item-ativa { border: 2px solid #e6bd58; background: rgba(230, 189, 88, .1); }
+#sec-solidworld .world-mercado-item-topo { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#sec-solidworld .world-mercado-item-nome { font-weight: bold; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#sec-solidworld .world-mercado-item-preco { font-size: 1.02em; overflow-wrap: anywhere; }
+#sec-solidworld .world-mercado-item-preco .world-var-neutra { white-space: normal; }
+#sec-solidworld .world-mercado-item-preco strong { color: #e6bd58; }
+#sec-solidworld .world-mercado-item-meta { font-size: .82em; color: #a9b7aa; }
+#sec-solidworld .world-var-alta { color: #4ade80; font-weight: bold; white-space: nowrap; }
+#sec-solidworld .world-var-baixa { color: #f87171; font-weight: bold; white-space: nowrap; }
+#sec-solidworld .world-var-neutra { color: #a9b7aa; white-space: nowrap; }
+
+#sec-solidworld .world-grafico-box {
+    background: #101b14; border: 1px solid #354538; border-radius: 14px;
+    padding: 14px; margin-bottom: 12px; color: #f4f3e9;
+}
+#sec-solidworld .world-grafico-cabecalho { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#sec-solidworld .world-grafico-titulo { flex: 1 1 200px; min-width: 0; font-size: 1.05em; }
+#sec-solidworld .world-grafico-sub { font-size: .86em; color: #a9b7aa; margin-top: 2px; }
+#sec-solidworld .world-grafico-sub strong { color: #e6bd58; }
+#sec-solidworld .world-periodo-btns { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 1 100%; }
+#sec-solidworld .world-periodo-btn {
+    background: #1b2820; color: #a9b7aa; border: 1px solid #526653; border-radius: 20px;
+    padding: 7px 12px; font: inherit; font-size: .85em; cursor: pointer; min-height: 36px;
+    flex: 0 1 auto; width: auto;
+}
+#sec-solidworld .world-periodo-btn-ativa { background: rgba(230, 189, 88, .16); border-color: #e6bd58; color: #e6bd58; font-weight: bold; }
+#sec-solidworld .world-grafico-stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    gap: 8px; margin: 12px 0 4px;
+}
+#sec-solidworld .world-grafico-stats > div { background: #1b2820; border-radius: 10px; padding: 8px 10px; }
+#sec-solidworld .world-grafico-stats span { display: block; font-size: .76em; color: #a9b7aa; margin-bottom: 2px; }
+#sec-solidworld .world-grafico-stats strong { color: #f4f3e9; font-size: 1em; }
+#sec-solidworld .world-grafico-svg { display: block; width: 100%; height: auto; }
+#sec-solidworld .world-grafico-grade { stroke: #2a3a2f; stroke-width: 1; }
+#sec-solidworld .world-grafico-eixo { fill: #a9b7aa; font-size: 15px; }
+#sec-solidworld .world-grafico-ultimo { stroke: #e6bd58; stroke-width: 1.5; stroke-dasharray: 6 5; opacity: .8; }
+#sec-solidworld .world-grafico-legenda { font-size: .82em; color: #a9b7aa; margin: 6px 0 0; }
+#sec-solidworld .world-grafico-vazio { color: #f4f3e9; font-size: .95em; margin: 14px 0 6px; }
+#sec-solidworld .world-grafico-recentes-titulo { color: #e6bd58; margin: 14px 0 6px; }
+#sec-solidworld .world-grafico-recente {
+    display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between;
+    border-bottom: 1px solid #2a3a2f; padding: 6px 2px; font-size: .88em; color: #a9b7aa;
+}
+#sec-solidworld .world-grafico-recente strong { color: #e6bd58; }
+
+@media (max-width: 480px) {
+    #sec-solidworld .world-mercado-itens-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #sec-solidworld .world-mercado-item { padding: 9px; }
+    #sec-solidworld .world-mercado-item-topo { flex-wrap: wrap; }
+    #sec-solidworld .world-mercado-sugerido .world-btn-action { margin-left: 0; width: 100%; }
+    #sec-solidworld .world-editar-botoes .world-btn-action { flex: 1 1 100%; }
+    #sec-solidworld .world-grafico-box { padding: 10px; }
+    #sec-solidworld .world-grafico-eixo { font-size: 19px; }
+}

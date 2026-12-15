@@ -158,6 +158,7 @@ const WorldProduction = require('./models/WorldProduction');
 const WorldTreasury = require('./models/WorldTreasury');
 const WorldReward = require('./models/WorldReward');
 const WorldListing = require('./models/WorldListing');
+const WorldMarketTrade = require('./models/WorldMarketTrade');
 const WorldMission = require('./models/WorldMission');
 const WorldPlayerMission = require('./models/WorldPlayerMission');
 const WorldEvent = require('./models/WorldEvent');
@@ -982,6 +983,127 @@ const WORLD_PRODUCT_RARITY = {
     // a partir de farinha + açúcar, cadeia mais longa.
     cana: 'comum', acucar: 'comum', sal: 'comum', fermento: 'incomum'
 };
+
+// =========================================================================
+// --- MERCADO ENTRE JOGADORES: preço sugerido por raridade (15/12/2026) ---
+// Preço sugerido = preço-base × multiplicador da raridade, arredondado
+// para inteiro, mínimo 1 SC e teto 10.000 SC (faixa válida do anúncio).
+// É só uma SUGESTÃO para a UI — o vendedor continua livre entre 1 e
+// 10.000 SC/unidade; nada aqui move SC nem limita o anúncio.
+// Preço-base: o preço de venda ao mercado da cidade (WORLD_PRODUCT_PRICES)
+// quando existe. Itens vendáveis entre jogadores SEM preço na cidade usam
+// um preço-base de REFERÊNCIA documentado abaixo (a cidade continua sem
+// comprá-los — a referência só alimenta a sugestão):
+//   - recursos (a cidade não compra recursos): raridade pela fonte —
+//     água/alimentos/madeira/pedra Comum (rio/lago, horta/pomar, árvores,
+//     Mina de Pedra), energia Incomum (Energia Solar), metal Raro
+//     (Mina de Metal é Rara). Bases coerentes com os produtos derivados
+//     (tábuas 15 SC de 5 madeiras; móveis 90 SC com 1 metal).
+//   - moveis_luxo (Raro, sem receita, reservado a eventos): base 200 SC
+//     (móveis comuns valem 90 SC na cidade; o luxo é o item raro).
+// Raridade dos produtos: WORLD_PRODUCT_RARITY (queijo/bolo/fermento
+// Incomum, moveis_luxo Raro, demais Comum). Hoje nenhum item negociável é
+// Épico/Lendário/Mítico, mas a tabela cobre as 6 raridades para itens
+// futuros entrarem sem mudar a regra.
+const WORLD_RARITY_PRICE_MULTIPLIER = {
+    comum: 1.2, incomum: 1.5, raro: 2.0, epico: 3.0, lendario: 4.5, mitico: 7.0
+};
+const WORLD_RECURSO_RARITY = {
+    agua: 'comum', alimentos: 'comum', madeira: 'comum', pedra: 'comum',
+    energia: 'incomum', metal: 'raro'
+};
+const WORLD_PRECO_BASE_REFERENCIA = {
+    agua: 2, alimentos: 3, madeira: 4, pedra: 5, energia: 8, metal: 15,
+    moveis_luxo: 200
+};
+
+// Info de preço sugerido de um item negociável (produto ou recurso).
+// Devolve null para chave inválida. fontePrecoBase: 'cidade' quando a base
+// é o preço real de venda à cidade; 'referencia' quando é a tabela acima.
+function worldPrecoSugerido(produto) {
+    const ehProduto = WORLD_PRODUTO_KEYS.includes(produto);
+    const ehRecurso = WORLD_RECURSO_KEYS.includes(produto);
+    if (!ehProduto && !ehRecurso) return null;
+    const raridade = ehProduto ? (WORLD_PRODUCT_RARITY[produto] || 'comum') : (WORLD_RECURSO_RARITY[produto] || 'comum');
+    const precoCidadeSC = WORLD_PRODUCT_PRICES[produto] !== undefined ? WORLD_PRODUCT_PRICES[produto] : null;
+    const precoBaseSC = precoCidadeSC !== null ? precoCidadeSC : (WORLD_PRECO_BASE_REFERENCIA[produto] || null);
+    const multiplicadorRaridade = WORLD_RARITY_PRICE_MULTIPLIER[raridade] || 1.2;
+    const precoSugeridoSC = precoBaseSC === null ? null
+        : Math.min(10000, Math.max(1, Math.round(precoBaseSC * multiplicadorRaridade)));
+    return {
+        produto, categoria: ehProduto ? 'produto' : 'recurso',
+        nome: worldNomeProdutoServidor(produto),
+        raridade, raridadeNome: (WORLD_RARITY[raridade] || {}).nome || raridade,
+        precoCidadeSC, precoBaseSC,
+        fontePrecoBase: precoCidadeSC !== null ? 'cidade' : 'referencia',
+        multiplicadorRaridade, precoSugeridoSC
+    };
+}
+// Mapa produto -> info de preço sugerido, para todos os itens negociáveis.
+function worldPrecosSugeridos() {
+    const mapa = {};
+    for (const chave of [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS]) mapa[chave] = worldPrecoSugerido(chave);
+    return mapa;
+}
+
+// --- Velas OHLC e variação % a partir dos trades reais ---
+// Períodos: 'dia' (dia do calendário America/Bahia), 'hora' (hora cheia) e
+// 'negociacao' (uma vela por trade). 'auto' (padrão): negociações em 2+
+// dias distintos -> velas por dia; senão, uma vela por negociação (com
+// poucas negociações, vela diária esconderia o movimento). Variação %:
+// 24h compara o último preço com o último trade de até 24h atrás (sem
+// trade anterior à janela, com o primeiro trade dentro dela; sem base de
+// comparação, null — a UI mostra "—", nunca um número inventado).
+function worldInicioDiaBahia(data) {
+    const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(data);
+    const v = {}; for (const parte of partes) v[parte.type] = parseInt(parte.value, 10);
+    return Date.UTC(v.year, v.month - 1, v.day, 3, 0, 0, 0); // Bahia = UTC-3 (sem horário de verão)
+}
+function worldVelas(trades, periodoPedido) {
+    // trades ordenados do mais antigo ao mais novo.
+    if (!trades.length) return { periodo: periodoPedido === 'auto' ? 'negociacao' : periodoPedido, velas: [] };
+    let periodo = periodoPedido;
+    if (periodo === 'auto') {
+        const dias = new Set(trades.map(t => worldInicioDiaBahia(new Date(t.criadoEm))));
+        periodo = dias.size >= 2 ? 'dia' : 'negociacao';
+    }
+    const grupos = new Map();
+    for (const t of trades) {
+        const quando = new Date(t.criadoEm).getTime();
+        const inicio = periodo === 'dia' ? worldInicioDiaBahia(new Date(quando))
+            : periodo === 'hora' ? Math.floor(quando / 3600000) * 3600000
+            : quando;
+        if (!grupos.has(inicio)) grupos.set(inicio, []);
+        grupos.get(inicio).push(t);
+    }
+    const velas = [...grupos.entries()].sort((a, b) => a[0] - b[0]).map(([inicio, ts]) => ({
+        inicio: new Date(inicio).toISOString(),
+        abertura: ts[0].precoUnitarioSC,
+        maxima: Math.max(...ts.map(t => t.precoUnitarioSC)),
+        minima: Math.min(...ts.map(t => t.precoUnitarioSC)),
+        fechamento: ts[ts.length - 1].precoUnitarioSC,
+        negociacoes: ts.length,
+        volumeUnidades: ts.reduce((soma, t) => soma + t.quantidade, 0),
+        volumeSC: ts.reduce((soma, t) => soma + t.totalSC, 0)
+    }));
+    return { periodo, velas };
+}
+function worldVariacaoPct(trades, agoraMs) {
+    // trades ordenados do mais antigo ao mais novo.
+    if (!trades.length) return { ultimoPreco: null, primeiroPreco: null, variacao24hPct: null, variacaoTotalPct: null };
+    const ultimo = trades[trades.length - 1];
+    const pct = (de, para) => Math.round(((para - de) / de) * 10000) / 100;
+    const corte = agoraMs - 24 * 60 * 60 * 1000;
+    let referencia24h = null;
+    for (const t of trades) { if (new Date(t.criadoEm).getTime() <= corte) referencia24h = t; }
+    if (!referencia24h && trades.length > 1 && new Date(trades[0].criadoEm).getTime() > corte) referencia24h = trades[0];
+    return {
+        ultimoPreco: ultimo.precoUnitarioSC,
+        primeiroPreco: trades[0].precoUnitarioSC,
+        variacao24hPct: (referencia24h && referencia24h !== ultimo) ? pct(referencia24h.precoUnitarioSC, ultimo.precoUnitarioSC) : null,
+        variacaoTotalPct: trades.length > 1 ? pct(trades[0].precoUnitarioSC, ultimo.precoUnitarioSC) : null
+    };
+}
 
 // =========================================================================
 // --- CADEIAS DE PRODUÇÃO — FONTE ÚNICA PARA O FRONT (Parte 1, 10/12/2026) ---
@@ -3873,7 +3995,7 @@ app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
 
 app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     try {
-        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, cadeias: worldCadeias() });
+        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias() });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
     }
@@ -4190,6 +4312,43 @@ app.get('/api/world/aliancas', checkAuthenticated, async (req, res) => {
     }
 });
 
+// Resumo por item negociável para a lista do mercado: preço sugerido por
+// raridade + último preço negociado + menor oferta ativa + variação %.
+// Trades são a fonte (WorldMarketTrade); sem negociação, campos null/0 —
+// estado vazio honesto, nada inventado.
+async function worldResumoMercadoItens() {
+    const agoraMs = Date.now();
+    const [trades, menoresOfertas] = await Promise.all([
+        WorldMarketTrade.find({}).sort({ criadoEm: 1 }).lean(),
+        WorldListing.aggregate([
+            { $match: { status: 'ativo' } },
+            { $group: { _id: '$produto', menorOfertaAtiva: { $min: '$precoUnitarioSC' }, ofertasAtivas: { $sum: 1 } } }
+        ])
+    ]);
+    const porProduto = {};
+    for (const t of trades) (porProduto[t.produto] = porProduto[t.produto] || []).push(t);
+    const ofertaPorProduto = {};
+    for (const o of menoresOfertas) ofertaPorProduto[o._id] = o;
+    return [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS].map(chave => {
+        const info = worldPrecoSugerido(chave);
+        const ts = porProduto[chave] || [];
+        const variacao = worldVariacaoPct(ts, agoraMs);
+        const oferta = ofertaPorProduto[chave];
+        return {
+            ...info,
+            ultimoPreco: variacao.ultimoPreco,
+            variacao24hPct: variacao.variacao24hPct,
+            variacaoTotalPct: variacao.variacaoTotalPct,
+            negociacoes: ts.length,
+            volumeUnidades: ts.reduce((soma, t) => soma + t.quantidade, 0),
+            volumeSC: ts.reduce((soma, t) => soma + t.totalSC, 0),
+            ultimaNegociacaoEm: ts.length ? ts[ts.length - 1].criadoEm : null,
+            menorOfertaAtiva: oferta ? oferta.menorOfertaAtiva : null,
+            ofertasAtivas: oferta ? oferta.ofertasAtivas : 0
+        };
+    });
+}
+
 app.get('/api/world/mercado', checkAuthenticated, async (req, res) => {
     try {
         const ativas = await WorldListing.find({ status: 'ativo' }).sort({ criadoEm: -1 }).limit(100).populate('vendedorId', 'nome').lean();
@@ -4198,12 +4357,67 @@ app.get('/api/world/mercado', checkAuthenticated, async (req, res) => {
             { $sort: { vendidoEm: -1 } },
             { $group: { _id: '$produto', ultimoPreco: { $first: '$precoUnitarioSC' }, precoMedio: { $avg: '$precoUnitarioSC' }, vendas: { $sum: 1 }, volumeSC: { $sum: { $multiply: ['$precoUnitarioSC', '$quantidade'] } } } }
         ]);
+        const itens = await worldResumoMercadoItens();
+        const itemPorProduto = {};
+        for (const item of itens) itemPorProduto[item.produto] = item;
         res.json({ sucesso: true,
-            ofertas: ativas.map(o => ({ id: o._id, produto: o.produto, categoria: o.categoria, quantidade: o.quantidade, precoUnitarioSC: o.precoUnitarioSC, precoTotalSC: o.precoUnitarioSC * o.quantidade, vendedor: o.vendedorId ? o.vendedorId.nome : 'Vendedor', vendedorId: o.vendedorId ? o.vendedorId._id : null, criadoEm: o.criadoEm })),
-            historicoPrecos: historico.map(h => ({ produto: h._id, ultimoPreco: h.ultimoPreco, precoMedio: Math.round(h.precoMedio * 100) / 100, vendas: h.vendas, volumeSC: h.volumeSC }))
+            ofertas: ativas.map(o => {
+                const info = itemPorProduto[o.produto] || worldPrecoSugerido(o.produto) || {};
+                return { id: o._id, produto: o.produto, categoria: o.categoria, quantidade: o.quantidade, precoUnitarioSC: o.precoUnitarioSC, precoTotalSC: o.precoUnitarioSC * o.quantidade, vendedor: o.vendedorId ? o.vendedorId.nome : 'Vendedor', vendedorId: o.vendedorId ? o.vendedorId._id : null, criadoEm: o.criadoEm,
+                    meuAnuncio: !!o.vendedorId && String(o.vendedorId._id) === String(req.session.user.id),
+                    raridade: info.raridade || null, precoSugeridoSC: info.precoSugeridoSC !== undefined ? info.precoSugeridoSC : null,
+                    ultimoPreco: info.ultimoPreco !== undefined ? info.ultimoPreco : null,
+                    menorOfertaAtiva: info.menorOfertaAtiva !== undefined ? info.menorOfertaAtiva : null,
+                    editadoEm: o.editadoEm || null, historicoEdicoes: o.historicoEdicoes || [] };
+            }),
+            historicoPrecos: historico.map(h => ({ produto: h._id, ultimoPreco: h.ultimoPreco, precoMedio: Math.round(h.precoMedio * 100) / 100, vendas: h.vendas, volumeSC: h.volumeSC })),
+            itens,
+            multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER
         });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o mercado.' });
+    }
+});
+
+// Histórico real de negociações + velas OHLC de um item.
+// ?periodo=auto|dia|hora|negociacao (padrão auto) e ?limite= (negociações
+// recentes, padrão 50, máx. 200). Item sem negociação: velas e
+// negociações vazias e resumo com null — a UI mostra a mensagem de vazio.
+app.get('/api/world/mercado/historico/:produto', checkAuthenticated, async (req, res) => {
+    try {
+        const produto = String(req.params.produto || '');
+        const info = worldPrecoSugerido(produto);
+        if (!info) return res.status(400).json({ sucesso: false, mensagem: 'Produto inválido.' });
+        const periodoPedido = ['auto', 'dia', 'hora', 'negociacao'].includes(String(req.query.periodo || 'auto')) ? String(req.query.periodo || 'auto') : 'auto';
+        const limite = Math.min(200, Math.max(1, parseInt(req.query.limite, 10) || 50));
+        const trades = await WorldMarketTrade.find({ produto }).sort({ criadoEm: 1 }).limit(5000)
+            .populate('compradorId', 'nome').populate('vendedorId', 'nome').lean();
+        const { periodo, velas } = worldVelas(trades, periodoPedido);
+        const variacao = worldVariacaoPct(trades, Date.now());
+        const menorOferta = await WorldListing.find({ produto, status: 'ativo' }).sort({ precoUnitarioSC: 1 }).limit(1).lean();
+        res.json({ sucesso: true, produto, nome: info.nome, categoria: info.categoria,
+            raridade: info.raridade, raridadeNome: info.raridadeNome,
+            precoCidadeSC: info.precoCidadeSC, precoBaseSC: info.precoBaseSC, fontePrecoBase: info.fontePrecoBase,
+            multiplicadorRaridade: info.multiplicadorRaridade, precoSugeridoSC: info.precoSugeridoSC,
+            periodo, velas,
+            negociacoesRecentes: trades.slice(-limite).reverse().map(t => ({
+                id: t._id, precoUnitarioSC: t.precoUnitarioSC, quantidade: t.quantidade, totalSC: t.totalSC,
+                comprador: t.compradorId ? t.compradorId.nome : 'Comprador',
+                vendedor: t.vendedorId ? t.vendedorId.nome : 'Vendedor',
+                criadoEm: t.criadoEm
+            })),
+            resumo: {
+                ultimoPreco: variacao.ultimoPreco, primeiroPreco: variacao.primeiroPreco,
+                variacao24hPct: variacao.variacao24hPct, variacaoTotalPct: variacao.variacaoTotalPct,
+                negociacoes: trades.length,
+                volumeUnidades: trades.reduce((soma, t) => soma + t.quantidade, 0),
+                volumeSC: trades.reduce((soma, t) => soma + t.totalSC, 0),
+                menorOfertaAtiva: menorOferta.length ? menorOferta[0].precoUnitarioSC : null,
+                ultimaNegociacaoEm: trades.length ? trades[trades.length - 1].criadoEm : null
+            }
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o histórico do item.' });
     }
 });
 
@@ -4231,45 +4445,109 @@ app.post('/api/world/mercado/anunciar', checkAuthenticated, async (req, res) => 
             await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: produto, quantidade }]);
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao criar o anúncio. Seus itens foram devolvidos.' });
         }
-        res.json({ sucesso: true, mensagem: `Anúncio criado: ${quantidade}x ${produto} por ${precoUnitarioSC} SC cada.`, anuncio: { id: listing._id, produto, categoria, quantidade, precoUnitarioSC } });
+        const info = worldPrecoSugerido(produto);
+        res.json({ sucesso: true, mensagem: `Anúncio criado: ${quantidade}x ${produto} por ${precoUnitarioSC} SC cada.`, anuncio: { id: listing._id, produto, categoria, quantidade, precoUnitarioSC, raridade: info.raridade, precoSugeridoSC: info.precoSugeridoSC } });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar no mercado.' });
     }
 });
 
+// Editar a própria ordem ativa: preço por unidade e, opcionalmente, a
+// quantidade. Segurança da reserva: aumentar a quantidade debita o
+// excedente do inventário ANTES da gravação condicional (se a gravação
+// perder a corrida para uma compra/cancelamento, o excedente volta);
+// diminuir grava primeiro e devolve a diferença depois. A gravação é uma
+// única operação condicional (dono + ativo + quantidade lida): edição e
+// compra concorrentes nunca geram preço inconsistente — ou a edição grava
+// primeiro e a compra reivindica já com o preço novo, ou a compra
+// reivindica primeiro e a edição é recusada (anúncio vendido). Editar não
+// move SC; fica registrado em historicoEdicoes da listagem.
+async function worldEditarAnuncioMercado(req, res) {
+    try {
+        const listingId = String((req.body && req.body.listingId) || req.params.id || '');
+        if (!mongoose.Types.ObjectId.isValid(listingId)) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio inválido.' });
+        const precoUnitarioSC = parseInt(req.body.precoUnitarioSC, 10);
+        if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) return res.status(400).json({ sucesso: false, mensagem: 'Preço unitário entre 1 e 10.000 SC.' });
+        const temQuantidade = req.body.quantidade !== undefined && req.body.quantidade !== null && req.body.quantidade !== '';
+        const quantidadeNova = temQuantidade ? parseInt(req.body.quantidade, 10) : null;
+        if (temQuantidade && (!Number.isInteger(quantidadeNova) || quantidadeNova <= 0)) return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida.' });
+        const listing = await WorldListing.findById(listingId);
+        if (!listing) return res.status(404).json({ sucesso: false, mensagem: 'Anúncio não encontrado.' });
+        if (String(listing.vendedorId) !== String(req.session.user.id)) return res.status(403).json({ sucesso: false, mensagem: 'Só o vendedor pode editar este anúncio.' });
+        if (listing.status !== 'ativo') return res.status(400).json({ sucesso: false, mensagem: 'Só anúncios ativos podem ser editados.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const quantidadeFinal = temQuantidade ? quantidadeNova : listing.quantidade;
+        const bucket = listing.categoria === 'produto' ? 'produtos' : 'recursos';
+        const diferenca = quantidadeFinal - listing.quantidade;
+        if (diferenca > 0) {
+            const reservou = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: bucket, chave: listing.produto, quantidade: diferenca }]);
+            if (!reservou) return res.status(400).json({ sucesso: false, mensagem: `Você não tem mais ${diferenca} ${listing.produto} no inventário para aumentar o anúncio.` });
+        }
+        const agora = new Date();
+        const editado = await WorldListing.findOneAndUpdate(
+            { _id: listing._id, vendedorId: req.session.user.id, status: 'ativo', quantidade: listing.quantidade },
+            { $set: { precoUnitarioSC, quantidade: quantidadeFinal, editadoEm: agora },
+              $push: { historicoEdicoes: { $each: [{ precoAnteriorSC: listing.precoUnitarioSC, precoNovoSC: precoUnitarioSC, quantidadeAnterior: listing.quantidade, quantidadeNova: quantidadeFinal, editadoEm: agora }], $slice: -50 } } },
+            { new: true });
+        if (!editado) {
+            if (diferenca > 0) await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: listing.produto, quantidade: diferenca }]);
+            return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível para edição (vendido, cancelado ou alterado). Atualize o mercado e tente de novo.' });
+        }
+        if (diferenca < 0) await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: listing.produto, quantidade: -diferenca }]);
+        const info = worldPrecoSugerido(editado.produto);
+        res.json({ sucesso: true, mensagem: `Anúncio atualizado: ${editado.quantidade}x ${editado.produto} por ${editado.precoUnitarioSC} SC cada.`,
+            anuncio: { id: editado._id, produto: editado.produto, categoria: editado.categoria, quantidade: editado.quantidade, precoUnitarioSC: editado.precoUnitarioSC, precoTotalSC: editado.precoUnitarioSC * editado.quantidade, raridade: info ? info.raridade : null, precoSugeridoSC: info ? info.precoSugeridoSC : null, editadoEm: editado.editadoEm, historicoEdicoes: editado.historicoEdicoes } });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao editar o anúncio.' });
+    }
+}
+app.post('/api/world/mercado/editar', checkAuthenticated, worldEditarAnuncioMercado);
+app.put('/api/world/mercado/:id/editar', checkAuthenticated, worldEditarAnuncioMercado);
+
 app.post('/api/world/mercado/comprar', checkAuthenticated, async (req, res) => {
     try {
         const listingId = String(req.body.listingId || '');
+        if (!mongoose.Types.ObjectId.isValid(listingId)) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio inválido.' });
         const listing = await WorldListing.findById(listingId);
         if (!listing || listing.status !== 'ativo') return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
         if (String(listing.vendedorId) === String(req.session.user.id)) return res.status(400).json({ sucesso: false, mensagem: 'Você não pode comprar o próprio anúncio.' });
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
-        const totalSC = listing.precoUnitarioSC * listing.quantidade;
-        // Reivindica o anúncio numa única operação condicional — só um comprador vence.
+        // Reivindica o anúncio numa única operação condicional — só um
+        // comprador vence, e o preço/quantidade cobrados são os do
+        // documento REIVINDICADO (preço vigente no momento da compra,
+        // mesmo se o dono editou entre a leitura acima e a reivindicação).
         const reivindicado = await WorldListing.findOneAndUpdate({ _id: listing._id, status: 'ativo' }, { $set: { status: 'vendido', compradorId: req.session.user.id, vendidoEm: new Date() } }, { new: true });
         if (!reivindicado) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
+        const totalSC = reivindicado.precoUnitarioSC * reivindicado.quantidade;
         // Débito atômico do comprador; se falhar, devolve o anúncio para 'ativo'.
         const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: totalSC } }, { $inc: { saldo: -totalSC } });
         if (!debito.modifiedCount) {
-            await WorldListing.updateOne({ _id: listing._id }, { $set: { status: 'ativo', compradorId: null, vendidoEm: null } });
+            await WorldListing.updateOne({ _id: reivindicado._id }, { $set: { status: 'ativo', compradorId: null, vendidoEm: null } });
             return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta compra custa ${totalSC} SC.` });
         }
+        await User.updateOne({ _id: reivindicado.vendedorId }, { $inc: { saldo: totalSC } });
         const comprador = await User.findById(req.session.user.id);
-        const vendedor = await User.findById(listing.vendedorId);
-        vendedor.saldo += totalSC;
-        await vendedor.save();
-        const bucket = listing.categoria === 'produto' ? 'produtos' : 'recursos';
-        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: listing.produto, quantidade: listing.quantidade }]);
-        await new Transaction({ userId: comprador._id, tipo: 'Compra Mercado SolidWorld', descricao: `Comprou ${listing.quantidade}x ${listing.produto} de ${vendedor.nome}`, valor: -totalSC }).save();
-        await new Transaction({ userId: vendedor._id, tipo: 'Venda Mercado SolidWorld', descricao: `Vendeu ${listing.quantidade}x ${listing.produto} para ${comprador.nome}`, valor: totalSC }).save();
+        const vendedor = await User.findById(reivindicado.vendedorId);
+        const bucket = reivindicado.categoria === 'produto' ? 'produtos' : 'recursos';
+        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: reivindicado.produto, quantidade: reivindicado.quantidade }]);
+        await new Transaction({ userId: comprador._id, tipo: 'Compra Mercado SolidWorld', descricao: `Comprou ${reivindicado.quantidade}x ${reivindicado.produto} de ${vendedor.nome}`, valor: -totalSC }).save();
+        await new Transaction({ userId: vendedor._id, tipo: 'Venda Mercado SolidWorld', descricao: `Vendeu ${reivindicado.quantidade}x ${reivindicado.produto} para ${comprador.nome}`, valor: totalSC }).save();
+        // Registro real da negociação (histórico/velas). Se falhar, a compra
+        // já está concluída e paga — só registra o erro, nunca desfaz SC.
+        try {
+            await new WorldMarketTrade({ listingId: reivindicado._id, produto: reivindicado.produto, categoria: reivindicado.categoria, precoUnitarioSC: reivindicado.precoUnitarioSC, quantidade: reivindicado.quantidade, totalSC, compradorId: comprador._id, vendedorId: vendedor._id, criadoEm: reivindicado.vendidoEm }).save();
+        } catch (eTrade) {
+            console.error('Erro ao registrar negociação do mercado:', eTrade.message);
+        }
         const worldVendedor = await WorldProfile.findOne({ userId: vendedor._id });
         if (worldVendedor) {
             worldVendedor.totalVendasSC = (worldVendedor.totalVendasSC || 0) + totalSC;
-            worldVendedor.totalProdutosVendidos = (worldVendedor.totalProdutosVendidos || 0) + listing.quantidade;
+            worldVendedor.totalProdutosVendidos = (worldVendedor.totalProdutosVendidos || 0) + reivindicado.quantidade;
             await worldVendedor.save();
         }
-        res.json({ sucesso: true, mensagem: `Você comprou ${listing.quantidade}x ${listing.produto} por ${totalSC} SC!`, totalSC, novoSaldo: comprador.saldo });
+        res.json({ sucesso: true, mensagem: `Você comprou ${reivindicado.quantidade}x ${reivindicado.produto} por ${totalSC} SC!`, totalSC, precoUnitarioSC: reivindicado.precoUnitarioSC, quantidade: reivindicado.quantidade, novoSaldo: comprador.saldo });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar no mercado.' });
     }
@@ -4278,15 +4556,19 @@ app.post('/api/world/mercado/comprar', checkAuthenticated, async (req, res) => {
 app.post('/api/world/mercado/cancelar', checkAuthenticated, async (req, res) => {
     try {
         const listingId = String(req.body.listingId || '');
+        if (!mongoose.Types.ObjectId.isValid(listingId)) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio inválido.' });
         const listing = await WorldListing.findById(listingId);
         if (!listing) return res.status(404).json({ sucesso: false, mensagem: 'Anúncio não encontrado.' });
         if (String(listing.vendedorId) !== String(req.session.user.id)) return res.status(403).json({ sucesso: false, mensagem: 'Só o vendedor pode cancelar este anúncio.' });
         if (listing.status !== 'ativo') return res.status(400).json({ sucesso: false, mensagem: 'Só anúncios ativos podem ser cancelados.' });
-        await WorldListing.updateOne({ _id: listing._id, status: 'ativo' }, { $set: { status: 'cancelado' } });
+        // Reivindica o cancelamento numa única operação condicional: se uma
+        // compra venceu a corrida, nada é devolvido (sem duplicar unidades).
+        const cancelado = await WorldListing.findOneAndUpdate({ _id: listing._id, vendedorId: req.session.user.id, status: 'ativo' }, { $set: { status: 'cancelado' } }, { new: true });
+        if (!cancelado) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
         // Devolve as unidades reservadas ao inventário do vendedor.
-        const bucket = listing.categoria === 'produto' ? 'produtos' : 'recursos';
-        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: listing.produto, quantidade: listing.quantidade }]);
-        res.json({ sucesso: true, mensagem: `Anúncio cancelado. ${listing.quantidade}x ${listing.produto} devolvidos ao seu inventário.` });
+        const bucket = cancelado.categoria === 'produto' ? 'produtos' : 'recursos';
+        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: cancelado.produto, quantidade: cancelado.quantidade }]);
+        res.json({ sucesso: true, mensagem: `Anúncio cancelado. ${cancelado.quantidade}x ${cancelado.produto} devolvidos ao seu inventário.` });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao cancelar o anúncio.' });
     }
