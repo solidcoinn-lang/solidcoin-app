@@ -2268,3 +2268,6 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-vender-preco-label { display: block; margin: 12px 0 4px; text-align: left; color: #a9b7aa; font-size: .9em; }
 #sec-solidworld .world-vender-preco-label .world-input { margin-top: 6px; width: 100%; box-sizing: border-box; }
 #sec-solidworld .world-vender-modal-erro { min-height: 1.2em; margin: 6px 0; color: #f39c6b; font-size: .9em; text-align: left; }
+
+/* Chocadeira épica (§49): selo de ocupação roxo no lote. */
+#sec-solidworld .world-chocadeira-selo { background: #4c1d95; border-color: #a78bfa; color: #ede9fe; }

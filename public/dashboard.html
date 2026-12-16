@@ -2966,7 +2966,9 @@
             // Economia fase 2 (15/12/2026, Fase B): Frigorífico (abate +
             // linguiça/carne seca) e Mina Profunda (quartzo/mármore/
             // metais nobres) na categoria Produção da loja.
-            'frigorifico', 'mina_profunda'];
+            'frigorifico', 'mina_profunda',
+            // Chocadeira épica (16/12/2026, §49): 100 ovos de galinha.
+            'chocadeira'];
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
         // Ração própria por animal (15/12/2026, Fase B): agrupamento de
         // exibição do inventário, da venda à cidade e do select de
@@ -3777,8 +3779,12 @@
                         // Residência (NPCs, Parte 2): mesmo selo, com moradores.
                         const seloCasa = c.casa
                             ? `<span class="world-casa-selo">${c.casa.total}/${c.casa.capacidade}</span>`
-                            : ((c.residencia && c.residencia.total > 0)
-                                ? `<span class="world-casa-selo">${c.residencia.total} mor.</span>` : '');
+                            : (c.chocadeira
+                                ? `<span class="world-casa-selo world-chocadeira-selo">${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos}</span>`
+                                : ((c.residencia && c.residencia.total > 0)
+                                    ? `<span class="world-casa-selo">${c.residencia.total} mor.</span>` : ''));
+                        const miniChocadeira = (c.chocadeira && c.chocadeira.totalOvos > 0)
+                            ? `<span class="world-casa-mini" aria-hidden="true">${worldSprite('ovo_chocando', 18)}</span>` : '';
                         // NPC parado na casa (Parte 2): o primeiro morador
                         // fica parado no lote, com balão "!" quando há
                         // necessidade (satisfação < 100%). Sem movimento
@@ -3825,7 +3831,7 @@
                         const ehOrigemMover = !!(worldMover && worldMover.x === x && worldMover.y === y);
                         const classeMover = ehOrigemMover ? ' world-mover-origem' : (worldMover ? ' world-mover-apagado' : '');
                         const etiquetaMover = ehOrigemMover ? '<span class="world-mover-etiqueta">Movendo</span>' : '';
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${worldMiniCasaHtml(c.casa)}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         // Modo mover: lote livre válido acende em verde com
                         // alvo no centro; livre inválido (ex.: tanque longe
@@ -4157,9 +4163,11 @@
             // direto daqui (reserva na fêmea; expira no fim da chocagem).
             const btnVenderOvo = (g.tipo === 'chocagem' && x !== undefined && idx !== undefined)
                 ? worldBotaoVenderOvo(x, y, idx, null, g.especie, g) : '';
+            const btnTransferir = (g.tipo === 'chocagem' && x !== undefined && idx !== undefined)
+                ? worldBotaoTransferirChocadeira(x, y, idx, null, g.especie, g) : '';
             return `<div class="world-gestacao"><span class="world-casa-morador-sprite">${worldSprite(sprite, 26)}</span><span><strong>${worldEsc(rotulo)}</strong> (faltam ${worldFormatarContagem(g.prontoEm - Date.now())})</span></div>`
                 + worldBarraProgresso(pct, `${g.tipo === 'chocagem' ? 'Chocagem' : 'Prenhez'}: ${Math.round(pct)}%`, 'world-xp-fill-verde')
-                + btnVenderOvo;
+                + btnTransferir + btnVenderOvo;
         }
         // Bloco "Reprodução" da casa (balão e Detalhes): casal, tempo
         // real → jogo, custo com estoque, gestações e a ação Reproduzir
@@ -4179,8 +4187,20 @@
                     .map(({ m, idx }) => worldLinhaGestacao(m, x, y, idx)).join('');
                 const motivo = worldMotivoReproducao(casa, especie);
                 const btnReproduzir = motivo
-                    ? worldBotaoAcao({ rotulo: `${worldSprite('coracao', 16)} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}`, fundo: '#c2437a', disponivel: false, motivo })
-                    : worldBotaoAcao({ rotulo: `${worldSprite('coracao', 16)} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}`, fundo: '#c2437a', disponivel: true, onclick: `worldConfirmarReproduzir(${x}, ${y}, '${especie}')` });
+                    ? worldBotaoAcao({ rotulo: `${worldSprite('coracao', 16)} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}${info.tipo === 'chocagem' ? ' (ninho)' : ''}`, fundo: '#c2437a', disponivel: false, motivo })
+                    : worldBotaoAcao({ rotulo: `${worldSprite('coracao', 16)} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}${info.tipo === 'chocagem' ? ' (ninho)' : ''}`, fundo: '#c2437a', disponivel: true, onclick: `worldConfirmarReproduzir(${x}, ${y}, '${especie}', 'ninho')` });
+                // §49: aves podem pôr o ovo direto na chocadeira épica —
+                // descanso da fêmea pela metade, 2 energia + 1 água por ovo
+                    // (aquecer + umidade, como na vida real).
+                let btnReproduzirChocadeira = '';
+                if (info.tipo === 'chocagem') {
+                    const rChoc = worldChocadeiraResumo();
+                    const descansoChoc = rChoc && rChoc.descansoHoras ? rChoc.descansoHoras[especie] : Math.round(info.descansoHoras / 2);
+                    const motivoChoc = motivo || worldMotivoChocadeira(especie);
+                    btnReproduzirChocadeira = motivoChoc
+                        ? worldBotaoAcao({ rotulo: `${worldSprite('chocadeira', 16)} Reproduzir → chocadeira (descanso só ${descansoChoc}h)`, fundo: '#7c3aed', disponivel: false, motivo: motivoChoc })
+                        : worldBotaoAcao({ rotulo: `${worldSprite('chocadeira', 16)} Reproduzir → chocadeira (descanso só ${descansoChoc}h • ${rChoc.energiaPorOvo || 2} energia + ${rChoc.aguaPorOvo || 1} água)`, fundo: '#7c3aed', disponivel: true, onclick: `worldConfirmarReproduzir(${x}, ${y}, '${especie}', 'chocadeira')` });
+                }
                 const temAguardando = casa.moradores.some(m => m.especie === especie && m.gestacao && m.gestacao.estado === 'aguardando_vaga');
                 const temPronto = casa.moradores.some(m => m.especie === especie && m.gestacao && m.gestacao.estado === 'pronto');
                 let btnNascimento = '';
@@ -4197,7 +4217,7 @@
                     <p class="world-repro-titulo"><span class="world-repro-casal">${worldSprite(especie, 26)}${worldSprite('coracao', 16)}${worldSprite(especie + '_macho', 26)}</span> <strong>Reprodução — ${worldEsc(info.nomeFemea)} + ${worldEsc(info.nomeMacho)}</strong> <span class="world-repro-contagem">${resumo.femeas} fêmea(s) • ${resumo.machos} macho(s) nesta casa</span></p>
                     <p>${tempoTxt} • descanso da fêmea depois: ${worldTextoHoras(info.descansoHoras)} • filhote jovem por 24h (+${info.xpFilhote} XP ao nascer)</p>
                     <p>Custo por cria: <strong>${worldEsc(worldCustoReproTexto(info, true))}</strong> • ${worldEsc(worldProdutoSexoTexto(especie))}</p>
-                    ${gestacoes}${avisoLotada}${btnNascimento}${btnReproduzir}
+                    ${gestacoes}${avisoLotada}${btnNascimento}${btnReproduzir}${btnReproduzirChocadeira}
                 </div>`;
             }).join('');
         }
@@ -4221,7 +4241,7 @@
         }
         // Confirmação da reprodução: custo, tempo e descanso ANTES de
         // enviar (o servidor valida tudo de novo na rota).
-        function worldConfirmarReproduzir(x, y, especie) {
+        function worldConfirmarReproduzir(x, y, especie, destino) {
             const info = worldReproInfo(especie);
             const modal = document.getElementById('world-repro-modal');
             if (!info || !modal) return;
@@ -4231,33 +4251,42 @@
             document.getElementById('world-repro-modal-sprite').innerHTML =
                 `${worldSprite(especie, 52)}${worldSprite('coracao', 26)}${worldSprite(especie + '_macho', 52)}`;
             document.getElementById('world-repro-modal-titulo').textContent = `Reproduzir ${info.nomeFemea} + ${info.nomeMacho}?`;
+            const paraChocadeira = destino === 'chocadeira' && info.tipo === 'chocagem';
+            const rChocModal = worldChocadeiraResumo();
+            const descansoModal = paraChocadeira
+                ? ((rChocModal && rChocModal.descansoHoras && rChocModal.descansoHoras[especie]) || Math.round(info.descansoHoras / 2))
+                : info.descansoHoras;
             document.getElementById('world-repro-modal-corpo').innerHTML = `
-                <p>${info.tipo === 'chocagem'
+                <p>${paraChocadeira
+                    ? `A ${info.nomeFemea.toLowerCase()} põe um <strong>ovo fecundado direto na chocadeira</strong>, que choca por <strong>${worldTextoHoras(info.duracaoHoras)}</strong> (${worldEsc(info.tempoReal)} na vida real), ocupando ${(rChocModal && rChocModal.espacosPorEspecie && rChocModal.espacosPorEspecie[especie]) || 1} espaço(s) de 100.`
+                    : info.tipo === 'chocagem'
                     ? `A ${info.nomeFemea.toLowerCase()} põe um <strong>ovo fecundado</strong> e choca por <strong>${worldTextoHoras(info.duracaoHoras)}</strong> (${worldEsc(info.tempoReal)} na vida real). Chocando, ela não põe ovo de consumo.`
                     : `A ${info.nomeFemea.toLowerCase()} fica <strong>prenha</strong> por <strong>${worldTextoHoras(info.duracaoHoras)}</strong> (${worldEsc(info.tempoReal)} na vida real) e continua produzindo normalmente.`}
-                Depois do nascimento, ela descansa <strong>${worldTextoHoras(info.descansoHoras)}</strong> antes de reproduzir de novo. O ${filhote} nasce jovem (24h até ficar adulto) e rende +${info.xpFilhote} XP.</p>
+                ${paraChocadeira
+                    ? `Ela descansa só <strong>${worldTextoHoras(descansoModal)}</strong> — <strong>metade do descanso</strong>, porque o ovo vai para a chocadeira (no ninho seriam ${worldTextoHoras(info.descansoHoras)} depois da eclosão).`
+                    : `Depois do nascimento, ela descansa <strong>${worldTextoHoras(info.descansoHoras)}</strong> antes de reproduzir de novo.`} O ${filhote} nasce jovem (24h até ficar adulto) e rende +${info.xpFilhote} XP.</p>
                 <div class="world-saldo-modal-valores">
-                    <div><span>Custo por cria</span><strong>${worldEsc(worldCustoReproTexto(info, false))}</strong></div>
-                    <div><span>Você tem</span><strong>${worldQtdRacaoRepro(info)} ${worldEsc(info.custo.racao.nome)} • ${worldQtdAgua()} águas</strong></div>
+                    <div><span>Custo por cria</span><strong>${worldEsc(worldCustoReproTexto(info, false))}${paraChocadeira ? ` + ${(rChocModal && rChocModal.energiaPorOvo) || 2} energia (aquecer) + ${(rChocModal && rChocModal.aguaPorOvo) || 1} água (umidade) da chocadeira` : ''}</strong></div>
+                    <div><span>Você tem</span><strong>${worldQtdRacaoRepro(info)} ${worldEsc(info.custo.racao.nome)} • ${worldQtdAgua()} águas${paraChocadeira ? ` • ${worldQtdEnergia()} energia • ${rChocModal ? rChocModal.espacosLivres : 0} espaços livres na chocadeira` : ''}</strong></div>
                     <div><span>Seu saldo</span><strong>${worldSaldoAtual().toLocaleString('pt-BR')} SC</strong></div>
                 </div>
                 ${casa && casa.total >= casa.capacidade ? `<p class="world-repro-aviso">A casa está lotada (${casa.total}/${casa.capacidade}): o filhote fica aguardando vaga ao nascer, sem se perder — libere uma vaga para ele entrar.</p>` : ''}`;
             const btn = document.getElementById('world-repro-modal-confirmar');
             btn.textContent = `Reproduzir agora (${info.custo.custoSC} SC + insumos)`;
-            btn.onclick = () => { worldFecharConfirmacaoReproduzir(); worldReproduzirAnimal(x, y, especie); };
+            btn.onclick = () => { worldFecharConfirmacaoReproduzir(); worldReproduzirAnimal(x, y, especie, paraChocadeira ? 'chocadeira' : 'ninho'); };
             modal.hidden = false;
         }
         function worldFecharConfirmacaoReproduzir() {
             const modal = document.getElementById('world-repro-modal');
             if (modal) modal.hidden = true;
         }
-        async function worldReproduzirAnimal(x, y, especie) {
+        async function worldReproduzirAnimal(x, y, especie, destino) {
             if (worldBloqueado()) return;
             try {
                 const res = await fetch('/api/world/animais/reproduzir', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ x, y, especie })
+                    body: JSON.stringify({ x, y, especie, destino: destino || 'ninho' })
                 });
                 const data = await res.json();
                 if (data.sucesso) {
@@ -4309,6 +4338,100 @@
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao registrar o nascimento.', true);
             }
+        }
+
+        // ---- Chocadeira épica (16/12/2026, §49) ----
+        // Capacidade/energia/descanso vêm DO SERVIDOR (worldData.
+        // chocadeira + celula.chocadeira); aqui só se monta a ação.
+        function worldChocadeiraResumo() {
+            return (worldData && worldData.chocadeira) || null;
+        }
+        function worldMotivoChocadeira(especie) {
+            const r = worldChocadeiraResumo();
+            if (!r || !r.total) return 'Você ainda não tem uma Chocadeira (item épico, 4.000 SC, nível 7, categoria Produção) — construa uma ao lado de uma estrada para a fêmea descansar metade.';
+            const espacos = (r.espacosPorEspecie || {})[especie] || 1;
+            if ((r.espacosLivres || 0) < espacos) return `Suas chocadeiras estão cheias (${r.ocupacaoEspacos}/${r.capacidadeTotalEspacos} espaços; este ovo ocupa ${espacos}) — espere um ovo nascer, venda um ovo ou construa outra chocadeira.`;
+            if (worldQtdEnergia() < (r.energiaPorOvo || 2)) return `Falta energia para aquecer a chocadeira: precisa de ${r.energiaPorOvo || 2} energia por ovo (você tem ${worldQtdEnergia()}). ${worldDicaFaltaRecurso('energia')}`;
+            if (worldQtdAgua() < (r.aguaPorOvo || 1)) return `Falta água para a umidade da chocadeira: precisa de ${r.aguaPorOvo || 1} água por ovo (você tem ${worldQtdAgua()}). ${worldDicaFaltaRecurso('agua')}`;
+            if (worldData.suspenso) return 'Sua cidade está suspensa.';
+            return null;
+        }
+        function worldBotaoTransferirChocadeira(x, y, moradorIdx, ovoIdx, especie, gestacao) {
+            if (!gestacao || gestacao.estado === 'aguardando_vaga' || gestacao.estado === 'pronto') return '';
+            const r = worldChocadeiraResumo();
+            const rotulo = `${worldSprite('chocadeira', 16)} Transferir para a chocadeira`;
+            if (gestacao.anuncioMercadoId) {
+                return worldBotaoAcao({ rotulo, fundo: '#7c3aed', pequeno: true, disponivel: false,
+                    motivo: 'Este ovo está anunciado no mercado — cancele o anúncio na aba Mercado antes de transferir para a chocadeira.' });
+            }
+            const motivo = worldMotivoChocadeira(especie);
+            if (motivo) return worldBotaoAcao({ rotulo, fundo: '#7c3aed', pequeno: true, disponivel: false, motivo });
+            const moradorTxt = (moradorIdx === null || moradorIdx === undefined) ? 'null' : moradorIdx;
+            const ovoTxt = (ovoIdx === null || ovoIdx === undefined) ? 'null' : ovoIdx;
+            const descanso = r && r.descansoHoras ? r.descansoHoras[especie] : null;
+            return worldBotaoAcao({ rotulo: `${rotulo} (${r.energiaPorOvo || 2} energia + ${r.aguaPorOvo || 1} água${moradorIdx !== null && moradorIdx !== undefined && descanso ? ` • descanso só ${descanso}h` : ''})`, fundo: '#7c3aed', pequeno: true, disponivel: true,
+                onclick: `worldTransferirOvoChocadeira(${x}, ${y}, ${moradorTxt}, ${ovoTxt})` });
+        }
+        async function worldTransferirOvoChocadeira(x, y, moradorIdx, ovoIdx) {
+            if (worldBloqueado()) return;
+            try {
+                const corpo = { x, y, ...(ovoIdx !== null && ovoIdx !== undefined ? { ovoIdx } : { moradorIdx }) };
+                const res = await fetch('/api/world/chocadeira/transferir', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(corpo)
+                });
+                const data = await res.json();
+                if (data.sucesso && data.mundo) {
+                    if (worldData && worldData.userId) data.mundo.userId = worldData.userId;
+                    worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    worldSelectedCell = { x, y };
+                    worldDesenharTudo();
+                    if (worldData.cells.some(c => c.x === x && c.y === y)) {
+                        worldAbrirInspetor(x, y);
+                        worldMostrarMsgInspetor(data.mensagem, true);
+                    }
+                    worldMostrarMsg(data.mensagem);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível transferir o ovo.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível transferir o ovo.', false);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao transferir o ovo.', true);
+            }
+        }
+        // Bloco da chocadeira (balão e Detalhes): ocupação em espaços,
+        // ovos com contagem, vender e registrar nascimento.
+        function worldBlocoChocadeira(x, y, c) {
+            const ch = c && c.chocadeira;
+            if (!ch) return '';
+            const pct = Math.max(0, Math.min(100, ch.ocupacaoEspacos / Math.max(1, ch.capacidadeEspacos) * 100));
+            const linhas = (ch.ovos || []).map((o, ovoIdx) => {
+                const filhote = (o.nomeFilhote || 'Filhote').toLowerCase();
+                let texto;
+                let botoes = '';
+                if (o.estado === 'aguardando_vaga') {
+                    texto = `<strong>${worldEsc(o.nomeFilhote)} aguardando vaga!</strong> O ovo de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())} já chocou (${o.filhoteSexo === 'femea' ? 'fêmea' : 'macho'}), mas não há vaga na casa da espécie — libere uma vaga e ele entra. Nada se perde.`;
+                    botoes = worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: false,
+                        motivo: 'Sem vaga na casa da espécie — libere uma vaga (abata, remova ou venda outro animal) e o filhote entra na hora.' });
+                } else if (o.estado === 'pronto') {
+                    texto = `<strong>O ${worldEsc(filhote)} está nascendo!</strong> Registre o nascimento para ele entrar na casa da espécie.`;
+                    botoes = worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
+                } else {
+                    const total = Math.max(1, (o.prontoEm || 0) - (o.iniciadoEm || 0));
+                    const pctOvo = Math.max(0, Math.min(100, (1 - (o.prontoEm - Date.now()) / total) * 100));
+                    texto = `<strong>Ovo de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())}</strong> (${o.espacos} espaço(s)) — o ${worldEsc(filhote)} nasce ${worldFormatarFalta(o.prontoEm - Date.now())} (faltam ${worldFormatarContagem(o.prontoEm - Date.now())}).`;
+                    botoes = worldBarraProgresso(pctOvo, `Chocagem: ${Math.round(pctOvo)}%`, 'world-xp-fill-verde')
+                        + worldBotaoVenderOvo(x, y, null, ovoIdx, o.especie, o);
+                }
+                return `<div class="world-gestacao${o.estado === 'aguardando_vaga' ? ' world-gestacao-espera' : ''}"><span class="world-casa-morador-sprite">${worldSprite('ovo_chocando', 26)}</span><span>${texto}</span></div>${botoes}`;
+            }).join('');
+            return `<p><strong>Ovos:</strong> ${ch.totalOvos} chocando/aguardando • <strong>${ch.ocupacaoEspacos}/${ch.capacidadeEspacos} espaços</strong> (${ch.espacosLivres} livres)</p>`
+                + worldBarraProgresso(pct, `Ocupação: ${ch.ocupacaoEspacos}/${ch.capacidadeEspacos} espaços`, 'world-xp-fill-verde')
+                + `<p class="world-casa-estoque">Cabem até <strong>100 ovos de galinha</strong> (1 espaço), <strong>50 de pata</strong> (2) ou <strong>25 de perua</strong> (4) — mistura permitida. A fêmea que põe o ovo aqui descansa <strong>metade</strong> do tempo.</p>`
+                + `<p class="world-consumo-linha">Consome por ovo colocado: <strong>${worldTextoConsumo({ energia: ch.energiaPorOvo, agua: ch.aguaPorOvo })}</strong> — energia para aquecer e água para a umidade, como na vida real (energia: você tem ${worldQtdEnergia()} • água: você tem ${worldQtdAgua()})</p>`
+                + (linhas || '<p>Nenhum ovo chocando — reproduza um casal de aves e escolha a chocadeira, ou transfira um ovo do ninho.</p>');
         }
 
         // ---- Mercado de filhotes e ovos fecundados (16/12/2026, §47) --
@@ -4376,7 +4499,7 @@
                     botoes = worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
                 } else {
                     texto = `<strong>Ovo fecundado de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())} chocando nesta casa</strong> — o ${worldEsc(filhote)} nasce ${worldFormatarFalta(o.prontoEm - Date.now())} (faltam ${worldFormatarContagem(o.prontoEm - Date.now())}).`;
-                    botoes = worldBotaoVenderOvo(x, y, null, ovoIdx, o.especie, o);
+                    botoes = worldBotaoTransferirChocadeira(x, y, null, ovoIdx, o.especie, o) + worldBotaoVenderOvo(x, y, null, ovoIdx, o.especie, o);
                 }
                 return `<div class="world-gestacao${o.estado === 'aguardando_vaga' ? ' world-gestacao-espera' : ''}"><span class="world-casa-morador-sprite">${worldSprite('ovo_chocando', 26)}</span><span>${texto}</span></div>${botoes}`;
             }).join('');
@@ -4417,14 +4540,15 @@
             if (!info) return;
             const cel = worldData.cells.find(cc => cc.x === x && cc.y === y);
             const gestacao = (ovoIdx !== null && ovoIdx !== undefined)
-                ? (cel && cel.casa ? (cel.casa.ovosChocando || [])[ovoIdx] : null)
+                ? (cel && cel.casa ? (cel.casa.ovosChocando || [])[ovoIdx]
+                    : (cel && cel.chocadeira ? (cel.chocadeira.ovos || [])[ovoIdx] : null))
                 : (cel && cel.casa && cel.casa.moradores[moradorIdx] ? cel.casa.moradores[moradorIdx].gestacao : null);
             if (!gestacao) return;
             worldAbrirVenderMercado(
                 { tipo: 'ovo', x, y, moradorIdx, ovoIdx, especie },
                 'ovo_chocando',
                 `Vender ${info.nome.toLowerCase()} no mercado?`,
-                `<p>O ovo continua <strong>chocando na sua casa</strong> (o ${worldEsc(info.nomeFilhote.toLowerCase())} nasce ${worldFormatarFalta(gestacao.prontoEm - Date.now())}) até vender.</p>
+                `<p>O ovo continua <strong>chocando onde está</strong> (o ${worldEsc(info.nomeFilhote.toLowerCase())} nasce ${worldFormatarFalta(gestacao.prontoEm - Date.now())}) até vender.</p>
                  <p>Preço sugerido: <strong>${info.precoSugeridoSC} SC</strong> (raridade ${worldEsc(info.raridadeNome)}, 35% do preço do adulto de ${info.precoAdultoSC} SC × ${String(info.multiplicadorRaridade).replace('.', ',')}). Você decide o preço, de 1 a 10.000 SC.</p>
                  <p>Quem comprar precisa de um ${worldEsc(info.casaNome)} para chocar, com o tempo restante preservado. Se o ovo completar a chocagem sem vender, o anúncio <strong>expira</strong> e o filhote nasce na sua casa. Dá para editar o preço ou cancelar na aba Mercado.</p>`,
                 info.precoSugeridoSC);
@@ -5157,8 +5281,18 @@
                 acoes.push(worldAcaoResiduos(x, y, c.residuo));
             }
 
+            // ---------- Chocadeira épica (§49) ----------
+            const blocoChocadeira = c.chocadeira ? worldBlocoChocadeira(x, y, c) : '';
+            if (c.chocadeira && c.chocadeira.ovos.some(o => o.estado === 'pronto')) {
+                const chaveNascChoc = `chocadeira,${x},${y}`;
+                if (!worldNascimentoTentado.has(chaveNascChoc)) {
+                    worldNascimentoTentado.add(chaveNascChoc);
+                    setTimeout(() => worldRegistrarNascimento(x, y), 350);
+                }
+            }
+
             // ---------- Nada para fazer (serviço/decoração) ----------
-            const temAcao = acoes.length > 0 || blocoFabrica;
+            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira;
             if (!temAcao) {
                 acoes.push('<p style="text-align:center;">Nada para fazer aqui agora — este item é serviço e decoração da sua cidade. Ele ajuda os moradores a ficarem felizes.</p>');
             }
@@ -5169,6 +5303,8 @@
                     ? `Moradia para até <strong>${residencia.capacidade} moradores</strong> — cada morador paga aluguel em SC por dia (1x/dia por casa).`
                     : (worldEhPlantaSemente(c)
                         ? `${trigo} Colheita final: <strong>${item.producao ? `+${item.producao} SC` : 'sem SC'}</strong> + <strong>1 ${worldNomeSementeItem(c.itemId)}</strong> — depois o lote fica livre para uma nova plantação`
+                        : (c.itemId === 'chocadeira'
+                        ? `Chocadeira <strong>épica</strong>: choca até <strong>100 ovos de galinha</strong> (50 de pata, 25 de perua; mistura permitida), consumindo <strong>2 energia + 1 água por ovo</strong> (aquecer + umidade, como na vida real) — e a fêmea descansa <strong>metade</strong> do tempo. Reproduza um casal de aves escolhendo a chocadeira, ou transfira um ovo do ninho.`
                         : (c.itemId === 'frigorifico'
                         ? `Abate de animais <strong>adultos</strong> (1 ciclo de 24h na casa): toque na casa do animal e em <strong>Abater</strong> — a carne e os subprodutos são coletados aqui depois do processamento. Também fabrica Linguiça e Carne Seca.`
                         : (c.itemId === 'mina_profunda'
@@ -5177,7 +5313,7 @@
                         ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h${c.itemId === 'reciclagem' ? ' — e transforma resíduos coletados na cidade em adubo, biogás e reciclados (receitas abaixo)' : ''}`
                         : (receitasAqui.length
                             ? `Prédio de produção — escolha uma receita abaixo para produzir.`
-                            : 'Não produz SC — é moradia e decoração da sua cidade.'))))));
+                            : 'Não produz SC — é moradia e decoração da sua cidade.')))))));
             const prodRec = c.producaoRecurso
                 ? (worldEhPlantaSemente(c)
                     ? `<p>Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
@@ -5226,6 +5362,7 @@
                 // Resumo compacto por tipo; o resto (listas, cadeia, origem
                 // dos insumos, comprar animal, remover) fica nos Detalhes.
                 const resumoBalao = casa ? blocoCasaBalao
+                    : (c.chocadeira ? `<p>${prod}</p>${blocoChocadeira}`
                     : (residencia ? blocoMoradoresBalao
                     : (plantio ? blocoPlantioBalao
                     : (c.animal ? blocoAnimal
@@ -5233,7 +5370,7 @@
                     // o papel no balão, acima das receitas/coleta.
                     : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
                         ? `<p>${prod}</p>${prodRec}`
-                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`)))));
+                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))))));
                 const resumoBalaoFinal = resumoBalao + blocoConsumoPredio + blocoSemEstrada;
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
@@ -5243,7 +5380,7 @@
                     </div>
                     <div class="world-balao-corpo">
                         ${resumoBalaoFinal}
-                        ${(receitasAqui.length || casa || residencia || plantio) ? '' : `<p>${status}</p>`}
+                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira) ? '' : `<p>${status}</p>`}
                         <div class="world-o-que-fazer">
                             <h5>O QUE FAZER AQUI</h5>
                             <div id="world-balao-msg" class="world-insp-msg" role="alert"></div>
@@ -5268,6 +5405,7 @@
                 ${blocoConsumoPredio}
                 ${blocoSemEstrada}
                 ${blocoCasa}
+                ${blocoChocadeira}
                 ${blocoAnimal}
                 ${blocoMoradores}
                 ${blocoPlantio}
@@ -5855,6 +5993,7 @@
                 let fase2Linha = '';
                 if (id === 'frigorifico') fase2Linha = `<div class="world-shop-prod" style="color:#f2b8b5;">Abate de animais adultos → carnes e subprodutos (toque na casa do animal)</div>`;
                 else if (id === 'mina_profunda') fase2Linha = `<div class="world-shop-prod" style="color:#a8dcf9;">Camada profunda: quartzo por ciclo + mármore e metais nobres</div>`;
+                else if (id === 'chocadeira') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épica: choca até 100 ovos de galinha (50 de pata, 25 de perua) • consome 2 energia + 1 água por ovo • a fêmea descansa metade</div>`;
                 else if (id === 'reciclagem') fase2Linha = `<div class="world-shop-prod" style="color:#a7d7a0;">Transforma resíduos coletados em adubo, biogás e reciclados</div>`;
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
@@ -7260,6 +7399,7 @@
                         <span class="world-venda-qtd">${ehFilhoteOvo ? '1' : o.quantidade + ' un.'} • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
                         <span class="world-venda-preco">${o.precoUnitarioSC} SC${ehFilhoteOvo ? '' : ' / un.'} (total ${o.precoTotalSC} SC)</span>
                         <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">Comprar</button>
+                        ${o.categoria === 'ovo_fecundado' && worldChocadeiraResumo() && worldChocadeiraResumo().total ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#7c3aed;color:#fff;" onclick="worldComprarMercado('${worldEsc(o.id)}', 'chocadeira')">Comprar p/ chocadeira</button>` : ''}
                     </div>`;
                 };
                 // §47: filhotes e ovos fecundados em grupos próprios.
@@ -7521,7 +7661,7 @@
                 worldMostrarMsg('Erro de conexão ao anunciar.', true);
             }
         }
-        async function worldComprarMercado(listingId) {
+        async function worldComprarMercado(listingId, destinoOvo) {
             if (worldBloqueado()) return;
             const oferta = ((worldMercado && worldMercado.ofertas) || []).find(o => String(o.id) === String(listingId));
             const ofertaNome = oferta
@@ -7534,14 +7674,14 @@
             const confirmacao = oferta && oferta.categoria === 'filhote'
                 ? `Confirmar a compra deste ${worldNomeProduto(oferta.produto).toLowerCase()} por ${ofertaPreco} SC? ${worldDetalheOfertaFilhoteOvo(oferta)}.`
                 : oferta && oferta.categoria === 'ovo_fecundado'
-                ? `Confirmar a compra deste ${worldNomeProduto(oferta.produto).toLowerCase()} por ${ofertaPreco} SC? ${worldDetalheOfertaFilhoteOvo(oferta)}.`
+                ? `Confirmar a compra deste ${worldNomeProduto(oferta.produto).toLowerCase()} por ${ofertaPreco} SC? ${worldDetalheOfertaFilhoteOvo(oferta)}.${destinoOvo === 'chocadeira' ? ' O ovo vai direto para a sua chocadeira (consome 2 energia + 1 água) e o filhote entra na casa da espécie ao nascer.' : ''}`
                 : 'Confirmar a compra deste anúncio?';
             if (!confirm(confirmacao)) return;
             try {
                 const res = await fetch('/api/world/mercado/comprar', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ listingId })
+                    body: JSON.stringify({ listingId, ...(destinoOvo ? { destinoOvo } : {}) })
                 });
                 const data = await res.json();
                 if (data.sucesso) {

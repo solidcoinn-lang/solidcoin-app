@@ -899,6 +899,23 @@
             '<path d="M42 34 Q42 28 46 28 Q51 28 50.5 35 Q50 41 46 41 Q42 41 42 34" fill="#c0392b"/>' +
             '<path d="M44.5 32 q2 -2 4 0 M44.5 37 q2 -2 4 0" stroke="#f2b8b5" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
             '<rect x="14" y="44" width="7" height="7" fill="#bfe3f5" stroke="#8a94a6" stroke-width="1.1"/>',
+        /* Chocadeira ÉPICA (16/12/2026, §49): cúpula de vidro roxa com
+           aro dourado sobre base roxa escura, fileiras de ovos quentes,
+           termômetro, lâmpada de aquecimento e brilhos épicos. */
+        chocadeira:
+            SHADOW +
+            '<polygon points="6,50 32,38 58,50 58,56 6,56" fill="#4c1d95"/>' +
+            '<polygon points="32,38 58,50 58,56 32,56" fill="#3b1478"/>' +
+            '<rect x="8" y="48" width="48" height="5" rx="2" fill="#7c3aed"/>' +
+            '<path d="M12 48 a20 26 0 0 1 40 0 Z" fill="#c4b5fd" opacity="0.55"/>' +
+            '<path d="M12 48 a20 26 0 0 1 40 0" fill="none" stroke="#d4af37" stroke-width="3"/>' +
+            '<path d="M20 30 a13 18 0 0 1 8 -8" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.7"/>' +
+            '<g fill="#fdf6e3" stroke="#d8cdb8" stroke-width="1.2"><ellipse cx="22" cy="44" rx="4" ry="5.2"/><ellipse cx="32" cy="45" rx="4.4" ry="5.6"/><ellipse cx="42" cy="44" rx="4" ry="5.2"/><ellipse cx="27" cy="38" rx="3.6" ry="4.7"/><ellipse cx="37" cy="38" rx="3.6" ry="4.7"/></g>' +
+            '<circle cx="32" cy="17" r="4" fill="#f3c623"/><g stroke="#f3c623" stroke-width="1.8" stroke-linecap="round"><path d="M32 8 v3 M23 12 l2 2.4 M41 12 l-2 2.4"/></g>' +
+            '<rect x="50" y="30" width="4" height="16" rx="2" fill="#eef6fb" stroke="#7c3aed" stroke-width="1.4"/><rect x="51.2" y="36" width="1.6" height="8" fill="#e5484d"/><circle cx="52" cy="45" r="2.4" fill="#e5484d"/>' +
+            '<path d="M14 18 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 Z" fill="#a78bfa"/>' +
+            '<path d="M50 12 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1 Z" fill="#d4af37"/>' +
+            '<circle cx="17" cy="52.5" r="1.6" fill="#f3c623"/><circle cx="32" cy="53.5" r="1.6" fill="#f3c623"/><circle cx="47" cy="52.5" r="1.6" fill="#f3c623"/>',
         /* Mina Profunda (15/12/2026, economia fase 2): montanha mais alta
            e escura que as outras minas, entrada reforçada com trilhos e
            vagonete, cristais de quartzo brilhando na rocha. */
