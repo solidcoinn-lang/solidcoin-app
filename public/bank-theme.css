@@ -1909,3 +1909,172 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld .world-iso-tile.world-mover-origem .world-iso-ground,
     #sec-solidworld .world-mover-etiqueta { animation: none; }
 }
+/* --- Lotes de terra e plantações verdes (15/12/2026, pedido do Amaury) ---
+   Lote LIVRE = terra preparada (marrom com sulcos de canteiro, dois tons
+   em xadrez); ao PLANTAR, o lote fica verde com o tom da espécie e do
+   estágio (0 inicial = terra esverdeada, sem desenho de broto, 1 crescendo,
+   2 quase pronta, 3 pronta p/ colher — milho/trigo/soja douram, frutas
+   ganham pontinhos da cor da fruta). Só aparência: as classes
+   .world-chao-planta-<especie>-<estagio> só definem as cores (--c1/--c2
+   do gradiente, --borda, --acento dos pontinhos); a textura (sulcos,
+   copa, pontinhos) é compartilhada e recortada pelo clip-path
+   do losango que o .world-iso-ground já tem. O fundo do campo continua
+   gramado verde nas bordas/margem: a terra dos lotes se destaca sobre ele
+   e a identidade verde-escuro/dourado fica. Construção areia, água azul,
+   estrada cinza, solar azul-claro e bloqueado apagado não mudam. */
+#sec-solidworld .world-chao-terra,
+#sec-solidworld .world-chao-planta { background: var(--borda); }
+#sec-solidworld .world-chao-terra::before,
+#sec-solidworld .world-chao-planta::before {
+    content: ""; position: absolute; inset: 2px;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    background-image: linear-gradient(135deg, var(--c1), var(--c2));
+}
+/* Sulcos do canteiro: fileiras paralelas à aresta do losango. */
+#sec-solidworld .world-chao-terra::before {
+    background-image:
+        repeating-linear-gradient(63.43deg, rgba(74, 45, 20, .38) 0 2.4px, rgba(224, 176, 117, .30) 2.4px 3.6px, transparent 3.6px 11px),
+        radial-gradient(circle at 30% 38%, rgba(110, 69, 37, .5) 0 1.2px, transparent 1.8px),
+        radial-gradient(circle at 66% 62%, rgba(110, 69, 37, .45) 0 1.2px, transparent 1.8px),
+        linear-gradient(135deg, var(--c1), var(--c2));
+}
+#sec-solidworld .world-chao-campo-plantado::before {
+    background-image:
+        repeating-linear-gradient(63.43deg, rgba(30, 58, 30, .24) 0 2.2px, transparent 2.2px 10px),
+        linear-gradient(135deg, var(--c1), var(--c2));
+}
+/* Copa das árvores: manchas suaves de sombra de folhagem. */
+#sec-solidworld .world-chao-copa::before {
+    background-image:
+        radial-gradient(ellipse 34% 44% at 28% 36%, rgba(20, 50, 20, .20), transparent 70%),
+        radial-gradient(ellipse 38% 48% at 68% 30%, rgba(20, 50, 20, .16), transparent 70%),
+        radial-gradient(ellipse 40% 50% at 52% 72%, rgba(20, 50, 20, .18), transparent 70%),
+        linear-gradient(135deg, var(--c1), var(--c2));
+}
+/* Fruta/flor/cenoura aparecendo (estágios 2 e 3): pontinhos do acento. */
+#sec-solidworld .world-chao-acento::before {
+    background-image:
+        radial-gradient(circle at 24% 40%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 42% 26%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 62% 34%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 76% 52%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 33% 62%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 53% 56%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 67% 74%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 45% 80%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        linear-gradient(135deg, var(--c1), var(--c2));
+}
+/* Campo com acento mantém os sulcos sob os pontinhos. */
+#sec-solidworld .world-chao-campo-plantado.world-chao-acento::before {
+    background-image:
+        radial-gradient(circle at 24% 40%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 42% 26%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 62% 34%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 76% 52%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 33% 62%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 53% 56%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 67% 74%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 45% 80%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        repeating-linear-gradient(63.43deg, rgba(30, 58, 30, .24) 0 2.2px, transparent 2.2px 10px),
+        linear-gradient(135deg, var(--c1), var(--c2));
+}
+/* Copa com acento mantém as manchas sob os pontinhos. */
+#sec-solidworld .world-chao-copa.world-chao-acento::before {
+    background-image:
+        radial-gradient(circle at 24% 40%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 42% 26%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 62% 34%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 76% 52%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 33% 62%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 53% 56%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 67% 74%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(circle at 45% 80%, var(--acento) 0 var(--ponto, 2.6px), transparent calc(var(--ponto, 2.6px) + .7px)),
+        radial-gradient(ellipse 34% 44% at 28% 36%, rgba(20, 50, 20, .20), transparent 70%),
+        radial-gradient(ellipse 38% 48% at 68% 30%, rgba(20, 50, 20, .16), transparent 70%),
+        radial-gradient(ellipse 40% 50% at 52% 72%, rgba(20, 50, 20, .18), transparent 70%),
+        linear-gradient(135deg, var(--c1), var(--c2));
+}
+/* Modo mover sobre a terra: o destino válido vira losango VERDE aceso
+   (antes só clareava o gramado; sobre a terra marrom não lia como verde).
+   O pulso e o alvo elíptico continuam os mesmos. */
+#sec-solidworld .world-iso-tile.world-mover-valido .world-iso-ground {
+    --c1: #a8e063; --c2: #4caf50; --borda: #2e7d32;
+}
+#sec-solidworld .world-chao-livre-a { --c1: #b57f4a; --c2: #8f5f33; --borda: #6e4525; }
+#sec-solidworld .world-chao-livre-b { --c1: #a26c3c; --c2: #7c5029; --borda: #6e4525; }
+#sec-solidworld .world-chao-planta-milho-0 { --c1: #bea85d; --c2: #8e803a; --borda: #6e692d; }
+#sec-solidworld .world-chao-planta-milho-1 { --c1: #cfe07a; --c2: #93b84a; --borda: #6f9436; }
+#sec-solidworld .world-chao-planta-milho-2 { --c1: #e2d772; --c2: #baaf42; --borda: #8e872b; }
+#sec-solidworld .world-chao-planta-milho-3 { --c1: #f2d06b; --c2: #d9a83c; --borda: #a87c22; }
+#sec-solidworld .world-chao-planta-trigo-0 { --c1: #b9a764; --c2: #918242; --borda: #716931; }
+#sec-solidworld .world-chao-planta-trigo-1 { --c1: #c4dd8a; --c2: #9cbf5e; --borda: #75963f; }
+#sec-solidworld .world-chao-planta-trigo-2 { --c1: #dcd581; --c2: #baaf53; --borda: #8d8435; }
+#sec-solidworld .world-chao-planta-trigo-3 { --c1: #f0cf7a; --c2: #d3a24a; --borda: #a1762c; }
+#sec-solidworld .world-chao-planta-cana_acucar-0 { --c1: #a8a864; --c2: #727c3c; --borda: #545d2d; }
+#sec-solidworld .world-chao-planta-cana_acucar-1 { --c1: #9fe08a; --c2: #4fae4e; --borda: #357a36; }
+#sec-solidworld .world-chao-planta-cana_acucar-2 { --c1: #ade48a; --c2: #56b455; --borda: #39833a; }
+#sec-solidworld .world-chao-planta-cana_acucar-3 { --c1: #b8e88a; --c2: #5cb85a; --borda: #3d8a3d; }
+#sec-solidworld .world-chao-planta-soja-0 { --c1: #aca55f; --c2: #7d7a3b; --borda: #5f5e2d; }
+#sec-solidworld .world-chao-planta-soja-1 { --c1: #a8d97e; --c2: #6aab4c; --borda: #4c7d36; }
+#sec-solidworld .world-chao-planta-soja-2 { --c1: #c8d97e; --c2: #92a94b; --borda: #6b7b33; }
+#sec-solidworld .world-chao-planta-soja-3 { --c1: #e3d97e; --c2: #b3a84a; --borda: #857a30; }
+#sec-solidworld .world-chao-planta-capim-0 { --c1: #bbad6c; --c2: #8c8844; --borda: #6a6c32; }
+#sec-solidworld .world-chao-planta-capim-1 { --c1: #c9ec9b; --c2: #8fce62; --borda: #649c42; }
+#sec-solidworld .world-chao-planta-capim-2 { --c1: #d1ef9e; --c2: #9bd460; --borda: #6da340; }
+#sec-solidworld .world-chao-planta-capim-3 { --c1: #d8f2a0; --c2: #a4d95e; --borda: #74a83e; }
+#sec-solidworld .world-chao-planta-cenoura-0 { --c1: #ada55d; --c2: #7e7a3a; --borda: #5f5e2d; }
+#sec-solidworld .world-chao-planta-cenoura-1 { --c1: #a9d97a; --c2: #6cab4a; --borda: #4c7d36; }
+#sec-solidworld .world-chao-planta-cenoura-2 { --c1: #b5dd83; --c2: #76b24c; --borda: #558437; --acento: #e67e22; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-cenoura-3 { --c1: #bfe08a; --c2: #7fb84e; --borda: #5c8a38; --acento: #e67e22; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-horta-0 { --c1: #b2a96b; --c2: #818042; --borda: #616432; }
+#sec-solidworld .world-chao-planta-horta-1 { --c1: #b5e39a; --c2: #74b95e; --borda: #518a42; }
+#sec-solidworld .world-chao-planta-horta-2 { --c1: #c0e89b; --c2: #7ec061; --borda: #579344; --acento: #e4572e; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-horta-3 { --c1: #c9ec9b; --c2: #86c664; --borda: #5c9a46; --acento: #e4572e; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-arvore-0 { --c1: #a1a05d; --c2: #716e3c; --borda: #54542e; }
+#sec-solidworld .world-chao-planta-arvore-1 { --c1: #8fce7a; --c2: #4c8d4e; --borda: #35663a; }
+#sec-solidworld .world-chao-planta-arvore-2 { --c1: #9bd680; --c2: #529755; --borda: #39713e; }
+#sec-solidworld .world-chao-planta-arvore-3 { --c1: #a4dd84; --c2: #57a05a; --borda: #3d7a42; }
+#sec-solidworld .world-chao-planta-pinheiro-0 { --c1: #98965f; --c2: #6a613a; --borda: #4f4a2d; }
+#sec-solidworld .world-chao-planta-pinheiro-1 { --c1: #7ab87e; --c2: #3a6b4a; --borda: #2a4f36; }
+#sec-solidworld .world-chao-planta-pinheiro-2 { --c1: #84c185; --c2: #417752; --borda: #2f583b; }
+#sec-solidworld .world-chao-planta-pinheiro-3 { --c1: #8cc88a; --c2: #478058; --borda: #33603f; }
+#sec-solidworld .world-chao-planta-palmeira-0 { --c1: #a8a86e; --c2: #757a46; --borda: #585e36; }
+#sec-solidworld .world-chao-planta-palmeira-1 { --c1: #9fe0a0; --c2: #55aa66; --borda: #3d7d4a; }
+#sec-solidworld .world-chao-planta-palmeira-2 { --c1: #a8e4a4; --c2: #5db36d; --borda: #42844e; }
+#sec-solidworld .world-chao-planta-palmeira-3 { --c1: #b0e8a8; --c2: #63ba72; --borda: #478a52; }
+#sec-solidworld .world-chao-planta-pomar-0 { --c1: #aca661; --c2: #78773c; --borda: #5b5b2e; }
+#sec-solidworld .world-chao-planta-pomar-1 { --c1: #a8dc84; --c2: #5da24e; --borda: #43753a; }
+#sec-solidworld .world-chao-planta-pomar-2 { --c1: #b1e38a; --c2: #65ab54; --borda: #487d3d; --acento: #d64541; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-pomar-3 { --c1: #b8e88e; --c2: #6cb258; --borda: #4c8440; --acento: #d64541; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-eucalipto-0 { --c1: #aca67c; --c2: #7b7953; --borda: #5c5b3f; }
+#sec-solidworld .world-chao-planta-eucalipto-1 { --c1: #a8dcc0; --c2: #64a888; --borda: #46755e; }
+#sec-solidworld .world-chao-planta-eucalipto-2 { --c1: #b1e2c7; --c2: #6cb18f; --borda: #4c7c64; }
+#sec-solidworld .world-chao-planta-eucalipto-3 { --c1: #b8e6cc; --c2: #72b894; --borda: #518268; }
+#sec-solidworld .world-chao-planta-limoeiro-0 { --c1: #aba65f; --c2: #7a793a; --borda: #5c5b2d; }
+#sec-solidworld .world-chao-planta-limoeiro-1 { --c1: #a4dc7e; --c2: #62a848; --borda: #467536; }
+#sec-solidworld .world-chao-planta-limoeiro-2 { --c1: #ade286; --c2: #6aaf4e; --borda: #4c7c3c; --acento: #f2c230; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-limoeiro-3 { --c1: #b4e68c; --c2: #70b452; --borda: #518240; --acento: #f2c230; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-mangueira-0 { --c1: #a09d5a; --c2: #706d37; --borda: #54522b; }
+#sec-solidworld .world-chao-planta-mangueira-1 { --c1: #8cc874; --c2: #4a8a42; --borda: #356332; }
+#sec-solidworld .world-chao-planta-mangueira-2 { --c1: #96d07a; --c2: #519648; --borda: #396d35; --acento: #f2994a; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-mangueira-3 { --c1: #9ed67e; --c2: #57a04c; --borda: #3d7538; --acento: #f2994a; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-bananeira-0 { --c1: #b4ad66; --c2: #7e803c; --borda: #5f642d; }
+#sec-solidworld .world-chao-planta-bananeira-1 { --c1: #b8ec8e; --c2: #6cba4e; --borda: #4c8a36; }
+#sec-solidworld .world-chao-planta-bananeira-2 { --c1: #c1ef95; --c2: #75c255; --borda: #53943c; --acento: #f2d13c; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-bananeira-3 { --c1: #c9f29b; --c2: #7cc85a; --borda: #589c40; --acento: #f2d13c; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-laranjeira-0 { --c1: #a8a35f; --c2: #787638; --borda: #5b5b2d; }
+#sec-solidworld .world-chao-planta-laranjeira-1 { --c1: #9ed67e; --c2: #5da044; --borda: #437536; }
+#sec-solidworld .world-chao-planta-laranjeira-2 { --c1: #a7dd85; --c2: #64a94a; --borda: #487c3c; --acento: #f2852e; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-laranjeira-3 { --c1: #aee28a; --c2: #6ab04e; --borda: #4c8240; --acento: #f2852e; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-coqueiro-0 { --c1: #aca86b; --c2: #787942; --borda: #5a5d33; }
+#sec-solidworld .world-chao-planta-coqueiro-1 { --c1: #a8e09a; --c2: #5ca85e; --borda: #427a44; }
+#sec-solidworld .world-chao-planta-coqueiro-2 { --c1: #b1e6a1; --c2: #64b165; --borda: #48834a; --acento: #8a5a30; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-coqueiro-3 { --c1: #b8eaa6; --c2: #6ab86a; --borda: #4c8a4e; --acento: #8a5a30; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-abacateiro-0 { --c1: #9c9b58; --c2: #6e6936; --borda: #525128; }
+#sec-solidworld .world-chao-planta-abacateiro-1 { --c1: #84c470; --c2: #44803e; --borda: #30602c; }
+#sec-solidworld .world-chao-planta-abacateiro-2 { --c1: #8dcd78; --c2: #4a8a44; --borda: #346830; --acento: #2e5c2e; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-abacateiro-3 { --c1: #94d47e; --c2: #4f9248; --borda: #386e34; --acento: #2e5c2e; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-cerejeira-0 { --c1: #aca666; --c2: #7c7a3e; --borda: #5e5e30; }
+#sec-solidworld .world-chao-planta-cerejeira-1 { --c1: #a8dc8e; --c2: #66aa54; --borda: #4a7d3e; }
+#sec-solidworld .world-chao-planta-cerejeira-2 { --c1: #d1cfb7; --c2: #8abd6b; --borda: #648d49; --acento: #f28bb4; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-cerejeira-3 { --c1: #f2c4d8; --c2: #a8cc7e; --borda: #7a9a52; --acento: #f28bb4; --ponto: 2.7px; }

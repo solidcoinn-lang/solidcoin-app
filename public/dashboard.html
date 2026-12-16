@@ -3524,20 +3524,44 @@
                 + '</g></svg></span>';
         }
 
-        // Chão do lote no visual do protótipo aprovado por Amaury
-        // (15/12/2026): losango claro com gradiente e borda colorida por
-        // tipo de item (construção areia, água azul, árvore verde, campo
-        // listrado, estrada cinza, livre gramado em xadrez). Só aparência:
-        // as classes .world-chao-* vivem em bank-theme.css.
-        function worldChaoClasse(itemId, x, y) {
-            const livre = ((x + y) % 2 === 0) ? 'world-chao-livre-a' : 'world-chao-livre-b';
+        // Chão do lote (visual do protótipo aprovado por Amaury em
+        // 15/12/2026 + terra/plantações do mesmo dia): losango com
+        // gradiente e borda por tipo de item — construção areia, água
+        // azul, estrada cinza, solar azul-claro. Lote LIVRE é terra
+        // preparada para plantar (marrom com sulcos, dois tons em
+        // xadrez); ao PLANTAR, o lote fica verde com o tom da espécie e
+        // do estágio de crescimento (0 inicial: terra esverdeada, sem
+        // desenho de broto — pedido do Amaury em 15/12/2026; 1 crescendo;
+        // 2 quase pronta; 3 pronta p/ colher —
+        // milho/trigo/soja douram, frutas ganham pontinhos da cor da
+        // fruta). Colher devolve o lote à terra. Só aparência: as
+        // classes .world-chao-* vivem em bank-theme.css (paleta completa
+        // em WORLDGAME-NOTES.md §41).
+        // Espécies plantáveis (mesma lista do WORLD_ESPECIES do servidor)
+        // e quais são campo (sulcos) vs árvore (copa); o resto das
+        // espécies é árvore. Espécie nova sem paleta cai no verde da
+        // árvore até ganhar a sua.
+        const WORLD_CHAO_CAMPO = ['milho', 'trigo', 'cana_acucar', 'soja', 'capim', 'cenoura', 'horta'];
+        const WORLD_CHAO_ESPECIES = WORLD_CHAO_CAMPO.concat(['arvore', 'pinheiro', 'palmeira', 'pomar',
+            'eucalipto', 'limoeiro', 'mangueira', 'bananeira', 'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira']);
+        const WORLD_CHAO_ACENTO = ['cenoura', 'horta', 'pomar', 'limoeiro', 'mangueira', 'bananeira',
+            'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira'];
+        function worldChaoClasse(itemId, x, y, estagio) {
+            const livre = 'world-chao-terra ' + (((x + y) % 2 === 0) ? 'world-chao-livre-a' : 'world-chao-livre-b');
             if (!itemId) return livre;
             if (itemId === 'rio' || itemId === 'lago') return 'world-chao-agua';
             if (itemId === 'estrada' || itemId === 'ponte') return 'world-chao-estrada';
-            if (itemId === 'milho' || itemId === 'trigo' || itemId === 'horta' || itemId === 'soja' || itemId === 'capim' || itemId === 'cenoura' || itemId === 'cana_acucar') return 'world-chao-campo';
             if (itemId === 'solar') return 'world-chao-solar';
             const cat = worldCategoriaItem(itemId);
-            if (cat === 'plantas') return 'world-chao-arvore';
+            if (cat === 'plantas') {
+                const esp = WORLD_CHAO_ESPECIES.includes(itemId) ? itemId : 'arvore';
+                // Sem estágio (visita antiga/kit): planta madura (2).
+                const est = Math.max(0, Math.min(3, (estagio === undefined || estagio === null || estagio < 0) ? 2 : estagio));
+                let classe = `world-chao-planta world-chao-planta-${esp}-${est}`;
+                classe += WORLD_CHAO_CAMPO.includes(esp) ? ' world-chao-campo-plantado' : ' world-chao-copa';
+                if (est >= 2 && WORLD_CHAO_ACENTO.includes(esp)) classe += ' world-chao-acento';
+                return classe;
+            }
             if (cat === 'construcoes' || cat === 'producao' || cat === 'especiais' || cat === 'energia_agua') return 'world-chao-construcao';
             return livre;
         }
@@ -3623,10 +3647,10 @@
                         const classeCresc = est >= 0 ? ` world-grow-${est}` : '';
                         const agua = (c.itemId === 'rio' || c.itemId === 'lago');
                         const predio = worldIsoPredio(c.itemId);
-                        // Broto (estágio 0) desenha o broto, não a planta adulta.
-                        const ehBroto = !!(c.plantio && est === 0);
-                        const spriteId = ehBroto ? 'broto' : c.itemId;
-                        const spriteTam = ehBroto ? 40 : 52;
+                        // Estágio inicial desenha a própria espécie, menor
+                        // (sem desenho de broto no campo — Amaury, 15/12/2026).
+                        const spriteId = c.itemId;
+                        const spriteTam = (c.plantio && est === 0) ? 40 : 52;
                         // Gota de água: a planta precisa de rega hoje.
                         const gota = (c.plantio && c.plantio.precisaRegaHoje)
                             ? `<span class="world-plantio-gota">${worldSprite('agua', 18)}</span>` : '';
@@ -3651,7 +3675,7 @@
                         let extraClasse = '';
                         if (agua) { extraClasse = ' world-cell-water'; }
                         if (c.itemId === 'estrada') { extraClasse = ' world-iso-road'; }
-                        if (c.itemId === 'milho' || c.itemId === 'horta' || c.itemId === 'trigo') { extraClasse += ' world-iso-field'; }
+
                         let inner = '';
                         if (agua) {
                             // Rio/lago: a água É o próprio losango do lote
@@ -3682,7 +3706,7 @@
                         const ehOrigemMover = !!(worldMover && worldMover.x === x && worldMover.y === y);
                         const classeMover = ehOrigemMover ? ' world-mover-origem' : (worldMover ? ' world-mover-apagado' : '');
                         const etiquetaMover = ehOrigemMover ? '<span class="world-mover-etiqueta">Movendo</span>' : '';
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         // Modo mover: lote livre válido acende em verde com
                         // alvo no centro; livre inválido (ex.: tanque longe
@@ -3693,7 +3717,7 @@
                         const ariaLivre = destinoValido
                             ? `Lote livre — toque para mover ${worldEsc(worldMover.nome)} para cá`
                             : `Lote livre (${x},${y})`;
-                        html += `<div class="world-iso-tile world-iso-empty${classeMoverLivre}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${ariaLivre}"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span><span class="world-iso-empty-hint">${worldSprite('broto', 20)}</span>${alvoMover}</div>`;
+                        html += `<div class="world-iso-tile world-iso-empty${classeMoverLivre}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${ariaLivre}"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span>${alvoMover}</div>`;
                     }
                 }
             }
@@ -6474,7 +6498,7 @@
                         // dentro do .world-iso-ground), sem sprite flutuante.
                         const ehAguaVisita = (c.itemId === 'rio' || c.itemId === 'lago');
                         const spriteVisita = ehAguaVisita ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(c.itemId, 52) : ''}</span>`;
-                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y)}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
                     } else {
                         html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
                     }

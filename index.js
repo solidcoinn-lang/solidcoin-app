@@ -4623,7 +4623,9 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
                 const item = WORLD_ITEMS[c.itemId] || {};
                 const produz = (item.producao || 0) > 0 || !!item.producaoRecurso;
                 const casa = worldCasaInfo(c, agora);
-                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), casa };
+                // plantio (estágio) só para a visita desenhar o lote plantado
+                // com o mesmo verde da cidade (terra/verdes, 15/12/2026).
+                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa };
             })
         } });
     } catch (e) {
