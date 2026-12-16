@@ -2140,3 +2140,39 @@ label { font-weight: 600; color: var(--bank-muted); }
    adubar marrom da terra (o padrão da seção é verde). */
 #sec-solidworld .world-btn-action[style*="#b03a2e"] { background: #8c3b34 !important; }
 #sec-solidworld .world-btn-action[style*="#6b4a2b"] { background: #6b4a2b !important; }
+
+/* ==========================================================================
+   SOLIDWORLD — ENERGIA/ÁGUA + ESTRADA, FASE B (16/12/2026, §45)
+   Linha de consumo por produção (receitas, balão, cartões, abate),
+   aviso de construção sem estrada perto, linhas da loja e destaque
+   dos lotes válidos ao construir fábrica/casa (reusa o verde/alvo do
+   modo mover). Verde/dourado do jogo; ícones são os desenhos SVG
+   próprios (raio, gota, estrada). Só apresentação.
+   ========================================================================== */
+#sec-solidworld .world-consumo-linha {
+    font-size: .88em; color: #d7e8d7; line-height: 1.5;
+    margin: 4px 0; overflow-wrap: anywhere;
+}
+#sec-solidworld .world-consumo-linha svg { vertical-align: -3px; }
+#sec-solidworld .world-consumo-linha strong { color: #f3c623; }
+#sec-solidworld .world-consumo-falta { color: #ffb37a; }
+#sec-solidworld .world-consumo-manual { color: #a7d7a0; }
+#sec-solidworld .world-card-box .world-consumo-linha { margin-top: 3px; }
+#sec-solidworld .world-insumo-icone svg { vertical-align: -2px; }
+#sec-solidworld .world-estrada-aviso {
+    font-size: .88em; color: #ffe3ae; background: rgba(212, 175, 55, .12);
+    border: 1px solid rgba(230, 189, 88, .55); border-radius: 10px;
+    padding: 7px 9px; margin: 8px 0 6px; line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-estrada-aviso svg { vertical-align: -4px; }
+#sec-solidworld .world-shop-estrada { color: #f3c623; }
+#sec-solidworld .world-shop-consumo { color: #a8dcf9; }
+#sec-solidworld .world-shop-consumo svg { vertical-align: -3px; }
+#sec-solidworld .world-inv-energia { margin-top: 6px; }
+/* Construir fábrica/casa: lote válido (ao lado de estrada) acende em
+   verde com alvo, como o destino do modo mover; sem estrada perto,
+   apagado. As classes world-mover-valido/invalido já cuidam do visual;
+   aqui só o cursor de quem serve. */
+#sec-solidworld .world-iso-tile.world-construir-valido { cursor: pointer; }
+#sec-solidworld .world-iso-tile.world-construir-sem-estrada { cursor: not-allowed; }

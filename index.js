@@ -244,7 +244,7 @@ const WORLD_ITEMS = {
     porco:        { nome: 'Porco',              emoji: '🐷', preco: 300,  nivelMin: 5,  xp: 60,   producao: 3, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'banha', quantidade: 2 } },
     parque:       { nome: 'Parque',             emoji: '🌳🎡', preco: 350, nivelMin: 5,  xp: 70,   producao: 0, precisaAgua: false, raridade: 'comum' },
     vaca:         { nome: 'Vaca',               emoji: '🐄', preco: 400,  nivelMin: 5,  xp: 80,   producao: 4, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'leite', quantidade: 2 } },
-    solar:        { nome: 'Energia Solar',      emoji: '☀️', preco: 500,  nivelMin: 6,  xp: 100,  producao: 5, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 2 } },
+    solar:        { nome: 'Energia Solar',      emoji: '☀️', preco: 500,  nivelMin: 3,  xp: 100,  producao: 5, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 3 } }, // §45: nv 6->3 e 2->3 energia/ciclo (fabrica consome energia; preco/SC iguais)
     mina_pedra:   { nome: 'Mina de Pedra',      emoji: '⛏️', preco: 500,  nivelMin: 4,  xp: 100,  producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'pedra', quantidade: 4 } },
     // Ingredientes da vida real (15/12/2026): a Salina é a fonte do sal
     // (pão e queijo). Produção por ciclo de 24h, mesmo padrão da mina/rio/
@@ -294,7 +294,7 @@ const WORLD_ITEMS = {
     // abriga as receitas de mármore e metais nobres (ouro/prata).
     mina_profunda: { nome: 'Mina Profunda',     emoji: '💎', preco: 1800, nivelMin: 7,  xp: 360,  producao: 0, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'produtos', chave: 'quartzo', quantidade: 2 } },
     restaurante:  { nome: 'Restaurante',        emoji: '🍽️', preco: 1500, nivelMin: 6,  xp: 300,  producao: 10, precisaAgua: false, raridade: 'raro' },
-    eolica:       { nome: 'Usina Eólica',       emoji: '🌬️', preco: 1800, nivelMin: 7,  xp: 360,  producao: 12, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 4 } },
+    eolica:       { nome: 'Usina Eólica',       emoji: '🌬️', preco: 1800, nivelMin: 7,  xp: 360,  producao: 12, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 6 } }, // §45: 4->6 energia/ciclo (preco/SC iguais)
     hospital:     { nome: 'Hospital',           emoji: '🏥', preco: 2000, nivelMin: 10, xp: 400,  producao: 0, precisaAgua: false, raridade: 'raro' },
     fabrica:      { nome: 'Fábrica',            emoji: '🏭', preco: 2200, nivelMin: 8,  xp: 440,  producao: 15, precisaAgua: false, raridade: 'raro' },
     mansao:       { nome: 'Mansão',             emoji: '🏰', preco: 2500, nivelMin: 8,  xp: 500,  producao: 0, precisaAgua: false, raridade: 'lendario' },
@@ -361,6 +361,10 @@ const WORLD_ITEMS = {
 // receberam o kit antigo mantêm as galinhas no mapa (migração, ver §21 das
 // notas): nada é removido de ninguém.
 const WORLD_KIT_INICIAL = [
+    // §45: estrada do kit vizinha da Casa Simples (4,4) e do Galinheiro
+    // (5,4) — a regra da estrada nao trava o iniciante e ja deixa lotes
+    // livres ao redor dela (ex.: (5,3)/(3,3)/(3,4)) para o Moinho.
+    { itemId: 'estrada', x: 4, y: 3 },
     { itemId: 'casa_simples', x: 4, y: 4 },
     { itemId: 'arvore', x: 2, y: 2 }, { itemId: 'arvore', x: 2, y: 5 },
     { itemId: 'arvore', x: 5, y: 2 }, { itemId: 'arvore', x: 5, y: 5 },
@@ -1262,6 +1266,115 @@ const WORLD_RECIPES = {
     componentes: { id: 'componentes', nome: 'Componentes Solares/Eólicos', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
         inputs: { produtos: { quartzo: 1, cobre: 1, aluminio: 1, sucata_metal: 1 } }, custoSC: 25, duracaoMin: 180, outputs: { produtos: { componentes: 1 } } }
 };
+
+// =========================================================================
+// --- ENERGIA/AGUA NAS FABRICAS + ESTRADA PERTO (16/12/2026, §45) ---
+// Pedido do Amaury: "as fabricas precisam de energia para funcionar e as
+// que precisam de energia e agua para produzir voce adiciona; e as
+// fabricas e casas tem que ter estrada por perto para ser construidas."
+//
+// CONSUMO: por producao (receita), debitado do inventario ao INICIAR a
+// producao, junto dos demais insumos (inputs efetivos = inputs da receita
+// + consumo do predio). Tabela por predio, bom senso da vida real:
+//   so energia: moinho avancado/celeiro/serraria/marcenaria/mina_pedra/
+//     mina_metal (maquinas; forragem seca nao leva agua; britagem a seco)
+//   energia+agua: fabrica_racoes (extrusao a vapor), padaria (forno +
+//     massa/limpeza), queijaria (pasteurizacao/refrigeracao + lavagem),
+//     frigorifico (camara fria + higienizacao), restaurante (fogao +
+//     lavagem), reciclagem (lavagem/triagem), mina_profunda (ventilacao/
+//     bombeamento + refrigeracao da broca), fabrica (maquinas + processo)
+// REGRA DE OURO (iniciante): o Moinho e manual nas receitas basicas
+// (racao_galinha, farinha, fuba = moagem simples) — consumo ZERO, entao
+// kit -> milho -> racao de galinha -> ovos nunca exige energia/agua que o
+// iniciante nao tem. So as avancadas do moinho (farelo_soja, oleo_vegetal,
+// acucar, xarope_abelha) consomem 1 energia. Ingredientes que ja existiam
+// somam: pao = 1 agua da massa + 1 do consumo; vidro = 1 energia da
+// receita + 2 da Fabrica; cobre/aluminio idem na Mina de Metal; argila
+// mantem 1 agua; xarope mantem 1 agua. Teto por producao: 3 energia /
+// 2 agua. Abate no Frigorifico consome 1 energia + 1 agua por animal.
+// Fontes ajustadas para a conta fechar (§45): Energia Solar nivel 6->3 e
+// 2->3 energia/ciclo de 24h; Usina Eolica 4->6/ciclo (precos e SC/ciclo
+// iguais — tetos e tesouraria intactos; energia tambem e negociavel no
+// mercado entre jogadores). Agua: bonus diario 5 + Rio 3/ciclo (nv2) +
+// Lago 5/ciclo (nv5), como ja era. Colheita de ciclo (SC/recursos:
+// salina por evaporacao, minas, solar/eolica, rio/lago) nao consome —
+// o consumo e das producoes por receita e do abate. Producoes ja em
+// andamento coletam pelos outputs gravados (migracao segura).
+const WORLD_CONSUMO_PREDIO = {
+    moinho:         { energia: 1, agua: 0, manual: ['racao_galinha', 'farinha', 'fuba'] },
+    celeiro:        { energia: 1, agua: 0 },
+    serraria:       { energia: 1, agua: 0 },
+    marcenaria:     { energia: 1, agua: 0 },
+    mina_pedra:     { energia: 1, agua: 0 },
+    mina_metal:     { energia: 1, agua: 0 },
+    fabrica_racoes: { energia: 2, agua: 1 },
+    padaria:        { energia: 1, agua: 1 },
+    queijaria:      { energia: 1, agua: 1 },
+    frigorifico:    { energia: 2, agua: 1 },
+    restaurante:    { energia: 1, agua: 1 },
+    reciclagem:     { energia: 1, agua: 1 },
+    mina_profunda:  { energia: 2, agua: 1 },
+    fabrica:        { energia: 2, agua: 1 }
+};
+const WORLD_CONSUMO_ABATE = { energia: 1, agua: 1 };
+function worldConsumoReceita(receita) {
+    const cfg = receita && WORLD_CONSUMO_PREDIO[receita.buildingItemId];
+    if (!cfg || (cfg.manual && cfg.manual.includes(receita.id))) return { energia: 0, agua: 0, manual: !!cfg };
+    return { energia: cfg.energia || 0, agua: cfg.agua || 0, manual: false };
+}
+// Inputs efetivos da receita (ingredientes + consumo do predio), copia
+// profunda rasa por inventario — nunca muta WORLD_RECIPES.
+function worldInputsEfetivos(receita) {
+    const inputs = { recursos: { ...((receita.inputs && receita.inputs.recursos) || {}) }, produtos: { ...((receita.inputs && receita.inputs.produtos) || {}) } };
+    const consumo = worldConsumoReceita(receita);
+    if (consumo.energia) inputs.recursos.energia = (inputs.recursos.energia || 0) + consumo.energia;
+    if (consumo.agua) inputs.recursos.agua = (inputs.recursos.agua || 0) + consumo.agua;
+    if (!Object.keys(inputs.recursos).length) delete inputs.recursos;
+    if (!Object.keys(inputs.produtos).length) delete inputs.produtos;
+    return inputs;
+}
+function worldReceitasSerializadas() {
+    const out = {};
+    for (const [id, r] of Object.entries(WORLD_RECIPES)) {
+        out[id] = { ...r, inputs: worldInputsEfetivos(r), consumo: worldConsumoReceita(r) };
+    }
+    return out;
+}
+function worldDicaFaltaRecurso(chave) {
+    if (chave === 'energia') return 'Consiga energia colhendo Energia Solar (nível 3) ou Usina Eólica (nível 7), ou compre energia no mercado entre jogadores.';
+    if (chave === 'agua') return 'Consiga água no bônus diário de 5 ao abrir o jogo, colhendo Rio ou Lago, ou compre água no mercado entre jogadores.';
+    return '';
+}
+
+// ESTRADA PERTO: fabricas (predios de producao por receita + Salina) e
+// casas (residencias de moradores + casas de animais) so podem ser
+// CONSTRUIDAS/MOVIDAS para lote vizinho de uma estrada — vizinho nos 8
+// lotes ao redor (ortogonal OU diagonal). Isentos: plantacao/plantas,
+// rio/lago, Tanque de Peixes (a agua manda: continua exigindo rio/lago
+// ao lado), decoracao/servicos (parque, ponte, mercado, escola, hospital,
+// banco, shopping, centro comunitario), energia (solar/eolica) e a
+// propria estrada (construivel em qualquer lote livre liberado).
+// Cidades existentes: construcao ja colocada sem estrada continua
+// funcionando/produzindo/coletando aluguel normalmente (nada e removido
+// nem bloqueado) — a regra vale para construir novo e para o destino do
+// Mover de lugar. Mover uma estrada nao pode deixar sem estrada uma
+// fabrica/casa que TINHA estrada (mesmo padrao do rio/lago x tanque);
+// quem ja estava sem estrada nao trava o mover dos outros.
+const WORLD_PREDIOS_FABRICA = [...Object.keys(WORLD_CONSUMO_PREDIO), 'salina'];
+function worldPrecisaEstrada(itemId) {
+    if (WORLD_PREDIOS_FABRICA.includes(itemId)) return true;
+    if (WORLD_RESIDENCIAS[itemId]) return true;
+    const item = WORLD_ITEMS[itemId];
+    return !!(item && item.casaAnimal && item.casaAnimal !== 'tanque_peixes');
+}
+function worldTemEstradaPerto(cells, x, y) {
+    return (cells || []).some(c => c.itemId === 'estrada' &&
+        Math.abs(c.x - x) <= 1 && Math.abs(c.y - y) <= 1 && !(c.x === x && c.y === y));
+}
+function worldMensagemEstrada(nomeItem) {
+    return `${nomeItem} precisa de uma estrada por perto para ser construído: escolha um lote vizinho de uma estrada (vale na diagonal). Construa uma Estrada antes (25 SC, nível 1, em qualquer lote livre).`;
+}
+
 const WORLD_PRODUCTION_XP = 10; // XP ao coletar uma produção pronta
 
 // Preços FIXOS do "mercado da cidade" (venda direta de produtos por SC).
@@ -1642,8 +1755,9 @@ function worldCadeias() {
         const receita = WORLD_RECIPES[chave];
         if (receita) {
             const insumos = [];
-            for (const [k, q] of Object.entries((receita.inputs && receita.inputs.recursos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
-            for (const [k, q] of Object.entries((receita.inputs && receita.inputs.produtos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            const inputsEf = worldInputsEfetivos(receita); // §45: inclui energia/agua do predio
+            for (const [k, q] of Object.entries(inputsEf.recursos || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            for (const [k, q] of Object.entries(inputsEf.produtos || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
             const saidas = [];
             for (const [k, q] of Object.entries((receita.outputs && receita.outputs.recursos) || {})) saidas.push(`${q} ${worldNomeProdutoServidor(k)}`);
             for (const [k, q] of Object.entries((receita.outputs && receita.outputs.produtos) || {})) saidas.push(`${q} ${worldNomeProdutoServidor(k)}`);
@@ -1668,8 +1782,9 @@ function worldCadeias() {
             (r.outputs && r.outputs.recursos && r.outputs.recursos[chave]));
         if (receitaSecundaria) {
             const insumos = [];
-            for (const [k, q] of Object.entries((receitaSecundaria.inputs && receitaSecundaria.inputs.recursos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
-            for (const [k, q] of Object.entries((receitaSecundaria.inputs && receitaSecundaria.inputs.produtos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            const inputsEfSec = worldInputsEfetivos(receitaSecundaria); // §45
+            for (const [k, q] of Object.entries(inputsEfSec.recursos || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            for (const [k, q] of Object.entries(inputsEfSec.produtos || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
             const saidas = [];
             for (const [k, q] of Object.entries((receitaSecundaria.outputs && receitaSecundaria.outputs.produtos) || {})) saidas.push(`${q} ${worldNomeProdutoServidor(k)}`);
             produtos[chave] = {
@@ -3426,6 +3541,11 @@ function serializarMundo(world, saldo) {
         abate: WORLD_ABATE,
         residuos: WORLD_RESIDUOS,
         adubo: WORLD_ADUBO,
+        // §45: consumo de energia/agua por predio e regra da estrada —
+        // FONTE UNICA no servidor; o front (fase B) so exibe/valida visual.
+        consumoPredios: WORLD_CONSUMO_PREDIO,
+        consumoAbate: WORLD_CONSUMO_ABATE,
+        precisaEstrada: Object.keys(WORLD_ITEMS).filter(id => worldPrecisaEstrada(id)),
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
             const plantio = worldCalcularPlantio(c, agora);
@@ -3461,7 +3581,7 @@ function serializarMundo(world, saldo) {
             // Planta nascida de semente não tem ciclo de 24h por cima do
             // crescimento (prontoEm null); kit/legada e demais itens, sim.
             const temCiclo = produzCelula && !plantio;
-            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, residuo: worldResiduoInfo(c, agora) };
+            return { x: c.x, y: c.y, itemId: c.itemId, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -3789,6 +3909,12 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
                 (c.itemId === 'rio' || c.itemId === 'lago') &&
                 vizinhos.some(([vx, vy]) => vx === c.x && vy === c.y));
             if (!temAgua) return res.status(400).json({ sucesso: false, mensagem: `${item.nome} precisa ficar ao lado de um rio ou lago.` });
+        }
+        // §45: fabrica/casa so constroi com estrada num lote vizinho
+        // (8 vizinhos, diagonal vale). Estrada em si e isentos: qualquer
+        // lote livre liberado. Validado ANTES do debito — recusa sem custo.
+        if (worldPrecisaEstrada(itemId) && !worldTemEstradaPerto(world.cells, x, y)) {
+            return res.status(400).json({ sucesso: false, codigo: 'precisa_estrada', mensagem: worldMensagemEstrada(item.nome) });
         }
 
         // Débito ATÔMICO: só debita se o saldo for suficiente no momento da escrita.
@@ -4517,6 +4643,28 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
                 `Não dá para mover ${nomeItem} para cá: ${nomeSemAgua} ficaria longe da água. Mova ${nomeSemAgua} primeiro ou escolha um lote que continue ao lado dele.`);
         }
 
+        // §45: destino do mover cumpre a regra da estrada (fabrica/casa
+        // so vai para lote vizinho de estrada — inclusive construcao
+        // antiga que estava sem estrada: mover e a chance de regularizar).
+        if (worldPrecisaEstrada(celula.itemId) && !worldTemEstradaPerto(depois, destinoX, destinoY)) {
+            return erro(400, 'precisa_estrada',
+                `${nomeItem} precisa de uma estrada por perto: escolha um lote vizinho de uma estrada (vale na diagonal) ou construa uma Estrada antes (25 SC, nível 1).`);
+        }
+        // §45: mover a estrada nao pode deixar sem estrada uma fabrica/
+        // casa que TINHA estrada (quem ja estava sem, cidade antiga, nao
+        // trava). Mesmo padrao do rio/lago x tanque acima.
+        if (celula.itemId === 'estrada') {
+            const dependente = depois.find(c => !(c.x === destinoX && c.y === destinoY) &&
+                worldPrecisaEstrada(c.itemId) &&
+                worldTemEstradaPerto(world.cells, c.x, c.y) &&
+                !worldTemEstradaPerto(depois, c.x, c.y));
+            if (dependente) {
+                const nomeDep = (WORLD_ITEMS[dependente.itemId] || {}).nome || dependente.itemId;
+                return erro(400, 'estrada_dependente',
+                    `Não dá para mover a Estrada para cá: ${nomeDep} ficaria sem estrada por perto. Construa outra estrada perto de ${nomeDep} antes, ou escolha um lote que continue vizinho dele.`);
+            }
+        }
+
         // Troca de lote CONDICIONAL: só grava se a origem ainda tiver o
         // mesmo item e o destino continuar livre. Só x/y mudam — todo o
         // estado da célula (moradores, NPCs, plantio, ciclos) fica.
@@ -4807,12 +4955,30 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
             const faltaH = Math.ceil((WORLD_ABATE_IDADE_MIN_MS - idadeMs) / (60 * 60 * 1000));
             return res.status(400).json({ sucesso: false, mensagem: `${nomeAnimal} ainda não é adulto para o abate — falta(m) ${faltaH}h (1 ciclo de 24h na casa).` });
         }
+        // §45: abate no Frigorífico consome energia+água (câmara fria +
+        // higienização). Valida ANTES de debitar qualquer coisa.
+        const invAbate = await obterInventarioMundo(req.session.user.id);
+        const faltamAbate = ['energia', 'agua'].filter(k => ((invAbate.recursos && invAbate.recursos[k]) || 0) < WORLD_CONSUMO_ABATE[k]);
+        if (faltamAbate.length) {
+            const lista = faltamAbate.map(k => `${WORLD_CONSUMO_ABATE[k]} ${worldNomeProdutoServidor(k)} (você tem ${(invAbate.recursos && invAbate.recursos[k]) || 0})`).join(', ');
+            const dicas = faltamAbate.map(k => worldDicaFaltaRecurso(k)).join(' ');
+            return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `Faltam insumos para o abate no Frigorífico: ${lista}. ${dicas}` });
+        }
         // Débito ATÔMICO do custo do abate (vai ao admin, como as receitas).
         const debito = await User.updateOne(
             { _id: req.session.user.id, saldo: { $gte: abate.custoSC } },
             { $inc: { saldo: -abate.custoSC } }
         );
         if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! O abate de ${nomeAnimal} custa ${abate.custoSC} SC.` });
+        // §45: debita energia+água (condicional); se falhar, estorna o SC.
+        const consumiuAbate = await inventarioDebitarCondicional(req.session.user.id, [
+            { inventario: 'recursos', chave: 'energia', quantidade: WORLD_CONSUMO_ABATE.energia },
+            { inventario: 'recursos', chave: 'agua', quantidade: WORLD_CONSUMO_ABATE.agua }
+        ]);
+        if (!consumiuAbate) {
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: abate.custoSC } });
+            return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: 'Faltam insumos para o abate no Frigorífico: energia e água. ' + worldDicaFaltaRecurso('energia') });
+        }
         // Tira o animal da casa (vaga libera) ou do mapa (lote libera) e
         // grava a produção do abate. Qualquer falha devolve animal + custo.
         const celulaSolta = morador ? null : { x: celula.x, y: celula.y, itemId: celula.itemId, placedAt: celula.placedAt, lastCollected: celula.lastCollected, alimentadoEm: celula.alimentadoEm || null, aguaEm: celula.aguaEm || null };
@@ -4829,7 +4995,7 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
                 buildingCellId: `${frigorifico.x},${frigorifico.y}`,
                 buildingItemId: 'frigorifico',
                 receitaId: 'abate_' + especie,
-                inputs: { animal: especie },
+                inputs: { animal: especie, recursos: { ...WORLD_CONSUMO_ABATE } }, // §45
                 outputs: abate.outputs,
                 custoSC: abate.custoSC,
                 startedAt: agora,
@@ -4853,6 +5019,10 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
                     await mundoAtual.save();
                 }
             } catch (eDesfaz) { /* melhor esforço; o estorno abaixo sempre roda */ }
+            await inventarioCreditar(req.session.user.id, [
+                { inventario: 'recursos', chave: 'energia', quantidade: WORLD_CONSUMO_ABATE.energia },
+                { inventario: 'recursos', chave: 'agua', quantidade: WORLD_CONSUMO_ABATE.agua }
+            ]).catch(() => {});
             await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: abate.custoSC } });
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao abater o animal. Nada foi alterado e o custo foi estornado.' });
         }
@@ -5002,7 +5172,7 @@ app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
 
 app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     try {
-        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO });
+        res.json({ sucesso: true, receitas: worldReceitasSerializadas(), consumoPredios: WORLD_CONSUMO_PREDIO, consumoAbate: WORLD_CONSUMO_ABATE, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
     }
@@ -5020,13 +5190,19 @@ app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
         const celula = world.cells.find(c => c.x === x && c.y === y);
         if (!celula || celula.itemId !== receita.buildingItemId) return res.status(400).json({ sucesso: false, mensagem: `Você precisa de um(a) ${receita.buildingNome} neste lote para esta receita.` });
+        // §45: insumos efetivos = ingredientes + consumo de energia/agua
+        // do predio (debitados juntos, ao iniciar). Moinho manual nas
+        // basicas: consumo zero.
+        const inputsEfetivos = worldInputsEfetivos(receita);
         const needs = [];
-        for (const [chave, qtd] of Object.entries((receita.inputs && receita.inputs.recursos) || {})) needs.push({ inventario: 'recursos', chave, quantidade: qtd });
-        for (const [chave, qtd] of Object.entries((receita.inputs && receita.inputs.produtos) || {})) needs.push({ inventario: 'produtos', chave, quantidade: qtd });
+        for (const [chave, qtd] of Object.entries(inputsEfetivos.recursos || {})) needs.push({ inventario: 'recursos', chave, quantidade: qtd });
+        for (const [chave, qtd] of Object.entries(inputsEfetivos.produtos || {})) needs.push({ inventario: 'produtos', chave, quantidade: qtd });
         const inv = await obterInventarioMundo(req.session.user.id);
-        for (const n of needs) {
-            const tem = (inv[n.inventario] && inv[n.inventario][n.chave]) || 0;
-            if (tem < n.quantidade) return res.status(400).json({ sucesso: false, mensagem: `Faltam insumos: ${n.quantidade} ${worldNomeProdutoServidor(n.chave)} (você tem ${tem}).` });
+        const faltam = needs.filter(n => ((inv[n.inventario] && inv[n.inventario][n.chave]) || 0) < n.quantidade);
+        if (faltam.length) {
+            const lista = faltam.map(n => `${n.quantidade} ${worldNomeProdutoServidor(n.chave)} (você tem ${(inv[n.inventario] && inv[n.inventario][n.chave]) || 0})`).join(', ');
+            const dicas = [...new Set(faltam.map(n => worldDicaFaltaRecurso(n.chave)).filter(Boolean))].join(' ');
+            return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `Faltam insumos: ${lista}.${dicas ? ' ' + dicas : ''}` });
         }
         // Custo SC: débito atômico condicional; o valor vai para o admin.
         if (receita.custoSC > 0) {
@@ -5047,7 +5223,7 @@ app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
             buildingCellId: `${x},${y}`,
             buildingItemId: receita.buildingItemId,
             receitaId,
-            inputs: receita.inputs,
+            inputs: inputsEfetivos, // §45: grava o que foi debitado (com energia/agua)
             outputs: receita.outputs,
             custoSC: receita.custoSC,
             startedAt: agora,

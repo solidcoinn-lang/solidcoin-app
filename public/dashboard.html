@@ -3745,11 +3745,26 @@
                         // alvo no centro; livre inválido (ex.: tanque longe
                         // da água) fica apagado, sem alvo.
                         const destinoValido = !!(worldMover && worldMoverDestinoValido(x, y));
-                        const classeMoverLivre = worldMover ? (destinoValido ? ' world-mover-valido' : ' world-mover-invalido') : '';
-                        const alvoMover = destinoValido ? '<span class="world-mover-alvo" aria-hidden="true"></span>' : '';
+                        // §45: construindo fábrica/casa (precisa de estrada),
+                        // os lotes livres ao lado de uma estrada acendem em
+                        // verde como no modo mover; os sem estrada perto
+                        // ficam apagados (tocar neles explica o motivo).
+                        const construindoComEstrada = !worldMover && !!worldSelectedItem
+                            && worldPrecisaEstradaItem(worldSelectedItem);
+                        const loteServeConstruir = construindoComEstrada && worldTemEstradaPerto(x, y);
+                        const classeMoverLivre = worldMover
+                            ? (destinoValido ? ' world-mover-valido' : ' world-mover-invalido')
+                            : (construindoComEstrada
+                                ? (loteServeConstruir ? ' world-mover-valido world-construir-valido' : ' world-mover-invalido world-construir-sem-estrada')
+                                : '');
+                        const alvoMover = (destinoValido || loteServeConstruir) ? '<span class="world-mover-alvo" aria-hidden="true"></span>' : '';
                         const ariaLivre = destinoValido
                             ? `Lote livre — toque para mover ${worldEsc(worldMover.nome)} para cá`
-                            : `Lote livre (${x},${y})`;
+                            : (construindoComEstrada
+                                ? (loteServeConstruir
+                                    ? `Lote livre ao lado de uma estrada — toque para construir ${worldEsc((worldData.catalogo[worldSelectedItem] || {}).nome || worldSelectedItem)} aqui`
+                                    : `Lote livre sem estrada por perto — fábrica e casa precisam de uma estrada ao lado`)
+                                : `Lote livre (${x},${y})`);
                         html += `<div class="world-iso-tile world-iso-empty${classeMoverLivre}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${ariaLivre}"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span>${alvoMover}</div>`;
                     }
                 }
@@ -3803,6 +3818,81 @@
             worldMostrarMsgInspetor(motivo, false);
             worldMostrarMsg(motivo, true);
         }
+        // ---- Energia/água + estrada (16/12/2026, §45 Fase B) -------------
+        // Tabelas e listas vêm DO SERVIDOR (worldData.consumoPredios /
+        // consumoAbate / precisaEstrada e r.consumo + inputs efetivos de
+        // /api/world/receitas) — o front só exibe com tem/falta e o
+        // destaque visual dos lotes; quem valida de verdade (débito,
+        // recusa) é o servidor. Ícones: desenhos SVG próprios
+        // (worldSprite 'energia' = raio, 'agua' = gota, 'estrada').
+        function worldConsumoPredio(itemId) {
+            return (worldData && worldData.consumoPredios && worldData.consumoPredios[itemId]) || null;
+        }
+        function worldPrecisaEstradaItem(itemId) {
+            return !!(worldData && Array.isArray(worldData.precisaEstrada)
+                && worldData.precisaEstrada.includes(itemId));
+        }
+        // Estrada num dos 8 lotes vizinhos (vale na diagonal) — espelho
+        // visual da regra do servidor, só para acender/apagar lotes.
+        function worldTemEstradaPerto(x, y, cells) {
+            return (cells || (worldData && worldData.cells) || []).some(c => c.itemId === 'estrada'
+                && Math.abs(c.x - x) <= 1 && Math.abs(c.y - y) <= 1 && !(c.x === x && c.y === y));
+        }
+        function worldQtdEnergia() {
+            const inv = (worldData && worldData.inventario) || worldInventario;
+            return (inv && inv.recursos && inv.recursos.energia) || 0;
+        }
+        // Onde conseguir energia/água (níveis lidos do catálogo do
+        // servidor, sem duplicar número no front).
+        function worldDicaFaltaRecurso(chave) {
+            const cat = (worldData && worldData.catalogo) || {};
+            if (chave === 'energia') {
+                const solar = cat.solar ? ` (nível ${cat.solar.nivelMin})` : '';
+                const eolica = cat.eolica ? ` (nível ${cat.eolica.nivelMin})` : '';
+                return `Consiga energia colhendo Energia Solar${solar} ou Usina Eólica${eolica}, ou compre energia no mercado entre jogadores.`;
+            }
+            if (chave === 'agua') {
+                const bonus = (worldData && worldData.aguaBonusDiario) || 5;
+                return `Consiga água no bônus diário de ${bonus} ao abrir o jogo, colhendo Rio ou Lago, ou compre água no mercado entre jogadores.`;
+            }
+            return '';
+        }
+        // "2 energia + 1 água" com os desenhos (ou só o que consome).
+        function worldTextoConsumo(consumo, tamanho) {
+            if (!consumo) return '';
+            const t = tamanho || 16;
+            const partes = [];
+            if (consumo.energia) partes.push(`${worldSprite('energia', t)} ${consumo.energia} energia`);
+            if (consumo.agua) partes.push(`${worldSprite('agua', t)} ${consumo.agua} água`);
+            return partes.join(' + ');
+        }
+        // Linha de consumo de uma receita (balão, Detalhes e cartão da
+        // aba Produção): consumo do servidor + quanto o jogador tem.
+        // Receita manual do Moinho explica que não consome nada.
+        function worldLinhaConsumoReceita(r) {
+            const consumo = r && r.consumo;
+            if (!consumo) return '';
+            if (consumo.manual) {
+                return `<p class="world-consumo-linha world-consumo-manual">Moagem manual — não consome energia nem água.</p>`;
+            }
+            if (!consumo.energia && !consumo.agua) return '';
+            const tem = [];
+            if (consumo.energia) tem.push(`energia: você tem ${worldQtdEnergia()}`);
+            if (consumo.agua) tem.push(`água: você tem ${worldQtdAgua()}`);
+            const falta = (consumo.energia && worldQtdEnergia() < consumo.energia)
+                || (consumo.agua && worldQtdAgua() < consumo.agua);
+            return `<p class="world-consumo-linha${falta ? ' world-consumo-falta' : ''}">Consome por produção: <strong>${worldTextoConsumo(consumo)}</strong> (${tem.join(' • ')})</p>`;
+        }
+        // Resumo do consumo do prédio (balão da fábrica e carta da loja).
+        // Moinho: básicas manuais, avançadas com energia.
+        function worldTextoConsumoPredio(itemId) {
+            const cfg = worldConsumoPredio(itemId);
+            if (!cfg) return '';
+            if (cfg.manual && cfg.manual.length) {
+                return `Receitas básicas manuais (sem energia nem água); as avançadas consomem ${worldTextoConsumo(cfg)} por produção`;
+            }
+            return `Consome ${worldTextoConsumo(cfg)} por produção`;
+        }
         // Receitas de um prédio de produção (moinho tem farinha e ração de galinha,
         // restaurante tem suco e geleia etc.).
         function worldReceitasDoPredio(itemId) {
@@ -3819,6 +3909,13 @@
                     if (tem < qtd) faltas.push(`falta ${qtd - tem} ${worldNomeProduto(chave)} (você tem ${tem} de ${qtd})`);
                 }
             }
+            // §45: energia/água faltando ganham a dica de onde conseguir.
+            for (const chave of ['energia', 'agua']) {
+                const qtd = (r.inputs && r.inputs.recursos && r.inputs.recursos[chave]) || 0;
+                if (qtd > 0 && worldQtdInventario('recursos', chave) < qtd) {
+                    faltas.push(worldDicaFaltaRecurso(chave));
+                }
+            }
             if ((r.custoSC || 0) > 0 && worldSaldoAtual() < r.custoSC) {
                 faltas.push(`saldo insuficiente: custa ${r.custoSC} SC e seu saldo é ${worldSaldoAtual()} SC`);
             }
@@ -3831,7 +3928,9 @@
                 for (const [chave, qtd] of Object.entries((r.inputs && r.inputs[tipo]) || {})) {
                     const tem = worldQtdInventario(tipo, chave);
                     const cls = tem >= qtd ? 'world-insumo-ok' : 'world-insumo-falta';
-                    partes.push(`<span class="${cls}">${qtd} ${worldEsc(worldNomeProduto(chave))} (tem ${tem})</span>`);
+                    const icone = (chave === 'energia' || chave === 'agua')
+                        ? `<span class="world-insumo-icone">${worldSprite(chave, 15)}</span> ` : '';
+                    partes.push(`<span class="${cls}">${icone}${qtd} ${worldEsc(worldNomeProduto(chave))} (tem ${tem})</span>`);
                 }
             }
             return partes.join(' + ') || '—';
@@ -3866,6 +3965,18 @@
                 }
             }
             if (worldSaldoAtual() < ab.custoSC) return `Saldo insuficiente: o abate custa ${ab.custoSC} SC e seu saldo é ${worldSaldoAtual()} SC.`;
+            // §45: o abate consome energia + água (tabela do servidor).
+            const consumoAbate = (worldData && worldData.consumoAbate) || null;
+            if (consumoAbate) {
+                const faltam = [];
+                if (consumoAbate.energia && worldQtdEnergia() < consumoAbate.energia) faltam.push(`${consumoAbate.energia} energia (você tem ${worldQtdEnergia()})`);
+                if (consumoAbate.agua && worldQtdAgua() < consumoAbate.agua) faltam.push(`${consumoAbate.agua} água (você tem ${worldQtdAgua()})`);
+                if (faltam.length) {
+                    const dicas = [consumoAbate.energia && worldQtdEnergia() < consumoAbate.energia ? worldDicaFaltaRecurso('energia') : '',
+                        consumoAbate.agua && worldQtdAgua() < consumoAbate.agua ? worldDicaFaltaRecurso('agua') : ''].filter(Boolean).join(' ');
+                    return `O abate no Frigorífico consome energia e água — falta ${faltam.join(' e ')}. ${dicas}`;
+                }
+            }
             return null;
         }
         // Botão "Abater" de um morador (ou do animal solto, idx null).
@@ -3899,6 +4010,7 @@
                     <div><span>Processamento no Frigorífico</span><strong>${worldFormatarDuracao(ab.duracaoMin)}</strong></div>
                     <div><span>Seu saldo</span><strong>${worldSaldoAtual().toLocaleString('pt-BR')} SC</strong></div>
                 </div>
+                ${(worldData && worldData.consumoAbate) ? `<p class="world-consumo-linha">Consome no abate: <strong>${worldTextoConsumo(worldData.consumoAbate)}</strong> (energia: você tem ${worldQtdEnergia()} • água: você tem ${worldQtdAgua()})</p>` : ''}
                 <p class="world-abate-rendimento-titulo">Você coleta no Frigorífico depois do processamento:</p>
                 <div class="world-abate-rendimento">${rendimento}</div>`;
             const btn = document.getElementById('world-abate-modal-confirmar');
@@ -4410,6 +4522,7 @@
                     const chaveSaida = Object.keys((r.outputs && r.outputs.produtos) || {})[0] || Object.keys((r.outputs && r.outputs.recursos) || {})[0] || r.buildingItemId;
                     return `<div class="world-receita-linha"><p><span class="world-receita-sprite">${worldSprite(chaveSaida, 26)}</span> <strong>${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>
                     <p>Insumos: ${worldInsumosComEstoque(r)}</p>
+                    ${worldLinhaConsumoReceita(r)}
                     ${modoFinal === 'detalhes' ? worldOrigemInsumos(r) : ''}
                     <p>Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • +10 XP ao coletar</p>${btn}</div>`;
                 }).join('');
@@ -4480,6 +4593,13 @@
                 const cadeiaRec = worldCadeiaDe(c.producaoRecurso.chave, c.producaoRecurso.inventario);
                 if (cadeiaRec) blocoCadeia = `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaRec)}</p>`;
             }
+            // §45: resumo do consumo no balão da fábrica + aviso de
+            // construção antiga sem estrada perto (continua funcionando;
+            // a regra vale para construir novo e para o destino do mover).
+            const blocoConsumoPredio = receitasAqui.length && worldTextoConsumoPredio(c.itemId)
+                ? `<p class="world-consumo-linha">${worldTextoConsumoPredio(c.itemId)}.</p>` : '';
+            const blocoSemEstrada = (c.precisaEstrada && !c.temEstradaPerto)
+                ? `<p class="world-estrada-aviso">${worldSprite('estrada', 16)} Sem estrada por perto — esta construção continua funcionando normalmente. Fábricas e casas novas precisam de uma estrada ao lado (vale na diagonal); uma Estrada custa 25 SC, nível 1.</p>` : '';
             const status = casa
                 ? (c.pronto
                     ? `<span style="color:#4ade80">${brilho} Pronto para colher!</span>`
@@ -4506,6 +4626,7 @@
                     : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
                         ? `<p>${prod}</p>${prodRec}`
                         : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`)))));
+                const resumoBalaoFinal = resumoBalao + blocoConsumoPredio + blocoSemEstrada;
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
                         <span class="world-balao-sprite">${worldSprite(c.itemId, 34)}</span>
@@ -4513,7 +4634,7 @@
                         <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
                     </div>
                     <div class="world-balao-corpo">
-                        ${resumoBalao}
+                        ${resumoBalaoFinal}
                         ${(receitasAqui.length || casa || residencia || plantio) ? '' : `<p>${status}</p>`}
                         <div class="world-o-que-fazer">
                             <h5>O QUE FAZER AQUI</h5>
@@ -4536,6 +4657,8 @@
                 <p>${rar}</p>
                 <p>${prod}</p>
                 ${prodRec}
+                ${blocoConsumoPredio}
+                ${blocoSemEstrada}
                 ${blocoCasa}
                 ${blocoAnimal}
                 ${blocoMoradores}
@@ -4768,8 +4891,21 @@
                 ? { x, y, itemId: c.itemId }
                 : { x: c.x, y: c.y, itemId: c.itemId });
             const aguas = new Set(depois.filter(c => c.itemId === 'rio' || c.itemId === 'lago').map(c => `${c.x},${c.y}`));
-            return !depois.some(c => ((worldData.catalogo[c.itemId] || {}).precisaAgua)
-                && ![[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]].some(([vx, vy]) => aguas.has(`${vx},${vy}`)));
+            if (depois.some(c => ((worldData.catalogo[c.itemId] || {}).precisaAgua)
+                && ![[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]].some(([vx, vy]) => aguas.has(`${vx},${vy}`)))) {
+                return false;
+            }
+            // §45: fábrica/casa só vai para lote vizinho de estrada; e
+            // mover a estrada não pode deixar sem estrada quem tinha.
+            if (worldPrecisaEstradaItem(worldMover.itemId) && !worldTemEstradaPerto(x, y, depois)) return false;
+            if (worldMover.itemId === 'estrada') {
+                const dependente = depois.some(c => !(c.x === x && c.y === y)
+                    && worldPrecisaEstradaItem(c.itemId)
+                    && worldTemEstradaPerto(c.x, c.y)
+                    && !worldTemEstradaPerto(c.x, c.y, depois));
+                if (dependente) return false;
+            }
+            return true;
         }
         function worldMoverContarValidos() {
             let n = 0;
@@ -4795,6 +4931,13 @@
             if (worldMover.itemId === 'rio' || worldMover.itemId === 'lago') {
                 return `Não dá para mover ${nome} para cá: um Tanque de Peixes ficaria longe da água. Escolha um lote aceso em verde.`;
             }
+            // §45: motivos da estrada, como os demais motivos do mover.
+            if (worldPrecisaEstradaItem(worldMover.itemId) && !worldTemEstradaPerto(x, y)) {
+                return `${nome} precisa de uma estrada ao lado para ficar aqui — os lotes acesos em verde são os que têm estrada por perto (vale na diagonal). Construa uma Estrada (25 SC, nível 1) ou escolha um lote verde.`;
+            }
+            if (worldMover.itemId === 'estrada') {
+                return `Não dá para mover a Estrada para cá: uma fábrica ou casa ficaria sem estrada por perto. Escolha um lote aceso em verde, ou construa outra estrada perto dela antes.`;
+            }
             return 'Este lote não serve de destino — escolha um lote livre aceso em verde.';
         }
         function worldMoverMostrarBarra(msgErro) {
@@ -4805,7 +4948,7 @@
             const texto = document.getElementById('world-mover-texto');
             if (texto) texto.textContent = worldMover.enviando
                 ? `Movendo ${worldMover.nome}...`
-                : `Toque num lote livre aceso em verde para mover ${worldMover.nome} (grátis).`;
+                : `Toque num lote livre aceso em verde para mover ${worldMover.nome} (grátis)${worldPrecisaEstradaItem(worldMover.itemId) ? ' — precisa ficar ao lado de uma estrada' : ''}.`;
             const msg = document.getElementById('world-mover-msg');
             if (msg) msg.textContent = msgErro || '';
             const cancelar = document.getElementById('world-mover-cancelar');
@@ -4826,7 +4969,11 @@
                 const item = worldData.catalogo[c.itemId] || {};
                 const motivo = item.precisaAgua
                     ? `Não há lote livre ao lado de rio ou lago para mover ${nome} agora. Libere um lote perto da água e tente de novo.`
-                    : `Não há lote livre na área liberada para mover ${nome} agora. Remova algo ou suba de nível para liberar mais lotes.`;
+                    : (worldPrecisaEstradaItem(c.itemId)
+                        ? `Não há lote livre ao lado de uma estrada para mover ${nome} agora. Construa uma Estrada (25 SC, nível 1) num lote livre e tente de novo.`
+                        : (c.itemId === 'estrada'
+                            ? `Não dá para mover esta Estrada agora: uma fábrica ou casa ficaria sem estrada por perto. Construa outra Estrada (25 SC, nível 1) perto dela antes e tente de novo.`
+                            : `Não há lote livre na área liberada para mover ${nome} agora. Remova algo ou suba de nível para liberar mais lotes.`));
                 if (!worldMostrarMsgInspetor(motivo, false)) worldMostrarMsg(motivo, true);
                 return;
             }
@@ -5077,6 +5224,18 @@
                 if (receitasPredio.length) {
                     predioReceitasLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Fabrica: ${receitasPredio.map(r => worldEsc(r.nome)).join(', ')}</div>`;
                 }
+                // §45: estrada ao lado (fábricas/casas), consumo por
+                // produção (prédios) e papel das fontes de energia/água
+                // e da própria estrada — tabelas do servidor.
+                const estradaLinha = worldPrecisaEstradaItem(id)
+                    ? `<div class="world-shop-prod world-shop-estrada"><span class="world-shop-comida-sprite">${worldSprite('estrada', 18)}</span> Precisa de estrada ao lado</div>` : '';
+                const consumoTexto = worldTextoConsumoPredio(id);
+                const consumoLinha = consumoTexto
+                    ? `<div class="world-shop-prod world-shop-consumo">${consumoTexto}</div>` : '';
+                let fonteLinha = '';
+                if (id === 'solar' || id === 'eolica') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Fonte de energia das fábricas — colha a energia a cada ciclo</div>`;
+                else if (id === 'rio' || id === 'lago') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Fonte de água para regar, animais e fábricas — colha a cada ciclo</div>`;
+                else if (id === 'estrada') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Fábricas e casas precisam de uma estrada ao lado para serem construídas (vale na diagonal)</div>`;
                 // Economia fase 2: papel dos prédios novos na carta da loja.
                 let fase2Linha = '';
                 if (id === 'frigorifico') fase2Linha = `<div class="world-shop-prod" style="color:#f2b8b5;">Abate de animais adultos → carnes e subprodutos (toque na casa do animal)</div>`;
@@ -5087,7 +5246,7 @@
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
                     <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC</span>
-                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${animalComidaLinha}${predioReceitasLinha}${fase2Linha}${cadeiaAnimalLinha}
+                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${animalComidaLinha}${predioReceitasLinha}${consumoLinha}${estradaLinha}${fonteLinha}${fase2Linha}${cadeiaAnimalLinha}
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                 </button>`);
             });
@@ -5099,7 +5258,9 @@
                 } else if (worldRegadorAtivo) {
                     selEl.textContent = `— regando: toque numa planta da cidade (1 água por rega)`;
                 } else if (worldSelectedItem) {
-                    selEl.textContent = `— construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre)`;
+                    selEl.textContent = worldPrecisaEstradaItem(worldSelectedItem)
+                        ? `— construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre aceso em verde, ao lado de uma estrada)`
+                        : `— construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre)`;
                 } else {
                     selEl.textContent = '— toque numa carta para construir, plantar ou regar';
                 }
@@ -5134,7 +5295,11 @@
             worldFecharInspetor();
             worldDesenharLoja();
             worldDesenharCidade();
-            if (worldSelectedItem) worldMostrarMsg(`Você escolheu ${item.nome} (${item.preco} SC). Toque num lote livre para construir.`);
+            if (worldSelectedItem) {
+                worldMostrarMsg(worldPrecisaEstradaItem(itemId)
+                    ? `Você escolheu ${item.nome} (${item.preco} SC). Toque num lote livre aceso em verde — ao lado de uma estrada (vale na diagonal).`
+                    : `Você escolheu ${item.nome} (${item.preco} SC). Toque num lote livre para construir.`);
+            }
             else worldMostrarMsg('');
         }
 
@@ -5311,12 +5476,30 @@
                 return;
             }
             if (!worldSelectedItem) {
+                // §45: o balão do lote livre explica a regra da estrada
+                // e se ESTE lote já tem estrada por perto.
+                const temEstrada = worldTemEstradaPerto(x, y);
+                const textoLivre = 'Escolha primeiro uma carta na loja (abaixo do mapa) e depois toque neste lote para construir ou plantar. '
+                    + 'Fábricas e casas precisam de uma estrada ao lado para serem construídas (vale na diagonal) — '
+                    + (temEstrada
+                        ? 'este lote já tem estrada por perto, pode construir fábrica ou casa aqui.'
+                        : 'este lote ainda não tem estrada por perto: construa uma Estrada antes (25 SC, nível 1) ou escolha um lote vizinho de uma estrada.');
                 worldMostrarMsg('Escolha primeiro uma carta na loja para construir ou plantar neste lote.', true);
-                worldMostrarBalaoAviso(x, y, 'broto', 'Lote livre', 'Escolha primeiro uma carta na loja (abaixo do mapa) e depois toque neste lote para construir ou plantar.');
+                worldMostrarBalaoAviso(x, y, temEstrada ? 'estrada' : 'broto', 'Lote livre', textoLivre);
+                return;
+            }
+            const item = worldData.catalogo[worldSelectedItem];
+            // §45: fábrica/casa em lote sem estrada perto — recusa clara
+            // NO LOCAL (balão no lote), sem enviar e sem debitar; a carta
+            // continua selecionada para tocar num lote verde ou construir
+            // a Estrada primeiro. O servidor valida de novo ao construir.
+            if (worldPrecisaEstradaItem(worldSelectedItem) && !worldTemEstradaPerto(x, y)) {
+                const aviso = `Precisa de uma estrada ao lado para construir ${item.nome} aqui — construa uma Estrada primeiro (25 SC, nível 1, em qualquer lote livre; vale na diagonal) ou toque num lote aceso em verde. Nada foi debitado.`;
+                worldMostrarMsg(aviso, true);
+                worldMostrarBalaoAviso(x, y, 'estrada', 'Precisa de estrada ao lado', aviso);
                 return;
             }
             worldFecharInspetor();
-            const item = worldData.catalogo[worldSelectedItem];
             if (worldSaldoAtual() < (item.preco || 0)) { worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0); return; }
             try {
                 const res = await fetch('/api/world/comprar', {
@@ -5336,6 +5519,13 @@
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
                     worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0);
+                } else if (data.codigo === 'precisa_estrada') {
+                    // Recusa do servidor (ex.: estrada removida entre o
+                    // toque e a resposta): mesmo balão no local.
+                    const aviso = data.mensagem || 'Precisa de uma estrada ao lado para construir aqui — construa uma Estrada primeiro (25 SC, nível 1).';
+                    worldMostrarMsg(aviso, true);
+                    worldMostrarBalaoAviso(x, y, 'estrada', 'Precisa de estrada ao lado', aviso);
+                    worldDesenharCidade();
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível construir.', true);
                 }
@@ -5964,6 +6154,7 @@
                     <div class="world-card-corpo">
                         <strong>${worldEsc(r.nome)}</strong> <span style="color:#aaa;font-size:.85em">(${worldEsc(r.buildingNome)}${lote ? ` — lote (${lote.x}, ${lote.y})` : ''})</span>
                         <div class="world-card-linha">Insumos: <strong>${worldInsumosComEstoque(r)}</strong></div>
+                        ${worldLinhaConsumoReceita(r)}
                         ${worldOrigemInsumos(r)}
                         <div class="world-card-linha">Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • Produz: <strong>${worldEsc(worldFormatarOutputs(r.outputs))}</strong> • +10 XP ao coletar</div>
                         ${!temPredio ? `<div class="world-card-linha" style="color:#ff9f43;">Construa um(a) ${worldEsc(r.buildingNome)} na cidade para usar esta receita.</div>` : ''}
@@ -5971,7 +6162,8 @@
                     <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" ${pode ? '' : 'disabled'} onclick="worldProduzir('${r.id}')">Produzir</button>
                 </div>`;
                 }).join('');
-                return `<h4 class="world-panel-subtitulo world-receitas-predio"><span class="world-receitas-predio-sprite">${worldSprite(predioId, 30)}</span> ${worldEsc(nomePredio)} <span class="world-receitas-predio-qtd">(${doPredio.length} ${doPredio.length === 1 ? 'receita' : 'receitas'}${lote ? ` • lote (${lote.x}, ${lote.y})` : ' • ainda não construído'})</span></h4>` + cartoes;
+                const consumoPredioTxt = worldTextoConsumoPredio(predioId);
+                return `<h4 class="world-panel-subtitulo world-receitas-predio"><span class="world-receitas-predio-sprite">${worldSprite(predioId, 30)}</span> ${worldEsc(nomePredio)} <span class="world-receitas-predio-qtd">(${doPredio.length} ${doPredio.length === 1 ? 'receita' : 'receitas'}${lote ? ` • lote (${lote.x}, ${lote.y})` : ' • ainda não construído'}${consumoPredioTxt ? ` • ${consumoPredioTxt}` : ''})</span></h4>` + cartoes;
             }).join('');
         }
         async function worldProduzir(receitaId, celX, celY) {
@@ -6218,7 +6410,11 @@
             gruposInv.forEach(g => {
                 particao[g.id].sort((a, b) => g.chaves.indexOf(a[0]) - g.chaves.indexOf(b[0]));
             });
-            el.innerHTML = `<p class="world-inv-agua">Água: +${aguaBonus} grátis por dia (primeiro acesso ao jogo) + rio (+3) e lago (+5) por colheita. Você tem <strong>${aguaQtdInv}</strong> agora — os animais precisam de 1 água por ciclo.</p>`
+            const energiaQtdInv = (inv2.recursos && inv2.recursos.energia) || 0;
+            const solarCat = (worldData && worldData.catalogo && worldData.catalogo.solar) || {};
+            const eolicaCat = (worldData && worldData.catalogo && worldData.catalogo.eolica) || {};
+            el.innerHTML = `<p class="world-inv-agua">Água: +${aguaBonus} grátis por dia (primeiro acesso ao jogo) + rio (+3) e lago (+5) por colheita. Você tem <strong>${aguaQtdInv}</strong> agora — os animais precisam de 1 água por ciclo e algumas fábricas consomem água por produção.</p>`
+                + `<p class="world-inv-agua world-inv-energia">Energia: as fábricas consomem energia por produção. Consiga colhendo Energia Solar${solarCat.producaoRecurso ? ` (+${solarCat.producaoRecurso.quantidade}/ciclo, nível ${solarCat.nivelMin})` : ''} ou Usina Eólica${eolicaCat.producaoRecurso ? ` (+${eolicaCat.producaoRecurso.quantidade}/ciclo, nível ${eolicaCat.nivelMin})` : ''}, ou compre no mercado entre jogadores. Você tem <strong>${energiaQtdInv}</strong> agora.</p>`
                 + gruposInv.map(g => grupo(g.nome, particao[g.id], 'produtos')).join('')
                 + grupo('Recursos', inv2.recursos || {}, 'recursos')
                 + grupo('Sementes', particao.sementes, 'produtos');
