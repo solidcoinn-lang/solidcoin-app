@@ -2921,7 +2921,8 @@
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
         // Ração própria por animal (15/12/2026, Fase B): agrupamento de
         // exibição do inventário, da venda à cidade e do select de
-        // anúncio (50 itens negociáveis) — só apresentação; nomes, preços
+        // anúncio (68 itens negociáveis desde a economia da planilha/JSON,
+        // §42.6) — só apresentação; nomes, preços
         // e regras continuam vindo do servidor. As 14 rações ficam juntas
         // (com os legados genéricos no fim do grupo), os ingredientes das
         // receitas num grupo próprio e o resto como produtos da cidade.
@@ -2930,9 +2931,12 @@
             'xarope_abelha', 'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro'];
         const WORLD_GRUPOS_ITENS = [
             { id: 'racoes', nome: 'Rações dos animais', chaves: [...WORLD_RACOES_PROPRIAS, 'racao', 'feno'] },
-            { id: 'ingredientes', nome: 'Ingredientes e colheitas', chaves: ['milho', 'trigo', 'soja', 'farelo_soja', 'capim', 'cenoura', 'cana', 'acucar', 'sal', 'fermento', 'farinha', 'ovos', 'leite', 'alimentos'] },
+            // Economia da planilha/JSON (15/12/2026, §42.6): ingredientes
+            // ganham fubá, óleo, manteiga, peixe fresco, filé, banha,
+            // pregos e aço; produtos da cidade ganham os demais 10.
+            { id: 'ingredientes', nome: 'Ingredientes e colheitas', chaves: ['milho', 'trigo', 'soja', 'farelo_soja', 'capim', 'cenoura', 'cana', 'acucar', 'sal', 'fermento', 'farinha', 'ovos', 'leite', 'alimentos', 'fuba', 'oleo_vegetal', 'manteiga', 'peixe_fresco', 'file_tilapia', 'banha', 'pregos', 'aco'] },
             { id: 'recursos', nome: 'Recursos', chaves: ['agua', 'energia', 'madeira', 'pedra', 'metal'] },
-            { id: 'produtos', nome: 'Produtos da cidade', chaves: ['pao', 'queijo', 'bolo', 'suco', 'geleia', 'mel', 'la', 'cera', 'vela', 'tabuas', 'moveis', 'moveis_luxo', 'mesa', 'cadeira', 'cerca'] }
+            { id: 'produtos', nome: 'Produtos da cidade', chaves: ['pao', 'queijo', 'bolo', 'suco', 'geleia', 'mel', 'la', 'cera', 'vela', 'tabuas', 'moveis', 'moveis_luxo', 'mesa', 'cadeira', 'cerca', 'doce_leite', 'pao_mel', 'bolo_fuba', 'torta_frutas', 'prato_feito', 'peixada', 'caixote', 'sabao', 'vidro', 'ferramentas'] }
         ];
         function worldGrupoDaChave(chave) {
             const g = WORLD_GRUPOS_ITENS.find(gr => gr.chaves.includes(chave));
@@ -5249,6 +5253,14 @@
             racao_cabra: 'Ração de Cabra', racao_ovelha: 'Ração de Ovelha', racao_cavalo: 'Ração de Cavalo',
             xarope_abelha: 'Xarope de Abelha', racao_peixe: 'Ração de Peixe', racao_tilapia: 'Ração de Tilápia',
             racao_gato: 'Ração de Gato', racao_cachorro: 'Ração de Cachorro',
+            // Economia da planilha/JSON (15/12/2026, §42.6): 18 produtos novos.
+            peixe_fresco: 'Peixe Fresco', file_tilapia: 'Filé de Tilápia', banha: 'Banha',
+            fuba: 'Fubá', oleo_vegetal: 'Óleo Vegetal', manteiga: 'Manteiga',
+            doce_leite: 'Doce de Leite', pao_mel: 'Pão de Mel', bolo_fuba: 'Bolo de Fubá',
+            torta_frutas: 'Torta de Frutas', prato_feito: 'Prato Feito',
+            peixada: 'Peixada de Tilápia', caixote: 'Caixote de Madeira',
+            pregos: 'Pregos', aco: 'Aço', sabao: 'Sabão Natural', vidro: 'Vidro',
+            ferramentas: 'Ferramentas',
             semente_milho: 'Semente de Milho', semente_cana_acucar: 'Semente de Cana-de-Açúcar',
             semente_soja: 'Semente de Soja', semente_capim: 'Semente de Capim', semente_cenoura: 'Semente de Cenoura',
             semente_trigo: 'Semente de Trigo',
@@ -5278,7 +5290,7 @@
         let worldMercadoHistorico = null; // resposta de /mercado/historico/:produto
         let worldMercadoEditandoId = null;
         let worldMercadoBusca = '';
-        let worldMercadoAnuncioBusca = ''; // busca do select de anúncio (50 itens)
+        let worldMercadoAnuncioBusca = ''; // busca do select de anúncio (68 itens)
         let worldAliancas = null;
         let worldRankings = null;         // { desenvolvimento, solidariedade, producao, contribuicao }
         let worldAbaAtual = 'cidade';
@@ -5959,9 +5971,9 @@
             if (input) { input.value = preco; input.focus(); }
         }
 
-        // Select de anúncio: 50 itens negociáveis agrupados (rações,
+        // Select de anúncio: 68 itens negociáveis agrupados (rações,
         // ingredientes, recursos, produtos) + busca que filtra as opções
-        // pelo nome — sem busca, todas as 50 aparecem nos grupos.
+        // pelo nome — sem busca, todas as 68 aparecem nos grupos.
         function worldDesenharSelectAnuncio() {
             const elSelect = document.getElementById('world-mercado-produto');
             if (!elSelect) return;

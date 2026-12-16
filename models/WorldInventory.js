@@ -75,6 +75,30 @@ const WorldInventorySchema = new mongoose.Schema({
         racao_tilapia: { type: Number, default: 0 },
         racao_gato: { type: Number, default: 0 },
         racao_cachorro: { type: Number, default: 0 },
+        // Economia da planilha/JSON (15/12/2026, §42.6): 18 produtos novos
+        // (peixe fresco, filé de tilápia e banha dos animais; fubá, óleo,
+        // manteiga, doce de leite, pão de mel, bolo de fubá, torta de
+        // frutas, prato feito, peixada, caixote, pregos, aço, sabão,
+        // vidro e ferramentas das receitas novas). Inventários existentes
+        // ganham os campos com 0 — ninguém perde itens nem SC.
+        peixe_fresco: { type: Number, default: 0 },
+        file_tilapia: { type: Number, default: 0 },
+        banha: { type: Number, default: 0 },
+        fuba: { type: Number, default: 0 },
+        oleo_vegetal: { type: Number, default: 0 },
+        manteiga: { type: Number, default: 0 },
+        doce_leite: { type: Number, default: 0 },
+        pao_mel: { type: Number, default: 0 },
+        bolo_fuba: { type: Number, default: 0 },
+        torta_frutas: { type: Number, default: 0 },
+        prato_feito: { type: Number, default: 0 },
+        peixada: { type: Number, default: 0 },
+        caixote: { type: Number, default: 0 },
+        pregos: { type: Number, default: 0 },
+        aco: { type: Number, default: 0 },
+        sabao: { type: Number, default: 0 },
+        vidro: { type: Number, default: 0 },
+        ferramentas: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
         moveis_luxo: { type: Number, default: 0 },

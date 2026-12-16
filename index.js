@@ -223,7 +223,10 @@ const WORLD_ITEMS = {
     palmeira:     { nome: 'Palmeira',           emoji: '🌴', preco: 80,   nivelMin: 4,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
     horta:        { nome: 'Horta',              emoji: '🥕', preco: 90,   nivelMin: 2,  xp: 18,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 3 } },
     rio:          { nome: 'Rio',                emoji: '💧', preco: 100,  nivelMin: 2,  xp: 20,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 3 } },
-    peixe:        { nome: 'Peixe',              emoji: '🐟', preco: 120,  nivelMin: 3,  xp: 25,   producao: 2, precisaAgua: false, raridade: 'comum' },
+    // Economia da planilha/JSON (15/12/2026, §42.6 Bloco A): peixe, tilápia,
+    // ovelha e porco ganham produto por ciclo (2 unidades), como os demais
+    // animais com produto. Preço/nível/XP/SC de colheita/comida inalterados.
+    peixe:        { nome: 'Peixe',              emoji: '🐟', preco: 120,  nivelMin: 3,  xp: 25,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'peixe_fresco', quantidade: 2 } },
     pomar:        { nome: 'Pomar',              emoji: '🍎', preco: 150,  nivelMin: 4,  xp: 30,   producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
     // --- Ampliação 10/12/2026: mais árvores (nascem de semente, ver WORLD_ESPECIES) ---
     eucalipto:    { nome: 'Eucalipto',          emoji: '🌿', preco: 100,  nivelMin: 3,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 4 } },
@@ -236,9 +239,9 @@ const WORLD_ITEMS = {
     cerejeira:    { nome: 'Cerejeira',          emoji: '🌸', preco: 250,  nivelMin: 6,  xp: 50,   producao: 5, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 2 } },
     casa_simples: { nome: 'Casa Simples',       emoji: '🏠', preco: 200,  nivelMin: 1,  xp: 50,   producao: 0, precisaAgua: false, raridade: 'comum' },
     ponte:        { nome: 'Ponte',              emoji: '🌉', preco: 200,  nivelMin: 4,  xp: 40,   producao: 0, precisaAgua: false, raridade: 'comum' },
-    ovelha:       { nome: 'Ovelha',             emoji: '🐑', preco: 250,  nivelMin: 4,  xp: 50,   producao: 3, precisaAgua: false, raridade: 'comum' },
+    ovelha:       { nome: 'Ovelha',             emoji: '🐑', preco: 250,  nivelMin: 4,  xp: 50,   producao: 3, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'la', quantidade: 2 } },
     lago:         { nome: 'Lago',               emoji: '🏞️', preco: 300,  nivelMin: 5,  xp: 60,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 5 } },
-    porco:        { nome: 'Porco',              emoji: '🐷', preco: 300,  nivelMin: 5,  xp: 60,   producao: 3, precisaAgua: false, raridade: 'comum' },
+    porco:        { nome: 'Porco',              emoji: '🐷', preco: 300,  nivelMin: 5,  xp: 60,   producao: 3, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'banha', quantidade: 2 } },
     parque:       { nome: 'Parque',             emoji: '🌳🎡', preco: 350, nivelMin: 5,  xp: 70,   producao: 0, precisaAgua: false, raridade: 'comum' },
     vaca:         { nome: 'Vaca',               emoji: '🐄', preco: 400,  nivelMin: 5,  xp: 80,   producao: 4, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'leite', quantidade: 2 } },
     solar:        { nome: 'Energia Solar',      emoji: '☀️', preco: 500,  nivelMin: 6,  xp: 100,  producao: 5, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 2 } },
@@ -264,7 +267,7 @@ const WORLD_ITEMS = {
     cavalo:       { nome: 'Cavalo',             emoji: '🐎', preco: 800,  nivelMin: 7,  xp: 160,  producao: 5, precisaAgua: false, raridade: 'incomum' },
     // --- Ampliação 10/12/2026: mais animais ---
     pato:         { nome: 'Pato',               emoji: '🦆', preco: 150,  nivelMin: 3,  xp: 30,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'ovos', quantidade: 2 } },
-    tilapia:      { nome: 'Tilápia',            emoji: '🐠', preco: 150,  nivelMin: 3,  xp: 30,   producao: 2, precisaAgua: false, raridade: 'comum' },
+    tilapia:      { nome: 'Tilápia',            emoji: '🐠', preco: 150,  nivelMin: 3,  xp: 30,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'file_tilapia', quantidade: 2 } },
     coelho:       { nome: 'Coelho',             emoji: '🐰', preco: 180,  nivelMin: 3,  xp: 36,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'la', quantidade: 2 } },
     abelha:       { nome: 'Abelha',             emoji: '🐝', preco: 200,  nivelMin: 3,  xp: 40,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'mel', quantidade: 2 } },
     peru:         { nome: 'Peru',               emoji: '🦃', preco: 280,  nivelMin: 4,  xp: 56,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'ovos', quantidade: 2 } },
@@ -497,7 +500,16 @@ const WORLD_PRODUTO_NOMES = {
     racao_porco: 'Ração de Porco', racao_coelho: 'Ração de Coelho', racao_vaca: 'Ração de Vaca',
     racao_cabra: 'Ração de Cabra', racao_ovelha: 'Ração de Ovelha', racao_cavalo: 'Ração de Cavalo',
     xarope_abelha: 'Xarope de Abelha', racao_peixe: 'Ração de Peixe', racao_tilapia: 'Ração de Tilápia',
-    racao_gato: 'Ração de Gato', racao_cachorro: 'Ração de Cachorro'
+    racao_gato: 'Ração de Gato', racao_cachorro: 'Ração de Cachorro',
+    // Economia da planilha/JSON (15/12/2026, §42.6): 18 produtos novos
+    // (3 de animal + 15 de receita).
+    peixe_fresco: 'Peixe Fresco', file_tilapia: 'Filé de Tilápia', banha: 'Banha',
+    fuba: 'Fubá', oleo_vegetal: 'Óleo Vegetal', manteiga: 'Manteiga',
+    doce_leite: 'Doce de Leite', pao_mel: 'Pão de Mel', bolo_fuba: 'Bolo de Fubá',
+    torta_frutas: 'Torta de Frutas', prato_feito: 'Prato Feito',
+    peixada: 'Peixada de Tilápia', caixote: 'Caixote de Madeira',
+    pregos: 'Pregos', aco: 'Aço', sabao: 'Sabão Natural', vidro: 'Vidro',
+    ferramentas: 'Ferramentas'
 };
 function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
 
@@ -825,7 +837,14 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
     'soja', 'farelo_soja', 'capim', 'cenoura',
     'racao_galinha', 'racao_pato', 'racao_peru', 'racao_porco', 'racao_coelho',
     'racao_vaca', 'racao_cabra', 'racao_ovelha', 'racao_cavalo', 'xarope_abelha',
-    'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro'];
+    'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro',
+    // Economia da planilha/JSON (15/12/2026, §42.6): 18 produtos novos
+    // vendáveis na cidade e negociáveis no mercado. Migração só de
+    // acréscimos: inventários antigos ganham as chaves com 0.
+    'peixe_fresco', 'file_tilapia', 'banha', 'fuba', 'oleo_vegetal',
+    'manteiga', 'doce_leite', 'pao_mel', 'bolo_fuba', 'torta_frutas',
+    'prato_feito', 'peixada', 'caixote', 'pregos', 'aco', 'sabao',
+    'vidro', 'ferramentas'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -1059,7 +1078,59 @@ const WORLD_RECIPES = {
     mesa: { id: 'mesa', nome: 'Mesa', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
         inputs: { produtos: { tabuas: 3 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { mesa: 1 } } },
     cadeira: { id: 'cadeira', nome: 'Cadeira', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
-        inputs: { produtos: { tabuas: 2 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { cadeira: 2 } } }
+        inputs: { produtos: { tabuas: 2 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { cadeira: 2 } } },
+    // --- Economia da planilha/JSON (15/12/2026, §42.6 Bloco B): 15 receitas
+    // novas em 7 prédios existentes, reprecificadas pela escala atual
+    // (insumos aos preços atuais + custo SC + margem pequena vendendo à
+    // cidade). Nenhuma receita/preço existente muda. Insumo sempre com
+    // fonte jogável; id da receita = chave do produto de saída.
+    // Moinho (nv1): fubá de milho moído; óleo de soja prensada (receita
+    // separada do farelo — juntar mudaria a receita que alimenta 7 rações).
+    fuba: { id: 'fuba', nome: 'Fubá', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { produtos: { milho: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { fuba: 2 } } },
+    oleo_vegetal: { id: 'oleo_vegetal', nome: 'Óleo Vegetal', buildingItemId: 'moinho', buildingNome: 'Moinho',
+        inputs: { produtos: { soja: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { oleo_vegetal: 2 } } },
+    // Queijaria (nv5): manteiga (leite batido + sal) e doce de leite
+    // (leite cozido com açúcar).
+    manteiga: { id: 'manteiga', nome: 'Manteiga', buildingItemId: 'queijaria', buildingNome: 'Queijaria',
+        inputs: { produtos: { leite: 2, sal: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { manteiga: 2 } } },
+    doce_leite: { id: 'doce_leite', nome: 'Doce de Leite', buildingItemId: 'queijaria', buildingNome: 'Queijaria',
+        inputs: { produtos: { leite: 3, acucar: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { doce_leite: 2 } } },
+    // Padaria (nv4): pão de mel (farinha, mel, ovos, leite), bolo de fubá
+    // (fubá novo do Moinho) e torta de frutas (farinha, manteiga nova,
+    // açúcar e alimentos da horta/pomar).
+    pao_mel: { id: 'pao_mel', nome: 'Pão de Mel', buildingItemId: 'padaria', buildingNome: 'Padaria',
+        inputs: { produtos: { farinha: 1, mel: 2, ovos: 2, leite: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { pao_mel: 2 } } },
+    bolo_fuba: { id: 'bolo_fuba', nome: 'Bolo de Fubá', buildingItemId: 'padaria', buildingNome: 'Padaria',
+        inputs: { produtos: { fuba: 2, ovos: 2, leite: 1, acucar: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { bolo_fuba: 2 } } },
+    torta_frutas: { id: 'torta_frutas', nome: 'Torta de Frutas', buildingItemId: 'padaria', buildingNome: 'Padaria',
+        inputs: { recursos: { alimentos: 2 }, produtos: { farinha: 2, manteiga: 1, acucar: 1 } }, custoSC: 25, duracaoMin: 180, outputs: { produtos: { torta_frutas: 2 } } },
+    // Restaurante (nv6): prato feito (ovos, cenoura, alimentos, óleo) e
+    // peixada de tilápia (filé novo, alimentos, sal, óleo) — sem carne,
+    // coco ou limão específicos (sem fonte hoje; §42.5).
+    prato_feito: { id: 'prato_feito', nome: 'Prato Feito', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { recursos: { alimentos: 2 }, produtos: { ovos: 2, cenoura: 1, oleo_vegetal: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { prato_feito: 2 } } },
+    peixada: { id: 'peixada', nome: 'Peixada de Tilápia', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { recursos: { alimentos: 2 }, produtos: { file_tilapia: 2, sal: 1, oleo_vegetal: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { peixada: 2 } } },
+    // Marcenaria (nv5): caixote de tábuas pregado com pregos novos.
+    caixote: { id: 'caixote', nome: 'Caixote de Madeira', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
+        inputs: { produtos: { tabuas: 2, pregos: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { caixote: 2 } } },
+    // Mina de Metal (nv6, ganha receitas — antes só colhia metal): pregos
+    // do metal e aço fundido com madeira (lenha da fundição).
+    pregos: { id: 'pregos', nome: 'Pregos', buildingItemId: 'mina_metal', buildingNome: 'Mina de Metal',
+        inputs: { recursos: { metal: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { pregos: 3 } } },
+    aco: { id: 'aco', nome: 'Aço', buildingItemId: 'mina_metal', buildingNome: 'Mina de Metal',
+        inputs: { recursos: { metal: 2, madeira: 2 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { aco: 2 } } },
+    // Fábrica (nv8): sabão natural (óleo + banha nova + cera; a soda fica
+    // no custo, como o pavio da vela), vidro (pedra + energia — primeira
+    // receita que consome energia de verdade) e ferramentas (aço novo +
+    // tábuas, produto Raro).
+    sabao: { id: 'sabao', nome: 'Sabão Natural', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { oleo_vegetal: 1, banha: 1, cera: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { sabao: 2 } } },
+    vidro: { id: 'vidro', nome: 'Vidro', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { recursos: { pedra: 3, energia: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { vidro: 2 } } },
+    ferramentas: { id: 'ferramentas', nome: 'Ferramentas', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { aco: 2, tabuas: 1 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { ferramentas: 2 } } }
 };
 const WORLD_PRODUCTION_XP = 10; // XP ao coletar uma produção pronta
 
@@ -1082,7 +1153,13 @@ const WORLD_PRODUCT_PRICES = {
     soja: 5, farelo_soja: 8, capim: 3, cenoura: 5,
     racao_galinha: 6, racao_pato: 8, racao_peru: 9, racao_porco: 8, racao_coelho: 6,
     racao_vaca: 8, racao_cabra: 6, racao_ovelha: 6, racao_cavalo: 8, xarope_abelha: 6,
-    racao_peixe: 8, racao_tilapia: 8, racao_gato: 12, racao_cachorro: 10
+    racao_peixe: 8, racao_tilapia: 8, racao_gato: 12, racao_cachorro: 10,
+    // Economia da planilha/JSON (15/12/2026, §42.6): preço na cidade dos
+    // 18 produtos novos (custo dos insumos + custo SC + margem pequena).
+    peixe_fresco: 10, file_tilapia: 12, banha: 10, fuba: 9, oleo_vegetal: 12,
+    manteiga: 18, doce_leite: 28, pao_mel: 42, bolo_fuba: 38, torta_frutas: 45,
+    prato_feito: 30, peixada: 38, caixote: 30, pregos: 8, aco: 32,
+    sabao: 28, vidro: 22, ferramentas: 60
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
@@ -1101,7 +1178,18 @@ const WORLD_PRODUCT_RARITY = {
     racao_galinha: 'comum', racao_pato: 'comum', racao_peru: 'comum', racao_porco: 'comum',
     racao_coelho: 'comum', racao_vaca: 'comum', racao_cabra: 'comum', racao_ovelha: 'comum',
     racao_cavalo: 'comum', xarope_abelha: 'comum', racao_peixe: 'comum', racao_tilapia: 'comum',
-    racao_gato: 'incomum', racao_cachorro: 'incomum'
+    racao_gato: 'incomum', racao_cachorro: 'incomum',
+    // Economia da planilha/JSON (15/12/2026, §42.6): filé de tilápia,
+    // doce de leite, pão de mel, bolo de fubá, torta, prato feito,
+    // peixada, aço e sabão são Incomum (cadeia mais longa); ferramentas
+    // é Raro (aço da Mina de Metal + tábuas, Fábrica nv8); os demais,
+    // Comum. A raridade alimenta o preço sugerido do mercado.
+    peixe_fresco: 'comum', file_tilapia: 'incomum', banha: 'comum',
+    fuba: 'comum', oleo_vegetal: 'comum', manteiga: 'comum',
+    doce_leite: 'incomum', pao_mel: 'incomum', bolo_fuba: 'incomum',
+    torta_frutas: 'incomum', prato_feito: 'incomum', peixada: 'incomum',
+    caixote: 'comum', pregos: 'comum', aco: 'incomum', sabao: 'incomum',
+    vidro: 'comum', ferramentas: 'raro'
 };
 
 // =========================================================================
@@ -1309,23 +1397,50 @@ function worldCadeias() {
             produtos[chave] = { origem: 'plantio', passos: plantas[chave].passos };
             continue;
         }
-        // Produto de animal: ovos, leite, mel, lã.
+        // Produto de animal: ovos, leite, mel, lã, peixe fresco, filé de
+        // tilápia, banha. Correção (15/12/2026, §42.6): com mais de uma
+        // espécie-fonte (ovos: galinha/pato/peru; leite: vaca/cabra; lã:
+        // coelho/ovelha), a cadeia lista a comida PRÓPRIA de cada espécie
+        // e o SC de cada uma — antes citava só a comida/SC da primeira.
         const fontesAnimal = Object.entries(WORLD_ITEMS)
             .filter(([id, it]) => WORLD_ANIMAIS[id] && it.producaoRecurso && it.producaoRecurso.chave === chave)
             .map(([id, it]) => ({ especie: id, nome: it.nome, sc: it.producao || 0, qtd: it.producaoRecurso.quantidade }));
         if (fontesAnimal.length) {
-            const nomes = fontesAnimal.map(f => f.nome).join(', ');
-            const f0 = fontesAnimal[0];
-            const cfg = WORLD_ALIMENTACAO_ANIMAIS[f0.especie];
-            const comidaNome = cfg ? (WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave) : 'comida';
-            produtos[chave] = {
-                origem: 'animal', animais: fontesAnimal.map(f => f.especie),
-                passos: [
-                    ...worldCadeiaComida(cfg.comida.chave),
-                    `Alimentar ${nomes} (1 ${comidaNome} + 1 água por animal, por ciclo de 24h)`,
-                    `Colher após 24h: +${f0.sc} SC + ${f0.qtd} ${worldNomeProdutoServidor(chave)} por animal`
-                ]
-            };
+            if (fontesAnimal.length === 1) {
+                const f0 = fontesAnimal[0];
+                const cfg = WORLD_ALIMENTACAO_ANIMAIS[f0.especie];
+                const comidaNome = cfg ? (WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave) : 'comida';
+                produtos[chave] = {
+                    origem: 'animal', animais: fontesAnimal.map(f => f.especie),
+                    passos: [
+                        ...worldCadeiaComida(cfg.comida.chave),
+                        `Alimentar ${f0.nome} (1 ${comidaNome} + 1 água por animal, por ciclo de 24h)`,
+                        `Colher após 24h: +${f0.sc} SC + ${f0.qtd} ${worldNomeProdutoServidor(chave)} por animal`
+                    ]
+                };
+            } else {
+                const linhasComida = fontesAnimal.map(f => {
+                    const cfg = WORLD_ALIMENTACAO_ANIMAIS[f.especie];
+                    const comidaNome = cfg ? (WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave) : 'comida';
+                    const receita = cfg ? WORLD_RECIPES[cfg.comida.chave] : null;
+                    let onde = '';
+                    if (receita) {
+                        const insumos = [];
+                        for (const [k, q] of Object.entries((receita.inputs && receita.inputs.recursos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+                        for (const [k, q] of Object.entries((receita.inputs && receita.inputs.produtos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+                        onde = ` (produza em ${receita.buildingNome}: ${insumos.join(' + ')})`;
+                    }
+                    return `${f.nome}: 1 ${comidaNome}${onde}`;
+                });
+                produtos[chave] = {
+                    origem: 'animal', animais: fontesAnimal.map(f => f.especie),
+                    passos: [
+                        `Comida por espécie — ${linhasComida.join('; ')}`,
+                        'Alimentar cada animal com a sua comida (1 por animal) + 1 água, por ciclo de 24h',
+                        `Colher após 24h: ${fontesAnimal.map(f => `${f.nome} +${f.sc} SC + ${f.qtd} ${worldNomeProdutoServidor(chave)}`).join('; ')}`
+                    ]
+                };
+            }
             continue;
         }
         // Produto de plantação/construção produtora (producaoRecurso em

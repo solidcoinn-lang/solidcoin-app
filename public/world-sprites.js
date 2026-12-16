@@ -996,6 +996,176 @@
             '<g fill="none" stroke="#7fd4ff" stroke-width="1.7"><circle cx="24" cy="22" r="3.4"/><circle cx="34" cy="15" r="4.4"/><circle cx="44" cy="21" r="2.8"/></g>' +
             '<g fill="#d8f1ff"><circle cx="22.8" cy="20.8" r="1"/><circle cx="32.4" cy="13.4" r="1.3"/><circle cx="43" cy="20" r="0.9"/></g>',
 
+        /* ----- Economia da planilha/JSON (15/12/2026, §42.6): 18 sprites
+           novos, desenhos próprios sem emoji, mesmo padrão dos demais. ----- */
+        /* Peixe fresco: peixe inteiro prateado sobre gelo. */
+        peixe_fresco:
+            '<ellipse cx="32" cy="52" rx="22" ry="5" fill="#cfeafb"/>' +
+            '<g fill="#eaf6ff" stroke="#a8dcf9" stroke-width="1.2"><polygon points="14,50 22,43 28,50"/><polygon points="26,52 34,44 41,52"/><polygon points="38,50 46,44 52,50"/></g>' +
+            '<path d="M10 36 Q24 22 42 30 L54 20 Q52 32 54 44 L42 34 Q24 44 10 36 Z" fill="#b9c9d6"/>' +
+            '<path d="M10 36 Q24 22 42 30 Q26 30 14 38 Q24 44 42 34 Q24 44 10 36 Z" fill="#8fa9bd"/>' +
+            '<path d="M24 28 Q20 36 24 42 M32 27 Q28 35 32 41" stroke="#dbe7f0" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="17" cy="33" r="2.2" fill="#1a1a1a"/><circle cx="16.3" cy="32.3" r="0.8" fill="#fff"/>' +
+            '<path d="M28 24 q5 -5 11 -3 q-4 4 -9 5" fill="#6e8aa0"/>',
+        /* Filé de tilápia: filés rosados em tábua de madeira. */
+        file_tilapia:
+            '<ellipse cx="32" cy="54" rx="21" ry="3.5" fill="rgba(0,0,0,0.22)"/>' +
+            '<rect x="10" y="38" width="44" height="13" rx="4" fill="#c98d4e"/>' +
+            '<rect x="10" y="38" width="44" height="13" rx="4" fill="none" stroke="#8a5a2b" stroke-width="1.5"/>' +
+            '<path d="M14 44 h36" stroke="#a06a35" stroke-width="1.5"/>' +
+            '<path d="M15 36 Q18 24 34 23 Q48 24 49 32 Q48 40 33 40 Q17 40 15 36 Z" fill="#f4a9a0"/>' +
+            '<path d="M20 33 Q30 27 44 30 M21 37 Q31 32 43 34" stroke="#fbd3cc" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+            '<path d="M18 28 Q26 20 38 21" stroke="#e0786a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="50" cy="20" r="5" fill="#f3c623"/><path d="M50 15 v10 M45 20 h10" stroke="#d4a017" stroke-width="1.4"/>',
+        /* Banha: pote de banha com tampa e colher. */
+        banha:
+            '<ellipse cx="30" cy="55" rx="17" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M16 24 h28 l2 8 -2 18 a5 5 0 0 1 -5 5 H21 a5 5 0 0 1 -5 -5 l-2 -18 Z" fill="#fdf6e3" stroke="#d8cdb8" stroke-width="1.6"/>' +
+            '<path d="M15 33 h30 l-1.4 17 a5 5 0 0 1 -5 5 H21.4 a5 5 0 0 1 -5 -5 Z" fill="#f7ead0"/>' +
+            '<rect x="14" y="16" width="32" height="9" rx="4" fill="#8a5a2b"/>' +
+            '<rect x="14" y="16" width="32" height="3.5" rx="1.7" fill="#a06a35"/>' +
+            '<circle cx="30" cy="13" r="3.4" fill="#d4af37"/>' +
+            '<path d="M22 40 q8 -4 16 0" stroke="#e8d5a8" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<path d="M46 22 L54 44" stroke="#9fb2c8" stroke-width="3" stroke-linecap="round"/><ellipse cx="45" cy="19" rx="4" ry="5.4" fill="#c7cedb" transform="rotate(20 45 19)"/>',
+        /* Fubá: saco amarelo de fubá de milho. */
+        fuba:
+            '<ellipse cx="32" cy="56" rx="16" ry="3" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M20 17 h24 l3 10 -4 25 a4 4 0 0 1 -4 4 H25 a4 4 0 0 1 -4 -4 l-4 -25 Z" fill="#f6c945"/>' +
+            '<path d="M20 17 h24 l3 10 -4 25 a4 4 0 0 1 -4 4 H25 a4 4 0 0 1 -4 -4 l-4 -25 Z" fill="none" stroke="#d4a017" stroke-width="1.5"/>' +
+            '<path d="M20 17 h24 l1 4.5 H19 Z" fill="#d4a017"/>' +
+            '<ellipse cx="32" cy="38" rx="9" ry="11" fill="#fde68a" stroke="#d4a017" stroke-width="1.4"/>' +
+            '<path d="M27 30 v16 M32 28 v20 M37 30 v16 M25 35 h14 M25 42 h14" stroke="#e8b45a" stroke-width="1.3"/>' +
+            '<path d="M32 49 q-7 4 -11 -1 q7 -1 11 -5 q4 4 11 5 q-4 5 -11 1" fill="#3f9e4d"/>',
+        /* Óleo vegetal: garrafa de óleo dourado com soja. */
+        oleo_vegetal:
+            '<ellipse cx="32" cy="56" rx="15" ry="3" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M27 10 h10 v8 q7 4 7 13 v19 a5 5 0 0 1 -5 5 H25 a5 5 0 0 1 -5 -5 V31 q0 -9 7 -13 Z" fill="#fdf3c4" stroke="#d4a017" stroke-width="1.6"/>' +
+            '<path d="M20.6 33 h22.8 V50 a5 5 0 0 1 -5 5 H25.6 a5 5 0 0 1 -5 -5 Z" fill="#f3c623"/>' +
+            '<rect x="25" y="5" width="14" height="7" rx="2" fill="#2f7a3d"/>' +
+            '<rect x="23" y="38" width="18" height="11" rx="2" fill="#fdf6e3"/>' +
+            '<ellipse cx="32" cy="43.5" rx="3" ry="4.4" fill="#d9c27a"/><path d="M32 40 v7" stroke="#a8842a" stroke-width="1.2"/>' +
+            '<path d="M25 22 q-2 12 0 26" stroke="#fff7cc" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+        /* Manteiga: tablete de manteiga em prato. */
+        manteiga:
+            '<ellipse cx="32" cy="50" rx="23" ry="6" fill="#eaf6ff" stroke="#b9d6ea" stroke-width="1.5"/>' +
+            '<ellipse cx="32" cy="48" rx="16" ry="4" fill="#d8f1ff"/>' +
+            '<polygon points="18,42 42,42 48,34 24,34" fill="#fde68a"/>' +
+            '<polygon points="18,42 42,42 42,32 18,32" fill="#f6c945"/>' +
+            '<polygon points="42,42 48,34 48,24 42,32" fill="#e8b45a"/>' +
+            '<polygon points="18,32 42,32 48,24 24,24" fill="#fef3c4"/>' +
+            '<path d="M24 28 h16" stroke="#f6c945" stroke-width="2" stroke-linecap="round"/>' +
+            '<path d="M14 20 q3 -5 8 -4 q-2 5 -8 4 M50 18 q-3 -5 -8 -4 q2 5 8 4" fill="#4ade80"/>',
+        /* Doce de leite: pote de doce de leite com colher. */
+        doce_leite:
+            '<ellipse cx="30" cy="55" rx="17" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M16 22 h28 l2 9 -2 19 a5 5 0 0 1 -5 5 H21 a5 5 0 0 1 -5 -5 l-2 -19 Z" fill="#eaf6ff" stroke="#b9d6ea" stroke-width="1.6"/>' +
+            '<path d="M15 31 h30 l-1.4 19 a5 5 0 0 1 -5 5 H21.4 a5 5 0 0 1 -5 -5 Z" fill="#b06a2c"/>' +
+            '<path d="M18 36 q7 -5 12 0 q7 5 12 0" stroke="#d18a45" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+            '<rect x="14" y="14" width="32" height="9" rx="4" fill="#d4af37"/>' +
+            '<rect x="14" y="14" width="32" height="3.5" rx="1.7" fill="#f3c623"/>' +
+            '<path d="M47 18 L55 42" stroke="#9fb2c8" stroke-width="3" stroke-linecap="round"/><ellipse cx="46" cy="15" rx="4" ry="5.4" fill="#b06a2c" transform="rotate(18 46 15)"/>',
+        /* Pão de mel: bolinho com cobertura de chocolate e favo. */
+        pao_mel:
+            '<ellipse cx="32" cy="53" rx="20" ry="4" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M14 34 h36 v12 a6 6 0 0 1 -6 6 H20 a6 6 0 0 1 -6 -6 Z" fill="#8a4b1d"/>' +
+            '<ellipse cx="32" cy="34" rx="18" ry="7" fill="#5d3312"/>' +
+            '<path d="M16 36 q3 7 6 1 q3 8 6 1 q3 7 6 1 q3 8 6 1 q3 6 6 -1" fill="#5d3312"/>' +
+            '<g fill="#f3c623" stroke="#d4a017" stroke-width="1.2"><polygon points="32,17 37,20 37,26 32,29 27,26 27,20"/><polygon points="23,22 27.4,24.5 27.4,29.5 23,32 18.6,29.5 18.6,24.5"/><polygon points="41,22 45.4,24.5 45.4,29.5 41,32 36.6,29.5 36.6,24.5"/></g>' +
+            '<path d="M32 29 q0 5 -2 7" stroke="#f3c623" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+        /* Bolo de fubá: bolo amarelo com fatia cortada. */
+        bolo_fuba:
+            '<ellipse cx="32" cy="53" rx="23" ry="5" fill="#eaf6ff" stroke="#b9d6ea" stroke-width="1.5"/>' +
+            '<path d="M12 30 a20 8 0 0 1 40 0 v14 a20 8 0 0 1 -40 0 Z" fill="#e8b45a"/>' +
+            '<ellipse cx="32" cy="30" rx="20" ry="8" fill="#f6c945"/>' +
+            '<ellipse cx="32" cy="30" rx="7" ry="3" fill="#e8b45a"/>' +
+            '<path d="M32 30 L50 36 L32 44 Z" fill="#fde68a"/>' +
+            '<path d="M32 30 L50 36 v8 L32 44 Z" fill="#fbd34d"/>' +
+            '<g fill="#d4a017"><circle cx="22" cy="40" r="1.4"/><circle cx="28" cy="45" r="1.4"/><circle cx="40" cy="41" r="1.4"/></g>',
+        /* Torta de frutas: torta com frutas vermelhas. */
+        torta_frutas:
+            '<ellipse cx="32" cy="52" rx="23" ry="5.5" fill="#c7cedb"/>' +
+            '<path d="M11 32 a21 8 0 0 1 42 0 l-3 12 a18 7 0 0 1 -36 0 Z" fill="#c98a1b"/>' +
+            '<ellipse cx="32" cy="32" rx="21" ry="8" fill="#e8b45a"/>' +
+            '<path d="M14 31 q6 -5 12 0 q6 5 12 0 q6 -5 12 0" stroke="#a56f14" stroke-width="2.2" fill="none"/>' +
+            '<g><circle cx="23" cy="27" r="4.4" fill="#e03131"/><circle cx="32" cy="24" r="4.8" fill="#c2255c"/><circle cx="41" cy="27" r="4.4" fill="#e03131"/><circle cx="27" cy="31" r="3.6" fill="#f08c3c"/><circle cx="37" cy="31" r="3.6" fill="#7048e8"/></g>' +
+            '<g fill="#fff" opacity="0.75"><circle cx="21.5" cy="25.5" r="1.2"/><circle cx="30.5" cy="22.5" r="1.3"/><circle cx="39.5" cy="25.5" r="1.2"/></g>' +
+            '<path d="M32 19 q2 -5 7 -5 q-1 5 -7 5" fill="#4ade80"/>',
+        /* Prato feito: prato com ovo frito, cenoura e verduras. */
+        prato_feito:
+            '<ellipse cx="32" cy="40" rx="24" ry="14" fill="#fdf6e3" stroke="#d8cdb8" stroke-width="1.6"/>' +
+            '<ellipse cx="32" cy="39" rx="18" ry="10" fill="#f7ead0"/>' +
+            '<ellipse cx="25" cy="38" rx="9" ry="6" fill="#ffffff"/>' +
+            '<circle cx="25" cy="37" r="3.6" fill="#f08c3c"/><circle cx="23.8" cy="35.8" r="1.1" fill="#fbd34d"/>' +
+            '<polygon points="40,32 47,44 42,46 36,35" fill="#f08c3c"/>' +
+            '<path d="M40 32 q-2 -6 -6 -7 M41 33 q1 -7 -2 -10" stroke="#3f9e4d" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+            '<g fill="#57b368"><ellipse cx="36" cy="45" rx="5" ry="3"/><ellipse cx="44" cy="40" rx="4.4" ry="2.8"/></g>' +
+            '<g fill="#ffffff"><circle cx="17" cy="45" r="2.2"/><circle cx="22" cy="47" r="2.2"/><circle cx="27" cy="45" r="2.2"/></g>',
+        /* Peixada de tilápia: panela de barro com peixe e vapor. */
+        peixada:
+            '<path d="M24 16 q-3 -5 0 -9 M34 16 q-3 -5 0 -9 M44 16 q-3 -5 0 -9" stroke="#a8dcf9" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="52" rx="20" ry="3.6" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M13 28 h42 l-4 18 a7 7 0 0 1 -7 6 H24 a7 7 0 0 1 -7 -6 Z" fill="#8a4b1d"/>' +
+            '<path d="M13 28 h42 l-1.6 8 H14.6 Z" fill="#a85f27"/>' +
+            '<ellipse cx="34" cy="28" rx="21" ry="5" fill="#5d3312"/>' +
+            '<ellipse cx="34" cy="27" rx="18" ry="4" fill="#d97706"/>' +
+            '<path d="M22 27 Q30 20 40 25 L47 20 Q46 27 47 32 L40 28 Q30 32 22 27 Z" fill="#f4a9a0"/>' +
+            '<circle cx="27" cy="25" r="1.6" fill="#1a1a1a"/>' +
+            '<path d="M10 32 q-5 2 0 7 M58 32 q5 2 0 7" stroke="#5d3312" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<g fill="#e03131"><circle cx="24" cy="29" r="2"/><circle cx="44" cy="29" r="2"/></g><g fill="#57b368"><ellipse cx="34" cy="30" rx="3" ry="1.8"/></g>',
+        /* Caixote de madeira: caixote de ripas pregadas. */
+        caixote:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<polygon points="14,24 44,24 52,16 22,16" fill="#d9b380"/>' +
+            '<polygon points="44,24 52,16 52,42 44,50" fill="#a06a35"/>' +
+            '<rect x="14" y="24" width="30" height="26" fill="#c98d4e"/>' +
+            '<path d="M14 32 h30 M14 41 h30" stroke="#8a5a2b" stroke-width="2.4"/>' +
+            '<path d="M44 32 l8 -8 M44 41 l8 -8" stroke="#7a4a21" stroke-width="2.2"/>' +
+            '<rect x="14" y="24" width="30" height="26" fill="none" stroke="#8a5a2b" stroke-width="1.8"/>' +
+            '<g fill="#5b6472"><circle cx="18" cy="28" r="1.4"/><circle cx="40" cy="28" r="1.4"/><circle cx="18" cy="46" r="1.4"/><circle cx="40" cy="46" r="1.4"/></g>' +
+            '<path d="M22 20 h22" stroke="#b98d4f" stroke-width="2"/>',
+        /* Pregos: punhado de pregos de metal (cabeça chata + ponta). */
+        pregos:
+            '<ellipse cx="32" cy="54" rx="19" ry="3.4" fill="rgba(0,0,0,0.2)"/>' +
+            '<g stroke="#8fa0b3" stroke-width="3.4" stroke-linecap="round"><path d="M18 20 L22 50"/><path d="M30 16 L31 52"/><path d="M42 20 L40 50"/><path d="M13 34 L30 52"/><path d="M51 34 L36 52"/></g>' +
+            '<g fill="#c7cedb" stroke="#8fa0b3" stroke-width="1.2"><rect x="12" y="15" width="12" height="4.4" rx="2" transform="rotate(-8 18 17)"/><rect x="24" y="11" width="12.4" height="4.6" rx="2"/><rect x="36" y="15" width="12" height="4.4" rx="2" transform="rotate(8 42 17)"/><rect x="7" y="29" width="11" height="4.2" rx="2" transform="rotate(-30 12 31)"/><rect x="46" y="29" width="11" height="4.2" rx="2" transform="rotate(30 51 31)"/></g>' +
+            '<g fill="#e8eef4"><circle cx="20" cy="36" r="1.3"/><circle cx="40" cy="34" r="1.3"/></g>',
+        /* Aço: barras de aço empilhadas. */
+        aco:
+            '<ellipse cx="32" cy="54" rx="21" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g><polygon points="12,44 44,44 50,38 18,38" fill="#aebfd0"/><rect x="12" y="44" width="32" height="7" fill="#7d93a8"/><polygon points="44,44 50,38 50,45 44,51" fill="#5f768c"/></g>' +
+            '<g><polygon points="14,35 46,35 52,29 20,29" fill="#c3d2e0"/><rect x="14" y="35" width="32" height="7" fill="#8fa9bd"/><polygon points="46,35 52,29 52,36 46,42" fill="#6e8aa0"/></g>' +
+            '<g><polygon points="16,26 48,26 54,20 22,20" fill="#dbe7f0"/><rect x="16" y="26" width="32" height="7" fill="#a8bfd2"/><polygon points="48,26 54,20 54,27 48,33" fill="#7d93a8"/></g>' +
+            '<path d="M20 23 h22 M18 32 h22" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>',
+        /* Sabão natural: barras de sabão com espuma e folha. */
+        sabao:
+            '<ellipse cx="32" cy="53" rx="20" ry="3.6" fill="rgba(0,0,0,0.2)"/>' +
+            '<rect x="13" y="36" width="34" height="13" rx="5" fill="#a7d7a0"/>' +
+            '<rect x="13" y="36" width="34" height="13" rx="5" fill="none" stroke="#57b368" stroke-width="1.6"/>' +
+            '<rect x="18" y="24" width="34" height="13" rx="5" fill="#c8ecd0"/>' +
+            '<rect x="18" y="24" width="34" height="13" rx="5" fill="none" stroke="#57b368" stroke-width="1.6"/>' +
+            '<path d="M35 33 q-6 -7 1 -11 q6 5 -1 11 M35 33 q7 -3 11 2 q-6 4 -11 -2" fill="#3f9e4d"/>' +
+            '<g fill="#ffffff" stroke="#cfeafb" stroke-width="1.2"><circle cx="16" cy="22" r="4.4"/><circle cx="24" cy="16" r="3.4"/><circle cx="50" cy="20" r="4"/><circle cx="54" cy="30" r="3"/></g>' +
+            '<g fill="#eaf6ff"><circle cx="14.6" cy="20.6" r="1.2"/><circle cx="48.6" cy="18.6" r="1.1"/></g>',
+        /* Vidro: placas de vidro azuladas com brilho. */
+        vidro:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<polygon points="20,14 46,20 46,50 20,44" fill="#a8dcf9" opacity="0.75"/>' +
+            '<polygon points="20,14 46,20 46,50 20,44" fill="none" stroke="#2b7fb8" stroke-width="1.8"/>' +
+            '<polygon points="13,20 37,26 37,53 13,47" fill="#cfeafb" opacity="0.8"/>' +
+            '<polygon points="13,20 37,26 37,53 13,47" fill="none" stroke="#3d9bd4" stroke-width="1.8"/>' +
+            '<path d="M18 24 L30 46 M25 26 L35 44" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>' +
+            '<path d="M50 12 l1.4 3.6 L55 17 l-3.6 1.4 L50 22 l-1.4 -3.6 L45 17 l3.6 -1.4 Z" fill="#f3c623"/>',
+        /* Ferramentas: martelo e chave de fenda cruzados. */
+        ferramentas:
+            '<ellipse cx="32" cy="55" rx="18" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M22 22 L44 50" stroke="#a06a35" stroke-width="6" stroke-linecap="round"/>' +
+            '<path d="M12 18 q10 -8 20 -2 l-3 9 q-9 -4 -15 2 q-4 -4 -2 -9" fill="#8fa0b3"/>' +
+            '<path d="M12 18 q10 -8 20 -2 l-1.4 4.4 q-9 -5 -17 1 q-2.4 -1.6 -1.6 -3.4" fill="#c7cedb"/>' +
+            '<path d="M44 14 L24 42" stroke="#c7cedb" stroke-width="4" stroke-linecap="round"/>' +
+            '<path d="M24 42 l-4 7 l7 -3" fill="#8fa0b3"/>' +
+            '<path d="M44 14 L52 24" stroke="#e03131" stroke-width="8" stroke-linecap="round"/>' +
+            '<path d="M46 16 L51 22" stroke="#ff8787" stroke-width="2.4" stroke-linecap="round"/>',
+
         /* ------------------------- OUTROS ITENS ------------------------- */
         solar:
             SHADOW +
