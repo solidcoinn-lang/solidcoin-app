@@ -2034,6 +2034,15 @@
     });
 
     /* Apelidos dos machos com nome próprio (§46): mesmo desenho. */
+    /* §47: chaves do mercado de filhotes/ovos fecundados apontam para
+       os desenhos próprios já existentes (filhote_<especie> e
+       ovo_fecundado_<especie> das aves). */
+    ['galinha', 'pato', 'peru', 'coelho', 'porco', 'cabra', 'ovelha', 'vaca'].forEach(function (especie) {
+        WORLD_SPRITES['filhote_' + especie] = WORLD_SPRITES[especie + '_filhote'];
+    });
+    ['galinha', 'pato', 'peru'].forEach(function (especie) {
+        WORLD_SPRITES['ovo_fecundado_' + especie] = WORLD_SPRITES.ovo_chocando;
+    });
     WORLD_SPRITES.galo = WORLD_SPRITES.galinha_macho;
     WORLD_SPRITES.bode = WORLD_SPRITES.cabra_macho;
     WORLD_SPRITES.carneiro = WORLD_SPRITES.ovelha_macho;

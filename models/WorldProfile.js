@@ -22,6 +22,12 @@ const WorldCellSchema = new mongoose.Schema({
     // própria, NÃO têm moradores — continuam onde estão (ver migração na
     // WORLDGAME-NOTES.md §21) e produzem como antes.
     moradores: [{
+        // Identidade estável do morador (16/12/2026, §47): moradores não
+        // têm _id (célula é _id:false), então o mercado de filhotes usa
+        // este uid para reservar/transferir o animal certo mesmo se a
+        // casa mudar de lote ou os índices mudarem. Moradores antigos
+        // ganham uid ao carregar/anunciar (migração sem perda).
+        uid: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
         especie: { type: String, required: true }, // chave do animal (WORLD_ITEMS)
         compradoEm: { type: Date, default: Date.now },
         lastCollected: { type: Date, default: Date.now }, // início do ciclo de 24h do morador
@@ -49,10 +55,43 @@ const WorldCellSchema = new mongoose.Schema({
                 especie: { type: String, required: true },
                 iniciadoEm: { type: Date, required: true },
                 prontoEm: { type: Date, required: true }, // quando nasce/eclode
-                filhoteSexo: { type: String, default: null } // sorteado ao vencer o prazo
+                filhoteSexo: { type: String, default: null }, // sorteado ao vencer o prazo
+                // Mercado de ovos fecundados (16/12/2026, §47): ovo em
+                // chocagem anunciado fica RESERVADO na fêmea (ela segue
+                // chocando, sem ovo de consumo e sem abate, como antes)
+                // até vender, cancelar ou o anúncio expirar no fim da
+                // chocagem. anuncioPrecoSC é só exibição no balão.
+                anuncioMercadoId: { type: String, default: null },
+                anuncioPrecoSC: { type: Number, default: null }
             }, { _id: false }),
             default: null
-        }
+        },
+        // Mercado de filhotes (16/12/2026, §47): filhote jovem anunciado
+        // fica RESERVADO na casa do vendedor (vaga ocupada; pode ser
+        // alimentado/dar água, que prepara o ciclo e é preservado na
+        // venda; não abate nem reproduz — jovem já não faz) até vender,
+        // cancelar ou completar 24h (anúncio expira, vira adulto na
+        // casa). anuncioPrecoSC é só exibição no balão.
+        anuncioMercadoId: { type: String, default: null },
+        anuncioPrecoSC: { type: Number, default: null }
+    }],
+    // Ovos fecundados comprados no mercado (§47): o ovo sai da fêmea do
+    // vendedor e entra em chocagem NA CASA do comprador, sem depender
+    // de uma fêmea dele — vive na célula, com o tempo restante
+    // preservado (prontoEm é o mesmo do anúncio). Vencido o prazo, o
+    // filhote entra na casa se houver vaga (XP do filhote para o dono
+    // da casa); sem vaga, aguarda vaga aqui, com o sexo já sorteado e
+    // gravado — mesmo comportamento da reprodução (§46). anuncio-
+    // MercadoId permite revender o ovo ainda chocando (reserva como na
+    // gestação da fêmea). Células existentes ganham lista vazia.
+    ovosChocando: [{
+        uid: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
+        especie: { type: String, required: true }, // galinha | pato | peru
+        iniciadoEm: { type: Date, required: true },
+        prontoEm: { type: Date, required: true },
+        filhoteSexo: { type: String, default: null },
+        anuncioMercadoId: { type: String, default: null },
+        anuncioPrecoSC: { type: Number, default: null }
     }],
     // Reprodução (§46): sexo do animal ANTIGO solto no mapa (célula
     // própria). A migração atribui 'femea' (produção intacta); animal

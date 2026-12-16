@@ -986,6 +986,24 @@
                         </div>
                     </div>
                 </div>
+                <!-- Anunciar filhote / ovo fecundado no mercado (16/12/2026,
+                     §47): preço livre com sugerido do servidor, reserva na
+                     casa e expiração explicadas antes de enviar. -->
+                <div id="world-vender-modal" class="world-saldo-modal" hidden onclick="if(event.target===this)worldFecharVenderMercado()">
+                    <div class="world-saldo-modal-box world-abate-modal-box" role="alertdialog" aria-modal="true" aria-labelledby="world-vender-modal-titulo">
+                        <span id="world-vender-modal-sprite" class="world-abate-modal-sprite" aria-hidden="true"></span>
+                        <h3 id="world-vender-modal-titulo">Vender no mercado?</h3>
+                        <div id="world-vender-modal-corpo"></div>
+                        <label class="world-vender-preco-label">Preço (SC, de 1 a 10.000)
+                            <input id="world-vender-modal-preco" type="number" min="1" max="10000" class="world-input">
+                        </label>
+                        <p class="world-vender-modal-erro" id="world-vender-modal-erro" role="alert"></p>
+                        <div class="world-abate-modal-botoes">
+                            <button type="button" class="world-btn-action" style="background:#2a3345;color:#fff;" onclick="worldFecharVenderMercado()">Cancelar</button>
+                            <button type="button" id="world-vender-modal-confirmar" class="world-btn-action" style="background:#d4af37;color:#000;">Anunciar no mercado</button>
+                        </div>
+                    </div>
+                </div>
                 <div id="world-suspenso-banner" class="world-suspenso" hidden></div>
 
                 <!-- Abas principais em pílulas com ícone (15/12/2026): uma
@@ -1089,7 +1107,7 @@
                 <!-- Mercado entre jogadores -->
                 <div id="world-tab-mercado" class="world-tab-pane" hidden>
                     <h3 class="world-panel-title">Mercado entre jogadores</h3>
-                    <p class="world-panel-sub">Anuncie seus produtos e recursos com o preço que quiser (1 a 10.000 SC por unidade). Ao anunciar, as unidades ficam reservadas até a venda ou o cancelamento. O preço sugerido usa a raridade do item — é só uma referência, você decide o preço. Toque num item da lista de preços para ver o gráfico de velas das negociações reais entre jogadores.</p>
+                    <p class="world-panel-sub">Anuncie seus produtos e recursos com o preço que quiser (1 a 10.000 SC por unidade). Ao anunciar, as unidades ficam reservadas até a venda ou o cancelamento. O preço sugerido usa a raridade do item — é só uma referência, você decide o preço. Filhotes jovens e ovos fecundados em chocagem também se vendem aqui: anuncie no balão da casa do animal (botão "Vender no mercado") e eles aparecem nos grupos Filhotes e Ovos fecundados abaixo. Toque num item da lista de preços para ver o gráfico de velas das negociações reais entre jogadores.</p>
                     <div class="world-mercado-form">
                         <label>Buscar para anunciar
                             <input id="world-mercado-anuncio-busca" type="search" class="world-input" placeholder="Ex.: ração de pato, capim, queijo" oninput="worldFiltrarAnuncioMercado(this.value)">
@@ -3985,6 +4003,7 @@
             if (m.sexo === 'femea') selos.push('<span class="world-selo-sexo world-selo-femea">Fêmea</span>');
             else if (m.sexo === 'macho') selos.push('<span class="world-selo-sexo world-selo-macho">Macho</span>');
             if (m.jovem) selos.push('<span class="world-selo-sexo world-selo-jovem">Jovem</span>');
+            if (m.anuncioMercadoId) selos.push('<span class="world-selo-sexo world-selo-mercado">No mercado</span>');
             else if (m.sexo) selos.push('<span class="world-selo-sexo world-selo-adulto">Adulto</span>');
             return selos.join(' ');
         }
@@ -4069,7 +4088,7 @@
         }
         // Linha de estado de uma gestação/chocagem: desenho, contagem
         // regressiva e barra de progresso; aguardando vaga em laranja.
-        function worldLinhaGestacao(m) {
+        function worldLinhaGestacao(m, x, y, idx) {
             const g = m && m.gestacao;
             if (!g) return '';
             const filhote = WORLD_FILHOTE_NOMES[g.especie] || 'Filhote';
@@ -4086,8 +4105,13 @@
                 ? `Ovo fecundado chocando — ${filhote.toLowerCase()} nasce ${worldFormatarFalta(g.prontoEm - Date.now())}`
                 : `${m.nome} prenha — ${filhote.toLowerCase()} nasce ${worldFormatarFalta(g.prontoEm - Date.now())}`;
             const sprite = g.tipo === 'chocagem' ? 'ovo_chocando' : m.especie;
+            // §47: ovo fecundado em chocagem pode ser vendido no mercado
+            // direto daqui (reserva na fêmea; expira no fim da chocagem).
+            const btnVenderOvo = (g.tipo === 'chocagem' && x !== undefined && idx !== undefined)
+                ? worldBotaoVenderOvo(x, y, idx, null, g.especie, g) : '';
             return `<div class="world-gestacao"><span class="world-casa-morador-sprite">${worldSprite(sprite, 26)}</span><span><strong>${worldEsc(rotulo)}</strong> (faltam ${worldFormatarContagem(g.prontoEm - Date.now())})</span></div>`
-                + worldBarraProgresso(pct, `${g.tipo === 'chocagem' ? 'Chocagem' : 'Prenhez'}: ${Math.round(pct)}%`, 'world-xp-fill-verde');
+                + worldBarraProgresso(pct, `${g.tipo === 'chocagem' ? 'Chocagem' : 'Prenhez'}: ${Math.round(pct)}%`, 'world-xp-fill-verde')
+                + btnVenderOvo;
         }
         // Bloco "Reprodução" da casa (balão e Detalhes): casal, tempo
         // real → jogo, custo com estoque, gestações e a ação Reproduzir
@@ -4102,8 +4126,9 @@
                 const tempoTxt = info.tipo === 'chocagem'
                     ? `Ovo fecundado choca em <strong>${worldTextoHoras(info.duracaoHoras)}</strong> (${worldEsc(info.tempoReal)} na vida real)`
                     : `Prenhez de <strong>${worldTextoHoras(info.duracaoHoras)}</strong> (${worldEsc(info.tempoReal)} na vida real)`;
-                const gestacoes = casa.moradores.filter(m => m.especie === especie && m.gestacao)
-                    .map(m => worldLinhaGestacao(m)).join('');
+                const gestacoes = casa.moradores.map((m, idx) => ({ m, idx }))
+                    .filter(({ m }) => m.especie === especie && m.gestacao)
+                    .map(({ m, idx }) => worldLinhaGestacao(m, x, y, idx)).join('');
                 const motivo = worldMotivoReproducao(casa, especie);
                 const btnReproduzir = motivo
                     ? worldBotaoAcao({ rotulo: `${worldSprite('coracao', 16)} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}`, fundo: '#c2437a', disponivel: false, motivo })
@@ -4140,6 +4165,10 @@
             if (jovem) minis.push(worldSprite(jovem.especie + '_filhote', 20));
             const gest = casa.moradores.find(m => m.gestacao);
             if (gest) minis.push(worldSprite(gest.gestacao.tipo === 'chocagem' ? 'ovo_chocando' : 'coracao', 18));
+            else if ((casa.ovosChocando || []).length) minis.push(worldSprite('ovo_chocando', 18));
+            const anunciado = casa.moradores.some(m => m.anuncioMercadoId || (m.gestacao && m.gestacao.anuncioMercadoId)) ||
+                (casa.ovosChocando || []).some(o => o.anuncioMercadoId);
+            if (anunciado) minis.push(worldSprite('carrinho', 18));
             return minis.length ? `<span class="world-casa-mini" aria-hidden="true">${minis.join('')}</span>` : '';
         }
         // Confirmação da reprodução: custo, tempo e descanso ANTES de
@@ -4231,6 +4260,178 @@
                 }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao registrar o nascimento.', true);
+            }
+        }
+
+        // ---- Mercado de filhotes e ovos fecundados (16/12/2026, §47) --
+        // Preço sugerido e regras vêm DO SERVIDOR (worldData.
+        // filhotesMercado + estado do morador/gestação/ovo); aqui só se
+        // monta a ação no balão/Detalhes e se envia para as rotas novas.
+        let worldVenderPendente = null; // { tipo, x, y, moradorIdx, ovoIdx, especie }
+        function worldInfoFilhoteMercado(especie) {
+            return (worldData && worldData.filhotesMercado && worldData.filhotesMercado.filhotes &&
+                worldData.filhotesMercado.filhotes[especie]) || null;
+        }
+        function worldInfoOvoMercado(especie) {
+            return (worldData && worldData.filhotesMercado && worldData.filhotesMercado.ovosFecundados &&
+                worldData.filhotesMercado.ovosFecundados[especie]) || null;
+        }
+        // Botão "Vender no mercado" de um filhote jovem (balão e Detalhes).
+        function worldBotaoVenderFilhote(x, y, idx, m) {
+            if (!m || !m.jovem || !WORLD_ESPECIES_REPRO.includes(m.especie)) return '';
+            const info = worldInfoFilhoteMercado(m.especie);
+            const nomeFilhote = (info && info.nomeFilhote) || m.nomeFilhote || WORLD_FILHOTE_NOMES[m.especie] || 'Filhote';
+            const rotulo = `${worldSprite(m.especie + '_filhote', 16)} Vender ${worldEsc(nomeFilhote.toLowerCase())} no mercado`;
+            if (m.anuncioMercadoId) {
+                return worldBotaoAcao({ rotulo: `${rotulo} — anunciado${m.anuncioPrecoSC ? ` por ${m.anuncioPrecoSC} SC` : ''}`, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: false,
+                    motivo: `Este ${nomeFilhote.toLowerCase()} já está anunciado no mercado entre jogadores, reservado nesta casa — edite o preço ou cancele na aba Mercado. Se completar 24h sem vender, o anúncio expira e ele vira adulto aqui.` });
+            }
+            if (worldData.suspenso) {
+                return worldBotaoAcao({ rotulo, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: false, motivo: 'Sua cidade está suspensa.' });
+            }
+            return worldBotaoAcao({ rotulo, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: true,
+                onclick: `worldConfirmarVenderFilhote(${x}, ${y}, ${idx}, '${m.especie}')` });
+        }
+        // Botão "Vender ovo fecundado" (fêmea chocando: moradorIdx; ovo
+        // comprado chocando na casa: ovoIdx).
+        function worldBotaoVenderOvo(x, y, moradorIdx, ovoIdx, especie, gestacao) {
+            const info = worldInfoOvoMercado(especie);
+            if (!info || !gestacao) return '';
+            const rotulo = `${worldSprite('ovo_chocando', 16)} Vender ovo fecundado no mercado`;
+            if (gestacao.anuncioMercadoId) {
+                return worldBotaoAcao({ rotulo: `${rotulo} — anunciado${gestacao.anuncioPrecoSC ? ` por ${gestacao.anuncioPrecoSC} SC` : ''}`, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: false,
+                    motivo: 'Este ovo fecundado já está anunciado no mercado entre jogadores, chocando aqui — edite o preço ou cancele na aba Mercado. Se completar a chocagem sem vender, o anúncio expira e o filhote nasce nesta casa.' });
+            }
+            if (worldData.suspenso) {
+                return worldBotaoAcao({ rotulo, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: false, motivo: 'Sua cidade está suspensa.' });
+            }
+            const moradorTxt = (moradorIdx === null || moradorIdx === undefined) ? 'null' : moradorIdx;
+            const ovoTxt = (ovoIdx === null || ovoIdx === undefined) ? 'null' : ovoIdx;
+            return worldBotaoAcao({ rotulo, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: true,
+                onclick: `worldConfirmarVenderOvo(${x}, ${y}, ${moradorTxt}, ${ovoTxt}, '${especie}')` });
+        }
+        // Linhas dos ovos fecundados comprados chocando nesta casa.
+        function worldLinhasOvosCasa(x, y, casa) {
+            const ovos = (casa && casa.ovosChocando) || [];
+            if (!ovos.length) return '';
+            return ovos.map((o, ovoIdx) => {
+                const filhote = (o.nomeFilhote || 'Filhote').toLowerCase();
+                let texto;
+                let botoes = '';
+                if (o.estado === 'aguardando_vaga') {
+                    texto = `<strong>${worldEsc(o.nomeFilhote)} aguardando vaga!</strong> O ovo fecundado de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())} já chocou (${o.filhoteSexo === 'femea' ? 'fêmea' : 'macho'}), mas a casa está lotada — libere uma vaga e ele entra. Nada se perde.`;
+                    botoes = casa.reproducao && casa.reproducao.vagaLivre
+                        ? worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` })
+                        : worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: false, motivo: `A casa está lotada (${casa.total}/${casa.capacidade}) — libere uma vaga e o ${filhote} entra na hora. Ele não se perde.` });
+                } else if (o.estado === 'pronto') {
+                    texto = `<strong>O ${worldEsc(filhote)} está nascendo!</strong> O ovo fecundado completou a chocagem — registre o nascimento para ele entrar na casa.`;
+                    botoes = worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
+                } else {
+                    texto = `<strong>Ovo fecundado de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())} chocando nesta casa</strong> — o ${worldEsc(filhote)} nasce ${worldFormatarFalta(o.prontoEm - Date.now())} (faltam ${worldFormatarContagem(o.prontoEm - Date.now())}).`;
+                    botoes = worldBotaoVenderOvo(x, y, null, ovoIdx, o.especie, o);
+                }
+                return `<div class="world-gestacao${o.estado === 'aguardando_vaga' ? ' world-gestacao-espera' : ''}"><span class="world-casa-morador-sprite">${worldSprite('ovo_chocando', 26)}</span><span>${texto}</span></div>${botoes}`;
+            }).join('');
+        }
+        function worldAbrirVenderMercado(pendente, spriteId, titulo, corpoHtml, precoSugerido) {
+            const modal = document.getElementById('world-vender-modal');
+            if (!modal) return;
+            worldVenderPendente = pendente;
+            document.getElementById('world-vender-modal-sprite').innerHTML = worldSprite(spriteId, 56);
+            document.getElementById('world-vender-modal-titulo').textContent = titulo;
+            document.getElementById('world-vender-modal-corpo').innerHTML = corpoHtml;
+            const input = document.getElementById('world-vender-modal-preco');
+            input.value = precoSugerido || 10;
+            document.getElementById('world-vender-modal-erro').textContent = '';
+            const btn = document.getElementById('world-vender-modal-confirmar');
+            btn.onclick = () => worldEnviarVenderMercado();
+            modal.hidden = false;
+            setTimeout(() => { input.focus(); input.select(); }, 50);
+        }
+        function worldConfirmarVenderFilhote(x, y, idx, especie) {
+            const info = worldInfoFilhoteMercado(especie);
+            const cel = worldData.cells.find(cc => cc.x === x && cc.y === y);
+            const m = cel && cel.casa ? cel.casa.moradores[idx] : null;
+            if (!info || !m) return;
+            const nomeFilhote = info.nomeFilhote || 'Filhote';
+            const sexoTxt = m.sexo === 'femea' ? 'fêmea' : 'macho';
+            worldAbrirVenderMercado(
+                { tipo: 'filhote', x, y, moradorIdx: idx, especie },
+                especie + '_filhote',
+                `Vender ${nomeFilhote.toLowerCase()} no mercado?`,
+                `<p>${worldEsc(nomeFilhote)} (${sexoTxt}) fica <strong>reservado na sua casa</strong> — a vaga continua ocupada e você pode alimentar e dar água para preparar o ciclo dele.</p>
+                 <p>Preço sugerido: <strong>${info.precoSugeridoSC} SC</strong> (raridade ${worldEsc(info.raridadeNome)}, metade do preço do adulto de ${info.precoAdultoSC} SC × ${String(info.multiplicadorRaridade).replace('.', ',')}). Você decide o preço, de 1 a 10.000 SC.</p>
+                 <p>Quem comprar precisa de um ${worldEsc(info.casaNome)} com vaga livre. Se o ${worldEsc(nomeFilhote.toLowerCase())} completar 24h sem vender${m.adultoEm ? ` (${worldFormatarFalta(m.adultoEm - Date.now())})` : ''}, o anúncio <strong>expira</strong> e ele vira adulto na sua casa. Dá para editar o preço ou cancelar na aba Mercado.</p>`,
+                info.precoSugeridoSC);
+        }
+        function worldConfirmarVenderOvo(x, y, moradorIdx, ovoIdx, especie) {
+            const info = worldInfoOvoMercado(especie);
+            if (!info) return;
+            const cel = worldData.cells.find(cc => cc.x === x && cc.y === y);
+            const gestacao = (ovoIdx !== null && ovoIdx !== undefined)
+                ? (cel && cel.casa ? (cel.casa.ovosChocando || [])[ovoIdx] : null)
+                : (cel && cel.casa && cel.casa.moradores[moradorIdx] ? cel.casa.moradores[moradorIdx].gestacao : null);
+            if (!gestacao) return;
+            worldAbrirVenderMercado(
+                { tipo: 'ovo', x, y, moradorIdx, ovoIdx, especie },
+                'ovo_chocando',
+                `Vender ${info.nome.toLowerCase()} no mercado?`,
+                `<p>O ovo continua <strong>chocando na sua casa</strong> (o ${worldEsc(info.nomeFilhote.toLowerCase())} nasce ${worldFormatarFalta(gestacao.prontoEm - Date.now())}) até vender.</p>
+                 <p>Preço sugerido: <strong>${info.precoSugeridoSC} SC</strong> (raridade ${worldEsc(info.raridadeNome)}, 35% do preço do adulto de ${info.precoAdultoSC} SC × ${String(info.multiplicadorRaridade).replace('.', ',')}). Você decide o preço, de 1 a 10.000 SC.</p>
+                 <p>Quem comprar precisa de um ${worldEsc(info.casaNome)} para chocar, com o tempo restante preservado. Se o ovo completar a chocagem sem vender, o anúncio <strong>expira</strong> e o filhote nasce na sua casa. Dá para editar o preço ou cancelar na aba Mercado.</p>`,
+                info.precoSugeridoSC);
+        }
+        function worldFecharVenderMercado() {
+            const modal = document.getElementById('world-vender-modal');
+            if (modal) modal.hidden = true;
+            worldVenderPendente = null;
+        }
+        async function worldEnviarVenderMercado() {
+            const pendente = worldVenderPendente;
+            if (!pendente || worldBloqueado()) return;
+            const input = document.getElementById('world-vender-modal-preco');
+            const elErro = document.getElementById('world-vender-modal-erro');
+            const precoUnitarioSC = parseInt(input.value, 10);
+            if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) {
+                if (elErro) elErro.textContent = 'Preço entre 1 e 10.000 SC.';
+                return;
+            }
+            const rota = pendente.tipo === 'filhote'
+                ? '/api/world/mercado/anunciar-filhote' : '/api/world/mercado/anunciar-ovo';
+            const corpo = pendente.tipo === 'filhote'
+                ? { x: pendente.x, y: pendente.y, moradorIdx: pendente.moradorIdx, precoUnitarioSC }
+                : { x: pendente.x, y: pendente.y, precoUnitarioSC,
+                    ...(pendente.ovoIdx !== null && pendente.ovoIdx !== undefined
+                        ? { ovoIdx: pendente.ovoIdx } : { moradorIdx: pendente.moradorIdx }) };
+            try {
+                const res = await fetch(rota, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(corpo)
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    const { x, y } = pendente;
+                    worldFecharVenderMercado();
+                    if (data.mundo) {
+                        if (worldData && worldData.userId) data.mundo.userId = worldData.userId;
+                        worldData = data.mundo;
+                        if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    }
+                    worldSelectedCell = { x, y };
+                    worldDesenharTudo();
+                    if (worldData.cells.some(c => c.x === x && c.y === y)) {
+                        worldAbrirInspetor(x, y);
+                        worldMostrarMsgInspetor(data.mensagem, true);
+                    }
+                    worldMostrarMsg(data.mensagem);
+                    await worldCarregarMercado();
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else if (elErro) {
+                    elErro.textContent = data.mensagem || 'Não foi possível anunciar.';
+                }
+            } catch (e) {
+                if (elErro) elErro.textContent = 'Erro de conexão ao anunciar.';
             }
         }
 
@@ -4561,7 +4762,8 @@
                             ? worldBotaoAcao({ rotulo: 'Dar água (0)', fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
                             : worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', ${idx})` }));
                     const btnAbater = worldBotaoAbater(x, y, idx, m.especie, m.compradoEm, true, m);
-                    const linhaReproMorador = m.gestacao ? worldLinhaGestacao(m)
+                    const btnVender = worldBotaoVenderFilhote(x, y, idx, m);
+                    const linhaReproMorador = m.gestacao ? worldLinhaGestacao(m, x, y, idx)
                         : (m.jovem && WORLD_ESPECIES_REPRO.includes(m.especie)
                             ? `<span class="world-casa-morador-comida">${worldSprite(m.especie + '_filhote', 18)} Filhote jovem: não produz, não reproduz e não abate até ficar adulto${m.adultoEm ? ` (${worldFormatarFalta(m.adultoEm - Date.now())})` : ''}. Alimente e dê água para preparar o primeiro ciclo.</span>`
                             : (m.emDescanso
@@ -4572,6 +4774,7 @@
                         + linhaReproMorador
                         + (m.comida ? `<span class="world-casa-morador-comida"><span class="world-casa-morador-sprite">${worldSprite(m.comida.chave, 20)}</span> Come 1 ${worldEsc(m.comida.nome)} + 1 água/ciclo${ondeFabrica ? ` • fabrica em ${worldEsc(ondeFabrica)}` : ''} • estoque: ${worldEsc(estoqueTxt)}</span>` : '')
                         + `<span class="world-casa-morador-acoes">${btnAlimentar}${btnAgua}</span>`
+                        + (btnVender ? `<span class="world-casa-morador-acoes">${btnVender}</span>` : '')
                         + (btnAbater ? `<span class="world-casa-morador-acoes world-casa-morador-abate">${btnAbater}</span>` : '')
                         + `</div>`;
                 }).join('');
@@ -4618,6 +4821,7 @@
                 <p class="world-casa-estoque">Comida: ${worldEsc(comidasCasa || '—')} • Água: ${aguaQtd} (5 grátis/dia + rio/lago)</p>
                 ${avisoLegadoCasa}
                 <div class="world-casa-moradores">${linhas || '<span style="color:#aaa">Casa vazia — compre um animal abaixo.</span>'}</div>
+                ${worldLinhasOvosCasa(x, y, casa)}
                 ${blocoReproCasa}
                 <div class="world-insp-btns">${botoesAnimais}</div>`;
                 // Balão: residentes em chips (nome + estado + a ração da
@@ -4634,11 +4838,16 @@
                 const botoesAbateBalao = casa.moradores
                     .map((m, idx) => worldBotaoAbater(x, y, idx, m.especie, m.compradoEm, true, m))
                     .filter(Boolean).join('');
+                const botoesVenderBalao = casa.moradores
+                    .map((m, idx) => worldBotaoVenderFilhote(x, y, idx, m))
+                    .filter(Boolean).join('');
                 blocoCasaBalao = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) • Água: ${aguaQtd}</p>
                 ${linhasComidaBalao ? `<div class="world-balao-comidas">${linhasComidaBalao}</div>` : ''}
                 ${avisoLegadoCasa}
                 ${chipsCasa ? `<div class="world-balao-chips">${chipsCasa}</div>` : '<p>Casa vazia — toque em Detalhes para comprar um animal.</p>'}
+                ${worldLinhasOvosCasa(x, y, casa)}
                 ${blocoReproCasa}
+                ${botoesVenderBalao ? `<div class="world-balao-abate">${botoesVenderBalao}</div>` : ''}
                 ${botoesAbateBalao ? `<div class="world-balao-abate">${botoesAbateBalao}</div>` : ''}`;
                 // Ações da casa: alimentar/dar água em todos + colher.
                 // "Alimentar todos" é tudo-ou-nada no servidor: simula a
@@ -6188,7 +6397,43 @@
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
-        function worldNomeProduto(chave) { return WORLD_NOMES[chave] || chave; }
+        function worldNomeProduto(chave) {
+            // §47: filhote_<especie> / ovo_fecundado_<especie> não entram
+            // em WORLD_NOMES (o select de anúncio de produtos continua só
+            // com os 109 negociáveis de inventário).
+            if (typeof chave === 'string' && chave.startsWith('filhote_')) {
+                const especie = chave.slice('filhote_'.length);
+                return WORLD_FILHOTE_NOMES[especie] || 'Filhote';
+            }
+            if (typeof chave === 'string' && chave.startsWith('ovo_fecundado_')) {
+                const especie = chave.slice('ovo_fecundado_'.length);
+                const info = worldInfoOvoMercado(especie);
+                const femea = (info && info.nomeFemea) || especie;
+                return `Ovo fecundado de ${String(femea).toLowerCase()}`;
+            }
+            return WORLD_NOMES[chave] || chave;
+        }
+        function worldSpriteProduto(chave, tamanho) {
+            if (typeof chave === 'string' && chave.startsWith('filhote_')) {
+                return worldSprite(chave.slice('filhote_'.length) + '_filhote', tamanho);
+            }
+            if (typeof chave === 'string' && chave.startsWith('ovo_fecundado_')) {
+                return worldSprite('ovo_chocando', tamanho);
+            }
+            return worldSprite(chave, tamanho);
+        }
+        // Detalhe de uma oferta de filhote/ovo (espécie, sexo, tempo
+        // restante, casa necessária) — dados do servidor (filhoteOvo).
+        function worldDetalheOfertaFilhoteOvo(o) {
+            const d = o && o.filhoteOvo;
+            if (!d) return '';
+            if (o.categoria === 'filhote') {
+                const cuidado = (d.alimentado === null || d.alimentado === undefined) ? ''
+                    : ` • ${d.alimentado ? 'alimentado' : 'com fome'}${d.comAgua ? ' e com água' : ', sem água'} neste ciclo`;
+                return `${worldEsc(d.nomeFilhote)} ${d.sexo === 'femea' ? '(fêmea)' : '(macho)'} de ${worldEsc(String(d.especieNome).toLowerCase())} • fica adulto ${worldFormatarFalta(d.restanteMs)}${cuidado} • precisa de ${worldEsc(d.casaNome)} com vaga livre`;
+            }
+            return `${worldEsc(d.nomeFilhote)} nasce ${worldFormatarFalta(d.restanteMs)} • precisa de ${worldEsc(d.casaNome)} para chocar (tempo restante preservado)`;
+        }
         function worldRaridadeInfo(chave) {
             const tabela = (worldData && worldData.raridades) || WORLD_RARIDADE_FALLBACK;
             return tabela[chave] || tabela.comum;
@@ -6822,7 +7067,11 @@
         function worldTextoSugerido(item) {
             if (!item) return '';
             const rar = item.raridadeNome || worldRaridadeInfo(item.raridade).nome;
-            const base = item.fontePrecoBase === 'referencia'
+            const base = item.fontePrecoBase === 'filhote'
+                ? `${worldFmtMult(item.multiplicadorRaridade)} metade do preço do adulto (${item.precoAdultoSC} SC) — o filhote ainda é jovem e o comprador espera até 24h`
+                : item.fontePrecoBase === 'ovo_fecundado'
+                ? `${worldFmtMult(item.multiplicadorRaridade)} 35% do preço do adulto (${item.precoAdultoSC} SC) — o comprador espera a chocagem e as 24h de jovem`
+                : item.fontePrecoBase === 'referencia'
                 ? `${worldFmtMult(item.multiplicadorRaridade)} a base de referência de ${item.precoBaseSC} SC — a cidade não compra este item`
                 : `${worldFmtMult(item.multiplicadorRaridade)} o preço da cidade de ${item.precoCidadeSC} SC`;
             return `Preço sugerido: <strong>${item.precoSugeridoSC} SC</strong> (raridade ${worldEsc(rar)}, ${base})`;
@@ -6905,19 +7154,24 @@
                 elMeus.innerHTML = meus.length ? meus.map(a => {
                     const item = worldItemMercado(a.produto);
                     const editando = String(worldMercadoEditandoId || '') === String(a.id);
+                    const ehFilhoteOvo = a.categoria === 'filhote' || a.categoria === 'ovo_fecundado';
                     const form = editando ? `
                     <div class="world-editar-form" id="world-editar-form-${worldEsc(a.id)}">
                         <p class="world-editar-titulo">Editar ordem — ${worldEsc(worldNomeProduto(a.produto))}</p>
                         <p class="world-editar-info">${item ? worldTextoSugerido(item) + '<br>' + worldTextoUltimoMenor(item) : ''}</p>
                         <div class="world-editar-campos">
-                            <label>Preço por unidade (SC)
+                            <label>Preço${ehFilhoteOvo ? '' : ' por unidade'} (SC)
                                 <input id="world-editar-preco-${worldEsc(a.id)}" type="number" min="1" max="10000" value="${a.precoUnitarioSC}" class="world-input">
                             </label>
-                            <label>Quantidade
+                            ${ehFilhoteOvo
+                                ? `<input id="world-editar-qtd-${worldEsc(a.id)}" type="hidden" value="1">`
+                                : `<label>Quantidade
                                 <input id="world-editar-qtd-${worldEsc(a.id)}" type="number" min="1" value="${a.quantidade}" class="world-input">
-                            </label>
+                            </label>`}
                         </div>
-                        <p class="world-editar-ajuda">Aumentar a quantidade reserva mais unidades do seu inventário; diminuir devolve a diferença. Editar não move SC.</p>
+                        <p class="world-editar-ajuda">${ehFilhoteOvo
+                            ? 'Filhote e ovo fecundado são um só por anúncio — edite só o preço. Editar não move SC.'
+                            : 'Aumentar a quantidade reserva mais unidades do seu inventário; diminuir devolve a diferença. Editar não move SC.'}</p>
                         <div class="world-editar-botoes">
                             ${item ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldUsarPrecoSugerido('world-editar-preco-${worldEsc(a.id)}', ${item.precoSugeridoSC})">Usar preço sugerido</button>` : ''}
                             <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldSalvarEdicaoMercado('${worldEsc(a.id)}')">Salvar edição</button>
@@ -6927,9 +7181,9 @@
                     </div>` : '';
                     return `
                     <div class="world-venda-linha">
-                        <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(a.produto, 34) : ''}</span>
-                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(a.produto))} ${a.raridade ? worldRaridadeSelo(a.raridade) : ''}</span>
-                        <span class="world-venda-qtd">${a.quantidade} un. × ${a.precoUnitarioSC} SC${a.editadoEm ? ' • editado' : ''}</span>
+                        <span class="world-venda-sprite">${worldSpriteProduto(a.produto, 34)}</span>
+                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(a.produto))} ${a.raridade ? worldRaridadeSelo(a.raridade) : ''}${ehFilhoteOvo ? `<span class="world-venda-detalhe">${worldEsc(worldDetalheOfertaFilhoteOvo(a))}</span>` : ''}</span>
+                        <span class="world-venda-qtd">${ehFilhoteOvo ? '1' : a.quantidade + ' un.'} × ${a.precoUnitarioSC} SC${a.editadoEm ? ' • editado' : ''}</span>
                         <span class="world-venda-preco">Total: ${a.quantidade * a.precoUnitarioSC} SC</span>
                         <button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldAbrirEdicaoMercado('${worldEsc(a.id)}')">Editar ordem</button>
                         <button type="button" class="world-btn-action world-btn-pequeno" style="background:#e74c3c;color:#fff;" onclick="worldCancelarMercado('${worldEsc(a.id)}')">Cancelar</button>
@@ -6941,14 +7195,31 @@
                 const ofertas = (worldMercado && worldMercado.ofertas) || [];
                 const meusIds = new Set(worldLerMeusAnuncios().map(a => String(a.id)));
                 const alheias = ofertas.filter(o => !meusIds.has(String(o.id)));
-                elOfertas.innerHTML = alheias.length ? alheias.map(o => `
+                const linhaOferta = o => {
+                    const ehFilhoteOvo = o.categoria === 'filhote' || o.categoria === 'ovo_fecundado';
+                    return `
                     <div class="world-venda-linha">
-                        <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(o.produto, 34) : ''}</span>
-                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} ${o.raridade ? worldRaridadeSelo(o.raridade) : ''} <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span></span>
-                        <span class="world-venda-qtd">${o.quantidade} un. • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
-                        <span class="world-venda-preco">${o.precoUnitarioSC} SC / un. (total ${o.precoTotalSC} SC)</span>
+                        <span class="world-venda-sprite">${worldSpriteProduto(o.produto, 34)}</span>
+                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} ${o.raridade ? worldRaridadeSelo(o.raridade) : ''}${ehFilhoteOvo ? `<span class="world-venda-detalhe">${worldEsc(worldDetalheOfertaFilhoteOvo(o))}</span>` : ` <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span>`}</span>
+                        <span class="world-venda-qtd">${ehFilhoteOvo ? '1' : o.quantidade + ' un.'} • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
+                        <span class="world-venda-preco">${o.precoUnitarioSC} SC${ehFilhoteOvo ? '' : ' / un.'} (total ${o.precoTotalSC} SC)</span>
                         <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">Comprar</button>
-                    </div>`).join('')
+                    </div>`;
+                };
+                // §47: filhotes e ovos fecundados em grupos próprios.
+                const gruposOfertas = [
+                    ['filhote', 'Filhotes'],
+                    ['ovo_fecundado', 'Ovos fecundados'],
+                    [null, 'Produtos e recursos']
+                ];
+                elOfertas.innerHTML = alheias.length ? gruposOfertas.map(([categoria, titulo]) => {
+                    const doGrupo = alheias.filter(o => categoria
+                        ? o.categoria === categoria
+                        : (o.categoria !== 'filhote' && o.categoria !== 'ovo_fecundado'));
+                    return doGrupo.length
+                        ? `<h5 class="world-mercado-grupo-titulo">${titulo}</h5>` + doGrupo.map(linhaOferta).join('')
+                        : '';
+                }).join('')
                     : '<p style="color:#aaa;">Nenhuma oferta de outros jogadores no momento.</p>';
             }
             worldDesenharItensMercado();
@@ -6965,13 +7236,14 @@
             const itens = ((worldMercado && worldMercado.itens) || []).slice()
                 .sort((a, b) => (b.negociacoes - a.negociacoes) || (b.ofertasAtivas - a.ofertasAtivas) || a.nome.localeCompare(b.nome));
             const filtrados = worldMercadoBusca
-                ? itens.filter(i => i.nome.toLowerCase().includes(worldMercadoBusca))
+                ? itens.filter(i => [i.nome, i.especieNome, i.nomeFilhote, i.categoria === 'filhote' ? 'filhote' : '', i.categoria === 'ovo_fecundado' ? 'ovo fecundado' : '']
+                    .filter(Boolean).join(' ').toLowerCase().includes(worldMercadoBusca))
                 : itens;
             if (!filtrados.length) {
                 el.innerHTML = '<p style="color:#aaa;">Nenhum item encontrado com essa busca.</p>';
                 return;
             }
-            el.innerHTML = '<div class="world-mercado-itens-grid">' + filtrados.map(i => {
+            const cartaoItem = i => {
                 const ativa = worldMercadoItemSel === i.produto;
                 const ultimo = (i.ultimoPreco !== null && i.ultimoPreco !== undefined)
                     ? `<strong>${i.ultimoPreco} SC</strong>` : '<span class="world-var-neutra">sem negociações ainda</span>';
@@ -6982,14 +7254,26 @@
                     ? `Menor oferta: ${i.menorOfertaAtiva} SC` : 'Sem ofertas ativas';
                 return `<button type="button" class="world-mercado-item${ativa ? ' world-mercado-item-ativa' : ''}" onclick="worldSelecionarItemMercado('${worldEsc(i.produto)}')" aria-pressed="${ativa}">
                     <span class="world-mercado-item-topo">
-                        <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(i.produto, 30) : ''}</span>
-                        <span class="world-mercado-item-nome">${worldEsc(i.nome)}</span>
+                        <span class="world-venda-sprite">${worldSpriteProduto(i.produto, 30)}</span>
+                        <span class="world-mercado-item-nome">${worldEsc(i.nome)}${i.especieNome && i.categoria === 'filhote' ? ` <span class="world-mercado-item-especie">(${worldEsc(String(i.especieNome).toLowerCase())})</span>` : ''}</span>
                         ${worldRaridadeSelo(i.raridade)}
                     </span>
                     <span class="world-mercado-item-preco">${ultimo} ${variacao}</span>
                     <span class="world-mercado-item-meta">${menor} • Sugerido: ${i.precoSugeridoSC} SC</span>
                 </button>`;
-            }).join('') + '</div>';
+            };
+            // §47: grupos próprios de filhotes e ovos fecundados.
+            const gruposItens = [
+                ['filhotes', 'Filhotes'],
+                ['ovos_fecundados', 'Ovos fecundados'],
+                [null, 'Produtos e recursos']
+            ];
+            el.innerHTML = gruposItens.map(([grupo, titulo]) => {
+                const doGrupo = filtrados.filter(i => grupo ? i.grupo === grupo : !i.grupo);
+                return doGrupo.length
+                    ? `<h5 class="world-mercado-grupo-titulo">${titulo}</h5><div class="world-mercado-itens-grid">${doGrupo.map(cartaoItem).join('')}</div>`
+                    : '';
+            }).join('');
         }
 
         // ---- Gráfico de velas (SVG próprio, sem biblioteca externa) --------
@@ -7079,7 +7363,7 @@
             const botoes = periodos.map(([valor, rotulo]) =>
                 `<button type="button" class="world-periodo-btn${worldMercadoPeriodo === valor ? ' world-periodo-btn-ativa' : ''}" onclick="worldTrocarPeriodoMercado('${valor}')">${rotulo}</button>`).join('');
             const cabecalho = `<div class="world-grafico-cabecalho">
-                    <span class="world-venda-sprite">${(typeof worldSprite === 'function') ? worldSprite(h.produto, 36) : ''}</span>
+                    <span class="world-venda-sprite">${worldSpriteProduto(h.produto, 36)}</span>
                     <div class="world-grafico-titulo">
                         <strong>${worldEsc(h.nome)}</strong> ${worldRaridadeSelo(h.raridade)}
                         <div class="world-grafico-sub">${worldTextoSugerido(h)}</div>
@@ -7094,7 +7378,7 @@
                 return;
             }
             const recentes = (h.negociacoesRecentes || []).slice(0, 5).map(n =>
-                `<div class="world-grafico-recente"><span>${worldFmtDataVela(n.criadoEm, 'negociacao')}</span><span>${n.quantidade} un. × ${n.precoUnitarioSC} SC</span><strong>${n.totalSC} SC</strong></div>`).join('');
+                `<div class="world-grafico-recente"><span>${worldFmtDataVela(n.criadoEm, 'negociacao')}</span><span>${n.filhote && n.filhote.sexo ? `${worldEsc(n.filhote.nome)} ${n.filhote.sexo === 'femea' ? '(fêmea)' : '(macho)'} × ` : `${n.quantidade} un. × `}${n.precoUnitarioSC} SC</span><strong>${n.totalSC} SC</strong></div>`).join('');
             el.innerHTML = `<div class="world-grafico-box">${cabecalho}
                 <div class="world-grafico-stats">
                     <div><span>Último preço</span><strong>${r.ultimoPreco} SC</strong></div>
@@ -7184,10 +7468,19 @@
         async function worldComprarMercado(listingId) {
             if (worldBloqueado()) return;
             const oferta = ((worldMercado && worldMercado.ofertas) || []).find(o => String(o.id) === String(listingId));
-            const ofertaNome = oferta ? `${worldNomeProduto(oferta.produto)} (${oferta.quantidade} un.)` : 'este anúncio';
+            const ofertaNome = oferta
+                ? (oferta.categoria === 'filhote' || oferta.categoria === 'ovo_fecundado'
+                    ? worldNomeProduto(oferta.produto)
+                    : `${worldNomeProduto(oferta.produto)} (${oferta.quantidade} un.)`)
+                : 'este anúncio';
             const ofertaPreco = oferta ? (oferta.precoTotalSC || 0) : 0;
             if (oferta && worldSaldoAtual() < ofertaPreco) { worldMostrarSaldoInsuficiente(ofertaNome, ofertaPreco); return; }
-            if (!confirm('Confirmar a compra deste anúncio?')) return;
+            const confirmacao = oferta && oferta.categoria === 'filhote'
+                ? `Confirmar a compra deste ${worldNomeProduto(oferta.produto).toLowerCase()} por ${ofertaPreco} SC? ${worldDetalheOfertaFilhoteOvo(oferta)}.`
+                : oferta && oferta.categoria === 'ovo_fecundado'
+                ? `Confirmar a compra deste ${worldNomeProduto(oferta.produto).toLowerCase()} por ${ofertaPreco} SC? ${worldDetalheOfertaFilhoteOvo(oferta)}.`
+                : 'Confirmar a compra deste anúncio?';
+            if (!confirm(confirmacao)) return;
             try {
                 const res = await fetch('/api/world/mercado/comprar', {
                     method: 'POST',

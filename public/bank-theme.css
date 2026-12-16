@@ -2245,3 +2245,12 @@ label { font-weight: 600; color: var(--bank-muted); }
 @media (max-width: 480px) {
     #sec-solidworld .world-comprar-sexo-botoes .world-btn-action { flex-basis: 100%; }
 }
+
+/* §47: mercado de filhotes e ovos fecundados (16/12/2026) */
+#sec-solidworld .world-selo-mercado { background: rgba(212, 175, 55, .18); color: #e6bd58; border: 1px solid rgba(212, 175, 55, .7); }
+#sec-solidworld .world-mercado-grupo-titulo { margin: 14px 0 8px; color: #e6bd58; font-size: .95em; letter-spacing: .02em; }
+#sec-solidworld .world-venda-detalhe { display: block; margin-top: 2px; color: #a9b7aa; font-size: .85em; font-weight: normal; line-height: 1.4; overflow-wrap: anywhere; }
+#sec-solidworld .world-mercado-item-especie { color: #a9b7aa; font-weight: normal; font-size: .88em; }
+#sec-solidworld .world-vender-preco-label { display: block; margin: 12px 0 4px; text-align: left; color: #a9b7aa; font-size: .9em; }
+#sec-solidworld .world-vender-preco-label .world-input { margin-top: 6px; width: 100%; box-sizing: border-box; }
+#sec-solidworld .world-vender-modal-erro { min-height: 1.2em; margin: 6px 0; color: #f39c6b; font-size: .9em; text-align: left; }

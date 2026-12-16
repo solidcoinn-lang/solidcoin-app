@@ -659,6 +659,11 @@ function worldCasaInfo(c, agoraMs) {
                 motivoSemProduto: recurso ? null : worldMotivoSemProduto(m.especie, sexo, m.gestacao)
             },
             gestacao,
+            // §47: filhote anunciado no mercado (reserva nesta casa) e o
+            // nome do filhote da espécie (Pintinho, Leitão...) p/ a UI.
+            nomeFilhote: WORLD_FILHOTE_NOMES[m.especie] || null,
+            anuncioMercadoId: m.anuncioMercadoId || null,
+            anuncioPrecoSC: (m.anuncioPrecoSC !== undefined ? m.anuncioPrecoSC : null),
             descansoAte: descansoAteMs,
             emDescanso: !!(descansoAteMs && agoraMs < descansoAteMs),
             comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null } : null
@@ -668,6 +673,30 @@ function worldCasaInfo(c, agoraMs) {
     for (const m of moradores) {
         if (m.comida && !comidas.some(x => x.chave === m.comida.chave)) comidas.push(m.comida);
     }
+    // §47: ovos fecundados comprados chocando NESTA casa (sem fêmea).
+    // estado: 'chocando' (no prazo) | 'aguardando_vaga' (prazo vencido e
+    // casa lotada) | 'pronto' (vencido com vaga; entra no próximo
+    // processamento do perfil).
+    const vagaLivreCasa = moradores.length < capacidadeCasa;
+    const ovosChocando = (c.ovosChocando || []).map((o, idx) => {
+        const prontoEmMs = o.prontoEm ? new Date(o.prontoEm).getTime() : null;
+        const vencido = prontoEmMs !== null && agoraMs >= prontoEmMs;
+        return {
+            idx,
+            especie: o.especie,
+            especieNome: (WORLD_ITEMS[o.especie] || {}).nome || o.especie,
+            nomeFemea: (WORLD_REPRODUCAO[o.especie] || {}).femea || null,
+            nomeFilhote: WORLD_FILHOTE_NOMES[o.especie] || 'Filhote',
+            iniciadoEm: o.iniciadoEm ? new Date(o.iniciadoEm).getTime() : null,
+            prontoEm: prontoEmMs,
+            restanteMs: prontoEmMs !== null ? Math.max(0, prontoEmMs - agoraMs) : null,
+            estado: !vencido ? 'chocando' : (vagaLivreCasa ? 'pronto' : 'aguardando_vaga'),
+            filhoteSexo: o.filhoteSexo || null,
+            filhoteNome: o.filhoteSexo ? worldNomeAnimalSexo(o.especie, o.filhoteSexo) : null,
+            anuncioMercadoId: o.anuncioMercadoId || null,
+            anuncioPrecoSC: (o.anuncioPrecoSC !== undefined ? o.anuncioPrecoSC : null)
+        };
+    });
     return {
         tipo: item.casaAnimal,
         nome: casa ? casa.nome : item.casaAnimal,
@@ -680,6 +709,7 @@ function worldCasaInfo(c, agoraMs) {
         especies: casa ? casa.especies : [],
         comidas,
         moradores,
+        ovosChocando,
         // §46: resumo da reprodução DESTA casa para a UI montar a ação
         // sem duplicar regra (a validação continua na rota).
         reproducao: worldReproducaoCasaInfo(c, moradores, agoraMs)
@@ -1559,6 +1589,12 @@ const WORLD_PRECO_BASE_REFERENCIA = {
 // Devolve null para chave inválida. fontePrecoBase: 'cidade' quando a base
 // é o preço real de venda à cidade; 'referencia' quando é a tabela acima.
 function worldPrecoSugerido(produto) {
+    // §47: filhote_<especie> e ovo_fecundado_<especie> têm preço
+    // sugerido próprio (fração do preço do adulto × raridade, abaixo).
+    const especieFilhote = worldEspecieDoFilhote(produto);
+    if (especieFilhote) return worldPrecoSugeridoFilhote(especieFilhote);
+    const especieOvo = worldEspecieDoOvoFecundado(produto);
+    if (especieOvo) return worldPrecoSugeridoOvoFecundado(especieOvo);
     const ehProduto = WORLD_PRODUTO_KEYS.includes(produto);
     const ehRecurso = WORLD_RECURSO_KEYS.includes(produto);
     if (!ehProduto && !ehRecurso) return null;
@@ -1580,7 +1616,7 @@ function worldPrecoSugerido(produto) {
 // Mapa produto -> info de preço sugerido, para todos os itens negociáveis.
 function worldPrecosSugeridos() {
     const mapa = {};
-    for (const chave of [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS]) mapa[chave] = worldPrecoSugerido(chave);
+    for (const chave of [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS, ...worldChavesFilhotesMercado(), ...worldChavesOvosMercado()]) mapa[chave] = worldPrecoSugerido(chave);
     return mapa;
 }
 
@@ -1769,6 +1805,135 @@ function worldCustoReproducao(especie) {
 function worldXpFilhote(especie) {
     return Math.max(1, Math.round(((WORLD_ITEMS[especie] || {}).xp || 0) / 2));
 }
+
+// =========================================================================
+// --- MERCADO DE FILHOTES E OVOS FECUNDADOS (16/12/2026, §47) ---
+// Pedido do Amaury: vender todos os tipos de filhotes (as 8 espécies que
+// reproduzem) e os ovos fecundados em chocagem (galinha, pata, perua) no
+// mercado entre jogadores. Adulto NÃO se vende nesta fase e o ovo de
+// consumo continua sendo o produto 'ovos' de sempre.
+// Regras (fonte única, servidor; a UI só exibe):
+// - FILHOTE = morador JOVEM (< 24h na casa, a regra atual de jovem) de
+//   espécie que reproduz. Anunciar RESERVA o filhote na casa do vendedor
+//   (vaga continua ocupada; pode ser alimentado/dar água, preparando o
+//   ciclo — o estado é preservado na venda; não abate nem reproduz,
+//   jovem já não faz). Preço livre de 1 a 10.000 SC, editar/cancelar
+//   como nos produtos (quantidade sempre 1). O anúncio EXPIRA quando o
+//   filhote completa 24h: ele vira adulto na casa do vendedor e a
+//   reserva é liberada — adulto nunca é vendido por esta via.
+// - OVO FECUNDADO = gestação de chocagem ainda no prazo (na fêmea do
+//   vendedor ou ovo comprado chocando na casa). Anunciar reserva o ovo
+//   onde ele está chocando; a fêmea segue chocando (sem ovo de consumo,
+//   sem abate). O anúncio EXPIRA no fim da chocagem: o ovo nasce na
+//   casa do vendedor, como na reprodução normal. Ao vender, o ovo sai
+//   da fêmea e entra em chocagem na CASA do comprador (célula
+//   ovosChocando, sem depender de fêmea dele) com o tempo restante
+//   preservado; nasce com sexo sorteado se houver vaga, senão aguarda
+//   vaga. A fêmea vendedora entra em descanso como se o ovo tivesse
+//   chocado nela (descansoAte = prontoEm + descanso da espécie):
+//   vender o ovo NÃO libera reproduzir antes.
+// - COMPRAR exige a casa da espécie (mesma regra de comprar animal,
+//   inclusive nível da espécie) e, para filhote, vaga livre nela —
+//   recusa com motivo claro ANTES de debitar. Ovo não exige vaga para
+//   chocar (sem vaga no nascimento, aguarda vaga). Débito/crédito
+//   atômicos com Transaction dos dois lados; reivindicação atômica do
+//   anúncio (corrida de dois compradores: só um leva); cancelar devolve
+//   a reserva (filhote continua na casa/vaga dele; ovo volta a chocar
+//   na casa do vendedor com o tempo restante preservado). Nenhum SC é
+//   criado e a tesouraria do CEO não paga: é entre jogadores. Tetos
+//   diários intactos (venda entre jogadores não é colheita/aluguel).
+// Preço sugerido (só referência; o vendedor decide entre 1 e 10.000):
+// mesma fórmula dos produtos — preço-base × multiplicador da raridade
+// da espécie (comum 1,2×; vaca incomum 1,5×). A base é uma FRAÇÃO do
+// preço do adulto: filhote 50% (o comprador espera até 24h e alimenta;
+// o vendedor já pagou a reprodução, que custa 25–60% do adulto — o
+// sugerido fica em 60% do adulto, 75% no bezerro, abaixo de comprar o
+// adulto na hora) e ovo fecundado 35% (etapa anterior: o comprador
+// espera a chocagem + as 24h de jovem; sugerido ≈ 70% do filhote).
+//   filhote: pintinho 24, patinho 90, peru filhote 168, coelhinho 108,
+//            leitão 180, cabritinho 210, cordeiro 150, bezerro 300 SC
+//   ovo:     galinha 17, pata 63, perua 118 SC
+// =========================================================================
+const WORLD_FILHOTE_NOMES = {
+    galinha: 'Pintinho', pato: 'Patinho', peru: 'Peru filhote', coelho: 'Coelhinho',
+    porco: 'Leitão', cabra: 'Cabritinho', ovelha: 'Cordeiro', vaca: 'Bezerro'
+};
+const WORLD_OVO_FECUNDADO_ESPECIES = ['galinha', 'pato', 'peru']; // aves que chocam
+const WORLD_FILHOTE_MERCADO = { fracaoPrecoAdulto: 0.5 };
+const WORLD_OVO_MERCADO = { fracaoPrecoAdulto: 0.35 };
+function worldChaveFilhote(especie) { return 'filhote_' + especie; }
+function worldChaveOvoFecundado(especie) { return 'ovo_fecundado_' + especie; }
+function worldEspecieDoFilhote(chave) {
+    if (typeof chave !== 'string' || !chave.startsWith('filhote_')) return null;
+    const especie = chave.slice('filhote_'.length);
+    return WORLD_REPRODUCAO[especie] ? especie : null;
+}
+function worldEspecieDoOvoFecundado(chave) {
+    if (typeof chave !== 'string' || !chave.startsWith('ovo_fecundado_')) return null;
+    const especie = chave.slice('ovo_fecundado_'.length);
+    return WORLD_OVO_FECUNDADO_ESPECIES.includes(especie) ? especie : null;
+}
+function worldChavesFilhotesMercado() { return Object.keys(WORLD_REPRODUCAO).map(worldChaveFilhote); }
+function worldChavesOvosMercado() { return WORLD_OVO_FECUNDADO_ESPECIES.map(worldChaveOvoFecundado); }
+// Info de preço sugerido do filhote/ovo (mesmo formato de
+// worldPrecoSugerido, com os campos da espécie para a UI montar o grupo
+// Filhotes / Ovos fecundados sem duplicar regra).
+function worldPrecoSugeridoFilhote(especie) {
+    const animal = WORLD_ITEMS[especie] || {};
+    const repro = WORLD_REPRODUCAO[especie] || {};
+    const raridade = animal.raridade || 'comum';
+    const multiplicadorRaridade = WORLD_RARITY_PRICE_MULTIPLIER[raridade] || 1.2;
+    const precoAdultoSC = animal.preco || 0;
+    const precoBaseSC = Math.round(precoAdultoSC * WORLD_FILHOTE_MERCADO.fracaoPrecoAdulto * 100) / 100;
+    const tipoCasa = WORLD_ANIMAIS[especie];
+    return {
+        produto: worldChaveFilhote(especie), categoria: 'filhote', grupo: 'filhotes',
+        nome: WORLD_FILHOTE_NOMES[especie] || 'Filhote',
+        especie, especieNome: animal.nome || especie,
+        nomeFilhote: WORLD_FILHOTE_NOMES[especie] || 'Filhote',
+        nomeFemea: repro.femea || null, nomeMacho: repro.macho || null,
+        raridade, raridadeNome: (WORLD_RARITY[raridade] || {}).nome || raridade,
+        precoCidadeSC: null, precoAdultoSC, precoBaseSC,
+        fontePrecoBase: 'filhote', fracaoPrecoAdulto: WORLD_FILHOTE_MERCADO.fracaoPrecoAdulto,
+        multiplicadorRaridade,
+        precoSugeridoSC: Math.min(10000, Math.max(1, Math.round(precoBaseSC * multiplicadorRaridade))),
+        casaTipo: tipoCasa, casaNome: (WORLD_CASAS_ANIMAIS[tipoCasa] || {}).nome || tipoCasa,
+        nivelMin: animal.nivelMin || 1
+    };
+}
+function worldPrecoSugeridoOvoFecundado(especie) {
+    const animal = WORLD_ITEMS[especie] || {};
+    const repro = WORLD_REPRODUCAO[especie] || {};
+    const raridade = animal.raridade || 'comum';
+    const multiplicadorRaridade = WORLD_RARITY_PRICE_MULTIPLIER[raridade] || 1.2;
+    const precoAdultoSC = animal.preco || 0;
+    const precoBaseSC = Math.round(precoAdultoSC * WORLD_OVO_MERCADO.fracaoPrecoAdulto * 100) / 100;
+    const tipoCasa = WORLD_ANIMAIS[especie];
+    return {
+        produto: worldChaveOvoFecundado(especie), categoria: 'ovo_fecundado', grupo: 'ovos_fecundados',
+        nome: `Ovo fecundado de ${String(repro.femea || animal.nome || especie).toLowerCase()}`,
+        especie, especieNome: animal.nome || especie,
+        nomeFemea: repro.femea || null, nomeMacho: repro.macho || null,
+        nomeFilhote: WORLD_FILHOTE_NOMES[especie] || 'Filhote',
+        duracaoChocagemHoras: repro.duracaoHoras || null,
+        raridade, raridadeNome: (WORLD_RARITY[raridade] || {}).nome || raridade,
+        precoCidadeSC: null, precoAdultoSC, precoBaseSC,
+        fontePrecoBase: 'ovo_fecundado', fracaoPrecoAdulto: WORLD_OVO_MERCADO.fracaoPrecoAdulto,
+        multiplicadorRaridade,
+        precoSugeridoSC: Math.min(10000, Math.max(1, Math.round(precoBaseSC * multiplicadorRaridade))),
+        casaTipo: tipoCasa, casaNome: (WORLD_CASAS_ANIMAIS[tipoCasa] || {}).nome || tipoCasa,
+        nivelMin: animal.nivelMin || 1
+    };
+}
+// Tabela serializada para /status (balão anunciar com sugerido) e
+// /receitas — fonte única para a UI.
+function worldFilhotesMercadoSerializado() {
+    const filhotes = {};
+    for (const especie of Object.keys(WORLD_REPRODUCAO)) filhotes[especie] = worldPrecoSugeridoFilhote(especie);
+    const ovos = {};
+    for (const especie of WORLD_OVO_FECUNDADO_ESPECIES) ovos[especie] = worldPrecoSugeridoOvoFecundado(especie);
+    return { filhotes, ovosFecundados: ovos, precoMinSC: 1, precoMaxSC: 10000 };
+}
 // Produto vivo deste animal ao colher (null = só o SC do ciclo).
 // Ovo/leite só da fêmea; lã/banha dos dois; chocando não põe ovo.
 function worldProducaoRecursoAnimal(especie, sexo, gestacao) {
@@ -1804,7 +1969,10 @@ function worldGestacaoInfo(morador, celula, agoraMs) {
         restanteMs: Math.max(0, prontoEmMs - agoraMs),
         estado: !vencida ? (g.tipo === 'chocagem' ? 'chocando' : 'prenhez') : (vagaLivre ? 'pronto' : 'aguardando_vaga'),
         filhoteSexo: g.filhoteSexo || null,
-        filhoteNome: g.filhoteSexo ? worldNomeAnimalSexo(g.especie, g.filhoteSexo) : null
+        filhoteNome: g.filhoteSexo ? worldNomeAnimalSexo(g.especie, g.filhoteSexo) : null,
+        // §47: ovo fecundado anunciado no mercado (reserva na fêmea).
+        anuncioMercadoId: g.anuncioMercadoId || null,
+        anuncioPrecoSC: (g.anuncioPrecoSC !== undefined ? g.anuncioPrecoSC : null)
     };
 }
 // Resumo de reprodução da casa (por espécie reprodutível abrigada ou que
@@ -1826,6 +1994,12 @@ function worldReproducaoCasaInfo(celula, moradoresInfo, agoraMs) {
         else if (!machos.length) motivo = 'sem_macho';
         else if (!femeasDisponiveis.length) motivo = femeas.some(m => m.gestacao) ? 'femea_ocupada' : (femeas.some(m => m.emDescanso) ? 'femea_descanso' : 'femea_jovem');
         else if (!machosAdultos.length) motivo = 'macho_jovem';
+        // §47: ovo comprado aguardando vaga também segura a vaga da
+        // casa — conta no aguardandoVaga da espécie (bloqueia reproduzir
+        // até o filhote entrar, como o aguardando da fêmea).
+        const ovosAguardando = (celula.ovosChocando || []).filter(o =>
+            o.especie === especie && o.prontoEm && agoraMs >= new Date(o.prontoEm).getTime() &&
+            moradoresInfo.length >= (item.capacidade || 0)).length;
         especies[especie] = {
             especie,
             nomeFemea: repro.femea,
@@ -1837,15 +2011,17 @@ function worldReproducaoCasaInfo(celula, moradoresInfo, agoraMs) {
             machosAdultos: machosAdultos.length,
             femeasDisponiveis: femeasDisponiveis.length,
             gestacoes: daEspecie.filter(m => m.gestacao).length,
-            aguardandoVaga: daEspecie.filter(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga').length,
-            podeReproduzir: !motivo,
+            aguardandoVaga: daEspecie.filter(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga').length + ovosAguardando,
+            podeReproduzir: !motivo && !ovosAguardando,
             motivo
         };
     }
     return {
         especies,
         vagaLivre: moradoresInfo.length < (item.capacidade || 0),
-        aguardandoVaga: moradoresInfo.filter(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga').length,
+        aguardandoVaga: moradoresInfo.filter(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga').length +
+            (celula.ovosChocando || []).filter(o => o.prontoEm && agoraMs >= new Date(o.prontoEm).getTime() &&
+                moradoresInfo.length >= (item.capacidade || 0)).length,
         gestacoes: moradoresInfo.filter(m => m.gestacao).map(m => ({ moradorIdx: m.idx, especie: m.especie, nome: m.nome, ...m.gestacao }))
     };
 }
@@ -1927,6 +2103,40 @@ function worldProcessarNascimentos(world, agoraMs) {
                 tipo: g.tipo, xpGanho: xp,
                 moradorIdx: c.moradores.length - 1
             });
+        }
+        // §47: ovos fecundados comprados chocando na casa (sem fêmea).
+        // Mesma regra: vencido o prazo, entra se houver vaga (XP do
+        // filhote para o dono da casa); sem vaga, aguarda vaga com o
+        // sexo já sorteado e gravado — nunca duplica nem se perde.
+        if (c.ovosChocando && c.ovosChocando.length) {
+            const restantes = [];
+            for (const o of c.ovosChocando) {
+                if (!o.prontoEm || agoraMs < new Date(o.prontoEm).getTime()) { restantes.push(o); continue; }
+                if (!worldSexoValido(o.filhoteSexo)) o.filhoteSexo = Math.random() < 0.5 ? 'femea' : 'macho';
+                if (c.moradores.length >= (item.capacidade || 0)) { restantes.push(o); continue; } // aguardando vaga
+                const especie = o.especie;
+                const sexo = o.filhoteSexo;
+                const agoraData = new Date(agoraMs);
+                c.moradores.push({
+                    especie, sexo,
+                    compradoEm: agoraData, // nascimento: jovem por 24h
+                    lastCollected: agoraData,
+                    alimentadoEm: null, aguaEm: null,
+                    descansoAte: null, gestacao: null,
+                    anuncioMercadoId: null, anuncioPrecoSC: null
+                });
+                const xp = worldXpFilhote(especie);
+                world.xp += xp;
+                world.xpTotal += xp;
+                nascimentos.push({
+                    x: c.x, y: c.y, especie, sexo,
+                    nome: worldNomeAnimalSexo(especie, sexo),
+                    nomeMae: null, origem: 'ovo_comprado',
+                    tipo: 'chocagem', xpGanho: xp,
+                    moradorIdx: c.moradores.length - 1
+                });
+            }
+            c.ovosChocando = restantes;
         }
     }
     if (nascimentos.length) processarSubidaDeNivelMundo(world);
@@ -3783,6 +3993,148 @@ app.post('/api/game/comprar-movimentos', checkAuthenticated, async (req, res) =>
 // sem duplicar nada — o processamento em si é idempotente).
 const worldNascimentosRecentes = new WeakMap();
 
+// --- §47: reserva/expiração dos anúncios de filhote e ovo fecundado ---
+// Quando o anúncio deixa de valer: filhote completa 24h (adultoEm) ou
+// ovo completa a chocagem (prontoEm). Depois disso o anúncio expira e a
+// reserva é liberada — adulto não se vende e ovo vencido nasce na casa
+// do vendedor, como na reprodução normal.
+function worldAnuncioExpiraEm(listing) {
+    if (!listing) return null;
+    if (listing.categoria === 'filhote' && listing.filhote && listing.filhote.adultoEm) {
+        return new Date(listing.filhote.adultoEm).getTime();
+    }
+    if (listing.categoria === 'ovo_fecundado' && listing.ovo && listing.ovo.prontoEm) {
+        return new Date(listing.ovo.prontoEm).getTime();
+    }
+    return null;
+}
+function worldAnuncioVencido(listing, agoraMs) {
+    const expiraEm = worldAnuncioExpiraEm(listing);
+    return expiraEm !== null && agoraMs >= expiraEm;
+}
+// Identidade estável do morador/ovo (uid do schema; moradores antigos
+// sem uid ganham um aqui, gravado no próximo save do perfil).
+function worldUidMorador(morador) {
+    if (morador && !morador.uid) morador.uid = new mongoose.Types.ObjectId().toString();
+    return morador ? String(morador.uid) : null;
+}
+// Localiza um morador pelo uid em qualquer casa do perfil (a casa pode
+// ter mudado de lote desde o anúncio — a identidade é o morador).
+function worldLocalizarMorador(world, moradorId) {
+    for (const celula of (world && world.cells) || []) {
+        const moradores = celula.moradores || [];
+        const idx = moradores.findIndex(m => m.uid && String(m.uid) === String(moradorId));
+        if (idx >= 0) return { celula, morador: moradores[idx], idx };
+    }
+    return null;
+}
+// Limpa a marca de reserva deste anúncio no perfil (morador, gestação
+// da fêmea ou ovo chocando na casa). Devolve true se mudou algo.
+function worldLimparReservaAnuncio(world, listingId) {
+    let mudou = false;
+    const alvo = String(listingId);
+    for (const c of (world && world.cells) || []) {
+        for (const m of c.moradores || []) {
+            if (m.anuncioMercadoId && String(m.anuncioMercadoId) === alvo) {
+                m.anuncioMercadoId = null; m.anuncioPrecoSC = null; mudou = true;
+            }
+            if (m.gestacao && m.gestacao.anuncioMercadoId && String(m.gestacao.anuncioMercadoId) === alvo) {
+                m.gestacao.anuncioMercadoId = null; m.gestacao.anuncioPrecoSC = null; mudou = true;
+            }
+        }
+        for (const o of c.ovosChocando || []) {
+            if (o.anuncioMercadoId && String(o.anuncioMercadoId) === alvo) {
+                o.anuncioMercadoId = null; o.anuncioPrecoSC = null; mudou = true;
+            }
+        }
+    }
+    return mudou;
+}
+// Sincroniza o preço exibido na reserva (editar ordem de filhote/ovo).
+function worldDefinirPrecoReserva(world, listingId, precoSC) {
+    let mudou = false;
+    const alvo = String(listingId);
+    for (const c of (world && world.cells) || []) {
+        for (const m of c.moradores || []) {
+            if (m.anuncioMercadoId && String(m.anuncioMercadoId) === alvo) { m.anuncioPrecoSC = precoSC; mudou = true; }
+            if (m.gestacao && m.gestacao.anuncioMercadoId && String(m.gestacao.anuncioMercadoId) === alvo) { m.gestacao.anuncioPrecoSC = precoSC; mudou = true; }
+        }
+        for (const o of c.ovosChocando || []) {
+            if (o.anuncioMercadoId && String(o.anuncioMercadoId) === alvo) { o.anuncioPrecoSC = precoSC; mudou = true; }
+        }
+    }
+    return mudou;
+}
+// Expira UM anúncio vencido: reivindica ativo -> expirado numa operação
+// condicional (se uma compra/cancelamento venceu a corrida, nada muda)
+// e libera a reserva na casa do vendedor. Nenhum SC se move.
+async function worldExpirarAnuncio(listing, agoraMs) {
+    if (!listing || listing.status !== 'ativo' || !worldAnuncioVencido(listing, agoraMs)) return false;
+    const expirado = await WorldListing.findOneAndUpdate(
+        { _id: listing._id, status: 'ativo' },
+        { $set: { status: 'expirado' } },
+        { new: true });
+    if (!expirado) return false;
+    try {
+        const perfilVendedor = await WorldProfile.findOne({ userId: expirado.vendedorId });
+        if (perfilVendedor && worldLimparReservaAnuncio(perfilVendedor, expirado._id)) {
+            perfilVendedor.updatedAt = new Date();
+            await perfilVendedor.save();
+        }
+    } catch (eLimpar) {
+        // A reserva órfã é limpa na próxima carga do perfil do vendedor
+        // (worldReconciliarReservas) — o anúncio já não está ativo.
+        console.error('Erro ao liberar reserva de anúncio expirado:', eLimpar.message);
+    }
+    return true;
+}
+// Expira todos os anúncios de filhote/ovo vencidos (preguiçoso, chamado
+// ao abrir o mercado e ao carregar o perfil de quem tem reserva).
+async function worldExpirarAnunciosVencidos(agoraMs) {
+    const ativos = await WorldListing.find({
+        status: 'ativo', categoria: { $in: ['filhote', 'ovo_fecundado'] }
+    }).limit(200);
+    let expirados = 0;
+    for (const listing of ativos) {
+        if (worldAnuncioVencido(listing, agoraMs) && await worldExpirarAnuncio(listing, agoraMs)) expirados++;
+    }
+    return expirados;
+}
+// Reconcilia as reservas DESTE perfil com os anúncios reais: anúncio
+// vendido/cancelado/expirado/inexistente libera a reserva; anúncio ativo
+// vencido expira agora (antes dos nascimentos, para o ovo vencido
+// nascer nesta mesma carga). Quem não tem reserva não paga consulta.
+async function worldReconciliarReservas(world, agoraMs) {
+    const ids = new Set();
+    for (const c of (world && world.cells) || []) {
+        for (const m of c.moradores || []) {
+            if (m.anuncioMercadoId) ids.add(String(m.anuncioMercadoId));
+            if (m.gestacao && m.gestacao.anuncioMercadoId) ids.add(String(m.gestacao.anuncioMercadoId));
+        }
+        for (const o of c.ovosChocando || []) {
+            if (o.anuncioMercadoId) ids.add(String(o.anuncioMercadoId));
+        }
+    }
+    if (!ids.size) return false;
+    const listings = await WorldListing.find({ _id: { $in: [...ids] } });
+    const porId = {};
+    for (const l of listings) porId[String(l._id)] = l;
+    let mudou = false;
+    for (const id of ids) {
+        const listing = porId[id];
+        if (listing && listing.status === 'ativo' && !worldAnuncioVencido(listing, agoraMs)) continue;
+        if (listing && listing.status === 'ativo' && worldAnuncioVencido(listing, agoraMs)) {
+            // Reivindica a expiração; a reserva é limpa aqui mesmo, no
+            // documento já carregado (sem recarregar o perfil).
+            await WorldListing.findOneAndUpdate(
+                { _id: listing._id, status: 'ativo' },
+                { $set: { status: 'expirado' } });
+        }
+        if (worldLimparReservaAnuncio(world, id)) mudou = true;
+    }
+    return mudou;
+}
+
 async function obterPerfilMundo(userId) {
     let world = await WorldProfile.findOne({ userId });
     if (!world) {
@@ -3813,9 +4165,12 @@ async function obterPerfilMundo(userId) {
     // vaga (senão aguardam vaga). Roda ao carregar o perfil — ou seja,
     // no /status e em qualquer ação do jogador — e só grava se mudou.
     const migrou = worldMigrarSexoAnimais(world);
+    // §47: expira/libera reservas de filhote/ovo ANTES dos nascimentos
+    // (ovo anunciado vencido nasce nesta carga, na casa do vendedor).
+    const reconciliou = await worldReconciliarReservas(world, Date.now());
     const nascimentos = worldProcessarNascimentos(world, Date.now());
     if (nascimentos.length) worldNascimentosRecentes.set(world, nascimentos);
-    if (migrou || nascimentos.length) {
+    if (migrou || reconciliou || nascimentos.length) {
         world.updatedAt = new Date();
         await world.save();
     }
@@ -3885,6 +4240,10 @@ function serializarMundo(world, saldo) {
         // por espécie — FONTE ÚNICA no servidor; o front só exibe/monta
         // a ação (compra com sexo, reproduzir, registrar nascimento).
         reproducao: worldReproducaoSerializada(),
+        // Mercado de filhotes e ovos fecundados (§47): preço sugerido
+        // por espécie — FONTE ÚNICA no servidor; o front só exibe/monta
+        // a ação de anunciar no balão da casa.
+        filhotesMercado: worldFilhotesMercadoSerializado(),
         // §45: consumo de energia/agua por predio e regra da estrada —
         // FONTE UNICA no servidor; o front (fase B) so exibe/valida visual.
         consumoPredios: WORLD_CONSUMO_PREDIO,
@@ -4343,7 +4702,7 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
 // "Seu Galinheiro está cheio (10/10)". O animal entra na casa (morador da
 // célula) e NÃO cria célula no mapa. O SC vai ao admin, como nas compras.
 // =========================================================================
-app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
+app.post('/api/world/animais/comprar', checkAuthenticated, worldTravaColheita, async (req, res) => {
     try {
         const especie = String(req.body.especie || '');
         const x = parseInt(req.body.x, 10);
@@ -4920,6 +5279,17 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         // qualquer item) — a mensagem avisa quantos animais saem junto.
         const nMoradores = (world.cells[idx].moradores || []).length;
         const nGestacoes = (world.cells[idx].moradores || []).filter(m => m.gestacao).length;
+        // §47: casa com filhote/ovo anunciado no mercado não pode ser
+        // removida (o anúncio ficaria sem o animal/ovo reservado) —
+        // cancele o anúncio no Mercado primeiro. Mover a casa pode: a
+        // reserva vai junto com os moradores.
+        const temAnuncioCasa = (world.cells[idx].moradores || []).some(m =>
+            m.anuncioMercadoId || (m.gestacao && m.gestacao.anuncioMercadoId)) ||
+            (world.cells[idx].ovosChocando || []).some(o => o.anuncioMercadoId);
+        if (temAnuncioCasa) {
+            return res.status(400).json({ sucesso: false, codigo: 'filhote_anunciado', mensagem: 'Esta casa tem um filhote ou ovo fecundado anunciado no mercado entre jogadores — cancele o anúncio na aba Mercado antes de remover a casa. Nada foi removido.' });
+        }
+        const nOvosChocando = (world.cells[idx].ovosChocando || []).length;
         // NPCs moradores (Parte 2): remover uma residência dispensa os
         // moradores junto (sem reembolso) — a mensagem avisa quantos saem.
         const nNpcs = (world.cells[idx].npcs || []).length;
@@ -4929,10 +5299,11 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         const user = await User.findById(req.session.user.id);
         const avisoMoradores = nMoradores > 0 ? ` ${nMoradores} ${nMoradores === 1 ? 'animal morava' : 'animais moravam'} na casa e foram removidos junto.` : '';
         const avisoGestacoes = nGestacoes > 0 ? ` ${nGestacoes} ${nGestacoes === 1 ? 'gestação/chocagem foi removida' : 'gestações/chocagens foram removidas'} junto, sem reembolso.` : '';
+        const avisoOvos = nOvosChocando > 0 ? ` ${nOvosChocando} ${nOvosChocando === 1 ? 'ovo fecundado chocando foi removido' : 'ovos fecundados chocando foram removidos'} junto, sem reembolso.` : '';
         const avisoNpcs = nNpcs > 0 ? ` ${nNpcs} ${nNpcs === 1 ? 'morador foi dispensado' : 'moradores foram dispensados'} junto.` : '';
         const dadosRemover = serializarMundo(world, user ? user.saldo : 0);
         dadosRemover.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
-        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores}${avisoGestacoes}${avisoNpcs} O lote está livre (sem reembolso).`, mundo: dadosRemover, inventario: dadosRemover.inventario });
+        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores}${avisoGestacoes}${avisoOvos}${avisoNpcs} O lote está livre (sem reembolso).`, mundo: dadosRemover, inventario: dadosRemover.inventario });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao remover o item.' });
     }
@@ -5318,6 +5689,15 @@ app.post('/api/world/animais/reproduzir', checkAuthenticated, worldTravaColheita
         }
         const moradores = celula.moradores || [];
         const agora = Date.now();
+        // §47: ovo fecundado comprado aguardando vaga segura a próxima
+        // vaga da casa — reproduzir espera o filhote entrar (mesma regra
+        // do filhote aguardando na fêmea).
+        const ovoAguardando = (celula.ovosChocando || []).some(o =>
+            o.prontoEm && agora >= new Date(o.prontoEm).getTime() &&
+            moradores.length >= (casaItem.capacidade || 0));
+        if (ovoAguardando) {
+            return res.status(400).json({ sucesso: false, codigo: 'aguardando_vaga', mensagem: `Um ovo fecundado já chocou e o filhote está aguardando vaga nesta casa (${moradores.length}/${casaItem.capacidade || 0}) — libere uma vaga para ele entrar antes de reproduzir de novo. Nada se perde.` });
+        }
         // Escolhe/valida a fêmea e o macho.
         function escolher(idxPedido, sexo, nomeSexo) {
             if (idxPedido !== null) {
@@ -5504,7 +5884,7 @@ app.post('/api/world/animais/nascimento', checkAuthenticated, worldTravaColheita
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         let mensagem;
         if (nascimentos.length) {
-            mensagem = nascimentos.map(n => `Nasceu um filhote: ${n.nome} ${n.sexo === 'femea' ? '(fêmea)' : '(macho)'} de ${n.nomeMae.toLowerCase()}! +${n.xpGanho} XP. Ele é jovem por 24h — alimente e dê água para preparar o primeiro ciclo.`).join(' ');
+            mensagem = nascimentos.map(n => `Nasceu um filhote: ${n.nome} ${n.sexo === 'femea' ? '(fêmea)' : '(macho)'}${n.nomeMae ? ` de ${n.nomeMae.toLowerCase()}` : ' do ovo fecundado que estava chocando nesta casa'}! +${n.xpGanho} XP. Ele é jovem por 24h — alimente e dê água para preparar o primeiro ciclo.`).join(' ');
         } else if (aguardando.length) {
             mensagem = `O filhote já nasceu, mas a casa está lotada (${casa.total}/${casa.capacidade}) — ele está aguardando vaga e entra assim que uma liberar (abata ou remova outro animal). Nada se perde.`;
         } else if (emAndamento.length) {
@@ -5585,6 +5965,12 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
         const abate = WORLD_ABATE[especie];
         if (!abate) {
             return res.status(400).json({ sucesso: false, mensagem: `${nomeAnimal} não é animal de corte — gato, cachorro, cavalo, abelha, peixe e tilápia não são abatidos no Frigorífico.` });
+        }
+        // §47: animal anunciado no mercado não abate (a reserva é do
+        // anúncio até vender/cancelar/expirar). Jovem já não abatia;
+        // isto cobre o anúncio vencido ainda não expirado.
+        if (morador && morador.anuncioMercadoId) {
+            return res.status(400).json({ sucesso: false, codigo: 'filhote_anunciado', mensagem: `${nomeAnimal} está anunciado no mercado entre jogadores — cancele o anúncio na aba Mercado antes de abater.` });
         }
         // §46: fêmea prenha/chocando (ou com filhote aguardando vaga)
         // NÃO abate — o filhote se perderia. Em descanso, abate normal;
@@ -5823,7 +6209,7 @@ app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
 
 app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     try {
-        res.json({ sucesso: true, receitas: worldReceitasSerializadas(), consumoPredios: WORLD_CONSUMO_PREDIO, consumoAbate: WORLD_CONSUMO_ABATE, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO, reproducao: worldReproducaoSerializada() });
+        res.json({ sucesso: true, receitas: worldReceitasSerializadas(), consumoPredios: WORLD_CONSUMO_PREDIO, consumoAbate: WORLD_CONSUMO_ABATE, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO, reproducao: worldReproducaoSerializada(), filhotesMercado: worldFilhotesMercadoSerializado() });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
     }
@@ -6174,6 +6560,104 @@ app.get('/api/world/aliancas', checkAuthenticated, async (req, res) => {
     }
 });
 
+// §47: estado vivo dos anúncios de filhote/ovo para a lista do mercado
+// (alimentado/água do filhote na casa do vendedor agora). Uma consulta
+// por vendedor distinto; anúncio cujo animal sumiu (não deveria) volta
+// sem estado vivo e a compra recusa com motivo.
+async function worldEstadoVivoAnuncios(ofertas, agoraMs) {
+    const vendedores = [...new Set(ofertas
+        .filter(o => o.categoria === 'filhote' || o.categoria === 'ovo_fecundado')
+        .map(o => String(o.vendedorId && o.vendedorId._id ? o.vendedorId._id : o.vendedorId)))];
+    const estadoPorAnuncio = {};
+    if (!vendedores.length) return estadoPorAnuncio;
+    const perfis = await WorldProfile.find({ userId: { $in: vendedores } }).lean();
+    const perfilPorVendedor = {};
+    for (const perfil of perfis) perfilPorVendedor[String(perfil.userId)] = perfil;
+    for (const o of ofertas) {
+        if (o.categoria !== 'filhote' && o.categoria !== 'ovo_fecundado') continue;
+        const vendedorId = String(o.vendedorId && o.vendedorId._id ? o.vendedorId._id : o.vendedorId);
+        const perfil = perfilPorVendedor[vendedorId];
+        if (!perfil) continue;
+        if (o.categoria === 'filhote' && o.filhote) {
+            const loc = worldLocalizarMorador(perfil, o.filhote.moradorId);
+            if (loc) {
+                const est = worldEstadoAnimal(loc.morador, agoraMs);
+                estadoPorAnuncio[String(o._id)] = {
+                    alimentado: est.alimentado, comAgua: est.comAgua,
+                    casaAtual: { x: loc.celula.x, y: loc.celula.y, itemId: loc.celula.itemId }
+                };
+            }
+        }
+    }
+    return estadoPorAnuncio;
+}
+// Serializa um anúncio de filhote/ovo para a lista do mercado (null para
+// produto/recurso, que mantém o formato de sempre).
+function worldSerializarAnuncioFilhoteOvo(o, agoraMs, estadoVivo) {
+    if (o.categoria === 'filhote' && o.filhote) {
+        const info = worldPrecoSugeridoFilhote(o.filhote.especie);
+        const adultoEm = o.filhote.adultoEm ? new Date(o.filhote.adultoEm).getTime() : null;
+        return {
+            grupo: 'filhotes', especie: o.filhote.especie, especieNome: info.especieNome,
+            nomeFilhote: info.nomeFilhote, nomeFemea: info.nomeFemea, nomeMacho: info.nomeMacho,
+            sexo: o.filhote.sexo || null,
+            compradoEm: o.filhote.compradoEm ? new Date(o.filhote.compradoEm).getTime() : null,
+            adultoEm, restanteMs: adultoEm !== null ? Math.max(0, adultoEm - agoraMs) : null,
+            casaNome: info.casaNome, precoAdultoSC: info.precoAdultoSC,
+            alimentado: estadoVivo ? !!estadoVivo.alimentado : null,
+            comAgua: estadoVivo ? !!estadoVivo.comAgua : null
+        };
+    }
+    if (o.categoria === 'ovo_fecundado' && o.ovo) {
+        const info = worldPrecoSugeridoOvoFecundado(o.ovo.especie);
+        const prontoEm = o.ovo.prontoEm ? new Date(o.ovo.prontoEm).getTime() : null;
+        return {
+            grupo: 'ovos_fecundados', especie: o.ovo.especie, especieNome: info.especieNome,
+            nomeFilhote: info.nomeFilhote, nomeFemea: info.nomeFemea, nomeMacho: info.nomeMacho,
+            iniciadoEm: o.ovo.iniciadoEm ? new Date(o.ovo.iniciadoEm).getTime() : null,
+            prontoEm, restanteMs: prontoEm !== null ? Math.max(0, prontoEm - agoraMs) : null,
+            casaNome: info.casaNome, precoAdultoSC: info.precoAdultoSC
+        };
+    }
+    return null;
+}
+// Casa de destino do comprador de filhote/ovo (mesma regra de comprar
+// animal: casa da espécie + nível; filhote exige vaga livre, ovo só a
+// casa para chocar). x/y opcionais escolhem a casa; sem eles, a
+// primeira casa da espécie com vaga (ovo: com vaga se houver, senão a
+// primeira — sem vaga no nascimento, o filhote aguarda vaga).
+function worldCasaDestinoComprador(world, especie, precisaVaga, xPedido, yPedido, nomeItem) {
+    const tipoCasa = WORLD_ANIMAIS[especie];
+    const casaDef = WORLD_CASAS_ANIMAIS[tipoCasa] || {};
+    const animal = WORLD_ITEMS[especie] || {};
+    if (world.level < (animal.nivelMin || 1)) {
+        return { erro: { codigo: 'nivel_insuficiente', mensagem: `${nomeItem} requer nível ${animal.nivelMin} (nível da espécie ${animal.nome || especie}). Você está no nível ${world.level}. Nada foi debitado.` } };
+    }
+    const casas = (world.cells || [])
+        .map(celula => ({ celula, item: WORLD_ITEMS[celula.itemId] || {} }))
+        .filter(({ item }) => item.casaAnimal === tipoCasa);
+    if (!casas.length) {
+        return { erro: { codigo: 'sem_casa', mensagem: `Você precisa de um ${casaDef.nome || tipoCasa} para ${precisaVaga ? `receber este ${nomeItem.toLowerCase()}` : `chocar este ${nomeItem.toLowerCase()}`} — construa um ${casaDef.nome || tipoCasa} primeiro. Nada foi debitado.` } };
+    }
+    let escolhida = null;
+    if (Number.isInteger(xPedido) && Number.isInteger(yPedido)) {
+        escolhida = casas.find(({ celula }) => celula.x === xPedido && celula.y === yPedido) || null;
+        if (!escolhida) {
+            return { erro: { codigo: 'casa_errada', mensagem: `Este lote não é um ${casaDef.nome || tipoCasa} — toque num ${casaDef.nome || tipoCasa} ${precisaVaga ? 'com vaga livre ' : ''}para receber. Nada foi debitado.` } };
+        }
+    } else {
+        escolhida = casas.find(({ celula, item }) => (celula.moradores || []).length < (item.capacidade || 0))
+            || (precisaVaga ? null : casas[0]);
+    }
+    if (!escolhida || (precisaVaga && (escolhida.celula.moradores || []).length >= (escolhida.item.capacidade || 0))) {
+        const cheia = escolhida || casas[0];
+        const total = (cheia.celula.moradores || []).length;
+        const capacidade = cheia.item.capacidade || 0;
+        return { erro: { codigo: 'casa_cheia', mensagem: `Seu ${casaDef.nome || tipoCasa} está cheio (${total}/${capacidade}) — libere uma vaga ou construa outro ${casaDef.nome || tipoCasa} para receber este ${nomeItem.toLowerCase()}. Nada foi debitado.` } };
+    }
+    return escolhida;
+}
+
 // Resumo por item negociável para a lista do mercado: preço sugerido por
 // raridade + último preço negociado + menor oferta ativa + variação %.
 // Trades são a fonte (WorldMarketTrade); sem negociação, campos null/0 —
@@ -6191,7 +6675,7 @@ async function worldResumoMercadoItens() {
     for (const t of trades) (porProduto[t.produto] = porProduto[t.produto] || []).push(t);
     const ofertaPorProduto = {};
     for (const o of menoresOfertas) ofertaPorProduto[o._id] = o;
-    return [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS].map(chave => {
+    return [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS, ...worldChavesFilhotesMercado(), ...worldChavesOvosMercado()].map(chave => {
         const info = worldPrecoSugerido(chave);
         const ts = porProduto[chave] || [];
         const variacao = worldVariacaoPct(ts, agoraMs);
@@ -6213,7 +6697,11 @@ async function worldResumoMercadoItens() {
 
 app.get('/api/world/mercado', checkAuthenticated, async (req, res) => {
     try {
+        // §47: anúncio de filhote que virou adulto / ovo que chocou
+        // expira antes da lista — nunca aparece oferta vencida.
+        await worldExpirarAnunciosVencidos(Date.now());
         const ativas = await WorldListing.find({ status: 'ativo' }).sort({ criadoEm: -1 }).limit(100).populate('vendedorId', 'nome').lean();
+        const estadoVivo = await worldEstadoVivoAnuncios(ativas, Date.now());
         const historico = await WorldListing.aggregate([
             { $match: { status: 'vendido' } },
             { $sort: { vendidoEm: -1 } },
@@ -6230,7 +6718,10 @@ app.get('/api/world/mercado', checkAuthenticated, async (req, res) => {
                     raridade: info.raridade || null, precoSugeridoSC: info.precoSugeridoSC !== undefined ? info.precoSugeridoSC : null,
                     ultimoPreco: info.ultimoPreco !== undefined ? info.ultimoPreco : null,
                     menorOfertaAtiva: info.menorOfertaAtiva !== undefined ? info.menorOfertaAtiva : null,
-                    editadoEm: o.editadoEm || null, historicoEdicoes: o.historicoEdicoes || [] };
+                    editadoEm: o.editadoEm || null, historicoEdicoes: o.historicoEdicoes || [],
+                    // §47: detalhe do filhote/ovo (espécie, sexo, tempo
+                    // restante, casa necessária) — null p/ produto/recurso.
+                    filhoteOvo: worldSerializarAnuncioFilhoteOvo(o, Date.now(), estadoVivo[String(o._id)]) };
             }),
             historicoPrecos: historico.map(h => ({ produto: h._id, ultimoPreco: h.ultimoPreco, precoMedio: Math.round(h.precoMedio * 100) / 100, vendas: h.vendas, volumeSC: h.volumeSC })),
             itens,
@@ -6258,6 +6749,9 @@ app.get('/api/world/mercado/historico/:produto', checkAuthenticated, async (req,
         const variacao = worldVariacaoPct(trades, Date.now());
         const menorOferta = await WorldListing.find({ produto, status: 'ativo' }).sort({ precoUnitarioSC: 1 }).limit(1).lean();
         res.json({ sucesso: true, produto, nome: info.nome, categoria: info.categoria,
+            grupo: info.grupo || null, especie: info.especie || null,
+            especieNome: info.especieNome || null, nomeFilhote: info.nomeFilhote || null,
+            casaNome: info.casaNome || null, precoAdultoSC: (info.precoAdultoSC !== undefined ? info.precoAdultoSC : null),
             raridade: info.raridade, raridadeNome: info.raridadeNome,
             precoCidadeSC: info.precoCidadeSC, precoBaseSC: info.precoBaseSC, fontePrecoBase: info.fontePrecoBase,
             multiplicadorRaridade: info.multiplicadorRaridade, precoSugeridoSC: info.precoSugeridoSC,
@@ -6266,7 +6760,8 @@ app.get('/api/world/mercado/historico/:produto', checkAuthenticated, async (req,
                 id: t._id, precoUnitarioSC: t.precoUnitarioSC, quantidade: t.quantidade, totalSC: t.totalSC,
                 comprador: t.compradorId ? t.compradorId.nome : 'Comprador',
                 vendedor: t.vendedorId ? t.vendedorId.nome : 'Vendedor',
-                criadoEm: t.criadoEm
+                criadoEm: t.criadoEm,
+                filhote: t.filhote || null
             })),
             resumo: {
                 ultimoPreco: variacao.ultimoPreco, primeiroPreco: variacao.primeiroPreco,
@@ -6290,7 +6785,13 @@ app.post('/api/world/mercado/anunciar', checkAuthenticated, async (req, res) => 
         const precoUnitarioSC = parseInt(req.body.precoUnitarioSC, 10);
         const ehProduto = WORLD_PRODUTO_KEYS.includes(produto);
         const ehRecurso = WORLD_RECURSO_KEYS.includes(produto);
-        if (!ehProduto && !ehRecurso) return res.status(400).json({ sucesso: false, mensagem: 'Produto inválido.' });
+        if (!ehProduto && !ehRecurso) {
+            // §47: filhote/ovo fecundado se anuncia no balão da casa.
+            if (worldEspecieDoFilhote(produto) || worldEspecieDoOvoFecundado(produto)) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Filhote e ovo fecundado se anunciam no balão da casa do animal (botão "Vender no mercado"), não pelo formulário de produtos.' });
+            }
+            return res.status(400).json({ sucesso: false, mensagem: 'Produto inválido.' });
+        }
         if (!Number.isInteger(quantidade) || quantidade <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida.' });
         if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) return res.status(400).json({ sucesso: false, mensagem: 'Preço unitário entre 1 e 10.000 SC.' });
         const world = await obterPerfilMundo(req.session.user.id);
@@ -6311,6 +6812,201 @@ app.post('/api/world/mercado/anunciar', checkAuthenticated, async (req, res) => 
         res.json({ sucesso: true, mensagem: `Anúncio criado: ${quantidade}x ${produto} por ${precoUnitarioSC} SC cada.`, anuncio: { id: listing._id, produto, categoria, quantidade, precoUnitarioSC, raridade: info.raridade, precoSugeridoSC: info.precoSugeridoSC } });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar no mercado.' });
+    }
+});
+
+// Anunciar um FILHOTE jovem no mercado (§47).
+// POST /api/world/mercado/anunciar-filhote { x, y, moradorIdx, precoUnitarioSC }
+// O filhote fica RESERVADO na casa do vendedor (vaga ocupada, pode ser
+// alimentado/dar água) até vender, cancelar ou completar 24h (o anúncio
+// expira e ele vira adulto na casa). Mesma fila por usuário da colheita:
+// dois anúncios simultâneos do mesmo filhote não duplicam a reserva.
+app.post('/api/world/mercado/anunciar-filhote', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const moradorIdx = parseInt(req.body.moradorIdx, 10);
+        const precoUnitarioSC = parseInt(req.body.precoUnitarioSC, 10);
+        if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(moradorIdx)) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        }
+        if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Preço entre 1 e 10.000 SC.' });
+        }
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        const casaItem = celula ? WORLD_ITEMS[celula.itemId] : null;
+        if (!celula || !casaItem || !casaItem.casaAnimal) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Toque na casa do filhote para anunciar — ele mora dentro da casa da espécie.' });
+        }
+        const moradores = celula.moradores || [];
+        if (moradorIdx < 0 || moradorIdx >= moradores.length) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Animal não encontrado nesta casa.' });
+        }
+        const morador = moradores[moradorIdx];
+        const especie = morador.especie;
+        if (!WORLD_REPRODUCAO[especie]) {
+            const nomeEsp = (WORLD_ITEMS[especie] || {}).nome || especie;
+            return res.status(400).json({ sucesso: false, mensagem: `${nomeEsp} não tem filhote vendável — só os filhotes dos animais que reproduzem (galinha, pato, peru, coelho, porco, cabra, ovelha e vaca).` });
+        }
+        const nomeFilhote = WORLD_FILHOTE_NOMES[especie];
+        const agora = Date.now();
+        if (worldAnimalAdulto(morador, agora)) {
+            return res.status(400).json({ sucesso: false, codigo: 'filhote_adulto', mensagem: `${worldNomeAnimalSexo(especie, morador.sexo)} já é adulto — nesta fase só filhotes jovens (menos de 24h na casa) podem ser vendidos no mercado.` });
+        }
+        if (morador.anuncioMercadoId) {
+            return res.status(400).json({ sucesso: false, codigo: 'ja_anunciado', mensagem: `Este ${nomeFilhote.toLowerCase()} já está anunciado no mercado — edite o preço ou cancele na aba Mercado.` });
+        }
+        if (morador.gestacao) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Este animal está chocando/prenho e não pode ser anunciado como filhote.' });
+        }
+        const sexo = worldSexoValido(morador.sexo) ? morador.sexo : 'femea';
+        const adultoEm = new Date(worldAnimalAdultoEm(morador));
+        const info = worldPrecoSugeridoFilhote(especie);
+        let listing;
+        try {
+            listing = await new WorldListing({
+                vendedorId: req.session.user.id,
+                produto: worldChaveFilhote(especie), categoria: 'filhote',
+                quantidade: 1, precoUnitarioSC, status: 'ativo',
+                filhote: {
+                    especie, sexo, nome: nomeFilhote,
+                    moradorId: worldUidMorador(morador),
+                    compradoEm: morador.compradoEm, adultoEm,
+                    casaOrigem: { x, y, itemId: celula.itemId }
+                }
+            }).save();
+            morador.sexo = sexo;
+            morador.anuncioMercadoId = String(listing._id);
+            morador.anuncioPrecoSC = precoUnitarioSC;
+            world.updatedAt = new Date();
+            await world.save();
+        } catch (eSalvar) {
+            if (listing) await WorldListing.findByIdAndDelete(listing._id).catch(() => {});
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar o filhote. Nada foi alterado.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const faltaH = Math.max(1, Math.ceil((adultoEm.getTime() - agora) / (60 * 60 * 1000)));
+        res.json({
+            sucesso: true,
+            mensagem: `${nomeFilhote} ${sexo === 'femea' ? '(fêmea)' : '(macho)'} anunciado no mercado por ${precoUnitarioSC} SC! Ele fica reservado na sua casa (vaga ocupada, pode alimentar e dar água) até vender — se completar 24h sem vender (faltam ${faltaH}h), o anúncio expira e ele vira adulto na sua casa.`,
+            anuncio: {
+                id: listing._id, produto: listing.produto, categoria: 'filhote', quantidade: 1,
+                precoUnitarioSC, raridade: info.raridade, precoSugeridoSC: info.precoSugeridoSC,
+                filhoteOvo: worldSerializarAnuncioFilhoteOvo(listing, agora, null)
+            },
+            mundo: dados, inventario: dados.inventario
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar o filhote.' });
+    }
+});
+
+// Anunciar um OVO FECUNDADO em chocagem no mercado (§47).
+// POST /api/world/mercado/anunciar-ovo { x, y, moradorIdx? | ovoIdx?, precoUnitarioSC }
+// moradorIdx = fêmea chocando na casa; ovoIdx = ovo comprado chocando na
+// casa (célula ovosChocando). O ovo fica RESERVADO onde está chocando
+// até vender, cancelar ou completar a chocagem (o anúncio expira e o
+// ovo nasce na casa do vendedor).
+app.post('/api/world/mercado/anunciar-ovo', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const temMoradorIdx = req.body.moradorIdx !== undefined && req.body.moradorIdx !== null;
+        const temOvoIdx = req.body.ovoIdx !== undefined && req.body.ovoIdx !== null;
+        const moradorIdx = temMoradorIdx ? parseInt(req.body.moradorIdx, 10) : null;
+        const ovoIdx = temOvoIdx ? parseInt(req.body.ovoIdx, 10) : null;
+        const precoUnitarioSC = parseInt(req.body.precoUnitarioSC, 10);
+        if (!Number.isInteger(x) || !Number.isInteger(y) || (!temMoradorIdx && !temOvoIdx)) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        }
+        if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Preço entre 1 e 10.000 SC.' });
+        }
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        const casaItem = celula ? WORLD_ITEMS[celula.itemId] : null;
+        if (!celula || !casaItem || !casaItem.casaAnimal) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Toque na casa onde o ovo está chocando para anunciar.' });
+        }
+        const agora = Date.now();
+        let especie = null;
+        let gestacao = null; // chocagem na fêmea
+        let ovoCasa = null;  // ovo comprado chocando na casa
+        let moradorId = null;
+        if (temOvoIdx) {
+            const ovos = celula.ovosChocando || [];
+            if (!Number.isInteger(ovoIdx) || ovoIdx < 0 || ovoIdx >= ovos.length) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Ovo não encontrado nesta casa.' });
+            }
+            ovoCasa = ovos[ovoIdx];
+            especie = ovoCasa.especie;
+            moradorId = worldUidMorador(ovoCasa);
+            gestacao = ovoCasa;
+        } else {
+            const moradores = celula.moradores || [];
+            if (!Number.isInteger(moradorIdx) || moradorIdx < 0 || moradorIdx >= moradores.length) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Animal não encontrado nesta casa.' });
+            }
+            const morador = moradores[moradorIdx];
+            if (!morador.gestacao || morador.gestacao.tipo !== 'chocagem') {
+                return res.status(400).json({ sucesso: false, mensagem: `${worldNomeAnimalSexo(morador.especie, morador.sexo)} não está chocando um ovo fecundado — reproduza um casal adulto para a fêmea pôr o ovo fecundado.` });
+            }
+            especie = morador.gestacao.especie;
+            gestacao = morador.gestacao;
+            moradorId = worldUidMorador(morador);
+        }
+        if (!WORLD_OVO_FECUNDADO_ESPECIES.includes(especie)) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Só ovos fecundados de galinha, pata e perua podem ser vendidos — mamíferos ficam prenhas e o filhote nasce direto.' });
+        }
+        const info = worldPrecoSugeridoOvoFecundado(especie);
+        if (gestacao.anuncioMercadoId) {
+            return res.status(400).json({ sucesso: false, codigo: 'ja_anunciado', mensagem: 'Este ovo fecundado já está anunciado no mercado — edite o preço ou cancele na aba Mercado.' });
+        }
+        const prontoEmMs = gestacao.prontoEm ? new Date(gestacao.prontoEm).getTime() : 0;
+        if (!prontoEmMs || agora >= prontoEmMs) {
+            return res.status(400).json({ sucesso: false, codigo: 'ovo_nascendo', mensagem: 'Este ovo já completou a chocagem — registre o nascimento na casa e, se quiser, venda o filhote jovem no mercado.' });
+        }
+        let listing;
+        try {
+            listing = await new WorldListing({
+                vendedorId: req.session.user.id,
+                produto: worldChaveOvoFecundado(especie), categoria: 'ovo_fecundado',
+                quantidade: 1, precoUnitarioSC, status: 'ativo',
+                ovo: {
+                    especie, moradorId,
+                    iniciadoEm: gestacao.iniciadoEm, prontoEm: gestacao.prontoEm,
+                    casaOrigem: { x, y, itemId: celula.itemId }
+                }
+            }).save();
+            gestacao.anuncioMercadoId = String(listing._id);
+            gestacao.anuncioPrecoSC = precoUnitarioSC;
+            world.updatedAt = new Date();
+            await world.save();
+        } catch (eSalvar) {
+            if (listing) await WorldListing.findByIdAndDelete(listing._id).catch(() => {});
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar o ovo fecundado. Nada foi alterado.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const faltaH = Math.max(1, Math.ceil((prontoEmMs - agora) / (60 * 60 * 1000)));
+        res.json({
+            sucesso: true,
+            mensagem: `${info.nome} anunciado no mercado por ${precoUnitarioSC} SC! Ele continua chocando na sua casa (faltam ${faltaH}h) até vender — se completar a chocagem sem vender, o anúncio expira e o filhote nasce na sua casa.`,
+            anuncio: {
+                id: listing._id, produto: listing.produto, categoria: 'ovo_fecundado', quantidade: 1,
+                precoUnitarioSC, raridade: info.raridade, precoSugeridoSC: info.precoSugeridoSC,
+                filhoteOvo: worldSerializarAnuncioFilhoteOvo(listing, agora, null)
+            },
+            mundo: dados, inventario: dados.inventario
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar o ovo fecundado.' });
     }
 });
 
@@ -6339,6 +7035,39 @@ async function worldEditarAnuncioMercado(req, res) {
         if (listing.status !== 'ativo') return res.status(400).json({ sucesso: false, mensagem: 'Só anúncios ativos podem ser editados.' });
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        // §47: filhote/ovo fecundado — só o preço edita (quantidade é
+        // sempre 1, é um animal/ovo só). Anúncio vencido expira aqui.
+        if (listing.categoria === 'filhote' || listing.categoria === 'ovo_fecundado') {
+            if (temQuantidade && quantidadeNova !== 1) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Filhote e ovo fecundado são um só por anúncio — a quantidade é sempre 1. Edite só o preço.' });
+            }
+            if (worldAnuncioVencido(listing, Date.now())) {
+                await worldExpirarAnuncio(listing, Date.now());
+                return res.status(400).json({ sucesso: false, codigo: 'anuncio_expirado', mensagem: listing.categoria === 'filhote'
+                    ? 'Este anúncio expirou: o filhote completou 24h e virou adulto na sua casa.'
+                    : 'Este anúncio expirou: o ovo completou a chocagem e o filhote nasce na sua casa.' });
+            }
+            const agoraEdicao = new Date();
+            const editado = await WorldListing.findOneAndUpdate(
+                { _id: listing._id, vendedorId: req.session.user.id, status: 'ativo', quantidade: 1 },
+                { $set: { precoUnitarioSC, editadoEm: agoraEdicao },
+                  $push: { historicoEdicoes: { $each: [{ precoAnteriorSC: listing.precoUnitarioSC, precoNovoSC: precoUnitarioSC, quantidadeAnterior: 1, quantidadeNova: 1, editadoEm: agoraEdicao }], $slice: -50 } } },
+                { new: true });
+            if (!editado) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível para edição (vendido, cancelado ou expirado). Atualize o mercado e tente de novo.' });
+            }
+            // Sincroniza o preço exibido na reserva do balão.
+            try {
+                const perfil = await WorldProfile.findOne({ userId: req.session.user.id });
+                if (perfil && worldDefinirPrecoReserva(perfil, editado._id, precoUnitarioSC)) {
+                    perfil.updatedAt = new Date();
+                    await perfil.save();
+                }
+            } catch (ePreco) { /* exibição do balão; o preço válido é o do anúncio */ }
+            const infoEdicao = worldPrecoSugerido(editado.produto);
+            return res.json({ sucesso: true, mensagem: `Anúncio atualizado: ${infoEdicao.nome} por ${editado.precoUnitarioSC} SC.`,
+                anuncio: { id: editado._id, produto: editado.produto, categoria: editado.categoria, quantidade: 1, precoUnitarioSC: editado.precoUnitarioSC, precoTotalSC: editado.precoUnitarioSC, raridade: infoEdicao.raridade, precoSugeridoSC: infoEdicao.precoSugeridoSC, editadoEm: editado.editadoEm, historicoEdicoes: editado.historicoEdicoes, filhoteOvo: worldSerializarAnuncioFilhoteOvo(editado, Date.now(), null) } });
+        }
         const quantidadeFinal = temQuantidade ? quantidadeNova : listing.quantidade;
         const bucket = listing.categoria === 'produto' ? 'produtos' : 'recursos';
         const diferenca = quantidadeFinal - listing.quantidade;
@@ -6367,13 +7096,331 @@ async function worldEditarAnuncioMercado(req, res) {
 app.post('/api/world/mercado/editar', checkAuthenticated, worldEditarAnuncioMercado);
 app.put('/api/world/mercado/:id/editar', checkAuthenticated, worldEditarAnuncioMercado);
 
-app.post('/api/world/mercado/comprar', checkAuthenticated, async (req, res) => {
+// Comprar FILHOTE ou OVO FECUNDADO anunciado (§47).
+// Valida casa/vaga/nível/saldo ANTES de reivindicar e debitar; a
+// reivindicação do anúncio é atômica (corrida de dois compradores: só
+// um leva, o outro recebe "indisponível" sem débito). Depois da
+// reivindicação: débito atômico do comprador, transferência entre as
+// casas preservando sexo/idade/alimentação (filhote) ou tempo restante
+// de chocagem (ovo), crédito ao vendedor, Transaction dos dois lados e
+// registro da negociação (velas). Qualquer falha depois do débito
+// estorna o comprador, devolve o anúncio para 'ativo' e desfaz a
+// transferência — nunca duplica animal/ovo nem cria SC. A tesouraria do
+// CEO não participa: é entre jogadores.
+async function worldComprarFilhoteOvo(req, res, listing) {
+    const compradorId = req.session.user.id;
+    const ehFilhote = listing.categoria === 'filhote';
+    const especie = ehFilhote ? (listing.filhote && listing.filhote.especie) : (listing.ovo && listing.ovo.especie);
+    const info = worldPrecoSugerido(listing.produto);
+    const nomeItem = ehFilhote ? info.nomeFilhote : info.nome;
+    const agora = Date.now();
+    if (!especie || !info) {
+        return res.status(400).json({ sucesso: false, mensagem: 'Anúncio inválido.' });
+    }
+    // Anúncio vencido expira em vez de vender adulto/ovo chocado.
+    if (worldAnuncioVencido(listing, agora)) {
+        await worldExpirarAnuncio(listing, agora);
+        return res.status(400).json({ sucesso: false, codigo: 'anuncio_expirado', mensagem: ehFilhote
+            ? `Este anúncio expirou: o ${nomeItem.toLowerCase()} completou 24h e virou adulto na casa do vendedor. Atualize o mercado.`
+            : `Este anúncio expirou: o ${nomeItem.toLowerCase()} completou a chocagem na casa do vendedor. Atualize o mercado.` });
+    }
+    const worldComprador = await obterPerfilMundo(compradorId);
+    if (worldComprador.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+    const xPedido = (req.body.x !== undefined && req.body.x !== null) ? parseInt(req.body.x, 10) : null;
+    const yPedido = (req.body.y !== undefined && req.body.y !== null) ? parseInt(req.body.y, 10) : null;
+    const destino = worldCasaDestinoComprador(worldComprador, especie, ehFilhote, xPedido, yPedido, nomeItem);
+    if (destino.erro) return res.status(400).json({ sucesso: false, codigo: destino.erro.codigo, mensagem: destino.erro.mensagem });
+    const precoSC = listing.precoUnitarioSC;
+    const compradorAntes = await User.findById(compradorId);
+    if (!compradorAntes || compradorAntes.saldo < precoSC) {
+        return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Este ${nomeItem.toLowerCase()} custa ${precoSC} SC.` });
+    }
+    // Reivindicação atômica: só um comprador vence a corrida, e o preço
+    // cobrado é o do documento reivindicado (edição concorrente vale).
+    const reivindicado = await WorldListing.findOneAndUpdate(
+        { _id: listing._id, status: 'ativo' },
+        { $set: { status: 'vendido', compradorId, vendidoEm: new Date() } },
+        { new: true });
+    if (!reivindicado) {
+        return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido, cancelado ou expirado). Outro jogador pode ter comprado primeiro.' });
+    }
+    const totalSC = reivindicado.precoUnitarioSC;
+    const liberarAnuncio = async () => {
+        await WorldListing.updateOne({ _id: reivindicado._id },
+            { $set: { status: 'ativo', compradorId: null, vendidoEm: null } }).catch(() => {});
+    };
+    // Débito atômico do comprador; se falhar, o anúncio volta a ativo.
+    const debito = await User.updateOne({ _id: compradorId, saldo: { $gte: totalSC } }, { $inc: { saldo: -totalSC } });
+    if (!debito.modifiedCount) {
+        await liberarAnuncio();
+        return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta compra custa ${totalSC} SC.` });
+    }
+    const estornar = async () => {
+        await User.updateOne({ _id: compradorId }, { $inc: { saldo: totalSC } }).catch(() => {});
+        await liberarAnuncio();
+    };
+    // Transferência entre as casas. Perfis relidos depois da
+    // reivindicação (estado atual do vendedor e vaga atual do
+    // comprador); a reserva precisa continuar apontando para este
+    // anúncio, senão nada se move e tudo é estornado.
+    let perfilVendedor = null;
+    let perfilComprador = null;
+    let desfazerTransferencia = null;
+    let transferenciaGravada = false;
+    try {
+        perfilVendedor = await WorldProfile.findOne({ userId: reivindicado.vendedorId });
+        perfilComprador = await WorldProfile.findOne({ userId: compradorId });
+        if (!perfilVendedor || !perfilComprador) throw new Error('perfil_nao_encontrado');
+        const destinoAtual = worldCasaDestinoComprador(perfilComprador, especie, ehFilhote, xPedido, yPedido, nomeItem);
+        if (destinoAtual.erro) {
+            await estornar();
+            return res.status(400).json({ sucesso: false, codigo: destinoAtual.erro.codigo, mensagem: destinoAtual.erro.mensagem });
+        }
+        const celulaDestino = destinoAtual.celula;
+        let detalhe = null;
+        if (ehFilhote) {
+            const loc = worldLocalizarMorador(perfilVendedor, reivindicado.filhote.moradorId);
+            if (!loc || String(loc.morador.anuncioMercadoId || '') !== String(reivindicado._id)) {
+                await estornar();
+                return res.status(400).json({ sucesso: false, mensagem: 'Este filhote não está mais disponível na casa do vendedor. Nada foi debitado.' });
+            }
+            const m = loc.morador;
+            if (worldAnimalAdulto(m, Date.now())) {
+                await estornar();
+                await worldExpirarAnuncio(listing, Date.now()).catch(() => {});
+                return res.status(400).json({ sucesso: false, codigo: 'anuncio_expirado', mensagem: `Este anúncio expirou: o ${nomeItem.toLowerCase()} completou 24h e virou adulto na casa do vendedor. Nada foi debitado.` });
+            }
+            const snapshot = {
+                uid: worldUidMorador(m), especie: m.especie, sexo: m.sexo,
+                compradoEm: m.compradoEm, lastCollected: m.lastCollected,
+                alimentadoEm: m.alimentadoEm || null, aguaEm: m.aguaEm || null,
+                descansoAte: null, gestacao: null,
+                anuncioMercadoId: null, anuncioPrecoSC: null
+            };
+            const celulaOrigem = loc.celula;
+            const idxOrigem = loc.idx;
+            celulaOrigem.moradores.splice(idxOrigem, 1);
+            if (!celulaDestino.moradores) celulaDestino.moradores = [];
+            celulaDestino.moradores.push(snapshot);
+            desfazerTransferencia = async () => {
+                const pv = await WorldProfile.findOne({ userId: reivindicado.vendedorId });
+                const pc = await WorldProfile.findOne({ userId: compradorId });
+                if (pc) {
+                    const locCompra = worldLocalizarMorador(pc, snapshot.uid);
+                    if (locCompra) {
+                        locCompra.celula.moradores.splice(locCompra.idx, 1);
+                        pc.updatedAt = new Date();
+                        await pc.save().catch(() => {});
+                    }
+                }
+                if (pv && !worldLocalizarMorador(pv, snapshot.uid)) {
+                    const casaVolta = pv.cells.find(c => c.x === celulaOrigem.x && c.y === celulaOrigem.y) || pv.cells.find(c => (WORLD_ITEMS[c.itemId] || {}).casaAnimal === WORLD_ANIMAIS[especie]);
+                    if (casaVolta) {
+                        if (!casaVolta.moradores) casaVolta.moradores = [];
+                        casaVolta.moradores.splice(Math.min(idxOrigem, casaVolta.moradores.length), 0,
+                            { ...snapshot, anuncioMercadoId: String(reivindicado._id), anuncioPrecoSC: totalSC });
+                        pv.updatedAt = new Date();
+                        await pv.save().catch(() => {});
+                    }
+                }
+            };
+            detalhe = {
+                especie, sexo: snapshot.sexo, nome: nomeItem,
+                compradoEm: snapshot.compradoEm ? new Date(snapshot.compradoEm).getTime() : null,
+                adultoEm: worldAnimalAdultoEm(snapshot),
+                alimentado: !!(snapshot.alimentadoEm && snapshot.lastCollected && new Date(snapshot.alimentadoEm).getTime() >= new Date(snapshot.lastCollected).getTime()),
+                comAgua: !!(snapshot.aguaEm && snapshot.lastCollected && new Date(snapshot.aguaEm).getTime() >= new Date(snapshot.lastCollected).getTime())
+            };
+        } else {
+            // Ovo: pode estar na fêmea do vendedor ou chocando na casa
+            // dele (ovo comprado revendido). Localiza pela reserva.
+            let origemOvo = null;
+            for (const c of perfilVendedor.cells || []) {
+                const ovoIdx = (c.ovosChocando || []).findIndex(o =>
+                    o.uid && String(o.uid) === String(reivindicado.ovo.moradorId) &&
+                    String(o.anuncioMercadoId || '') === String(reivindicado._id));
+                if (ovoIdx >= 0) { origemOvo = { tipo: 'casa', celula: c, ovoIdx, ovo: c.ovosChocando[ovoIdx] }; break; }
+            }
+            if (!origemOvo) {
+                const loc = worldLocalizarMorador(perfilVendedor, reivindicado.ovo.moradorId);
+                if (loc && loc.morador.gestacao && loc.morador.gestacao.tipo === 'chocagem' &&
+                    String(loc.morador.gestacao.anuncioMercadoId || '') === String(reivindicado._id)) {
+                    origemOvo = { tipo: 'femea', celula: loc.celula, morador: loc.morador, gestacao: loc.morador.gestacao };
+                }
+            }
+            if (!origemOvo) {
+                await estornar();
+                return res.status(400).json({ sucesso: false, mensagem: 'Este ovo fecundado não está mais disponível na casa do vendedor. Nada foi debitado.' });
+            }
+            const gestacaoOrigem = origemOvo.tipo === 'femea' ? origemOvo.gestacao : origemOvo.ovo;
+            if (Date.now() >= new Date(gestacaoOrigem.prontoEm).getTime()) {
+                await estornar();
+                await worldExpirarAnuncio(listing, Date.now()).catch(() => {});
+                return res.status(400).json({ sucesso: false, codigo: 'anuncio_expirado', mensagem: `Este anúncio expirou: o ${nomeItem.toLowerCase()} completou a chocagem na casa do vendedor. Nada foi debitado.` });
+            }
+            const ovoTransferido = {
+                uid: origemOvo.tipo === 'casa' ? worldUidMorador(origemOvo.ovo) : new mongoose.Types.ObjectId().toString(),
+                especie,
+                iniciadoEm: gestacaoOrigem.iniciadoEm,
+                prontoEm: gestacaoOrigem.prontoEm, // tempo restante preservado
+                filhoteSexo: gestacaoOrigem.filhoteSexo || null,
+                anuncioMercadoId: null, anuncioPrecoSC: null
+            };
+            const repro = WORLD_REPRODUCAO[especie];
+            const descansoAnterior = origemOvo.tipo === 'femea' ? (origemOvo.morador.descansoAte || null) : null;
+            const gestacaoSnapshot = origemOvo.tipo === 'femea' ? {
+                tipo: 'chocagem', especie,
+                iniciadoEm: gestacaoOrigem.iniciadoEm, prontoEm: gestacaoOrigem.prontoEm,
+                filhoteSexo: gestacaoOrigem.filhoteSexo || null,
+                anuncioMercadoId: String(reivindicado._id), anuncioPrecoSC: totalSC
+            } : null;
+            const ovoSnapshot = origemOvo.tipo === 'casa' ? {
+                ...ovoTransferido,
+                anuncioMercadoId: String(reivindicado._id), anuncioPrecoSC: totalSC
+            } : null;
+            const celulaOrigemOvo = origemOvo.celula;
+            if (origemOvo.tipo === 'femea') {
+                // A fêmea vendedora descansa como se o ovo tivesse
+                // chocado nela: vender não libera reproduzir antes.
+                origemOvo.morador.gestacao = null;
+                origemOvo.morador.descansoAte = new Date(
+                    new Date(gestacaoOrigem.prontoEm).getTime() + (repro ? repro.descansoHoras : 72) * 60 * 60 * 1000);
+            } else {
+                celulaOrigemOvo.ovosChocando.splice(origemOvo.ovoIdx, 1);
+            }
+            if (!celulaDestino.ovosChocando) celulaDestino.ovosChocando = [];
+            celulaDestino.ovosChocando.push(ovoTransferido);
+            const ovoDestinoRef = celulaDestino.ovosChocando[celulaDestino.ovosChocando.length - 1];
+            desfazerTransferencia = async () => {
+                const pv = await WorldProfile.findOne({ userId: reivindicado.vendedorId });
+                const pc = await WorldProfile.findOne({ userId: compradorId });
+                if (pc) {
+                    for (const c of pc.cells || []) {
+                        const i = (c.ovosChocando || []).findIndex(o => o.uid && String(o.uid) === String(ovoDestinoRef.uid));
+                        if (i >= 0) { c.ovosChocando.splice(i, 1); pc.updatedAt = new Date(); await pc.save().catch(() => {}); break; }
+                    }
+                }
+                if (pv) {
+                    if (gestacaoSnapshot) {
+                        const locVolta = worldLocalizarMorador(pv, reivindicado.ovo.moradorId);
+                        if (locVolta && !locVolta.morador.gestacao) {
+                            locVolta.morador.gestacao = gestacaoSnapshot;
+                            locVolta.morador.descansoAte = descansoAnterior;
+                            pv.updatedAt = new Date();
+                            await pv.save().catch(() => {});
+                        }
+                    } else if (ovoSnapshot) {
+                        const casaVolta = pv.cells.find(c => c.x === celulaOrigemOvo.x && c.y === celulaOrigemOvo.y) || pv.cells.find(c => (WORLD_ITEMS[c.itemId] || {}).casaAnimal === WORLD_ANIMAIS[especie]);
+                        if (casaVolta && !(casaVolta.ovosChocando || []).some(o => o.uid && String(o.uid) === String(ovoSnapshot.uid))) {
+                            if (!casaVolta.ovosChocando) casaVolta.ovosChocando = [];
+                            casaVolta.ovosChocando.push(ovoSnapshot);
+                            pv.updatedAt = new Date();
+                            await pv.save().catch(() => {});
+                        }
+                    }
+                }
+            };
+            detalhe = {
+                especie, nome: nomeItem, nomeFilhote: info.nomeFilhote,
+                iniciadoEm: ovoTransferido.iniciadoEm ? new Date(ovoTransferido.iniciadoEm).getTime() : null,
+                prontoEm: new Date(ovoTransferido.prontoEm).getTime(),
+                restanteMs: Math.max(0, new Date(ovoTransferido.prontoEm).getTime() - Date.now())
+            };
+        }
+        // Contadores do vendedor no mesmo save da transferência.
+        perfilVendedor.totalVendasSC = (perfilVendedor.totalVendasSC || 0) + totalSC;
+        perfilVendedor.totalProdutosVendidos = (perfilVendedor.totalProdutosVendidos || 0) + 1;
+        perfilVendedor.updatedAt = new Date();
+        perfilComprador.updatedAt = new Date();
+        await perfilVendedor.save();
+        try {
+            await perfilComprador.save();
+        } catch (eComprador) {
+            if (desfazerTransferencia) await desfazerTransferencia().catch(() => {});
+            // Totais do vendedor voltam junto com a transferência desfeita.
+            const pv = await WorldProfile.findOne({ userId: reivindicado.vendedorId }).catch(() => null);
+            if (pv) {
+                pv.totalVendasSC = Math.max(0, (pv.totalVendasSC || 0) - totalSC);
+                pv.totalProdutosVendidos = Math.max(0, (pv.totalProdutosVendidos || 0) - 1);
+                pv.updatedAt = new Date();
+                await pv.save().catch(() => {});
+            }
+            throw eComprador;
+        }
+        transferenciaGravada = true;
+        // Crédito ao vendedor + Transaction dos dois lados + negociação.
+        // A transferência já foi gravada nas duas casas: falha aqui não
+        // estorna a compra (o animal/ovo já mudou de casa) — tenta de
+        // novo uma vez e registra o erro, como no mercado de produtos.
+        const comprador = await User.findById(compradorId);
+        const vendedor = await User.findById(reivindicado.vendedorId);
+        const descricaoItem = ehFilhote
+            ? `${nomeItem} ${detalhe.sexo === 'femea' ? '(fêmea)' : '(macho)'}`
+            : nomeItem;
+        for (let tentativa = 0; tentativa < 2; tentativa++) {
+            try {
+                if (tentativa === 0) await User.updateOne({ _id: reivindicado.vendedorId }, { $inc: { saldo: totalSC } });
+                await new Transaction({ userId: comprador._id, tipo: 'Compra Mercado SolidWorld', descricao: `Comprou ${descricaoItem} de ${vendedor.nome}`, valor: -totalSC }).save();
+                await new Transaction({ userId: vendedor._id, tipo: 'Venda Mercado SolidWorld', descricao: `Vendeu ${descricaoItem} para ${comprador.nome}`, valor: totalSC }).save();
+                break;
+            } catch (eTx) {
+                console.error('Erro ao creditar/registrar venda de filhote/ovo:', eTx.message);
+            }
+        }
+        try {
+            await new WorldMarketTrade({
+                listingId: reivindicado._id, produto: reivindicado.produto, categoria: reivindicado.categoria,
+                precoUnitarioSC: totalSC, quantidade: 1, totalSC,
+                compradorId: comprador._id, vendedorId: vendedor._id, criadoEm: reivindicado.vendidoEm,
+                filhote: { especie, sexo: ehFilhote ? detalhe.sexo : null, nome: nomeItem }
+            }).save();
+        } catch (eTrade) {
+            console.error('Erro ao registrar negociação de filhote/ovo:', eTrade.message);
+        }
+        const dados = serializarMundo(perfilComprador, comprador.saldo);
+        dados.inventario = serializarInventario(await obterInventarioMundo(compradorId));
+        const casaDestinoInfo = {
+            x: celulaDestino.x, y: celulaDestino.y, itemId: celulaDestino.itemId,
+            nome: info.casaNome,
+            total: (celulaDestino.moradores || []).length,
+            capacidade: (WORLD_ITEMS[celulaDestino.itemId] || {}).capacidade || 0
+        };
+        const faltaH = ehFilhote
+            ? Math.max(1, Math.ceil((detalhe.adultoEm - Date.now()) / (60 * 60 * 1000)))
+            : Math.max(1, Math.ceil(detalhe.restanteMs / (60 * 60 * 1000)));
+        return res.json({
+            sucesso: true,
+            mensagem: ehFilhote
+                ? `Você comprou o ${nomeItem.toLowerCase()} ${detalhe.sexo === 'femea' ? '(fêmea)' : '(macho)'} por ${totalSC} SC! Ele já mora no seu ${info.casaNome} e fica adulto em ${faltaH}h — alimente e dê água para preparar o primeiro ciclo.`
+                : `Você comprou o ${nomeItem.toLowerCase()} por ${totalSC} SC! Ele está chocando no seu ${info.casaNome} e o ${info.nomeFilhote.toLowerCase()} nasce em ${faltaH}h${casaDestinoInfo.total >= casaDestinoInfo.capacidade ? ' — a casa está lotada, então libere uma vaga para ele entrar ao nascer (sem vaga, ele aguarda sem se perder)' : ''}.`,
+            totalSC, precoUnitarioSC: totalSC, quantidade: 1,
+            novoSaldo: comprador.saldo,
+            filhote: ehFilhote ? detalhe : null,
+            ovo: ehFilhote ? null : detalhe,
+            casa: casaDestinoInfo,
+            mundo: dados, inventario: dados.inventario
+        });
+    } catch (e) {
+        console.error('Erro ao comprar filhote/ovo no mercado:', e.message);
+        if (!transferenciaGravada) await estornar();
+        return res.status(500).json({ sucesso: false, mensagem: transferenciaGravada
+            ? 'A compra foi concluída, mas houve um erro ao montar a resposta — atualize a cidade para ver seu novo morador.'
+            : 'Erro ao comprar no mercado. Nada foi debitado.' });
+    }
+}
+
+app.post('/api/world/mercado/comprar', checkAuthenticated, worldTravaColheita, async (req, res) => {
     try {
         const listingId = String(req.body.listingId || '');
         if (!mongoose.Types.ObjectId.isValid(listingId)) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio inválido.' });
         const listing = await WorldListing.findById(listingId);
         if (!listing || listing.status !== 'ativo') return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
         if (String(listing.vendedorId) === String(req.session.user.id)) return res.status(400).json({ sucesso: false, mensagem: 'Você não pode comprar o próprio anúncio.' });
+        // §47: filhote/ovo fecundado têm transferência própria (casa do
+        // comprador, reserva do vendedor, idade/chocagem preservadas).
+        if (listing.categoria === 'filhote' || listing.categoria === 'ovo_fecundado') {
+            return worldComprarFilhoteOvo(req, res, listing);
+        }
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
         // Reivindica o anúncio numa única operação condicional — só um
@@ -6427,6 +7474,30 @@ app.post('/api/world/mercado/cancelar', checkAuthenticated, async (req, res) => 
         // compra venceu a corrida, nada é devolvido (sem duplicar unidades).
         const cancelado = await WorldListing.findOneAndUpdate({ _id: listing._id, vendedorId: req.session.user.id, status: 'ativo' }, { $set: { status: 'cancelado' } }, { new: true });
         if (!cancelado) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
+        // §47: cancelar filhote/ovo libera a reserva — o filhote continua
+        // na casa (vaga dele) e o ovo volta a chocar na casa do vendedor
+        // com o tempo restante preservado (prontoEm nunca mudou).
+        if (cancelado.categoria === 'filhote' || cancelado.categoria === 'ovo_fecundado') {
+            try {
+                const perfil = await WorldProfile.findOne({ userId: req.session.user.id });
+                if (perfil && worldLimparReservaAnuncio(perfil, cancelado._id)) {
+                    perfil.updatedAt = new Date();
+                    await perfil.save();
+                }
+            } catch (eLimpar) { /* reconcilia na próxima carga do perfil */ }
+            const infoCancel = worldPrecoSugerido(cancelado.produto);
+            const userCancel = await User.findById(req.session.user.id);
+            const perfilCancel = await WorldProfile.findOne({ userId: req.session.user.id });
+            const dadosCancel = perfilCancel ? serializarMundo(perfilCancel, userCancel ? userCancel.saldo : 0) : null;
+            if (dadosCancel) dadosCancel.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+            return res.json({
+                sucesso: true,
+                mensagem: cancelado.categoria === 'filhote'
+                    ? `Anúncio cancelado. O ${infoCancel.nomeFilhote.toLowerCase()} continua na sua casa, na vaga dele.`
+                    : `Anúncio cancelado. O ${infoCancel.nome.toLowerCase()} continua chocando na sua casa, com o tempo restante preservado.`,
+                mundo: dadosCancel, inventario: dadosCancel ? dadosCancel.inventario : null
+            });
+        }
         // Devolve as unidades reservadas ao inventário do vendedor.
         const bucket = cancelado.categoria === 'produto' ? 'produtos' : 'recursos';
         await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: cancelado.produto, quantidade: cancelado.quantidade }]);
