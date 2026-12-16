@@ -51,7 +51,14 @@ const WorldCellSchema = new mongoose.Schema({
         chegouEm: { type: Date, default: Date.now }
     }],
     ultimoAluguel: { type: Date, default: null },
-    diasInsatisfeito: { type: Number, default: 0 }
+    diasInsatisfeito: { type: Number, default: 0 },
+    // Economia fase 2 (15/12/2026, §44): adubadoEm marca o adubo aplicado
+    // neste plantio (1x por plantio; a célula sai na colheita final, então
+    // o próximo plantio nasce sem adubo). ultimoResiduoEm marca a última
+    // coleta manual de resíduos deste lote (cooldown de 24h por lote).
+    // Células existentes ganham os campos null — nada muda para ninguém.
+    adubadoEm: { type: Date, default: null },
+    ultimoResiduoEm: { type: Date, default: null }
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({

@@ -58,6 +58,41 @@
             '<g fill="#a8842a"><circle cx="24" cy="53" r="1.7"/><circle cx="29" cy="54" r="1.7"/><circle cx="35" cy="54" r="1.7"/><circle cx="40" cy="53" r="1.7"/></g>';
     }
 
+    /* Economia fase 2 (15/12/2026, Fase B): bases dos 41 produtos novos
+       + Frigorífico e Mina Profunda. Peça de carne em tábua (cor por
+       espécie), prato servido, lingote empilhado e saco com selo — cada
+       item se reconhece de relance, sem emoji, no padrão dos demais. */
+    function carneTabua(cor, corEscura, detalhe) {
+        return '<ellipse cx="32" cy="54" rx="21" ry="3.6" fill="rgba(0,0,0,0.22)"/>' +
+            '<rect x="10" y="40" width="44" height="12" rx="4" fill="#c98d4e"/>' +
+            '<rect x="10" y="40" width="44" height="12" rx="4" fill="none" stroke="#8a5a2b" stroke-width="1.5"/>' +
+            '<path d="M14 46 h36" stroke="#a06a35" stroke-width="1.5"/>' +
+            '<path d="M15 38 Q17 22 34 21 Q49 22 50 31 Q49 41 33 41 Q17 41 15 38 Z" fill="' + cor + '"/>' +
+            '<path d="M15 38 Q17 22 34 21 Q49 22 50 31 Q49 41 33 41 Q17 41 15 38 Z" fill="none" stroke="' + corEscura + '" stroke-width="1.6"/>' +
+            detalhe;
+    }
+    function pratoServido(corPrato, conteudo) {
+        return '<ellipse cx="32" cy="44" rx="24" ry="13" fill="' + corPrato + '" stroke="#d8cdb8" stroke-width="1.6"/>' +
+            '<ellipse cx="32" cy="43" rx="18" ry="9.5" fill="#f7ead0"/>' + conteudo;
+    }
+    function lingotes(cor, corClara, corEscura) {
+        var barra = function (x, y, w) {
+            return '<polygon points="' + x + ',' + (y + 8) + ' ' + (x + w) + ',' + (y + 8) + ' ' + (x + w + 5) + ',' + y + ' ' + (x + 5) + ',' + y + '" fill="' + corClara + '"/>' +
+                '<rect x="' + x + '" y="' + (y + 8) + '" width="' + w + '" height="7" fill="' + cor + '"/>' +
+                '<polygon points="' + (x + w) + ',' + (y + 8) + ' ' + (x + w + 5) + ',' + y + ' ' + (x + w + 5) + ',' + (y + 7) + ' ' + (x + w) + ',' + (y + 15) + '" fill="' + corEscura + '"/>';
+        };
+        return '<ellipse cx="32" cy="55" rx="21" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            barra(11, 37, 32) + barra(15, 25, 30) + barra(19, 13, 26) +
+            '<path d="M24 17 h16 M20 29 h18" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/>';
+    }
+    function sacoProduto(corSaco, corFaixa, selo) {
+        return '<ellipse cx="32" cy="56" rx="16" ry="3" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M20 16 h24 l3 10 -4 26 a4 4 0 0 1 -4 4 H25 a4 4 0 0 1 -4 -4 l-4 -26 Z" fill="' + corSaco + '"/>' +
+            '<path d="M20 16 h24 l3 10 -4 26 a4 4 0 0 1 -4 4 H25 a4 4 0 0 1 -4 -4 l-4 -26 Z" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="1.5"/>' +
+            '<path d="M20 16 h24 l1 4.5 H19 Z" fill="' + corFaixa + '"/>' +
+            '<rect x="17.5" y="25" width="29" height="6.5" fill="' + corFaixa + '"/>' + selo;
+    }
+
     var WORLD_SPRITES = {
         /* ------------------------- TERRENO / ÁGUA ------------------------- */
         estrada:
@@ -646,6 +681,38 @@
             '<path d="M24 54 a8 8 0 0 1 16 0" fill="none" stroke="#f3c623" stroke-width="1.5"/>' +
             '<path d="M26 30 l4 -3 3 4 -4 3 Z M38 26 l4 -3 3 4 -4 3 Z M34 38 l4 -3 3 4 -4 3 Z" fill="#f3c623" stroke="#a8842a" stroke-width="1"/>' +
             '<circle cx="20" cy="40" r="2.5" fill="#c7cedb"/>',
+        /* Frigorífico (15/12/2026, economia fase 2): galpão frio branco/
+           azul com telhado vermelho, floco de neve, porta de câmara fria
+           e peça de carne pendurada na placa — abate + linguiça/carne seca. */
+        frigorifico:
+            SHADOW +
+            '<polygon points="10,32 32,20 54,32 54,54 10,54" fill="#eef6fb"/>' +
+            '<polygon points="32,20 54,32 54,54 32,54" fill="#c9dfea"/>' +
+            '<polygon points="5,32 32,15 59,32 32,48" fill="#b03a2e"/>' +
+            '<polygon points="32,15 59,32 32,48" fill="#8e2f24"/>' +
+            '<rect x="10" y="32" width="44" height="5" fill="#2b7fb8"/>' +
+            '<rect x="26" y="40" width="12" height="14" rx="1.5" fill="#7fb6d9" stroke="#2b7fb8" stroke-width="1.6"/>' +
+            '<path d="M32 40 v14 M35.5 47 h2.5" stroke="#2b7fb8" stroke-width="1.6" stroke-linecap="round"/>' +
+            '<g stroke="#3d9bd4" stroke-width="2" stroke-linecap="round"><path d="M18 27 v9 M13.5 29.5 l9 4.5 M22.5 29.5 l-9 4.5"/></g>' +
+            '<circle cx="18" cy="31.5" r="1.6" fill="#a8dcf9"/>' +
+            '<path d="M46 24 v6" stroke="#5b6472" stroke-width="2" stroke-linecap="round"/>' +
+            '<path d="M42 34 Q42 28 46 28 Q51 28 50.5 35 Q50 41 46 41 Q42 41 42 34" fill="#c0392b"/>' +
+            '<path d="M44.5 32 q2 -2 4 0 M44.5 37 q2 -2 4 0" stroke="#f2b8b5" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+            '<rect x="14" y="44" width="7" height="7" fill="#bfe3f5" stroke="#8a94a6" stroke-width="1.1"/>',
+        /* Mina Profunda (15/12/2026, economia fase 2): montanha mais alta
+           e escura que as outras minas, entrada reforçada com trilhos e
+           vagonete, cristais de quartzo brilhando na rocha. */
+        mina_profunda:
+            SHADOW +
+            '<polygon points="6,54 17,18 32,4 47,18 58,54" fill="#4a4238"/>' +
+            '<polygon points="32,4 47,18 58,54 32,54" fill="#33291f"/>' +
+            '<polygon points="17,18 32,4 32,54 6,54" fill="#66584a"/>' +
+            '<path d="M22 54 a10 11 0 0 1 20 0 Z" fill="#171310"/>' +
+            '<path d="M22 54 a10 11 0 0 1 20 0" fill="none" stroke="#d4af37" stroke-width="2"/>' +
+            '<path d="M26 54 l3 -6 M38 54 l-3 -6 M27.5 50 h9" stroke="#8a94a6" stroke-width="1.7" stroke-linecap="round"/>' +
+            '<g><polygon points="14,34 17,24 20,34" fill="#eaf6ff" stroke="#a8dcf9" stroke-width="1.2"/><polygon points="18,36 21,28 24,36" fill="#cfeafb" stroke="#a8dcf9" stroke-width="1.1"/><polygon points="44,30 47,21 50,30" fill="#eaf6ff" stroke="#a8dcf9" stroke-width="1.2"/><polygon points="48,38 50.5,31 53,38" fill="#cfeafb" stroke="#a8dcf9" stroke-width="1.1"/></g>' +
+            '<path d="M32 12 l1.4 3.6 L37 17 l-3.6 1.4 L32 22 l-1.4 -3.6 L27 17 l3.6 -1.4 Z" fill="#f3c623"/>' +
+            '<circle cx="13" cy="46" r="2.2" fill="#8a7a63"/><circle cx="51" cy="47" r="2.2" fill="#8a7a63"/>',
         /* Salina (15/12/2026): tanques rasos de evaporação em degraus,
            água azul-clara, montinhos de sal branco e cerca de madeira. */
         salina:
@@ -1165,6 +1232,234 @@
             '<path d="M24 42 l-4 7 l7 -3" fill="#8fa0b3"/>' +
             '<path d="M44 14 L52 24" stroke="#e03131" stroke-width="8" stroke-linecap="round"/>' +
             '<path d="M46 16 L51 22" stroke="#ff8787" stroke-width="2.4" stroke-linecap="round"/>',
+
+        /* ----- ECONOMIA FASE 2 (15/12/2026, Fase B): 41 produtos ----- */
+        /* Carnes do abate: peça em tábua, cor por espécie. */
+        carne_frango: carneTabua('#f6c9b8', '#d98f73',
+            '<path d="M24 28 q9 -4 18 1 M23 34 q10 -4 20 0" stroke="#fde3d7" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="45" cy="24" r="3.4" fill="#fdf6e3"/><path d="M43 27 L38 33" stroke="#fdf6e3" stroke-width="3.4" stroke-linecap="round"/>'),
+        carne_pato: carneTabua('#b84a3a', '#8e2f24',
+            '<path d="M22 27 q11 -5 22 0 M21 34 q12 -5 24 0" stroke="#e08a76" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<path d="M18 30 q14 -8 29 -2" stroke="#f6c9b8" stroke-width="2" fill="none" stroke-linecap="round"/>'),
+        carne_peru: carneTabua('#f2d7c4', '#d9a37e',
+            '<path d="M21 26 q12 -6 24 0 M20 33 q13 -6 26 0" stroke="#fdf0e2" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="47" cy="23" r="3.6" fill="#fdf6e3"/><path d="M45 26 L40 32" stroke="#fdf6e3" stroke-width="3.6" stroke-linecap="round"/>'),
+        carne_coelho: carneTabua('#f0b8c4', '#cf8296',
+            '<path d="M26 23 v16 M38 22 v17" stroke="#fbd9e0" stroke-width="2.6" stroke-linecap="round"/>' +
+            '<path d="M20 30 q13 -6 26 0" stroke="#fdeef1" stroke-width="2.2" fill="none" stroke-linecap="round"/>'),
+        carne_suina: carneTabua('#f2a49b', '#cf6f63',
+            '<circle cx="33" cy="31" r="5" fill="#fdf6e3"/><circle cx="33" cy="31" r="2.4" fill="#f6d9c9"/>' +
+            '<path d="M19 26 q6 -4 12 -2 M36 38 q7 1 11 -3" stroke="#fbd0c9" stroke-width="2.4" fill="none" stroke-linecap="round"/>'),
+        carne_cabra: carneTabua('#a83a30', '#7e2626',
+            '<path d="M25 23 v15 M38 22 v16" stroke="#c65a4a" stroke-width="2.6" stroke-linecap="round"/>' +
+            '<path d="M20 31 q13 -6 26 0" stroke="#e08a76" stroke-width="2.2" fill="none" stroke-linecap="round"/>'),
+        carne_ovelha: carneTabua('#c44a3d', '#96302a',
+            '<circle cx="27" cy="31" r="4.6" fill="#fdf6e3"/><path d="M30 28 L45 20" stroke="#fdf6e3" stroke-width="3.6" stroke-linecap="round"/>' +
+            '<circle cx="47" cy="19" r="3.2" fill="#fdf6e3"/>' +
+            '<path d="M19 36 q8 3 16 1" stroke="#e89a8a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'),
+        carne_bovina: carneTabua('#b03030', '#7e1f1f',
+            '<path d="M21 27 q6 -4 11 0 q6 4 12 0 M20 34 q7 -4 12 0 q6 4 13 0" stroke="#f2b8b5" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+            '<ellipse cx="33" cy="30.5" rx="5.4" ry="3.6" fill="#f6d9c9"/>'),
+        /* Subprodutos do abate. */
+        penas:
+            '<ellipse cx="32" cy="55" rx="17" ry="3" fill="rgba(0,0,0,0.18)"/>' +
+            '<g><path d="M24 52 Q12 34 16 12 Q30 20 29 40 Q28 50 24 52" fill="#f2f4f8" stroke="#c7cedb" stroke-width="1.4"/><path d="M24 52 Q20 32 17 14" stroke="#d9b06a" stroke-width="1.8" fill="none"/></g>' +
+            '<g><path d="M36 53 Q30 30 40 10 Q50 22 44 42 Q41 51 36 53" fill="#fdf6e3" stroke="#d8cdb8" stroke-width="1.4"/><path d="M36 53 Q38 30 40 12" stroke="#d9b06a" stroke-width="1.8" fill="none"/></g>' +
+            '<path d="M30 54 Q26 40 30 24 Q38 34 35 48 Q33 53 30 54" fill="#e8eef4" stroke="#c7cedb" stroke-width="1.3"/>',
+        ossos:
+            '<ellipse cx="32" cy="54" rx="19" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<g transform="rotate(-24 32 34)"><rect x="16" y="30" width="32" height="8" rx="4" fill="#fdf6e3"/><circle cx="16" cy="30" r="5" fill="#fdf6e3"/><circle cx="16" cy="38" r="5" fill="#fdf6e3"/><circle cx="48" cy="30" r="5" fill="#fdf6e3"/><circle cx="48" cy="38" r="5" fill="#fdf6e3"/><path d="M22 34 h20" stroke="#e8dcc2" stroke-width="2"/></g>' +
+            '<g transform="rotate(22 32 40)"><rect x="18" y="37" width="28" height="7" rx="3.5" fill="#f7ead0"/><circle cx="18" cy="37" r="4.4" fill="#f7ead0"/><circle cx="18" cy="44" r="4.4" fill="#f7ead0"/><circle cx="46" cy="37" r="4.4" fill="#f7ead0"/><circle cx="46" cy="44" r="4.4" fill="#f7ead0"/></g>',
+        couro:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M18 14 q4 6 10 4 q4 -3 8 0 q6 2 10 -4 l2 12 q5 3 4 9 l-6 4 q2 8 -4 13 q-5 4 -10 1 q-5 3 -10 -1 q-6 -5 -4 -13 l-6 -4 q-1 -6 4 -9 Z" fill="#a06a35"/>' +
+            '<path d="M18 14 q4 6 10 4 q4 -3 8 0 q6 2 10 -4 l2 12 q5 3 4 9 l-6 4 q2 8 -4 13 q-5 4 -10 1 q-5 3 -10 -1 q-6 -5 -4 -13 l-6 -4 q-1 -6 4 -9 Z" fill="none" stroke="#7a4a21" stroke-width="1.7"/>' +
+            '<path d="M24 24 q8 -4 16 0 M23 36 q9 5 18 0" stroke="#c98d4e" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+        couro_macio:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M19 15 q3 5 9 3 q4 -3 8 0 q6 2 9 -3 l2 11 q5 3 4 8 l-6 4 q2 7 -4 12 q-4 4 -9 1 q-5 3 -9 -1 q-6 -5 -4 -12 l-6 -4 q-1 -5 4 -8 Z" fill="#e3c39a"/>' +
+            '<path d="M19 15 q3 5 9 3 q4 -3 8 0 q6 2 9 -3 l2 11 q5 3 4 8 l-6 4 q2 7 -4 12 q-4 4 -9 1 q-5 3 -9 -1 q-6 -5 -4 -12 l-6 -4 q-1 -5 4 -8 Z" fill="none" stroke="#b98d4f" stroke-width="1.7"/>' +
+            '<path d="M23 25 q9 -5 18 0 M22 37 q10 5 20 0" stroke="#fdf6e3" stroke-width="2" fill="none" stroke-linecap="round" stroke-dasharray="3.4 3"/>',
+        /* Pratos e embutidos. */
+        frango_assado: pratoServido('#fdf6e3',
+            '<ellipse cx="32" cy="38" rx="15" ry="10" fill="#c96a2c"/>' +
+            '<ellipse cx="32" cy="35" rx="13" ry="8.6" fill="#e08a3c"/>' +
+            '<path d="M21 33 q11 -6 22 0" stroke="#f2b25c" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="15" cy="30" r="3.6" fill="#fdf6e3"/><path d="M17 32 L22 36" stroke="#fdf6e3" stroke-width="3.2" stroke-linecap="round"/>' +
+            '<circle cx="49" cy="30" r="3.6" fill="#fdf6e3"/><path d="M47 32 L42 36" stroke="#fdf6e3" stroke-width="3.2" stroke-linecap="round"/>' +
+            '<g fill="#57b368"><ellipse cx="20" cy="46" rx="4.6" ry="2.6"/><ellipse cx="44" cy="46" rx="4.6" ry="2.6"/></g>'),
+        assado_nobre: pratoServido('#e8eef4',
+            '<ellipse cx="32" cy="39" rx="16" ry="10.4" fill="#8a4b1d"/>' +
+            '<ellipse cx="32" cy="36" rx="14" ry="8.8" fill="#a85f27"/>' +
+            '<path d="M22 33 q10 -5 20 0 M21 39 q11 -5 22 0" stroke="#d18a45" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<path d="M32 27 q-2 -7 3 -11 M32 27 q3 -6 9 -7" stroke="#3f9e4d" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<g fill="#e03131"><circle cx="18" cy="45" r="2.8"/><circle cx="46" cy="45" r="2.8"/></g>' +
+            '<path d="M12 20 l1.2 3 L16 24 l-2.8 1.2 L12 28 l-1.2 -2.8 L8 24 l2.8 -1 Z" fill="#f3c623"/>'),
+        jantar_gourmet:
+            '<ellipse cx="32" cy="52" rx="24" ry="5" fill="#c7cedb"/>' +
+            '<ellipse cx="32" cy="50" rx="24" ry="5" fill="#e8eef4"/>' +
+            '<path d="M11 50 a21 21 0 0 1 42 0 Z" fill="#d4af37"/>' +
+            '<path d="M32 29 a21 21 0 0 1 21 21 H32 Z" fill="#a8842a"/>' +
+            '<path d="M17 44 a17 17 0 0 1 8 -12" stroke="#fde68a" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="32" cy="26" r="4" fill="#f3c623" stroke="#a8842a" stroke-width="1.6"/>' +
+            '<path d="M50 12 l1.6 4.2 L56 18 l-4.4 1.8 L50 24 l-1.6 -4.2 L44 18 l4.4 -1.8 Z M13 16 l1.2 3.2 L17.5 20.5 l-3.3 1.3 L13 25 l-1.2 -3.2 L8.5 20.5 l3.3 -1.3 Z" fill="#f3c623"/>',
+        linguica:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M18 12 q14 8 28 0" stroke="#8a5a2b" stroke-width="2.4" fill="none"/>' +
+            '<g><path d="M20 14 q-4 14 3 24 q2 4 6 2 q3 -2 1 -7 q-5 -10 -3 -18 q0 -4 -4 -4 q-2 0 -3 3" fill="#b84a3a"/><path d="M23 18 q-2 10 2 18" stroke="#e08a76" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>' +
+            '<g><path d="M34 16 q-3 15 4 26 q2 4 6 2 q3 -2 1 -7 q-5 -11 -4 -20 q0 -4 -4 -4 q-2 0 -3 3" fill="#a83a30"/><path d="M37 20 q-1 11 3 19" stroke="#d97a68" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>' +
+            '<path d="M25 13 l1 4 M39 15 l1 4" stroke="#d9b380" stroke-width="2.2" stroke-linecap="round"/>',
+        carne_seca:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M12 14 h40" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>' +
+            '<g fill="#8e3b2e" stroke="#6e2318" stroke-width="1.4"><path d="M16 14 h8 v26 q-4 4 -8 0 Z"/><path d="M28 14 h8 v30 q-4 4 -8 0 Z"/><path d="M40 14 h8 v24 q-4 4 -8 0 Z"/></g>' +
+            '<path d="M19 20 v14 M32 20 v17 M44 20 v12" stroke="#c65a4a" stroke-width="2.2" stroke-linecap="round"/>' +
+            '<g fill="#ffffff"><circle cx="22" cy="26" r="1.3"/><circle cx="34" cy="30" r="1.3"/><circle cx="45" cy="24" r="1.3"/></g>' +
+            '<circle cx="52" cy="10" r="5" fill="#f3c623"/>',
+        caldo_ossos:
+            '<path d="M24 15 q-3 -5 0 -9 M34 15 q-3 -5 0 -9 M44 15 q-3 -5 0 -9" stroke="#a8dcf9" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<ellipse cx="32" cy="54" rx="20" ry="3.6" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M11 28 h42 l-4 17 a8 8 0 0 1 -8 7 H23 a8 8 0 0 1 -8 -7 Z" fill="#2f5d3a"/>' +
+            '<ellipse cx="32" cy="28" rx="21" ry="5" fill="#234a2d"/>' +
+            '<ellipse cx="32" cy="27" rx="18" ry="4.2" fill="#e8b45a"/>' +
+            '<g transform="rotate(-18 32 26)"><rect x="22" y="23" width="20" height="5.6" rx="2.8" fill="#fdf6e3"/><circle cx="22" cy="23" r="3.6" fill="#fdf6e3"/><circle cx="22" cy="28.6" r="3.6" fill="#fdf6e3"/><circle cx="42" cy="23" r="3.6" fill="#fdf6e3"/><circle cx="42" cy="28.6" r="3.6" fill="#fdf6e3"/></g>' +
+            '<g fill="#57b368"><ellipse cx="22" cy="29" rx="3" ry="1.7"/><ellipse cx="44" cy="28" rx="3" ry="1.7"/></g>' +
+            '<path d="M20 42 q12 5 24 0" stroke="#d4af37" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+        calcados_couro:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g><path d="M16 12 h11 v22 l12 6 q4 2 3 7 l-1 4 H16 Z" fill="#8a4b1d"/><path d="M16 12 h11 v6 H16 Z" fill="#6e3a15"/><rect x="14" y="50" width="28" height="4.4" rx="2" fill="#5d3312"/><path d="M19 24 h5 M19 30 h5" stroke="#d9b380" stroke-width="2" stroke-linecap="round"/></g>' +
+            '<g><path d="M34 8 h11 v20 l10 6 q4 2 3 7 l-1 4 H34 Z" fill="#a85f27"/><path d="M34 8 h11 v6 H34 Z" fill="#7e451c"/><rect x="32" y="44" width="27" height="4.4" rx="2" fill="#5d3312"/><path d="M37 20 h5 M37 26 h5" stroke="#f2d8a7" stroke-width="2" stroke-linecap="round"/></g>',
+        almofada_penas:
+            '<ellipse cx="32" cy="54" rx="20" ry="3.4" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M14 22 q18 -8 36 0 q6 14 0 28 q-18 8 -36 0 q-6 -14 0 -28" fill="#7fb6d9"/>' +
+            '<path d="M14 22 q18 -8 36 0 q6 14 0 28 q-18 8 -36 0 q-6 -14 0 -28" fill="none" stroke="#2b7fb8" stroke-width="1.8"/>' +
+            '<path d="M19 26 q13 -6 26 0 q4 10 0 20 q-13 6 -26 0 q-4 -10 0 -20" fill="none" stroke="#cfeafb" stroke-width="2" stroke-dasharray="4 3.4"/>' +
+            '<g><path d="M38 44 Q30 30 36 16 Q46 24 43 37 Q41 43 38 44" fill="#fdf6e3" stroke="#d8cdb8" stroke-width="1.3"/><path d="M38 44 Q38 29 36 18" stroke="#d9b06a" stroke-width="1.7" fill="none"/></g>',
+        /* Resíduos, reciclados, adubo e biogás. */
+        residuo_organico:
+            '<ellipse cx="32" cy="56" rx="17" ry="3" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M20 24 h24 l-2.4 28 a4 4 0 0 1 -4 3.6 H26.4 a4 4 0 0 1 -4 -3.6 Z" fill="#3f9e4d"/>' +
+            '<path d="M20 24 h24 l-.8 8 H20.8 Z" fill="#2f7a3d"/>' +
+            '<rect x="17" y="18" width="30" height="7" rx="3" fill="#256b34"/>' +
+            '<circle cx="27" cy="15" r="5.4" fill="#e03131"/><path d="M27 10 q1 -4 5 -5" stroke="#5d3617" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M28 9 q4 -4 8 -2 q-2 4 -8 2" fill="#57b368"/>' +
+            '<path d="M32 46 q-7 -8 0 -16 q7 8 0 16 M32 46 v-14" fill="#c8ecd0" stroke="#eaf6ee" stroke-width="1.2"/>' +
+            '<path d="M40 14 q5 3 4 9 q-6 -1 -7 -6" fill="#f2b25c"/>',
+        residuo_reciclavel:
+            '<ellipse cx="32" cy="56" rx="17" ry="3" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M20 26 h24 l-2.4 26 a4 4 0 0 1 -4 3.6 H26.4 a4 4 0 0 1 -4 -3.6 Z" fill="#2b7fb8"/>' +
+            '<path d="M20 26 h24 l-.8 8 H20.8 Z" fill="#1d4e89"/>' +
+            '<rect x="17" y="20" width="30" height="7" rx="3" fill="#14608a"/>' +
+            '<path d="M24 20 l1 -9 h5 l1 9" fill="#a8dcf9" stroke="#3d9bd4" stroke-width="1.4"/><rect x="24.6" y="7" width="4.8" height="4" fill="#e03131"/>' +
+            '<rect x="36" y="10" width="9" height="12" rx="2" fill="#c7cedb" stroke="#8a94a6" stroke-width="1.3"/><path d="M36 14 h9 M36 18 h9" stroke="#8a94a6" stroke-width="1.4"/>' +
+            '<g fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 38 l6 -5 6 5"/><path d="M32 33 v11"/><path d="M42 44 l-2 6 -6 -2"/><path d="M28 48 l-2 -6 6 -2"/></g>',
+        adubo_organico: sacoProduto('#6b4a2b', '#3f9e4d',
+            '<path d="M32 50 v-9 M32 44 q-6 1 -8 -5 q6 -1 8 5 M32 42 q6 1 8 -5 q-6 -1 -8 5" stroke="#a7d7a0" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<ellipse cx="32" cy="52" rx="7" ry="2.4" fill="#4a2c14"/>'),
+        biogas:
+            '<ellipse cx="30" cy="55" rx="18" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M18 20 a12 9 0 0 1 24 0 v26 a6 6 0 0 1 -6 6 H24 a6 6 0 0 1 -6 -6 Z" fill="#57b368"/>' +
+            '<path d="M30 11 a12 9 0 0 1 12 9 v26 a6 6 0 0 1 -6 6 h-6 Z" fill="#3f9e4d"/>' +
+            '<rect x="25" y="6" width="10" height="7" rx="2" fill="#5b6472"/>' +
+            '<path d="M42 9 h8 v10" stroke="#8a94a6" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+            '<path d="M30 44 q-8 -7 -3 -15 q2 4 5 4 q-1 -7 4 -11 q0 6 4 9 q4 5 1 10 q-3 6 -11 3" fill="#f3c623"/>' +
+            '<path d="M30 42 q-4 -4 -1 -9 q3 3 5 2 q0 -4 3 -6 q1 5 2 8 q1 5 -4 6 q-3 1 -5 -1" fill="#f08c3c"/>',
+        plastico_reciclado:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M24 8 h7 v7 q6 3 6 10 l-2 24 a5 5 0 0 1 -5 4 h-6 a5 5 0 0 1 -5 -4 l-1 -24 q0 -7 6 -10 Z" fill="#cfeafb" stroke="#3d9bd4" stroke-width="1.7"/>' +
+            '<rect x="23" y="4" width="9" height="5.4" rx="1.6" fill="#2b7fb8"/>' +
+            '<path d="M19 30 h17 M19.6 40 h15.8" stroke="#7fd4ff" stroke-width="2.4"/>' +
+            '<g fill="none" stroke="#22c55e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M42 30 l7 -6 7 6"/><path d="M49 24 v13"/><path d="M58 40 l-2.4 7.6 -7.6 -2.4"/><path d="M40 48 l-2.4 -7.6 7.6 -2.4"/></g>' +
+            '<circle cx="49" cy="40" r="2.6" fill="#22c55e"/>',
+        papel_reciclado:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<g transform="rotate(-7 32 34)"><rect x="16" y="14" width="30" height="38" rx="2" fill="#e8dfce" stroke="#c9b896" stroke-width="1.4"/></g>' +
+            '<g transform="rotate(5 34 34)"><rect x="19" y="12" width="30" height="38" rx="2" fill="#fdf6e3" stroke="#d8cdb8" stroke-width="1.4"/><path d="M25 22 h18 M25 29 h18 M25 36 h12" stroke="#b9c9d6" stroke-width="2.4" stroke-linecap="round"/></g>' +
+            '<g fill="none" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M38 45 l5 -4.4 5 4.4"/><path d="M43 40.6 v8"/><path d="M50 50 l-1.8 5.4 -5.4 -1.8"/></g>',
+        sucata_metal:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g fill="#8fa0b3"><circle cx="24" cy="38" r="11"/><g><rect x="21" y="23" width="6" height="7" rx="1.6"/><rect x="21" y="46" width="6" height="7" rx="1.6"/><rect x="9" y="35" width="7" height="6" rx="1.6"/><rect x="32" y="35" width="7" height="6" rx="1.6"/></g></g>' +
+            '<circle cx="24" cy="38" r="4.6" fill="#e8eef4"/>' +
+            '<path d="M38 18 l14 26 M52 18 L40 40" stroke="#b06a2c" stroke-width="5" stroke-linecap="round"/>' +
+            '<path d="M34 50 h20 l-3 -8 H38 Z" fill="#6e8aa0"/>' +
+            '<circle cx="46" cy="30" r="2" fill="#d18a45"/><circle cx="18" cy="30" r="1.7" fill="#c7cedb"/>',
+        vidro_reciclado:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M14 30 h36 l-3.4 20 a5 5 0 0 1 -5 4 H22.4 a5 5 0 0 1 -5 -4 Z" fill="#2f7a3d"/>' +
+            '<path d="M14 30 h36 l-1 7 H15 Z" fill="#256b34"/>' +
+            '<g stroke="#a8dcf9" stroke-width="1.3"><polygon points="18,30 24,16 29,30" fill="#bfe8d8"/><polygon points="27,30 34,12 40,30" fill="#8fd0b8"/><polygon points="38,30 44,18 48,30" fill="#cfeafb"/></g>' +
+            '<path d="M24 40 l4 6 M36 39 l-3 7 M44 41 l3 5" stroke="#a7d7a0" stroke-width="2.2" stroke-linecap="round"/>' +
+            '<path d="M52 8 l1.2 3.2 L56.5 12.5 l-3.3 1.3 L52 17 l-1.2 -3.2 L47.5 12.5 l3.3 -1.3 Z" fill="#f3c623"/>',
+        biocombustivel:
+            '<ellipse cx="32" cy="55" rx="18" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M18 16 h22 l8 10 v22 a5 5 0 0 1 -5 5 H21 a5 5 0 0 1 -5 -5 V21 a5 5 0 0 1 2 -5" fill="#3f9e4d"/>' +
+            '<path d="M40 16 l8 10 h-8 Z" fill="#2f7a3d"/>' +
+            '<rect x="15" y="9" width="11" height="8" rx="2.4" fill="#256b34"/>' +
+            '<path d="M22 26 h16 M22 46 h16 M22 26 l16 20 M38 26 L22 46" stroke="#256b34" stroke-width="2.6"/>' +
+            '<path d="M30 43 q-7 -7 0 -14 q7 7 0 14 M30 43 v-11" fill="#c8ecd0"/>',
+        papel_livros:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g><rect x="13" y="42" width="38" height="10" rx="2" fill="#2b7fb8"/><rect x="13" y="42" width="7" height="10" fill="#1d4e89"/><path d="M24 47 h20" stroke="#a8dcf9" stroke-width="2.2" stroke-linecap="round"/></g>' +
+            '<g><rect x="16" y="31" width="34" height="10" rx="2" fill="#b03a2e"/><rect x="16" y="31" width="7" height="10" fill="#8e2f24"/><path d="M27 36 h17" stroke="#f2b8b5" stroke-width="2.2" stroke-linecap="round"/></g>' +
+            '<g><rect x="19" y="20" width="30" height="10" rx="2" fill="#3f9e4d"/><rect x="19" y="20" width="6.4" height="10" fill="#2f7a3d"/><path d="M29 25 h14" stroke="#c8ecd0" stroke-width="2.2" stroke-linecap="round"/></g>' +
+            '<path d="M44 12 q4 -4 9 -3 q-1 5 -6 6" fill="#57b368"/>',
+        /* Mineração em camadas e dependentes. */
+        brita_areia:
+            '<ellipse cx="32" cy="54" rx="21" ry="3.6" fill="rgba(0,0,0,0.2)"/>' +
+            '<polygon points="10,52 26,30 42,52" fill="#8a94a6"/>' +
+            '<g fill="#aab4c4" stroke="#6b7686" stroke-width="1.1"><polygon points="17,44 22,36 27,44"/><polygon points="25,48 30,40 35,48"/><polygon points="21,36 25,30 29,36"/></g>' +
+            '<polygon points="34,52 46,36 56,52" fill="#e8c98a"/>' +
+            '<path d="M40 46 q5 -3 10 0" stroke="#d9b06a" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+            '<g fill="#5b6472"><circle cx="15" cy="50" r="1.8"/><circle cx="38" cy="50" r="1.8"/></g>',
+        argila:
+            '<ellipse cx="32" cy="54" rx="20" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M20 22 h24 l3 24 a6 6 0 0 1 -6 6 H23 a6 6 0 0 1 -6 -6 Z" fill="#b85c38"/>' +
+            '<ellipse cx="32" cy="22" rx="12" ry="4.6" fill="#8a3b2e"/>' +
+            '<ellipse cx="32" cy="21.4" rx="9" ry="3.2" fill="#5d2a1e"/>' +
+            '<path d="M19 34 q13 6 26 0 M20 43 q12 5 24 0" stroke="#d98a5f" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="48" cy="48" r="5.4" fill="#c96a45"/><path d="M45 46 q3 -3 6 0" stroke="#e09a72" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+        calcario:
+            '<ellipse cx="32" cy="54" rx="20" ry="3.4" fill="rgba(0,0,0,0.2)"/>' +
+            '<g stroke="#c9c2b2" stroke-width="1.5"><polygon points="12,50 20,30 34,34 36,50" fill="#f2ead8"/><polygon points="30,50 40,26 52,38 50,50" fill="#e8dfce"/><polygon points="22,34 32,18 42,30 34,38" fill="#fdf6e3"/></g>' +
+            '<path d="M24 40 l6 -8 M40 42 l4 -8" stroke="#d8cdb8" stroke-width="2.2" stroke-linecap="round"/>' +
+            '<g fill="#ffffff"><circle cx="28" cy="28" r="1.6"/><circle cx="44" cy="36" r="1.4"/></g>',
+        quartzo:
+            '<ellipse cx="32" cy="55" rx="18" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<polygon points="14,52 26,42 40,44 48,52" fill="#8a94a6"/>' +
+            '<g stroke="#a8dcf9" stroke-width="1.5"><polygon points="24,46 28,16 34,10 37,46" fill="#eaf6ff"/><polygon points="35,46 42,22 47,28 45,46" fill="#cfeafb"/><polygon points="15,46 19,28 24,32 24,46" fill="#d8f1ff"/></g>' +
+            '<path d="M30 16 v26 M42 26 v16" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>' +
+            '<path d="M50 10 l1.4 3.8 L55.5 15.5 l-4.1 1.7 L50 21 l-1.4 -3.8 L44.5 15.5 l4.1 -1.7 Z" fill="#f3c623"/>',
+        marmore:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.2)"/>' +
+            '<polygon points="16,18 48,12 48,48 16,54" fill="#f7f5f0"/>' +
+            '<polygon points="16,18 48,12 48,48 16,54" fill="none" stroke="#c9c2b2" stroke-width="1.8"/>' +
+            '<polygon points="48,12 54,17 54,50 48,48" fill="#d9d4c8"/>' +
+            '<path d="M20 24 q10 6 6 14 q-3 7 6 10 M34 18 q-4 10 4 16 q6 5 2 12 M24 44 q8 -4 16 0" stroke="#aab4c4" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+            '<path d="M42 20 q-6 8 0 14" stroke="#d4af37" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+        cobre: lingotes('#c96a3a', '#e89a68', '#9c4a24'),
+        aluminio: lingotes('#b9c9d6', '#e8eef4', '#8fa0b3'),
+        metal_nobre:
+            '<ellipse cx="32" cy="55" rx="21" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g><polygon points="10,46 38,46 44,39 16,39" fill="#f6d365"/><rect x="10" y="46" width="28" height="7" fill="#d4af37"/><polygon points="38,46 44,39 44,46 38,53" fill="#a8842a"/></g>' +
+            '<g><polygon points="26,34 52,34 57,27 31,27" fill="#e8eef4"/><rect x="26" y="34" width="26" height="7" fill="#b9c9d6"/><polygon points="52,34 57,27 57,34 52,41" fill="#8fa0b3"/></g>' +
+            '<g><polygon points="16,22 42,22 47,15 21,15" fill="#fde68a"/><rect x="16" y="22" width="26" height="7" fill="#e8b45a"/><polygon points="42,22 47,15 47,22 42,29" fill="#c98a1b"/></g>' +
+            '<path d="M22 18.5 h15 M16 42.5 h15" stroke="#fff7cc" stroke-width="2" stroke-linecap="round"/>' +
+            '<path d="M52 8 l1.2 3.2 L56.5 12.5 l-3.3 1.3 L52 17 l-1.2 -3.2 L47.5 12.5 l3.3 -1.3 Z" fill="#f3c623"/>',
+        cimento: sacoProduto('#c9c2b2', '#8a94a6',
+            '<g fill="#b85c38" stroke="#8a3b2e" stroke-width="1.1"><rect x="23" y="40" width="8" height="5"/><rect x="32" y="40" width="8" height="5"/><rect x="27.5" y="46" width="8" height="5"/></g>'),
+        blocos_concreto:
+            '<ellipse cx="32" cy="55" rx="21" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g><rect x="10" y="38" width="26" height="14" fill="#aab4c4"/><rect x="10" y="38" width="26" height="14" fill="none" stroke="#6b7686" stroke-width="1.6"/><rect x="15" y="42" width="6" height="6" fill="#5b6472"/><rect x="25" y="42" width="6" height="6" fill="#5b6472"/></g>' +
+            '<g><rect x="30" y="38" width="26" height="14" fill="#9aa6b8"/><rect x="30" y="38" width="26" height="14" fill="none" stroke="#6b7686" stroke-width="1.6"/><rect x="35" y="42" width="6" height="6" fill="#4a5260"/><rect x="45" y="42" width="6" height="6" fill="#4a5260"/></g>' +
+            '<g><rect x="20" y="22" width="26" height="14" fill="#c2cbd8"/><rect x="20" y="22" width="26" height="14" fill="none" stroke="#6b7686" stroke-width="1.6"/><rect x="25" y="26" width="6" height="6" fill="#6b7686"/><rect x="35" y="26" width="6" height="6" fill="#6b7686"/></g>',
+        componentes:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.2)"/>' +
+            '<polygon points="8,30 34,24 38,44 12,50" fill="#1d4e89"/>' +
+            '<polygon points="8,30 34,24 38,44 12,50" fill="none" stroke="#d4af37" stroke-width="1.8"/>' +
+            '<path d="M16 29 l3 19 M25 27 l3 19 M10 38 l26 -5 M11 44 l26 -5" stroke="#3d9bd4" stroke-width="1.7"/>' +
+            '<rect x="44" y="30" width="3.4" height="22" fill="#c7cedb"/>' +
+            '<circle cx="45.7" cy="28" r="3" fill="#e8eef4" stroke="#8a94a6" stroke-width="1.2"/>' +
+            '<g stroke="#e8eef4" stroke-width="3" stroke-linecap="round"><line x1="45.7" y1="28" x2="45.7" y2="12"/><line x1="45.7" y1="28" x2="58" y2="36"/><line x1="45.7" y1="28" x2="34" y2="36"/></g>' +
+            '<circle cx="14" cy="12" r="5" fill="#f3c623"/><g stroke="#f3c623" stroke-width="2" stroke-linecap="round"><line x1="14" y1="3" x2="14" y2="5.4"/><line x1="5" y1="12" x2="7.4" y2="12"/><line x1="20.6" y1="12" x2="23" y2="12"/></g>',
 
         /* ------------------------- OUTROS ITENS ------------------------- */
         solar:

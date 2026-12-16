@@ -2078,3 +2078,65 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-chao-planta-cerejeira-1 { --c1: #a8dc8e; --c2: #66aa54; --borda: #4a7d3e; }
 #sec-solidworld .world-chao-planta-cerejeira-2 { --c1: #d1cfb7; --c2: #8abd6b; --borda: #648d49; --acento: #f28bb4; --ponto: 1.9px; }
 #sec-solidworld .world-chao-planta-cerejeira-3 { --c1: #f2c4d8; --c2: #a8cc7e; --borda: #7a9a52; --acento: #f28bb4; --ponto: 2.7px; }
+
+/* ==========================================================================
+   SOLIDWORLD — ECONOMIA FASE 2, FASE B (15/12/2026)
+   Abate no Frigorífico (botão por morador + confirmação irreversível),
+   coleta de resíduos nos lotes-fonte e adubo na plantação. Verde/
+   dourado do jogo, escopado à seção; motivos em laranja como o padrão.
+   ========================================================================== */
+/* Botões de abate dentro do balão da casa (um por morador de corte). */
+#sec-solidworld .world-balao-abate {
+    display: flex; flex-direction: column; gap: 2px; margin-top: 8px;
+}
+#sec-solidworld .world-balao-abate .world-acao-linha { margin-bottom: 4px; }
+#sec-solidworld .world-casa-morador-abate { margin-top: 6px; }
+#sec-solidworld .world-btn-action svg { vertical-align: -3px; }
+/* Linha explicando os resíduos do lote-fonte no balão/painel. */
+#sec-solidworld .world-residuo-info {
+    font-size: .86em; color: #d7e8d7; background: rgba(63, 158, 77, .13);
+    border: 1px solid rgba(87, 179, 104, .5); border-radius: 10px;
+    padding: 7px 9px; margin: 8px 0 6px; line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-residuo-info svg { vertical-align: -4px; }
+/* Plantação adubada / bônus no resultado da colheita. */
+#sec-solidworld .world-plantio-adubado {
+    font-size: .88em; color: #e9f5d8; background: rgba(107, 74, 43, .35);
+    border: 1px solid rgba(167, 215, 160, .55); border-radius: 10px;
+    padding: 7px 9px; margin: 6px 0; line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-plantio-adubado svg { vertical-align: -4px; }
+/* Modal de confirmação do abate (reusa a casca do modal de saldo). */
+#sec-solidworld .world-abate-modal-box { max-width: 380px; }
+#sec-solidworld .world-abate-modal-sprite {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 72px; height: 72px; border-radius: 50%;
+    background: #101b14; border: 2px solid #b03a2e; margin-bottom: 8px;
+}
+#sec-solidworld .world-abate-modal-sprite svg { display: block; }
+#sec-solidworld .world-abate-aviso { color: #ffd9ae; line-height: 1.5; }
+#sec-solidworld .world-abate-rendimento-titulo {
+    margin: 0 0 8px; color: #a9b7aa; font-size: .92em;
+}
+#sec-solidworld .world-abate-rendimento {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+    margin-bottom: 16px;
+}
+#sec-solidworld .world-abate-rendimento-item {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #101b14; border: 1px solid #354538; border-radius: 10px;
+    padding: 4px 10px 4px 5px; font-size: .9em; color: #f4f3e9;
+}
+#sec-solidworld .world-abate-rendimento-item svg { display: block; }
+#sec-solidworld .world-abate-modal-botoes {
+    display: flex; gap: 8px;
+}
+#sec-solidworld .world-abate-modal-botoes .world-btn-action {
+    flex: 1 1 0; min-width: 0;
+}
+/* Paleta do protótipo p/ os fundos novos: abate vermelho fechado,
+   adubar marrom da terra (o padrão da seção é verde). */
+#sec-solidworld .world-btn-action[style*="#b03a2e"] { background: #8c3b34 !important; }
+#sec-solidworld .world-btn-action[style*="#6b4a2b"] { background: #6b4a2b !important; }

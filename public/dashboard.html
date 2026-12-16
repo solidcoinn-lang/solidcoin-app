@@ -959,6 +959,20 @@
                         <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;width:100%;" onclick="worldFecharSaldoModal()">Entendi</button>
                     </div>
                 </div>
+                <!-- Confirmação do abate (15/12/2026, economia fase 2):
+                     irreversível — mostra custo, tempo, rendimento e que
+                     o animal sai da casa antes de enviar a ação. -->
+                <div id="world-abate-modal" class="world-saldo-modal" hidden onclick="if(event.target===this)worldFecharConfirmacaoAbate()">
+                    <div class="world-saldo-modal-box world-abate-modal-box" role="alertdialog" aria-modal="true" aria-labelledby="world-abate-modal-titulo">
+                        <span id="world-abate-modal-sprite" class="world-abate-modal-sprite" aria-hidden="true"></span>
+                        <h3 id="world-abate-modal-titulo">Abater animal?</h3>
+                        <div id="world-abate-modal-corpo"></div>
+                        <div class="world-abate-modal-botoes">
+                            <button type="button" class="world-btn-action" style="background:#2a3345;color:#fff;" onclick="worldFecharConfirmacaoAbate()">Cancelar</button>
+                            <button type="button" id="world-abate-modal-confirmar" class="world-btn-action" style="background:#b03a2e;color:#fff;">Abater agora</button>
+                        </div>
+                    </div>
+                </div>
                 <div id="world-suspenso-banner" class="world-suspenso" hidden></div>
 
                 <!-- Abas principais em pílulas com ícone (15/12/2026): uma
@@ -2917,15 +2931,23 @@
             // Ração própria por animal (15/12/2026, Fase A — mínimo para
             // os prédios novos aparecerem na aba Produção; sprites e
             // cartões são da Fase B).
-            'celeiro', 'fabrica_racoes'];
+            'celeiro', 'fabrica_racoes',
+            // Economia fase 2 (15/12/2026, Fase B): Frigorífico (abate +
+            // linguiça/carne seca) e Mina Profunda (quartzo/mármore/
+            // metais nobres) na categoria Produção da loja.
+            'frigorifico', 'mina_profunda'];
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
         // Ração própria por animal (15/12/2026, Fase B): agrupamento de
         // exibição do inventário, da venda à cidade e do select de
-        // anúncio (68 itens negociáveis desde a economia da planilha/JSON,
-        // §42.6) — só apresentação; nomes, preços
+        // anúncio (109 itens negociáveis desde a economia fase 2, §44)
+        // — só apresentação; nomes, preços
         // e regras continuam vindo do servidor. As 14 rações ficam juntas
         // (com os legados genéricos no fim do grupo), os ingredientes das
         // receitas num grupo próprio e o resto como produtos da cidade.
+        // Fase 2: carnes/subprodutos, reciclagem (resíduos/adubo/biogás/
+        // reciclados) e mineração ganham grupos próprios; os 2 resíduos
+        // NÃO aparecem na venda à cidade (a cidade não compra — o filtro
+        // é pelo preço do servidor, que não tem resíduo).
         const WORLD_RACOES_PROPRIAS = ['racao_galinha', 'racao_pato', 'racao_peru', 'racao_porco',
             'racao_coelho', 'racao_vaca', 'racao_cabra', 'racao_ovelha', 'racao_cavalo',
             'xarope_abelha', 'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro'];
@@ -2935,8 +2957,15 @@
             // ganham fubá, óleo, manteiga, peixe fresco, filé, banha,
             // pregos e aço; produtos da cidade ganham os demais 10.
             { id: 'ingredientes', nome: 'Ingredientes e colheitas', chaves: ['milho', 'trigo', 'soja', 'farelo_soja', 'capim', 'cenoura', 'cana', 'acucar', 'sal', 'fermento', 'farinha', 'ovos', 'leite', 'alimentos', 'fuba', 'oleo_vegetal', 'manteiga', 'peixe_fresco', 'file_tilapia', 'banha', 'pregos', 'aco'] },
+            // Economia fase 2 (15/12/2026, Fase B): carnes e subprodutos
+            // do abate, reciclagem e mineração em camadas.
+            { id: 'carnes', nome: 'Carnes e subprodutos', chaves: ['carne_frango', 'carne_pato', 'carne_peru', 'carne_coelho', 'carne_suina', 'carne_cabra', 'carne_ovelha', 'carne_bovina', 'penas', 'ossos', 'couro', 'couro_macio'] },
+            { id: 'reciclagem', nome: 'Reciclagem e adubo', chaves: ['residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas', 'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado'] },
+            { id: 'mineracao', nome: 'Mineração', chaves: ['brita_areia', 'argila', 'calcario', 'quartzo', 'marmore', 'cobre', 'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto'] },
             { id: 'recursos', nome: 'Recursos', chaves: ['agua', 'energia', 'madeira', 'pedra', 'metal'] },
-            { id: 'produtos', nome: 'Produtos da cidade', chaves: ['pao', 'queijo', 'bolo', 'suco', 'geleia', 'mel', 'la', 'cera', 'vela', 'tabuas', 'moveis', 'moveis_luxo', 'mesa', 'cadeira', 'cerca', 'doce_leite', 'pao_mel', 'bolo_fuba', 'torta_frutas', 'prato_feito', 'peixada', 'caixote', 'sabao', 'vidro', 'ferramentas'] }
+            { id: 'produtos', nome: 'Produtos da cidade', chaves: ['pao', 'queijo', 'bolo', 'suco', 'geleia', 'mel', 'la', 'cera', 'vela', 'tabuas', 'moveis', 'moveis_luxo', 'mesa', 'cadeira', 'cerca', 'doce_leite', 'pao_mel', 'bolo_fuba', 'torta_frutas', 'prato_feito', 'peixada', 'caixote', 'sabao', 'vidro', 'ferramentas',
+                // Fase 2: pratos/embutidos e dependentes da fábrica.
+                'frango_assado', 'assado_nobre', 'jantar_gourmet', 'linguica', 'carne_seca', 'caldo_ossos', 'calcados_couro', 'almofada_penas', 'biocombustivel', 'papel_livros', 'componentes'] }
         ];
         function worldGrupoDaChave(chave) {
             const g = WORLD_GRUPOS_ITENS.find(gr => gr.chaves.includes(chave));
@@ -3808,6 +3837,221 @@
             return partes.join(' + ') || '—';
         }
 
+        // ---- Economia fase 2 (15/12/2026, Fase B): abate, resíduos e
+        // adubo. Tabelas e estados vêm DO SERVIDOR (worldData.abate /
+        // celula.residuo / plantio.adubado); aqui só se monta a ação no
+        // balão/painel e se envia para as rotas novas. Motivo de
+        // indisponibilidade sempre em laranja (worldBotaoAcao), nunca
+        // beco silencioso.
+        function worldAbateInfo(especie) {
+            return (worldData && worldData.abate && worldData.abate[especie]) || null;
+        }
+        function worldTemFrigorifico() {
+            return !!(worldData && worldData.cells.some(c => c.itemId === 'frigorifico'));
+        }
+        // Motivo pelo qual o abate deste animal está indisponível (null =
+        // pode abater). A ordem espelha as recusas do servidor.
+        function worldMotivoAbate(especie, compradoEm) {
+            const ab = worldAbateInfo(especie);
+            if (!ab) return null;
+            const nome = (worldData.catalogo[especie] || {}).nome || especie;
+            if (worldData.suspenso) return 'Sua cidade está suspensa.';
+            if (!worldTemFrigorifico()) return 'Você precisa de um Frigorífico na cidade para abater (900 SC, nível 5 — aba Cidade, categoria Produção).';
+            if (compradoEm) {
+                const idadeMs = Date.now() - compradoEm;
+                const idadeMinMs = 24 * 60 * 60 * 1000;
+                if (idadeMs < idadeMinMs) {
+                    const faltaH = Math.ceil((idadeMinMs - idadeMs) / (60 * 60 * 1000));
+                    return `${nome} ainda não é adulto para o abate — falta(m) ${faltaH}h (1 ciclo de 24h na casa).`;
+                }
+            }
+            if (worldSaldoAtual() < ab.custoSC) return `Saldo insuficiente: o abate custa ${ab.custoSC} SC e seu saldo é ${worldSaldoAtual()} SC.`;
+            return null;
+        }
+        // Botão "Abater" de um morador (ou do animal solto, idx null).
+        // Espécie que não é de corte não ganha botão.
+        function worldBotaoAbater(x, y, idx, especie, compradoEm, pequeno) {
+            const ab = worldAbateInfo(especie);
+            if (!ab) return '';
+            const nome = (worldData.catalogo[especie] || {}).nome || especie;
+            const rotulo = `${worldSprite('frigorifico', 16)} Abater ${worldEsc(nome)} (${ab.custoSC} SC)`;
+            const motivo = worldMotivoAbate(especie, compradoEm);
+            if (motivo) return worldBotaoAcao({ rotulo, fundo: '#b03a2e', pequeno: !!pequeno, disponivel: false, motivo });
+            const idxTxt = (idx === null || idx === undefined) ? 'null' : idx;
+            return worldBotaoAcao({ rotulo, fundo: '#b03a2e', pequeno: !!pequeno, disponivel: true, onclick: `worldConfirmarAbate(${x}, ${y}, ${idxTxt}, '${especie}')` });
+        }
+        // Confirmação clara e irreversível antes do abate: o animal sai
+        // da casa (vaga libera), custo, tempo e rendimento esperado —
+        // tudo da tabela do servidor.
+        function worldConfirmarAbate(x, y, idx, especie) {
+            const ab = worldAbateInfo(especie);
+            const modal = document.getElementById('world-abate-modal');
+            if (!ab || !modal) return;
+            const nome = (worldData.catalogo[especie] || {}).nome || especie;
+            const rendimento = Object.entries((ab.outputs && ab.outputs.produtos) || {})
+                .map(([k, q]) => `<span class="world-abate-rendimento-item">${worldSprite(k, 26)} ${q} ${worldEsc(worldNomeProduto(k))}</span>`).join('');
+            document.getElementById('world-abate-modal-sprite').innerHTML = worldSprite(especie, 56);
+            document.getElementById('world-abate-modal-titulo').textContent = `Abater ${nome}?`;
+            document.getElementById('world-abate-modal-corpo').innerHTML = `
+                <p class="world-abate-aviso">Isto é <strong>irreversível</strong>: ${worldEsc(nome)} sai da casa para sempre e a vaga fica livre. A ração e a água já gastas neste ciclo não voltam.</p>
+                <div class="world-saldo-modal-valores">
+                    <div><span>Custo do abate</span><strong>${ab.custoSC} SC</strong></div>
+                    <div><span>Processamento no Frigorífico</span><strong>${worldFormatarDuracao(ab.duracaoMin)}</strong></div>
+                    <div><span>Seu saldo</span><strong>${worldSaldoAtual().toLocaleString('pt-BR')} SC</strong></div>
+                </div>
+                <p class="world-abate-rendimento-titulo">Você coleta no Frigorífico depois do processamento:</p>
+                <div class="world-abate-rendimento">${rendimento}</div>`;
+            const btn = document.getElementById('world-abate-modal-confirmar');
+            btn.textContent = `Abater agora (${ab.custoSC} SC)`;
+            btn.onclick = () => { worldFecharConfirmacaoAbate(); worldAbaterAnimal(x, y, idx, especie); };
+            modal.hidden = false;
+        }
+        function worldFecharConfirmacaoAbate() {
+            const modal = document.getElementById('world-abate-modal');
+            if (modal) modal.hidden = true;
+        }
+        async function worldAbaterAnimal(x, y, idx, especie) {
+            if (worldBloqueado()) return;
+            try {
+                const corpo = { x, y, especie };
+                if (idx !== null && idx !== undefined) corpo.moradorIdx = idx;
+                const res = await fetch('/api/world/animais/abater', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(corpo)
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    // A produção do abate entra na lista local (o servidor
+                    // também a devolve em /producoes ao sincronizar).
+                    if (data.producao) {
+                        const lista = worldLerProducoes();
+                        if (!lista.some(p => String(p.id) === String(data.producao.id))) {
+                            lista.push({ id: data.producao.id, receitaId: data.producao.receitaId, buildingCellId: data.producao.buildingCellId, startedAt: data.producao.startedAt, finishesAt: data.producao.finishesAt, status: 'produzindo' });
+                            worldSalvarProducoes(lista);
+                        }
+                    }
+                    worldDesenharTudo();
+                    worldDesenharProducoesAndamento();
+                    if (worldData.cells.some(c => c.x === x && c.y === y)) {
+                        worldSelectedCell = { x, y };
+                        worldAbrirInspetor(x, y);
+                        worldMostrarMsgInspetor(data.mensagem, true);
+                    } else {
+                        worldSelectedCell = null;
+                        worldFecharInspetor();
+                    }
+                    worldMostrarMsg(data.mensagem);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível abater.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível abater.', false);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao abater.', true);
+                worldMostrarMsgInspetor('Erro de conexão ao abater.', false);
+            }
+        }
+        // Texto do rendimento de resíduos de um lote-fonte, com desenhos.
+        function worldTextoRendeResiduo(rende) {
+            return Object.entries(rende || {})
+                .map(([k, q]) => `${worldSprite(k, 18)} +${q} ${worldEsc(worldNomeProduto(k))}`).join(' ');
+        }
+        // Ação "Coletar resíduos" do lote-fonte (estado do servidor em
+        // celula.residuo) + linha explicando para que serve.
+        function worldAcaoResiduos(x, y, residuo) {
+            if (!residuo || !residuo.fonte) return '';
+            const rendeTxt = worldTextoRendeResiduo(residuo.rende);
+            const info = `<p class="world-residuo-info">${worldSprite('reciclagem', 18)} Resíduos deste lote: <strong>${rendeTxt}</strong> a cada ${residuo.cooldownHoras || 24}h — leve ao Centro de Reciclagem para virar adubo e reciclados. A cidade não compra resíduo.</p>`;
+            if (residuo.disponivel) {
+                return info + worldBotaoAcao({ rotulo: `Coletar resíduos (${Object.entries(residuo.rende || {}).map(([k, q]) => `+${q} ${worldNomeProduto(k)}`).join(', ')})`, fundo: '#2f7a3d', disponivel: true, onclick: `worldColetarResiduos(${x}, ${y})` });
+            }
+            let motivo;
+            if (residuo.motivo === 'sem_morador') motivo = 'Sem moradores ainda — sem morador, sem resíduo para coletar. 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.';
+            else if (residuo.motivo === 'sem_animal') motivo = 'Sem animais dentro — sem animal, sem resíduo orgânico para coletar. Compre um animal para esta casa.';
+            else {
+                const falta = residuo.proximaColetaEm ? worldFormatarFalta(residuo.proximaColetaEm - Date.now()) : 'depois do ciclo de 24h';
+                motivo = `Resíduos já coletados neste ciclo — a próxima coleta fica pronta ${falta}.`;
+            }
+            if (worldData && worldData.suspenso) motivo = 'Sua cidade está suspensa.';
+            return info + worldBotaoAcao({ rotulo: 'Coletar resíduos', fundo: '#2f7a3d', disponivel: false, motivo });
+        }
+        async function worldColetarResiduos(x, y) {
+            if (worldBloqueado()) return;
+            try {
+                const res = await fetch('/api/world/residuos/coletar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ x, y })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    worldSelectedCell = { x, y };
+                    worldDesenharTudo();
+                    worldAbrirInspetor(x, y);
+                    worldMostrarMsg(data.mensagem);
+                    worldMostrarMsgInspetor(data.mensagem, true);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível coletar os resíduos.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível coletar os resíduos.', false);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao coletar os resíduos.', true);
+                worldMostrarMsgInspetor('Erro de conexão ao coletar os resíduos.', false);
+            }
+        }
+        async function worldAdubarPlantacao(x, y) {
+            if (worldBloqueado()) return;
+            try {
+                const res = await fetch('/api/world/adubar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ x, y })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    worldSelectedCell = { x, y };
+                    worldDesenharTudo();
+                    worldAbrirInspetor(x, y);
+                    worldMostrarMsg(data.mensagem);
+                    worldMostrarMsgInspetor(data.mensagem, true);
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível adubar.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível adubar.', false);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao adubar.', true);
+                worldMostrarMsgInspetor('Erro de conexão ao adubar.', false);
+            }
+        }
+        // Nome/saídas de uma produção em andamento: receita normal ou
+        // abate_<especie> (nome "Abate de X", saídas da tabela do servidor).
+        function worldInfoProducao(p) {
+            const r = (typeof worldReceitas !== 'undefined' && worldReceitas && worldReceitas[p.receitaId]) || null;
+            if (r) return r;
+            if (String(p.receitaId || '').indexOf('abate_') === 0) {
+                const especie = String(p.receitaId).slice('abate_'.length);
+                const ab = worldAbateInfo(especie);
+                const nomeEsp = (worldData && worldData.catalogo[especie] && worldData.catalogo[especie].nome) || especie;
+                return { nome: `Abate de ${nomeEsp}`, outputs: ab ? ab.outputs : {}, buildingItemId: 'frigorifico' };
+            }
+            return { nome: p.receitaId, outputs: {} };
+        }
+        // Texto do bônus do adubo na resposta da colheita (bonusAdubo).
+        function worldTextoBonusAdubo(data) {
+            const bonus = (data && data.bonusAdubo) || [];
+            if (!bonus.length) return '';
+            const partes = bonus.map(b => `+${b.quantidade} ${worldNomeProduto(b.chave)}`).join(', ');
+            return ` Bônus do adubo (+50%): ${partes} a mais na colheita!`;
+        }
+
         // Planta de espécie de semente (colheita final + 1 semente + lote
         // livre). O servidor manda plantaSemente/sementeId na célula; o
         // fallback usa a tabela de espécies do /status.
@@ -3822,6 +4066,8 @@
             const ganhos = [];
             if (item.producao) ganhos.push(`+${item.producao} SC`);
             if (c.producaoRecurso) ganhos.push(`+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}`);
+            // Fase 2: plantação adubada mostra o bônus no botão de colher.
+            if (c.plantio && c.plantio.bonusAdubo) ganhos.push(`+${c.plantio.bonusAdubo.quantidade} ${worldNomeProduto(c.plantio.bonusAdubo.chave)} do adubo`);
             ganhos.push('+1 semente');
             return `Colher ${ganhos.join(' ')}`;
         }
@@ -3888,9 +4134,12 @@
                         : (aguaQtd < 1
                             ? worldBotaoAcao({ rotulo: 'Dar água (0)', fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
                             : worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', ${idx})` }));
+                    const btnAbater = worldBotaoAbater(x, y, idx, m.especie, m.compradoEm, true);
                     return `<div class="world-casa-morador"><span class="world-casa-morador-linha"><span class="world-casa-morador-sprite">${worldSprite(m.especie, 22)}</span> ${m.nome} ${worldEstadoAnimalTexto(m.estado)}${falta ? ` <em>${falta}</em>` : ''}${m.pronto ? ` <em>pronto (+${a.producao || 0} SC)</em>` : ''}</span>`
                         + (m.comida ? `<span class="world-casa-morador-comida"><span class="world-casa-morador-sprite">${worldSprite(m.comida.chave, 20)}</span> Come 1 ${worldEsc(m.comida.nome)} + 1 água/ciclo${ondeFabrica ? ` • fabrica em ${worldEsc(ondeFabrica)}` : ''} • estoque: ${worldEsc(estoqueTxt)}</span>` : '')
-                        + `<span class="world-casa-morador-acoes">${btnAlimentar}${btnAgua}</span></div>`;
+                        + `<span class="world-casa-morador-acoes">${btnAlimentar}${btnAgua}</span>`
+                        + (btnAbater ? `<span class="world-casa-morador-acoes world-casa-morador-abate">${btnAbater}</span>` : '')
+                        + `</div>`;
                 }).join('');
                 const botoesAnimais = casa.especies.map(esp => {
                     const a = worldData.catalogo[esp] || {};
@@ -3928,10 +4177,18 @@
                     `<span class="world-balao-chip">${worldSprite(m.especie, 18)} ${worldEsc(m.nome)} ${worldEstadoAnimalTexto(m.estado)}</span>`).join('');
                 const linhasComidaBalao = comidasCasaLista.map(cm =>
                     `<span class="world-balao-comida">${worldSprite(cm.chave, 18)} ${worldEsc(worldTextoEstoqueComida(cm, true))}${worldOndeFabricaComida(cm) ? ` <em>• ${worldEsc(worldOndeFabricaComida(cm))}</em>` : ''}</span>`).join('');
+                // Abate no balão (fase 2): um botão por morador de espécie
+                // de corte, com motivo em laranja quando indisponível
+                // (jovem, sem Frigorífico, sem saldo). A confirmação
+                // irreversível abre antes de enviar.
+                const botoesAbateBalao = casa.moradores
+                    .map((m, idx) => worldBotaoAbater(x, y, idx, m.especie, m.compradoEm, true))
+                    .filter(Boolean).join('');
                 blocoCasaBalao = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) • Água: ${aguaQtd}</p>
                 ${linhasComidaBalao ? `<div class="world-balao-comidas">${linhasComidaBalao}</div>` : ''}
                 ${avisoLegadoCasa}
-                ${chipsCasa ? `<div class="world-balao-chips">${chipsCasa}</div>` : '<p>Casa vazia — toque em Detalhes para comprar um animal.</p>'}`;
+                ${chipsCasa ? `<div class="world-balao-chips">${chipsCasa}</div>` : '<p>Casa vazia — toque em Detalhes para comprar um animal.</p>'}
+                ${botoesAbateBalao ? `<div class="world-balao-abate">${botoesAbateBalao}</div>` : ''}`;
                 // Ações da casa: alimentar/dar água em todos + colher.
                 // "Alimentar todos" é tudo-ou-nada no servidor: simula a
                 // alocação por morador (legado genérico primeiro, ração
@@ -4014,6 +4271,10 @@
                     if (prog && an.estado === 'alimentado') acoes.push(worldBarraProgresso(prog.pct, `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
                     acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
                 }
+                // Abate do animal solto (fase 2): mesmo botão/confirmação
+                // da casa, sem moradorIdx — o lote fica livre.
+                const btnAbaterSolto = worldBotaoAbater(x, y, null, an.especie, an.compradoEm, false);
+                if (btnAbaterSolto) acoes.push(btnAbaterSolto);
             }
 
             // ---------- Residência com NPCs ----------
@@ -4070,13 +4331,21 @@
                         : (plantio.regadaHoje ? 'Regada hoje — volte amanhã para regar de novo.' : 'Falta só o tempo passar — as regas já estão feitas.'));
                 const pctCrescimento = plantio.pronta ? 100
                     : Math.min(plantio.regasFeitas / Math.max(1, plantio.regasNecessarias), plantio.diasDecorridos / Math.max(1, plantio.diasNecessarios)) * 100;
+                // Adubo (fase 2): estado do plantio + bônus que a colheita
+                // final vai creditar (do servidor, plantio.bonusAdubo).
+                const bonusTxt = plantio.bonusAdubo
+                    ? `+${plantio.bonusAdubo.quantidade} ${worldNomeProduto(plantio.bonusAdubo.chave)}`
+                    : '';
+                const linhaAdubo = plantio.adubado
+                    ? `<p class="world-plantio-adubado">${worldSprite('adubo_organico', 18)} <strong>Adubada!</strong> A colheita final rende <strong>${worldEsc(bonusTxt)} a mais</strong> (+50% do produto; SC e semente iguais).</p>`
+                    : '';
                 blocoPlantio = `<p><strong>Estágio:</strong> ${nomesEstagio[plantio.estagio] || ''} (${plantio.estagio}/3)</p>
                 <p>Cresce em <strong>${plantio.diasNecessarios} dias</strong> com <strong>${plantio.regasNecessarias} regas</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
                 ${worldBarraProgresso(pctCrescimento, `Crescimento: ${Math.round(pctCrescimento)}%`, 'world-xp-fill-verde')}
-                <p>${estadoRega}</p>`;
+                <p>${estadoRega}</p>${linhaAdubo}`;
                 blocoPlantioBalao = `<p><strong>${nomesEstagio[plantio.estagio] || ''}</strong> • Regas: <strong>${plantio.regasFeitas}/${plantio.regasNecessarias}</strong> • Faltam <strong>${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'}</strong></p>
                 ${worldBarraProgresso(pctCrescimento, `Crescimento: ${Math.round(pctCrescimento)}%`, 'world-xp-fill-verde')}
-                <p>${estadoRega}</p>`;
+                <p>${estadoRega}</p>${linhaAdubo}`;
                 // Regar
                 if (plantio.pronta) {
                     acoes.push(worldBotaoAcao({ rotulo: `${gota} Regar (1 água)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Não precisa regar — a planta já está pronta para a colheita final. É só colher!' }));
@@ -4099,6 +4368,22 @@
                 } else {
                     acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `Ainda crescendo (${nomesEstagio[plantio.estagio] || ''}) — faltam ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantio.regasRestantes} ${plantio.regasRestantes === 1 ? 'rega' : 'regas'} para colher.` }));
                 }
+                // Adubar (fase 2): 1 Adubo Orgânico por plantio, +50% do
+                // produto na colheita final. Motivos em laranja quando
+                // já adubada, pronta ou sem adubo no estoque.
+                const aduboQtd = worldQtdInventario('produtos', 'adubo_organico');
+                const rotuloAdubar = `${worldSprite('adubo_organico', 16)} Adubar (1 Adubo Orgânico — você tem ${aduboQtd})`;
+                if (plantio.adubado) {
+                    acoes.push(worldBotaoAcao({ rotulo: rotuloAdubar, fundo: '#6b4a2b', disponivel: false, motivo: `Esta plantação já foi adubada neste plantio (1 adubo por plantio) — a colheita final rende ${bonusTxt} a mais (+50%).` }));
+                } else if (plantio.pronta) {
+                    acoes.push(worldBotaoAcao({ rotulo: rotuloAdubar, fundo: '#6b4a2b', disponivel: false, motivo: 'A planta já está pronta para colher — adubar agora não muda o rendimento. Adube enquanto ela ainda está crescendo.' }));
+                } else if (aduboQtd < 1) {
+                    acoes.push(worldBotaoAcao({ rotulo: rotuloAdubar, fundo: '#6b4a2b', disponivel: false, motivo: 'Você não tem Adubo Orgânico no inventário — produza no Centro de Reciclagem (6 Resíduo Orgânico + 2 Capim) ou compre no mercado entre jogadores. Adubar aumenta a colheita em +50% do produto.' }));
+                } else if (worldData.suspenso) {
+                    acoes.push(worldBotaoAcao({ rotulo: rotuloAdubar, fundo: '#6b4a2b', disponivel: false, motivo: 'Sua cidade está suspensa.' }));
+                } else {
+                    acoes.push(worldBotaoAcao({ rotulo: `${rotuloAdubar} +50% na colheita`, fundo: '#6b4a2b', disponivel: true, onclick: `worldAdubarPlantacao(${x}, ${y})` }));
+                }
             }
 
             // ---------- Fábrica / prédio de produção ----------
@@ -4106,7 +4391,7 @@
             if (receitasAqui.length) {
                 const emAndamento = worldLerProducoes().filter(p => p.buildingCellId === `${x},${y}`);
                 const linhasAndamento = emAndamento.map(p => {
-                    const r = (worldReceitas && worldReceitas[p.receitaId]) || { nome: p.receitaId, outputs: {} };
+                    const r = worldInfoProducao(p);
                     const fim = new Date(p.finishesAt).getTime();
                     const inicio = new Date(p.startedAt).getTime();
                     const prontoProd = Date.now() >= fim;
@@ -4150,6 +4435,14 @@
                 }
             }
 
+            // ---------- Coletar resíduos (economia fase 2) ----------
+            // Lotes-fonte: residências com NPC, Restaurante, Mercado,
+            // Centro Comercial e casas de animais (celula.residuo do
+            // servidor). Entra depois das ações principais do lote.
+            if (c.residuo && c.residuo.fonte) {
+                acoes.push(worldAcaoResiduos(x, y, c.residuo));
+            }
+
             // ---------- Nada para fazer (serviço/decoração) ----------
             const temAcao = acoes.length > 0 || blocoFabrica;
             if (!temAcao) {
@@ -4162,11 +4455,15 @@
                     ? `Moradia para até <strong>${residencia.capacidade} moradores</strong> — cada morador paga aluguel em SC por dia (1x/dia por casa).`
                     : (worldEhPlantaSemente(c)
                         ? `${trigo} Colheita final: <strong>${item.producao ? `+${item.producao} SC` : 'sem SC'}</strong> + <strong>1 ${worldNomeSementeItem(c.itemId)}</strong> — depois o lote fica livre para uma nova plantação`
+                        : (c.itemId === 'frigorifico'
+                        ? `Abate de animais <strong>adultos</strong> (1 ciclo de 24h na casa): toque na casa do animal e em <strong>Abater</strong> — a carne e os subprodutos são coletados aqui depois do processamento. Também fabrica Linguiça e Carne Seca.`
+                        : (c.itemId === 'mina_profunda'
+                        ? `Camada profunda da mineração: colhe <strong>Quartzo</strong> por ciclo e fabrica Mármore e Metais Nobres (Ouro/Prata).`
                         : ((item.producao || 0) > 0
-                        ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h`
+                        ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h${c.itemId === 'reciclagem' ? ' — e transforma resíduos coletados na cidade em adubo, biogás e reciclados (receitas abaixo)' : ''}`
                         : (receitasAqui.length
                             ? `Prédio de produção — escolha uma receita abaixo para produzir.`
-                            : 'Não produz SC — é moradia e decoração da sua cidade.'))));
+                            : 'Não produz SC — é moradia e decoração da sua cidade.'))))));
             const prodRec = c.producaoRecurso
                 ? (worldEhPlantaSemente(c)
                     ? `<p>Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
@@ -4204,7 +4501,11 @@
                     : (residencia ? blocoMoradoresBalao
                     : (plantio ? blocoPlantioBalao
                     : (c.animal ? blocoAnimal
-                    : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))));
+                    // Fase 2: Frigorífico/Mina Profunda/Reciclagem explicam
+                    // o papel no balão, acima das receitas/coleta.
+                    : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
+                        ? `<p>${prod}</p>${prodRec}`
+                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`)))));
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
                         <span class="world-balao-sprite">${worldSprite(c.itemId, 34)}</span>
@@ -4380,8 +4681,10 @@
             const sementeId = sg ? sg.sementeId : null;
             const nomeSemente = sg ? sg.nome : 'Semente';
             const qtd = sementeId ? worldQtdSemente(sementeId) : 0;
+            const bonusLote = (data.bonusAdubo || []).find(b => b.x === x && b.y === y);
             const corpo = `
-                <div class="world-insp-msg world-insp-msg-sucesso world-insp-msg-visivel" role="alert">${worldEsc(data.mensagem || 'Colheita feita!')}</div>
+                <div class="world-insp-msg world-insp-msg-sucesso world-insp-msg-visivel" role="alert">${worldEsc((data.mensagem || 'Colheita feita!') + worldTextoBonusAdubo(data))}</div>
+                ${bonusLote ? `<p class="world-plantio-adubado">${worldSprite('adubo_organico', 18)} O adubo rendeu <strong>+${bonusLote.quantidade} ${worldEsc(worldNomeProduto(bonusLote.chave))} a mais</strong> (+50%) nesta colheita!</p>` : ''}
                 <p>A planta foi colhida e <strong>o lote (${x}, ${y}) ficou livre</strong> para uma nova plantação.</p>
                 <p><strong>+1 ${worldEsc(nomeSemente)}</strong> foi para o seu inventário (você tem <strong>${qtd}</strong>) — dá para plantar de novo com a semente da colheita, sem comprar.</p>
                 <div class="world-o-que-fazer">
@@ -4774,12 +5077,17 @@
                 if (receitasPredio.length) {
                     predioReceitasLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Fabrica: ${receitasPredio.map(r => worldEsc(r.nome)).join(', ')}</div>`;
                 }
+                // Economia fase 2: papel dos prédios novos na carta da loja.
+                let fase2Linha = '';
+                if (id === 'frigorifico') fase2Linha = `<div class="world-shop-prod" style="color:#f2b8b5;">Abate de animais adultos → carnes e subprodutos (toque na casa do animal)</div>`;
+                else if (id === 'mina_profunda') fase2Linha = `<div class="world-shop-prod" style="color:#a8dcf9;">Camada profunda: quartzo por ciclo + mármore e metais nobres</div>`;
+                else if (id === 'reciclagem') fase2Linha = `<div class="world-shop-prod" style="color:#a7d7a0;">Transforma resíduos coletados em adubo, biogás e reciclados</div>`;
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
                     <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC</span>
-                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${animalComidaLinha}${predioReceitasLinha}${cadeiaAnimalLinha}
+                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${animalComidaLinha}${predioReceitasLinha}${fase2Linha}${cadeiaAnimalLinha}
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                 </button>`);
             });
@@ -5054,6 +5362,8 @@
                     worldData = data.mundo;
                     if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
                     const loteLivre = (data.lotesLivres || []).some(l => l.x === x && l.y === y);
+                    // Fase 2: o bônus do adubo aparece no resultado.
+                    const mensagemColheita = data.mensagem + worldTextoBonusAdubo(data);
                     worldDesenharTudo();
                     if (data.totalSC) worldMostrarFloat(`+${data.totalSC} SC`, x, y, 'world-float-gold');
                     if (loteLivre) {
@@ -5062,12 +5372,12 @@
                     } else if (peloInspetor && worldData.cells.some(c => c.x === x && c.y === y)) {
                         worldSelectedCell = { x, y };
                         worldAbrirInspetor(x, y);
-                        worldMostrarMsgInspetor(data.mensagem, true);
+                        worldMostrarMsgInspetor(mensagemColheita, true);
                     } else {
                         worldSelectedCell = null;
                         worldFecharInspetor();
                     }
-                    worldMostrarMsg(data.mensagem, false, !peloInspetor);
+                    worldMostrarMsg(mensagemColheita, false, !peloInspetor);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
                     const msg = data.mensagem || 'Nada para colher.';
@@ -5176,7 +5486,7 @@
                     worldDesenharTudo();
                     worldFecharInspetor();
                     if (data.totalSC) worldMostrarFloat(`+${data.totalSC} SC`, null, null, 'world-float-gold');
-                    worldMostrarMsg(data.mensagem, false, true);
+                    worldMostrarMsg(data.mensagem + worldTextoBonusAdubo(data), false, true);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Nada pronto para colher.', true, true);
@@ -5261,6 +5571,29 @@
             peixada: 'Peixada de Tilápia', caixote: 'Caixote de Madeira',
             pregos: 'Pregos', aco: 'Aço', sabao: 'Sabão Natural', vidro: 'Vidro',
             ferramentas: 'Ferramentas',
+            // Economia fase 2 (15/12/2026, Fase B): 41 produtos novos —
+            // mesmos nomes do servidor (WORLD_PRODUTO_NOMES); com eles o
+            // select de anúncio do mercado chega a 109 negociáveis.
+            carne_frango: 'Carne de Frango', carne_pato: 'Carne de Pato',
+            carne_peru: 'Carne de Peru', carne_coelho: 'Carne de Coelho',
+            carne_suina: 'Carne Suína', carne_cabra: 'Carne de Cabra',
+            carne_ovelha: 'Carne de Ovelha', carne_bovina: 'Carne Bovina',
+            penas: 'Penas e Plumas', ossos: 'Ossos', couro: 'Couro Bovino',
+            couro_macio: 'Couro Macio (Pelica)',
+            frango_assado: 'Frango Assado', assado_nobre: 'Assado Nobre',
+            jantar_gourmet: 'Jantar Gourmet', linguica: 'Linguiça',
+            carne_seca: 'Carne Seca', caldo_ossos: 'Caldo de Ossos',
+            calcados_couro: 'Calçados e Selas de Couro', almofada_penas: 'Almofada de Penas',
+            residuo_organico: 'Resíduo Orgânico', residuo_reciclavel: 'Resíduo Reciclável',
+            adubo_organico: 'Adubo Orgânico', biogas: 'Biogás',
+            plastico_reciclado: 'Plástico Reciclado', papel_reciclado: 'Papel Reciclado',
+            sucata_metal: 'Sucata Metálica', vidro_reciclado: 'Vidro Reciclado',
+            biocombustivel: 'Biocombustível', papel_livros: 'Papel e Livros',
+            brita_areia: 'Brita e Areia', argila: 'Argila', calcario: 'Calcário',
+            quartzo: 'Quartzo', marmore: 'Mármore', cobre: 'Cobre',
+            aluminio: 'Alumínio', metal_nobre: 'Metais Nobres (Ouro/Prata)',
+            cimento: 'Cimento e Tijolos', blocos_concreto: 'Blocos de Concreto',
+            componentes: 'Componentes Solares/Eólicos',
             semente_milho: 'Semente de Milho', semente_cana_acucar: 'Semente de Cana-de-Açúcar',
             semente_soja: 'Semente de Soja', semente_capim: 'Semente de Capim', semente_cenoura: 'Semente de Cenoura',
             semente_trigo: 'Semente de Trigo',
@@ -5290,7 +5623,7 @@
         let worldMercadoHistorico = null; // resposta de /mercado/historico/:produto
         let worldMercadoEditandoId = null;
         let worldMercadoBusca = '';
-        let worldMercadoAnuncioBusca = ''; // busca do select de anúncio (68 itens)
+        let worldMercadoAnuncioBusca = ''; // busca do select de anúncio (109 itens)
         let worldAliancas = null;
         let worldRankings = null;         // { desenvolvimento, solidariedade, producao, contribuicao }
         let worldAbaAtual = 'cidade';
@@ -5711,7 +6044,7 @@
                 return;
             }
             el.innerHTML = '<h4 class="world-panel-subtitulo">Em andamento</h4>' + lista.map(p => {
-                const r = (worldReceitas && worldReceitas[p.receitaId]) || { nome: p.receitaId, outputs: {} };
+                const r = worldInfoProducao(p);
                 const fim = new Date(p.finishesAt).getTime();
                 const pronto = Date.now() >= fim;
                 return `<div class="world-card-box">
@@ -5871,23 +6204,22 @@
             // ordem do grupo; o que não estiver em grupo nenhum cai em
             // Produtos da cidade (nada some do inventário).
             const produtosInv = inv2.produtos || {};
-            const particao = { racoes: [], ingredientes: [], produtos: [], sementes: [] };
-            const chavesGrupo = id => (WORLD_GRUPOS_ITENS.find(g => g.id === id) || { chaves: [] }).chaves;
-            const ordemRacoes = chavesGrupo('racoes');
-            const ordemIngredientes = chavesGrupo('ingredientes');
+            // Partição por WORLD_GRUPOS_ITENS (fase 2: carnes, reciclagem
+            // e mineração entram como grupos próprios); o que não estiver
+            // em grupo nenhum cai em Produtos da cidade.
+            const gruposInv = WORLD_GRUPOS_ITENS.filter(g => g.id !== 'recursos');
+            const particao = { sementes: [] };
+            gruposInv.forEach(g => { particao[g.id] = []; });
             Object.entries(produtosInv).forEach(([chave, qtd]) => {
-                if (chave.indexOf('semente_') === 0) particao.sementes.push([chave, qtd]);
-                else if (ordemRacoes.includes(chave)) particao.racoes.push([chave, qtd]);
-                else if (ordemIngredientes.includes(chave)) particao.ingredientes.push([chave, qtd]);
-                else particao.produtos.push([chave, qtd]);
+                if (chave.indexOf('semente_') === 0) { particao.sementes.push([chave, qtd]); return; }
+                const g = gruposInv.find(gr => gr.chaves.includes(chave));
+                particao[g ? g.id : 'produtos'].push([chave, qtd]);
             });
-            const ordenarPor = ordem => (a, b) => ordem.indexOf(a[0]) - ordem.indexOf(b[0]);
-            particao.racoes.sort(ordenarPor(ordemRacoes));
-            particao.ingredientes.sort(ordenarPor(ordemIngredientes));
+            gruposInv.forEach(g => {
+                particao[g.id].sort((a, b) => g.chaves.indexOf(a[0]) - g.chaves.indexOf(b[0]));
+            });
             el.innerHTML = `<p class="world-inv-agua">Água: +${aguaBonus} grátis por dia (primeiro acesso ao jogo) + rio (+3) e lago (+5) por colheita. Você tem <strong>${aguaQtdInv}</strong> agora — os animais precisam de 1 água por ciclo.</p>`
-                + grupo('Rações dos animais', particao.racoes, 'produtos')
-                + grupo('Ingredientes e colheitas', particao.ingredientes, 'produtos')
-                + grupo('Produtos da cidade', particao.produtos, 'produtos')
+                + gruposInv.map(g => grupo(g.nome, particao[g.id], 'produtos')).join('')
                 + grupo('Recursos', inv2.recursos || {}, 'recursos')
                 + grupo('Sementes', particao.sementes, 'produtos');
         }
@@ -5971,9 +6303,9 @@
             if (input) { input.value = preco; input.focus(); }
         }
 
-        // Select de anúncio: 68 itens negociáveis agrupados (rações,
+        // Select de anúncio: 109 itens negociáveis agrupados (rações,
         // ingredientes, recursos, produtos) + busca que filtra as opções
-        // pelo nome — sem busca, todas as 68 aparecem nos grupos.
+        // pelo nome — sem busca, todas as 109 aparecem nos grupos.
         function worldDesenharSelectAnuncio() {
             const elSelect = document.getElementById('world-mercado-produto');
             if (!elSelect) return;

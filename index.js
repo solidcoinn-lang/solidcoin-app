@@ -279,10 +279,20 @@ const WORLD_ITEMS = {
     padaria:      { nome: 'Padaria',            emoji: '🥖', preco: 1000, nivelMin: 4,  xp: 200,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     // --- Ampliação 10/12/2026: prédio novo de produção (receita queijo) ---
     queijaria:    { nome: 'Queijaria',          emoji: '🧀', preco: 800,  nivelMin: 5,  xp: 160,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    // Economia fase 2 (15/12/2026, §44): Frigorífico é onde o animal adulto
+    // vira carne + subprodutos (abate, WORLD_ABATE) e onde se fazem linguiça
+    // e carne seca. Nível 5 = nível da vaca/porco (animais de corte grandes),
+    // antes do Restaurante (nv6) que usa as carnes. Não produz SC por ciclo.
+    frigorifico:  { nome: 'Frigorífico',        emoji: '🥩', preco: 900,  nivelMin: 5,  xp: 180,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     centro_comunitario: { nome: 'Centro Comunitário', emoji: '🏛️', preco: 1000, nivelMin: 5, xp: 200, producao: 0, precisaAgua: false, raridade: 'raro' },
     marcenaria:   { nome: 'Marcenaria',         emoji: '🪑', preco: 1100, nivelMin: 5,  xp: 220,  producao: 0, precisaAgua: false, raridade: 'raro' },
     escola:       { nome: 'Escola',             emoji: '🏫', preco: 1200, nivelMin: 9,  xp: 250,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     mina_metal:   { nome: 'Mina de Metal',      emoji: '⚒️', preco: 1200, nivelMin: 6,  xp: 240,  producao: 0, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'metal', quantidade: 3 } },
+    // Economia fase 2 (15/12/2026, §44): mineração em camadas — a Mina
+    // Profunda é a camada funda (depois da Mina de Pedra nv4 e da Mina de
+    // Metal nv6): colhe quartzo por ciclo de 24h, como as outras minas, e
+    // abriga as receitas de mármore e metais nobres (ouro/prata).
+    mina_profunda: { nome: 'Mina Profunda',     emoji: '💎', preco: 1800, nivelMin: 7,  xp: 360,  producao: 0, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'produtos', chave: 'quartzo', quantidade: 2 } },
     restaurante:  { nome: 'Restaurante',        emoji: '🍽️', preco: 1500, nivelMin: 6,  xp: 300,  producao: 10, precisaAgua: false, raridade: 'raro' },
     eolica:       { nome: 'Usina Eólica',       emoji: '🌬️', preco: 1800, nivelMin: 7,  xp: 360,  producao: 12, precisaAgua: false, raridade: 'raro', producaoRecurso: { inventario: 'recursos', chave: 'energia', quantidade: 4 } },
     hospital:     { nome: 'Hospital',           emoji: '🏥', preco: 2000, nivelMin: 10, xp: 400,  producao: 0, precisaAgua: false, raridade: 'raro' },
@@ -509,7 +519,31 @@ const WORLD_PRODUTO_NOMES = {
     torta_frutas: 'Torta de Frutas', prato_feito: 'Prato Feito',
     peixada: 'Peixada de Tilápia', caixote: 'Caixote de Madeira',
     pregos: 'Pregos', aco: 'Aço', sabao: 'Sabão Natural', vidro: 'Vidro',
-    ferramentas: 'Ferramentas'
+    vidro: 'Vidro',
+    ferramentas: 'Ferramentas',
+    // Economia fase 2 (15/12/2026, §44): carnes/subprodutos do abate,
+    // pratos e embutidos, resíduos/reciclados/adubo/biogás e mineração
+    // em camadas com os dependentes.
+    carne_frango: 'Carne de Frango', carne_pato: 'Carne de Pato',
+    carne_peru: 'Carne de Peru', carne_coelho: 'Carne de Coelho',
+    carne_suina: 'Carne Suína', carne_cabra: 'Carne de Cabra',
+    carne_ovelha: 'Carne de Ovelha', carne_bovina: 'Carne Bovina',
+    penas: 'Penas e Plumas', ossos: 'Ossos', couro: 'Couro Bovino',
+    couro_macio: 'Couro Macio (Pelica)',
+    frango_assado: 'Frango Assado', assado_nobre: 'Assado Nobre',
+    jantar_gourmet: 'Jantar Gourmet', linguica: 'Linguiça',
+    carne_seca: 'Carne Seca', caldo_ossos: 'Caldo de Ossos',
+    calcados_couro: 'Calçados e Selas de Couro', almofada_penas: 'Almofada de Penas',
+    residuo_organico: 'Resíduo Orgânico', residuo_reciclavel: 'Resíduo Reciclável',
+    adubo_organico: 'Adubo Orgânico', biogas: 'Biogás',
+    plastico_reciclado: 'Plástico Reciclado', papel_reciclado: 'Papel Reciclado',
+    sucata_metal: 'Sucata Metálica', vidro_reciclado: 'Vidro Reciclado',
+    biocombustivel: 'Biocombustível', papel_livros: 'Papel e Livros',
+    brita_areia: 'Brita e Areia', argila: 'Argila', calcario: 'Calcário',
+    quartzo: 'Quartzo', marmore: 'Mármore', cobre: 'Cobre',
+    aluminio: 'Alumínio', metal_nobre: 'Metais Nobres (Ouro/Prata)',
+    cimento: 'Cimento e Tijolos', blocos_concreto: 'Blocos de Concreto',
+    componentes: 'Componentes Solares/Eólicos'
 };
 function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
 
@@ -570,6 +604,11 @@ function worldCasaInfo(c, agoraMs) {
             // Quando o ciclo de 24h deste morador termina (só exibição:
             // o front mostra "fica pronto em Xh" e a barra do ciclo).
             prontoEm: m.lastCollected ? new Date(m.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null,
+            // Economia fase 2 (§44, Fase B): quando o animal chegou à casa
+            // — a UI mostra se ele já é adulto para o abate (>= 24h) e o
+            // motivo em laranja quando ainda é jovem. Só exibição; a
+            // regra continua validada na rota do abate.
+            compradoEm: m.compradoEm ? new Date(m.compradoEm).getTime() : null,
             estado: est.estado,
             comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null } : null
         };
@@ -844,7 +883,22 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
     'peixe_fresco', 'file_tilapia', 'banha', 'fuba', 'oleo_vegetal',
     'manteiga', 'doce_leite', 'pao_mel', 'bolo_fuba', 'torta_frutas',
     'prato_feito', 'peixada', 'caixote', 'pregos', 'aco', 'sabao',
-    'vidro', 'ferramentas'];
+    'vidro', 'ferramentas',
+    // Economia fase 2 (15/12/2026, §44): 41 produtos novos vendáveis na
+    // cidade (exceto os 2 resíduos, que a cidade não compra — só mercado
+    // entre jogadores, com preço-base de referência) e negociáveis no
+    // mercado. Migração só de acréscimos: inventários antigos ganham as
+    // chaves com 0.
+    'carne_frango', 'carne_pato', 'carne_peru', 'carne_coelho',
+    'carne_suina', 'carne_cabra', 'carne_ovelha', 'carne_bovina',
+    'penas', 'ossos', 'couro', 'couro_macio',
+    'frango_assado', 'assado_nobre', 'jantar_gourmet', 'linguica',
+    'carne_seca', 'caldo_ossos', 'calcados_couro', 'almofada_penas',
+    'residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas',
+    'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado',
+    'biocombustivel', 'papel_livros',
+    'brita_areia', 'argila', 'calcario', 'quartzo', 'marmore', 'cobre',
+    'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto', 'componentes'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -938,7 +992,11 @@ function worldCalcularPlantio(c, agoraMs) {
         diasNecessarios: esp.dias, regasNecessarias: esp.regas,
         regasFeitas, diasDecorridos,
         diasRestantes: Math.max(0, esp.dias - diasDecorridos),
-        regasRestantes: Math.max(0, esp.regas - regasFeitas)
+        regasRestantes: Math.max(0, esp.regas - regasFeitas),
+        // Economia fase 2 (§44): adubo aplicado neste plantio e o bônus de
+        // rendimento que a colheita final vai creditar (null sem adubo).
+        adubado: !!c.adubadoEm,
+        bonusAdubo: worldBonusAdubo(c)
     };
 }
 
@@ -1130,7 +1188,79 @@ const WORLD_RECIPES = {
     vidro: { id: 'vidro', nome: 'Vidro', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
         inputs: { recursos: { pedra: 3, energia: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { vidro: 2 } } },
     ferramentas: { id: 'ferramentas', nome: 'Ferramentas', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
-        inputs: { produtos: { aco: 2, tabuas: 1 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { ferramentas: 2 } } }
+        inputs: { produtos: { aco: 2, tabuas: 1 } }, custoSC: 20, duracaoMin: 120, outputs: { produtos: { ferramentas: 2 } } },
+    // --- Economia fase 2 (15/12/2026, §44): 25 receitas novas reprecificadas
+    // pela escala atual (insumos aos preços atuais + custo SC + margem
+    // pequena vendendo à cidade; contas em §44). Nenhuma receita existente
+    // muda. Carnes vêm do abate no Frigorífico (WORLD_ABATE), resíduos da
+    // coleta manual (WORLD_RESIDUOS) e os minérios das camadas das minas.
+    // Frigorífico (nv5): embutido e carne seca com sal da Salina.
+    linguica: { id: 'linguica', nome: 'Linguiça', buildingItemId: 'frigorifico', buildingNome: 'Frigorífico',
+        inputs: { produtos: { carne_suina: 2, sal: 1 } }, custoSC: 8, duracaoMin: 120, outputs: { produtos: { linguica: 3 } } },
+    carne_seca: { id: 'carne_seca', nome: 'Carne Seca', buildingItemId: 'frigorifico', buildingNome: 'Frigorífico',
+        inputs: { produtos: { carne_bovina: 2, sal: 2 } }, custoSC: 10, duracaoMin: 180, outputs: { produtos: { carne_seca: 3 } } },
+    // Restaurante (nv6): pratos com carne da planilha, adaptados aos
+    // ingredientes com fonte (assado nobre sem palmito/flor de sal; jantar
+    // gourmet com queijo/torta atuais em vez de queijo fino/torta de cereja).
+    frango_assado: { id: 'frango_assado', nome: 'Frango Assado', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { produtos: { carne_frango: 2, cenoura: 1, oleo_vegetal: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { frango_assado: 2 } } },
+    assado_nobre: { id: 'assado_nobre', nome: 'Assado Nobre', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { recursos: { alimentos: 2 }, produtos: { carne_peru: 1, carne_suina: 1, pao: 1 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { assado_nobre: 2 } } },
+    jantar_gourmet: { id: 'jantar_gourmet', nome: 'Jantar Gourmet', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { recursos: { alimentos: 2 }, produtos: { carne_bovina: 2, queijo: 1, torta_frutas: 1 } }, custoSC: 25, duracaoMin: 180, outputs: { produtos: { jantar_gourmet: 2 } } },
+    caldo_ossos: { id: 'caldo_ossos', nome: 'Caldo de Ossos', buildingItemId: 'restaurante', buildingNome: 'Restaurante',
+        inputs: { recursos: { alimentos: 2 }, produtos: { ossos: 2, sal: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { caldo_ossos: 2 } } },
+    // Fábrica (nv8) e Marcenaria (nv5): uso dos subprodutos do abate.
+    calcados_couro: { id: 'calcados_couro', nome: 'Calçados e Selas de Couro', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { couro: 2, couro_macio: 1, la: 1 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { calcados_couro: 2 } } },
+    almofada_penas: { id: 'almofada_penas', nome: 'Almofada de Penas', buildingItemId: 'marcenaria', buildingNome: 'Marcenaria',
+        inputs: { produtos: { penas: 3, plastico_reciclado: 1 } }, custoSC: 8, duracaoMin: 60, outputs: { produtos: { almofada_penas: 2 } } },
+    // Centro de Reciclagem (nv4, já existia colhendo 4 SC/ciclo — ganha
+    // receitas): resíduo orgânico + capim vira adubo E biogás (saída dupla,
+    // como na planilha rec_composto, reprecificada); resíduo reciclável
+    // vira plástico/papel/sucata/vidro reciclado (planilha juntava em pares;
+    // aqui uma receita por produto, id = produto de saída).
+    adubo_organico: { id: 'adubo_organico', nome: 'Adubo Orgânico', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { residuo_organico: 6, capim: 2 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { adubo_organico: 2, biogas: 1 } } },
+    plastico_reciclado: { id: 'plastico_reciclado', nome: 'Plástico Reciclado', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { residuo_reciclavel: 4 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { plastico_reciclado: 2 } } },
+    papel_reciclado: { id: 'papel_reciclado', nome: 'Papel Reciclado', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { residuo_reciclavel: 4 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { papel_reciclado: 2 } } },
+    sucata_metal: { id: 'sucata_metal', nome: 'Sucata Metálica', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { residuo_reciclavel: 5 } }, custoSC: 8, duracaoMin: 120, outputs: { produtos: { sucata_metal: 2 } } },
+    vidro_reciclado: { id: 'vidro_reciclado', nome: 'Vidro Reciclado', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { residuo_reciclavel: 4 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { vidro_reciclado: 2 } } },
+    // Fábrica (nv8): uso real do biogás e do papel reciclado.
+    biocombustivel: { id: 'biocombustivel', nome: 'Biocombustível', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { cana: 2, soja: 1, biogas: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { biocombustivel: 2 } } },
+    papel_livros: { id: 'papel_livros', nome: 'Papel e Livros', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { papel_reciclado: 2, tabuas: 1 } }, custoSC: 8, duracaoMin: 60, outputs: { produtos: { papel_livros: 2 } } },
+    // Mineração em camadas: Mina de Pedra (nv4, camada rasa) brita/argila/
+    // calcário a partir da pedra colhida (planilha pedia lenha, sem fonte —
+    // madeira é o escoramento/combustível, como no aço); Mina de Metal
+    // (nv6) refina cobre e alumínio do metal (alumínio consome energia, o
+    // refino real); Mina Profunda (nv7, nova) mármore e metais nobres.
+    brita_areia: { id: 'brita_areia', nome: 'Brita e Areia', buildingItemId: 'mina_pedra', buildingNome: 'Mina de Pedra',
+        inputs: { recursos: { pedra: 2, madeira: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { brita_areia: 3 } } },
+    argila: { id: 'argila', nome: 'Argila', buildingItemId: 'mina_pedra', buildingNome: 'Mina de Pedra',
+        inputs: { recursos: { pedra: 2, agua: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { argila: 2 } } },
+    calcario: { id: 'calcario', nome: 'Calcário', buildingItemId: 'mina_pedra', buildingNome: 'Mina de Pedra',
+        inputs: { recursos: { pedra: 3 } }, custoSC: 8, duracaoMin: 120, outputs: { produtos: { calcario: 2 } } },
+    cobre: { id: 'cobre', nome: 'Cobre', buildingItemId: 'mina_metal', buildingNome: 'Mina de Metal',
+        inputs: { recursos: { metal: 1, energia: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { cobre: 2 } } },
+    aluminio: { id: 'aluminio', nome: 'Alumínio', buildingItemId: 'mina_metal', buildingNome: 'Mina de Metal',
+        inputs: { recursos: { metal: 1, energia: 2 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { aluminio: 2 } } },
+    marmore: { id: 'marmore', nome: 'Mármore', buildingItemId: 'mina_profunda', buildingNome: 'Mina Profunda',
+        inputs: { recursos: { pedra: 3 }, produtos: { quartzo: 1 } }, custoSC: 12, duracaoMin: 180, outputs: { produtos: { marmore: 2 } } },
+    metal_nobre: { id: 'metal_nobre', nome: 'Metais Nobres (Ouro/Prata)', buildingItemId: 'mina_profunda', buildingNome: 'Mina Profunda',
+        inputs: { produtos: { quartzo: 2, biocombustivel: 1 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { metal_nobre: 1 } } },
+    // Fábrica (nv8): dependentes da mineração com cadeia completa.
+    cimento: { id: 'cimento', nome: 'Cimento e Tijolos', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { calcario: 2, argila: 1, brita_areia: 1 } }, custoSC: 15, duracaoMin: 180, outputs: { produtos: { cimento: 2 } } },
+    blocos_concreto: { id: 'blocos_concreto', nome: 'Blocos de Concreto', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { cimento: 2, brita_areia: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { blocos_concreto: 2 } } },
+    componentes: { id: 'componentes', nome: 'Componentes Solares/Eólicos', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
+        inputs: { produtos: { quartzo: 1, cobre: 1, aluminio: 1, sucata_metal: 1 } }, custoSC: 25, duracaoMin: 180, outputs: { produtos: { componentes: 1 } } }
 };
 const WORLD_PRODUCTION_XP = 10; // XP ao coletar uma produção pronta
 
@@ -1159,7 +1289,21 @@ const WORLD_PRODUCT_PRICES = {
     peixe_fresco: 10, file_tilapia: 12, banha: 10, fuba: 9, oleo_vegetal: 12,
     manteiga: 18, doce_leite: 28, pao_mel: 42, bolo_fuba: 38, torta_frutas: 45,
     prato_feito: 30, peixada: 38, caixote: 30, pregos: 8, aco: 32,
-    sabao: 28, vidro: 22, ferramentas: 60
+    sabao: 28, vidro: 22, ferramentas: 60,
+    // Economia fase 2 (15/12/2026, §44): preço na cidade dos produtos
+    // novos. Os 2 resíduos NÃO têm preço na cidade (a cidade não compra
+    // lixo — resíduo é insumo; negociável entre jogadores com referência).
+    carne_frango: 9, carne_pato: 14, carne_peru: 18, carne_coelho: 15,
+    carne_suina: 16, carne_cabra: 16, carne_ovelha: 16, carne_bovina: 18,
+    penas: 4, ossos: 3, couro: 20, couro_macio: 14,
+    frango_assado: 28, assado_nobre: 52, jantar_gourmet: 85, linguica: 19,
+    carne_seca: 24, caldo_ossos: 16, calcados_couro: 52, almofada_penas: 20,
+    adubo_organico: 9, biogas: 12, plastico_reciclado: 10,
+    papel_reciclado: 9, sucata_metal: 14, vidro_reciclado: 11,
+    biocombustivel: 26, papel_livros: 26,
+    brita_areia: 8, argila: 11, calcario: 15, quartzo: 18, marmore: 30,
+    cobre: 22, aluminio: 26, metal_nobre: 110, cimento: 42,
+    blocos_concreto: 68, componentes: 140
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
@@ -1189,7 +1333,27 @@ const WORLD_PRODUCT_RARITY = {
     doce_leite: 'incomum', pao_mel: 'incomum', bolo_fuba: 'incomum',
     torta_frutas: 'incomum', prato_feito: 'incomum', peixada: 'incomum',
     caixote: 'comum', pregos: 'comum', aco: 'incomum', sabao: 'incomum',
-    vidro: 'comum', ferramentas: 'raro'
+    vidro: 'comum', ferramentas: 'raro',
+    // Economia fase 2 (15/12/2026, §44): carnes de ave pequena/penas/ossos
+    // e reciclados simples são Comum; carnes maiores, couros, pratos,
+    // embutidos e minérios refinados são Incomum; jantar gourmet, metais
+    // nobres e componentes são Raro (cadeia mais longa). A raridade
+    // alimenta o preço sugerido do mercado.
+    carne_frango: 'comum', penas: 'comum', ossos: 'comum',
+    carne_pato: 'incomum', carne_peru: 'incomum', carne_coelho: 'incomum',
+    carne_suina: 'incomum', carne_cabra: 'incomum', carne_ovelha: 'incomum',
+    carne_bovina: 'incomum', couro: 'incomum', couro_macio: 'incomum',
+    frango_assado: 'incomum', assado_nobre: 'incomum', linguica: 'comum',
+    carne_seca: 'incomum', caldo_ossos: 'comum', calcados_couro: 'incomum',
+    almofada_penas: 'comum', jantar_gourmet: 'raro',
+    residuo_organico: 'comum', residuo_reciclavel: 'comum',
+    adubo_organico: 'comum', biogas: 'incomum', plastico_reciclado: 'comum',
+    papel_reciclado: 'comum', sucata_metal: 'incomum', vidro_reciclado: 'comum',
+    biocombustivel: 'incomum', papel_livros: 'incomum',
+    brita_areia: 'comum', argila: 'comum', calcario: 'incomum',
+    quartzo: 'incomum', marmore: 'incomum', cobre: 'incomum',
+    aluminio: 'incomum', cimento: 'incomum', blocos_concreto: 'incomum',
+    metal_nobre: 'raro', componentes: 'raro'
 };
 
 // =========================================================================
@@ -1222,7 +1386,10 @@ const WORLD_RECURSO_RARITY = {
 };
 const WORLD_PRECO_BASE_REFERENCIA = {
     agua: 2, alimentos: 3, madeira: 4, pedra: 5, energia: 8, metal: 15,
-    moveis_luxo: 200
+    moveis_luxo: 200,
+    // Economia fase 2 (§44): resíduos sem preço na cidade (insumo, não
+    // mercadoria da cidade) — referência só para o sugerido do mercado.
+    residuo_organico: 1, residuo_reciclavel: 2
 };
 
 // Info de preço sugerido de um item negociável (produto ou recurso).
@@ -1314,6 +1481,96 @@ function worldVariacaoPct(trades, agoraMs) {
 }
 
 // =========================================================================
+// --- ECONOMIA FASE 2 (15/12/2026, §44): ABATE, RESÍDUOS E ADUBO ---
+// Tabelas-fonte das três frentes. O front só EXIBE o que /status e
+// /receitas devolvem daqui; as regras vivem nas rotas /animais/abater,
+// /residuos/coletar e /adubar (validação sempre no servidor).
+// =========================================================================
+
+// ABATE: animal ADULTO (comprado há pelo menos 1 ciclo de 24h) sai da casa
+// (a vaga libera) e vira carne + subprodutos no Frigorífico, com custo SC
+// (vai ao admin) e tempo de processamento — a produção é uma WorldProduction
+// com receitaId 'abate_<especie>' e outputs gravados, coletável pela rota
+// /coletar-producao (+10 XP, como as demais). O ciclo do animal vivo NÃO
+// muda: ovo/leite/lã/banha continuam por ciclo enquanto ele vive; abater é
+// a decisão de encerrar esse ciclo. Gato/cachorro/cavalo (companhia/
+// serviço), abelha, peixe e tilápia (já rendem peixe fresco/filé por ciclo)
+// NÃO são abatíveis. Equilíbrio (§44): o valor de cidade do rendimento
+// líquido do custo é 42–59% do preço do animal — comprar, esperar 1 ciclo
+// e abater sempre perde SC; carne não é impressora nem drena a tesouraria
+// (o admin recebeu o preço do animal + o custo do abate antes de pagar a
+// venda à cidade dos produtos).
+const WORLD_ABATE = {
+    galinha: { custoSC: 5,  duracaoMin: 60,  outputs: { produtos: { carne_frango: 2, penas: 1, ossos: 1 } } },
+    pato:    { custoSC: 10, duracaoMin: 60,  outputs: { produtos: { carne_pato: 6, penas: 2, ossos: 2 } } },
+    peru:    { custoSC: 15, duracaoMin: 120, outputs: { produtos: { carne_peru: 8, penas: 3, ossos: 3 } } },
+    coelho:  { custoSC: 12, duracaoMin: 60,  outputs: { produtos: { carne_coelho: 6, la: 2, ossos: 2 } } },
+    porco:   { custoSC: 15, duracaoMin: 120, outputs: { produtos: { carne_suina: 8, banha: 3, ossos: 2 } } },
+    cabra:   { custoSC: 15, duracaoMin: 120, outputs: { produtos: { carne_cabra: 8, couro_macio: 2, ossos: 2 } } },
+    ovelha:  { custoSC: 12, duracaoMin: 120, outputs: { produtos: { carne_ovelha: 7, la: 2, ossos: 2 } } },
+    vaca:    { custoSC: 20, duracaoMin: 180, outputs: { produtos: { carne_bovina: 10, couro: 2, ossos: 3 } } }
+};
+const WORLD_ABATE_IDADE_MIN_MS = WORLD_HARVEST_CYCLE_MS; // adulto = 1 ciclo de vida na cidade
+
+// RESÍDUOS: coleta MANUAL por lote-fonte, 1x por ciclo de 24h por lote
+// (c.ultimoResiduoEm), sem SC direto e sem produção automática — o resíduo
+// só vira valor depois da receita no Centro de Reciclagem (ou venda entre
+// jogadores). Residência só gera com morador NPC dentro; casa de animais
+// só com animal dentro. O teto é o cooldown por lote + o custo de ter o
+// prédio/fonte. Esterco da planilha está incluído no resíduo orgânico das
+// casas de animais (sem chave separada nesta fase, §44).
+const WORLD_RESIDUOS = {
+    cooldownMs: WORLD_HARVEST_CYCLE_MS,
+    xp: 2,
+    fontes: {
+        casa_simples: { residuo_organico: 1, residuo_reciclavel: 1, exigeNpc: true },
+        casa_familia: { residuo_organico: 1, residuo_reciclavel: 1, exigeNpc: true },
+        pousada:      { residuo_organico: 2, residuo_reciclavel: 2, exigeNpc: true },
+        mansao:       { residuo_organico: 2, residuo_reciclavel: 2, exigeNpc: true },
+        predio:       { residuo_organico: 2, residuo_reciclavel: 3, exigeNpc: true },
+        restaurante:  { residuo_organico: 3, residuo_reciclavel: 1 },
+        mercado:      { residuo_organico: 1, residuo_reciclavel: 3 },
+        shopping:     { residuo_organico: 2, residuo_reciclavel: 4 }
+    },
+    casaAnimal: { residuo_organico: 2, residuo_reciclavel: 0, exigeMorador: true }
+};
+// Estado da coleta de resíduos de uma célula (null = não é fonte).
+// disponivel=false traz o motivo (cooldown, sem morador) para a UI e para
+// a recusa da rota — mesma fonte, sem duplicar regra no front.
+function worldResiduoInfo(c, agoraMs) {
+    const item = WORLD_ITEMS[c.itemId] || {};
+    let fonte = WORLD_RESIDUOS.fontes[c.itemId] || null;
+    if (!fonte && item.casaAnimal) fonte = WORLD_RESIDUOS.casaAnimal;
+    if (!fonte) return null;
+    const rende = {};
+    if (fonte.residuo_organico) rende.residuo_organico = fonte.residuo_organico;
+    if (fonte.residuo_reciclavel) rende.residuo_reciclavel = fonte.residuo_reciclavel;
+    const ultimo = c.ultimoResiduoEm ? new Date(c.ultimoResiduoEm).getTime() : 0;
+    const proximaColetaEm = ultimo ? ultimo + WORLD_RESIDUOS.cooldownMs : null;
+    let disponivel = true;
+    let motivo = null;
+    if (fonte.exigeNpc && !(c.npcs && c.npcs.length)) { disponivel = false; motivo = 'sem_morador'; }
+    else if (fonte.exigeMorador && !(c.moradores && c.moradores.length)) { disponivel = false; motivo = 'sem_animal'; }
+    else if (proximaColetaEm && agoraMs < proximaColetaEm) { disponivel = false; motivo = 'cooldown'; }
+    return { fonte: true, disponivel, motivo, rende, proximaColetaEm, cooldownHoras: WORLD_RESIDUOS.cooldownMs / (60 * 60 * 1000) };
+}
+
+// ADUBO: aplicar 1 adubo orgânico numa plantação nascida de semente, uma
+// única vez por plantio (c.adubadoEm), aumenta o rendimento da colheita
+// final em +50% do produto/recurso da espécie (arredondado para baixo,
+// mínimo +1). O SC da colheita e a semente devolvida NÃO mudam — o teto
+// diário de 100 SC e a tesouraria ficam intactos. Nunca obrigatório:
+// plantar sem adubo é exatamente como antes (iniciante intacto).
+const WORLD_ADUBO = { produto: 'adubo_organico', bonusFracao: 0.5 };
+function worldBonusAdubo(c) {
+    if (!c || !c.adubadoEm) return null;
+    const item = WORLD_ITEMS[c.itemId] || {};
+    const rec = item.producaoRecurso;
+    if (!rec) return null;
+    return { inventario: rec.inventario, chave: rec.chave, quantidade: Math.max(1, Math.floor(rec.quantidade * WORLD_ADUBO.bonusFracao)) };
+}
+
+// =========================================================================
 // --- CADEIAS DE PRODUÇÃO — FONTE ÚNICA PARA O FRONT (Parte 1, 10/12/2026) ---
 // worldCadeias() descreve, para CADA animal, produto e recurso, a cadeia
 // completa de passos que o jogador precisa fazer antes de o item
@@ -1341,14 +1598,20 @@ function worldCadeias() {
         const produz = [];
         if (a.producao) produz.push(`+${a.producao} SC`);
         if (a.producaoRecurso) produz.push(`${a.producaoRecurso.quantidade} ${worldNomeProdutoServidor(a.producaoRecurso.chave)}`);
+        // Economia fase 2 (§44): espécie abatível ganha a opção de abate na
+        // cadeia (o animal vivo continua produzindo igual até lá).
+        const abate = WORLD_ABATE[especie] || null;
+        const abateSaidas = abate ? Object.entries(abate.outputs.produtos).map(([k, q]) => `${q} ${worldNomeProdutoServidor(k)}`) : [];
         animais[especie] = {
             comida: { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: comidaNome, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null },
             agua: 1,
             produz: produz.join(' + ') || '—',
+            abate: abate ? { custoSC: abate.custoSC, duracaoMin: abate.duracaoMin, outputs: abate.outputs, idadeMinHoras: WORLD_ABATE_IDADE_MIN_MS / (60 * 60 * 1000) } : null,
             passos: [
                 ...worldCadeiaComida(cfg.comida.chave),
                 `Alimentar: 1 ${comidaNome} + 1 água (por animal, por ciclo de 24h)`,
-                `Colher após 24h: ${produz.join(' + ') || '—'}`
+                `Colher após 24h: ${produz.join(' + ') || '—'}`,
+                ...(abate ? [`Ou abater o animal adulto no Frigorífico (${abate.custoSC} SC, ${abate.duracaoMin} min): ${abateSaidas.join(' + ')} — o animal sai da casa e a vaga libera`] : [])
             ]
         };
     }
@@ -1368,6 +1631,7 @@ function worldCadeias() {
                 `Comprar ${worldNomeSemente(itemId)} (${item.preco || 0} SC) ou usar a semente da colheita anterior`,
                 'Plantar num lote livre',
                 `Regar ${esp.regas}x em ${esp.dias} dias (1 água por rega)`,
+                'Opcional: aplicar 1 Adubo Orgânico (Centro de Reciclagem) uma vez neste plantio aumenta o rendimento da colheita em +50%',
                 `Colheita final: ${ganhos.join(' + ')} — o lote fica livre para uma nova plantação`
             ]
         };
@@ -1395,6 +1659,60 @@ function worldCadeias() {
         }
         if (WORLD_ESPECIES[chave]) {
             produtos[chave] = { origem: 'plantio', passos: plantas[chave].passos };
+            continue;
+        }
+        // Economia fase 2 (§44): produto de saída SECUNDÁRIA de uma receita
+        // (biogás sai junto do adubo no Centro de Reciclagem).
+        const receitaSecundaria = Object.values(WORLD_RECIPES).find(r =>
+            (r.outputs && r.outputs.produtos && r.outputs.produtos[chave]) ||
+            (r.outputs && r.outputs.recursos && r.outputs.recursos[chave]));
+        if (receitaSecundaria) {
+            const insumos = [];
+            for (const [k, q] of Object.entries((receitaSecundaria.inputs && receitaSecundaria.inputs.recursos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            for (const [k, q] of Object.entries((receitaSecundaria.inputs && receitaSecundaria.inputs.produtos) || {})) insumos.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            const saidas = [];
+            for (const [k, q] of Object.entries((receitaSecundaria.outputs && receitaSecundaria.outputs.produtos) || {})) saidas.push(`${q} ${worldNomeProdutoServidor(k)}`);
+            produtos[chave] = {
+                origem: 'receita', receitaId: receitaSecundaria.id,
+                passos: [
+                    `Juntar insumos: ${insumos.join(' + ') || '—'}`,
+                    `Produzir em ${receitaSecundaria.buildingNome} (${receitaSecundaria.duracaoMin} min, ${receitaSecundaria.custoSC} SC)`,
+                    `Coletar: ${saidas.join(' + ') || '—'}`
+                ]
+            };
+            continue;
+        }
+        // Economia fase 2 (§44): carne/subproduto do abate no Frigorífico.
+        const fontesAbate = Object.entries(WORLD_ABATE)
+            .filter(([, ab]) => ab.outputs.produtos[chave])
+            .map(([especie, ab]) => ({ especie, nome: (WORLD_ITEMS[especie] || {}).nome || especie, qtd: ab.outputs.produtos[chave], custoSC: ab.custoSC, duracaoMin: ab.duracaoMin }));
+        if (fontesAbate.length) {
+            produtos[chave] = {
+                origem: 'abate', animais: fontesAbate.map(f => f.especie),
+                passos: [
+                    'Construir o Frigorífico (900 SC, nível 5) e criar o animal até ele ser adulto (1 ciclo de 24h na casa)',
+                    `Abater no Frigorífico: ${fontesAbate.map(f => `${f.nome} (${f.custoSC} SC, ${f.duracaoMin} min) rende ${f.qtd} ${worldNomeProdutoServidor(chave)}`).join('; ')}`,
+                    'O animal sai da casa e a vaga libera; coletar a produção do abate credita a carne e os subprodutos'
+                ]
+            };
+            continue;
+        }
+        // Economia fase 2 (§44): resíduos da coleta manual nas fontes.
+        if (chave === 'residuo_organico' || chave === 'residuo_reciclavel') {
+            produtos[chave] = {
+                origem: 'coleta_residuo',
+                passos: chave === 'residuo_organico'
+                    ? [
+                        'Coletar manualmente (1x por dia por lote) em casas com moradores, Restaurante, Mercado, Centro Comercial ou casas de animais com animais dentro',
+                        'Levar ao Centro de Reciclagem: 6 Resíduo Orgânico + 2 Capim viram 2 Adubo Orgânico + 1 Biogás',
+                        'A cidade não compra resíduo — ele é insumo (ou venda no mercado entre jogadores)'
+                    ]
+                    : [
+                        'Coletar manualmente (1x por dia por lote) em casas com moradores, Mercado, Centro Comercial ou Restaurante',
+                        'Levar ao Centro de Reciclagem: vira Plástico/Papel/Vidro Reciclado ou Sucata Metálica',
+                        'A cidade não compra resíduo — ele é insumo (ou venda no mercado entre jogadores)'
+                    ]
+            };
             continue;
         }
         // Produto de animal: ovos, leite, mel, lã, peixe fresco, filé de
@@ -1512,7 +1830,9 @@ function worldCadeias() {
         }
         recursos[chave] = { fontes: fontes.map(f => f.itemId), passos };
     }
-    return { animais, plantas, produtos, recursos, aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO };
+    return { animais, plantas, produtos, recursos, aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO,
+        // Economia fase 2 (§44): tabelas para a UI montar as ações novas.
+        abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO };
 }
 
 // Tipos de drop configuráveis pelo CEO (tabela em WorldTreasury.dropConfigs).
@@ -3101,6 +3421,11 @@ function serializarMundo(world, saldo) {
         residencias: WORLD_RESIDENCIAS,
         servicosNpc: WORLD_SERVICOS_NPC.map(s => ({ id: s.id, nome: s.nome, itens: s.itens, falta: s.falta })),
         moradores: worldResumoMoradores(world, servicosNpc, agora),
+        // Economia fase 2 (§44): tabelas do abate, dos resíduos e do adubo
+        // — FONTE ÚNICA no servidor; o front só exibe/monta as ações.
+        abate: WORLD_ABATE,
+        residuos: WORLD_RESIDUOS,
+        adubo: WORLD_ADUBO,
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
             const plantio = worldCalcularPlantio(c, agora);
@@ -3120,6 +3445,8 @@ function serializarMundo(world, saldo) {
                     comAgua: est.comAgua,
                     cicloPronto: est.cicloPronto,
                     prontoEm: c.lastCollected ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null,
+                    // Fase B (§44): idade do animal solto p/ o abate (UI).
+                    compradoEm: c.placedAt ? new Date(c.placedAt).getTime() : null,
                     estado: est.estado,
                     comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null } : null
                 };
@@ -3134,7 +3461,7 @@ function serializarMundo(world, saldo) {
             // Planta nascida de semente não tem ciclo de 24h por cima do
             // crescimento (prontoEm null); kit/legada e demais itens, sim.
             const temCiclo = produzCelula && !plantio;
-            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia };
+            return { x: c.x, y: c.y, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : worldCelulaPronta(c, agora), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -3823,7 +4150,14 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
                 });
             } else if (((item.producao || 0) > 0 || !!item.producaoRecurso)) {
                 if (worldCelulaPronta(c, agora)) {
-                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null });
+                    // Economia fase 2 (§44): plantação adubada rende +50%
+                    // do produto/recurso na colheita final (SC e semente
+                    // inalterados — teto diário e tesouraria intactos).
+                    const bonus = (worldEhPlantaSemente(c.itemId) && item.producaoRecurso) ? worldBonusAdubo(c) : null;
+                    const recColheita = item.producaoRecurso
+                        ? { ...item.producaoRecurso, quantidade: item.producaoRecurso.quantidade + (bonus ? bonus.quantidade : 0) }
+                        : null;
+                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: recColheita, plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null, bonusAdubo: bonus });
                 } else if (WORLD_ANIMAIS[c.itemId]) {
                     const est = worldEstadoAnimal(c, agora);
                     if (est.cicloPronto) {
@@ -3911,6 +4245,8 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
             }
         }
         const plantasColhidas = colhidos.filter(u => u.plantaSemente);
+        const bonusAduboColhidos = colhidos.filter(u => u.bonusAdubo)
+            .map(u => ({ x: u.celula.x, y: u.celula.y, itemId: u.itemId, chave: u.bonusAdubo.chave, quantidade: u.bonusAdubo.quantidade }));
         const lotesLivres = plantasColhidas.map(u => ({ x: u.celula.x, y: u.celula.y, itemId: u.itemId, sementeId: u.sementeId }));
         // (Parte 1 das cadeias) A galinha NÃO consome mais ração na
         // colheita: a ração foi consumida ao alimentar (1 ração + 1 água
@@ -3985,7 +4321,7 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
             mensagem: `🌾 Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}${resumoSementes}${resumoLotes}${avisoPendentes}`,
             mundo: dados, inventario: dados.inventario, novoSaldo: user.saldo, totalSC, itensColhidos: colhidos.length,
             recursosColhidos: creditosRecurso, plantasColhidas: plantasColhidas.length,
-            sementesGanhas, lotesLivres
+            sementesGanhas, lotesLivres, bonusAdubo: bonusAduboColhidos
         });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao colher a produção.' });
@@ -4401,6 +4737,256 @@ app.post('/api/world/regar', checkAuthenticated, async (req, res) => {
     }
 });
 
+
+// =========================================================================
+// --- ECONOMIA FASE 2 (15/12/2026, §44): ABATE, RESÍDUOS E ADUBO ---
+// Três ações novas, todas na mesma fila por usuário da colheita
+// (worldTravaColheita): abater, colher, coletar resíduo e adubar do mesmo
+// jogador nunca correm em paralelo — a segunda ação encontra o estado já
+// atualizado (animal já saiu, cooldown já marcado, plantio já adubado),
+// sem duplicar animal, carne, resíduo ou efeito.
+// =========================================================================
+
+// Abater um animal adulto no Frigorífico.
+// POST /api/world/animais/abater { x, y, moradorIdx?, especie? }
+// - (x,y) é a casa do animal (moradorIdx = índice na casa) ou o animal
+//   antigo solto no mapa (sem moradorIdx). `especie`, quando enviada,
+//   precisa bater com o animal naquele índice (guarda contra índice
+//   deslocado por outra ação).
+// - Exige um Frigorífico na cidade, animal adulto (comprado há >= 24h) e
+//   espécie abatível (WORLD_ABATE). O custo SC vai ao admin (débito
+//   atômico condicional); o animal sai da casa (vaga libera) e a carne +
+//   subprodutos ficam numa WorldProduction 'abate_<especie>' com outputs
+//   gravados, coletável em /coletar-producao após o tempo de processamento.
+// - Atomicidade: valida tudo antes de debitar; se salvar o mundo falhar,
+//   estorna o custo; se criar a produção falhar, devolve o animal à casa
+//   (mesmo índice) e estorna — nunca debita sem entregar nem duplica.
+app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const moradorIdx = (req.body.moradorIdx !== undefined && req.body.moradorIdx !== null) ? parseInt(req.body.moradorIdx, 10) : null;
+        const especiePedida = req.body.especie ? String(req.body.especie) : null;
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const frigorifico = world.cells.find(c => c.itemId === 'frigorifico');
+        if (!frigorifico) return res.status(400).json({ sucesso: false, mensagem: 'Você precisa de um Frigorífico na cidade para abater animais (900 SC, nível 5).' });
+        // Qual animal? Morador da casa ou animal antigo solto no mapa.
+        const casaItem = WORLD_ITEMS[celula.itemId];
+        let especie = null;
+        let morador = null;
+        let compradoEm = null;
+        if (casaItem && casaItem.casaAnimal) {
+            const moradores = celula.moradores || [];
+            if (!Number.isInteger(moradorIdx) || moradorIdx < 0 || moradorIdx >= moradores.length) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Animal não encontrado nesta casa.' });
+            }
+            morador = moradores[moradorIdx];
+            especie = morador.especie;
+            compradoEm = morador.compradoEm;
+        } else if (WORLD_ANIMAIS[celula.itemId]) {
+            if (moradorIdx !== null) return res.status(400).json({ sucesso: false, mensagem: 'Este animal mora solto no mapa — abata sem moradorIdx.' });
+            especie = celula.itemId;
+            compradoEm = celula.placedAt;
+        } else {
+            return res.status(400).json({ sucesso: false, mensagem: 'Este lote não tem animal para abater.' });
+        }
+        if (especiePedida && especiePedida !== especie) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Este animal não é o que você selecionou — atualize a cidade e tente de novo.' });
+        }
+        const nomeAnimal = (WORLD_ITEMS[especie] || {}).nome || especie;
+        const abate = WORLD_ABATE[especie];
+        if (!abate) {
+            return res.status(400).json({ sucesso: false, mensagem: `${nomeAnimal} não é animal de corte — gato, cachorro, cavalo, abelha, peixe e tilápia não são abatidos no Frigorífico.` });
+        }
+        const idadeMs = compradoEm ? (Date.now() - new Date(compradoEm).getTime()) : WORLD_ABATE_IDADE_MIN_MS;
+        if (idadeMs < WORLD_ABATE_IDADE_MIN_MS) {
+            const faltaH = Math.ceil((WORLD_ABATE_IDADE_MIN_MS - idadeMs) / (60 * 60 * 1000));
+            return res.status(400).json({ sucesso: false, mensagem: `${nomeAnimal} ainda não é adulto para o abate — falta(m) ${faltaH}h (1 ciclo de 24h na casa).` });
+        }
+        // Débito ATÔMICO do custo do abate (vai ao admin, como as receitas).
+        const debito = await User.updateOne(
+            { _id: req.session.user.id, saldo: { $gte: abate.custoSC } },
+            { $inc: { saldo: -abate.custoSC } }
+        );
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! O abate de ${nomeAnimal} custa ${abate.custoSC} SC.` });
+        // Tira o animal da casa (vaga libera) ou do mapa (lote libera) e
+        // grava a produção do abate. Qualquer falha devolve animal + custo.
+        const celulaSolta = morador ? null : { x: celula.x, y: celula.y, itemId: celula.itemId, placedAt: celula.placedAt, lastCollected: celula.lastCollected, alimentadoEm: celula.alimentadoEm || null, aguaEm: celula.aguaEm || null };
+        const moradorRemovido = morador ? { especie: morador.especie, compradoEm: morador.compradoEm, lastCollected: morador.lastCollected, alimentadoEm: morador.alimentadoEm || null, aguaEm: morador.aguaEm || null } : null;
+        let prod = null;
+        try {
+            if (morador) celula.moradores.splice(moradorIdx, 1);
+            else world.cells = world.cells.filter(c => !(c.x === x && c.y === y));
+            world.updatedAt = new Date();
+            await world.save();
+            const agora = new Date();
+            prod = await new WorldProduction({
+                userId: req.session.user.id,
+                buildingCellId: `${frigorifico.x},${frigorifico.y}`,
+                buildingItemId: 'frigorifico',
+                receitaId: 'abate_' + especie,
+                inputs: { animal: especie },
+                outputs: abate.outputs,
+                custoSC: abate.custoSC,
+                startedAt: agora,
+                finishesAt: new Date(agora.getTime() + abate.duracaoMin * 60 * 1000),
+                status: 'produzindo'
+            }).save();
+        } catch (eAbate) {
+            // Desfaz: animal volta para onde estava e o custo é estornado.
+            try {
+                const mundoAtual = await WorldProfile.findOne({ userId: req.session.user.id });
+                if (mundoAtual) {
+                    if (moradorRemovido) {
+                        const casaAtual = mundoAtual.cells.find(c => c.x === x && c.y === y);
+                        if (casaAtual && !casaAtual.moradores.some(m => m.especie === moradorRemovido.especie && String(m.compradoEm) === String(moradorRemovido.compradoEm))) {
+                            casaAtual.moradores.splice(Math.min(moradorIdx, casaAtual.moradores.length), 0, moradorRemovido);
+                        }
+                    } else if (celulaSolta && !mundoAtual.cells.some(c => c.x === x && c.y === y)) {
+                        mundoAtual.cells.push(celulaSolta);
+                    }
+                    mundoAtual.updatedAt = new Date();
+                    await mundoAtual.save();
+                }
+            } catch (eDesfaz) { /* melhor esforço; o estorno abaixo sempre roda */ }
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: abate.custoSC } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao abater o animal. Nada foi alterado e o custo foi estornado.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const promessas = [
+            new Transaction({ userId: user._id, tipo: 'Abate SolidWorld', descricao: `Abate de ${nomeAnimal} no Frigorífico (${x},${y})`, valor: -abate.custoSC }).save()
+        ];
+        if (admin && user.email !== ADMIN_EMAIL) {
+            admin.saldo += abate.custoSC;
+            promessas.push(admin.save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Abate: ${nomeAnimal} (${user.nome})`, valor: abate.custoSC }).save());
+        }
+        await Promise.all(promessas);
+        const dados = serializarMundo(world, user.saldo);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const saidasTxt = Object.entries(abate.outputs.produtos).map(([k, q]) => `${q} ${worldNomeProdutoServidor(k)}`).join(' + ');
+        res.json({
+            sucesso: true,
+            mensagem: `${nomeAnimal} foi para o Frigorífico. Em ${abate.duracaoMin} min você coleta: ${saidasTxt}. A vaga na casa ficou livre.`,
+            producao: { id: prod._id, receitaId: prod.receitaId, buildingCellId: prod.buildingCellId, startedAt: prod.startedAt, finishesAt: prod.finishesAt, status: prod.status },
+            abate: { especie, nome: nomeAnimal, custoSC: abate.custoSC, duracaoMin: abate.duracaoMin, outputs: abate.outputs },
+            mundo: dados,
+            inventario: dados.inventario,
+            novoSaldo: user.saldo
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao abater o animal.' });
+    }
+});
+
+// Coletar resíduos de um lote-fonte (manual, 1x por ciclo de 24h por lote).
+// POST /api/world/residuos/coletar { x, y }
+// Sem SC direto: o resíduo é insumo do Centro de Reciclagem. +2 XP.
+app.post('/api/world/residuos/coletar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const info = worldResiduoInfo(celula, Date.now());
+        const nomeItem = (WORLD_ITEMS[celula.itemId] || {}).nome || celula.itemId;
+        if (!info) return res.status(400).json({ sucesso: false, mensagem: `${nomeItem} não gera resíduos para coletar. Colete em casas com moradores, Restaurante, Mercado, Centro Comercial ou casas de animais.` });
+        if (!info.disponivel) {
+            if (info.motivo === 'sem_morador') return res.status(400).json({ sucesso: false, mensagem: `${nomeItem} ainda não tem moradores — sem morador, sem resíduo para coletar.` });
+            if (info.motivo === 'sem_animal') return res.status(400).json({ sucesso: false, mensagem: `${nomeItem} ainda não tem animais dentro — sem animal, sem resíduo orgânico para coletar.` });
+            const faltaH = Math.max(1, Math.ceil((info.proximaColetaEm - Date.now()) / (60 * 60 * 1000)));
+            return res.status(400).json({ sucesso: false, mensagem: `Os resíduos deste lote já foram coletados neste ciclo — volte em ${faltaH}h.` });
+        }
+        const creditos = Object.entries(info.rende).map(([chave, quantidade]) => ({ inventario: 'produtos', chave, quantidade }));
+        // Marca o cooldown + XP e salva ANTES de creditar; se o crédito
+        // falhar, desmarca (nunca marca sem entregar).
+        celula.ultimoResiduoEm = new Date();
+        world.xp += WORLD_RESIDUOS.xp;
+        world.xpTotal += WORLD_RESIDUOS.xp;
+        const subiu = processarSubidaDeNivelMundo(world);
+        world.updatedAt = new Date();
+        await world.save();
+        try {
+            await obterInventarioMundo(req.session.user.id);
+            await inventarioCreditar(req.session.user.id, creditos);
+        } catch (eInv) {
+            celula.ultimoResiduoEm = null;
+            world.updatedAt = new Date();
+            await world.save().catch(() => {});
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao guardar os resíduos. Tente de novo.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const resumo = creditos.map(c => `+${c.quantidade} ${worldNomeProdutoServidor(c.chave)}`).join(', ');
+        res.json({
+            sucesso: true,
+            mensagem: `Resíduos coletados em ${nomeItem}: ${resumo}. Leve ao Centro de Reciclagem! +${WORLD_RESIDUOS.xp} XP.${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`,
+            residuos: creditos,
+            xpGanho: WORLD_RESIDUOS.xp,
+            subiuNivel: subiu > 0 ? world.level : 0,
+            mundo: dados,
+            inventario: dados.inventario
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao coletar os resíduos.' });
+    }
+});
+
+// Aplicar adubo orgânico numa plantação (1x por plantio, efeito na colheita).
+// POST /api/world/adubar { x, y }
+// Consome 1 adubo do inventário (débito condicional) e marca c.adubadoEm;
+// a colheita final credita +50% do produto/recurso da espécie. Planta já
+// pronta, já adubada ou sem plantio por semente: recusa sem consumir nada.
+app.post('/api/world/adubar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const nomeItem = (WORLD_ITEMS[celula.itemId] || {}).nome || celula.itemId;
+        const plantio = worldCalcularPlantio(celula, Date.now());
+        if (!plantio) return res.status(400).json({ sucesso: false, mensagem: `${nomeItem} não é uma plantação nascida de semente — o adubo só entra em plantio por semente ainda crescendo.` });
+        if (plantio.pronta) return res.status(400).json({ sucesso: false, mensagem: 'Esta planta já está pronta para colher — adubar agora não muda o rendimento.' });
+        if (celula.adubadoEm) return res.status(400).json({ sucesso: false, mensagem: 'Esta plantação já foi adubada neste plantio (1 adubo por plantio).' });
+        const consumiu = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: 'produtos', chave: WORLD_ADUBO.produto, quantidade: 1 }]);
+        if (!consumiu) return res.status(400).json({ sucesso: false, mensagem: 'Você não tem Adubo Orgânico no inventário. Produza no Centro de Reciclagem (6 Resíduo Orgânico + 2 Capim) ou compre no mercado entre jogadores.' });
+        try {
+            celula.adubadoEm = new Date();
+            world.updatedAt = new Date();
+            await world.save();
+        } catch (eSalvar) {
+            await inventarioCreditar(req.session.user.id, [{ inventario: 'produtos', chave: WORLD_ADUBO.produto, quantidade: 1 }]);
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao adubar. Seu adubo foi devolvido.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const bonus = worldBonusAdubo(celula);
+        res.json({
+            sucesso: true,
+            mensagem: `Plantação adubada! Na colheita final ela rende +${bonus ? bonus.quantidade : 0} ${bonus ? worldNomeProdutoServidor(bonus.chave) : ''} a mais (+50%).`,
+            plantio: worldCalcularPlantio(celula, Date.now()),
+            bonusAdubo: bonus,
+            mundo: dados,
+            inventario: dados.inventario
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao adubar a plantação.' });
+    }
+});
+
 // =========================================================================
 // --- EXPANSÃO SOLIDCOIN WORLD: inventário, produção, mercado da cidade ---
 // =========================================================================
@@ -4416,7 +5002,7 @@ app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
 
 app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     try {
-        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias() });
+        res.json({ sucesso: true, receitas: WORLD_RECIPES, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
     }
@@ -4510,7 +5096,11 @@ app.post('/api/world/coletar-producao', checkAuthenticated, async (req, res) => 
         world.updatedAt = new Date();
         await world.save();
         const receita = WORLD_RECIPES[prod.receitaId] || {};
-        res.json({ sucesso: true, mensagem: `${receita.nome || prod.receitaId} pronto! +${WORLD_PRODUCTION_XP} XP.${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`, produtos: credits, xpGanho: WORLD_PRODUCTION_XP, subiuNivel: subiu > 0 ? world.level : 0 });
+        // Economia fase 2 (§44): produção de abate (receitaId abate_<especie>).
+        const nomeProducao = receita.nome || (String(prod.receitaId).startsWith('abate_')
+            ? `Abate de ${(WORLD_ITEMS[String(prod.receitaId).slice(6)] || {}).nome || String(prod.receitaId).slice(6)}`
+            : prod.receitaId);
+        res.json({ sucesso: true, mensagem: `${nomeProducao} pronto! +${WORLD_PRODUCTION_XP} XP.${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`, produtos: credits, xpGanho: WORLD_PRODUCTION_XP, subiuNivel: subiu > 0 ? world.level : 0 });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao coletar a produção.' });
     }
