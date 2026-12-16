@@ -2176,3 +2176,72 @@ label { font-weight: 600; color: var(--bank-muted); }
    aqui só o cursor de quem serve. */
 #sec-solidworld .world-iso-tile.world-construir-valido { cursor: pointer; }
 #sec-solidworld .world-iso-tile.world-construir-sem-estrada { cursor: not-allowed; }
+
+/* ==========================================================================
+   SOLIDWORLD — Reprodução dos animais de corte (16/12/2026, §46 Fase B)
+   Selos de sexo/jovem, bloco de reprodução no balão/Detalhes, compra
+   macho/fêmea, gestação/chocagem e mini-desenhos no lote da casa.
+   Verde/dourado do jogo; motivo de indisponibilidade continua laranja
+   (.world-acao-motivo). Sem rolagem horizontal: tudo quebra de linha.
+   ========================================================================== */
+#sec-solidworld .world-selo-sexo {
+    font-size: .72em; font-weight: bold; border-radius: 8px;
+    padding: 1px 6px; white-space: nowrap; line-height: 1.5;
+}
+#sec-solidworld .world-selo-femea { background: rgba(231, 84, 128, .16); color: #f2a0b5; border: 1px solid rgba(231, 84, 128, .6); }
+#sec-solidworld .world-selo-macho { background: rgba(59, 155, 212, .16); color: #7fd4ff; border: 1px solid rgba(59, 155, 212, .6); }
+#sec-solidworld .world-selo-jovem { background: rgba(243, 198, 35, .16); color: #f3c623; border: 1px solid rgba(243, 198, 35, .65); }
+#sec-solidworld .world-selo-adulto { background: rgba(169, 183, 170, .14); color: #a9b7aa; border: 1px solid rgba(169, 183, 170, .45); }
+#sec-solidworld .world-selo-gestacao { background: rgba(194, 67, 122, .2); color: #f7c3d2; border: 1px solid rgba(194, 67, 122, .7); }
+#sec-solidworld .world-repro-bloco {
+    margin: 8px 0; padding: 9px 10px; text-align: left;
+    background: rgba(194, 67, 122, .08);
+    border: 1px solid rgba(194, 67, 122, .45); border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-repro-bloco p { margin: 3px 0; font-size: .88em; color: #a9b7aa; line-height: 1.45; }
+#sec-solidworld .world-repro-bloco p strong { color: #f4f3e9; }
+#sec-solidworld .world-repro-titulo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#sec-solidworld .world-repro-casal { display: inline-flex; align-items: center; gap: 2px; }
+#sec-solidworld .world-repro-casal svg { display: block; }
+#sec-solidworld .world-repro-contagem { color: #f2a0b5; font-size: .92em; }
+#sec-solidworld .world-repro-aviso { color: #ffb86b !important; font-weight: bold; }
+#sec-solidworld .world-repro-bloco .world-acao-linha { margin: 6px 0 0; }
+#sec-solidworld .world-gestacao {
+    display: flex; align-items: center; gap: 7px; margin: 6px 0 4px;
+    font-size: .88em; color: #f4f3e9; line-height: 1.4;
+}
+#sec-solidworld .world-gestacao-espera {
+    color: #ffd9ae; background: rgba(255, 159, 67, .14);
+    border: 1px solid #ff9f43; border-radius: 10px; padding: 6px 8px;
+}
+#sec-solidworld .world-repro-bloco .world-xp-wrap { margin: 2px 0 6px; }
+#sec-solidworld .world-casa-morador .world-gestacao { flex: 1 1 100%; }
+#sec-solidworld .world-comprar-sexo {
+    flex: 1 1 100%; margin: 4px 0; padding: 9px 10px; text-align: left;
+    background: rgba(212, 175, 55, .08);
+    border: 1px solid rgba(212, 175, 55, .45); border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-comprar-sexo-titulo { margin: 0 0 7px; font-weight: bold; color: #f4f3e9; font-size: .92em; }
+#sec-solidworld .world-comprar-sexo-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+#sec-solidworld .world-comprar-sexo-botoes .world-btn-action {
+    flex: 1 1 150px; min-height: 48px; display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px;
+}
+#sec-solidworld .world-btn-sexo-femea { background: #c2437a; color: #fff; }
+#sec-solidworld .world-btn-sexo-macho { background: #2b6cb0; color: #fff; }
+#sec-solidworld .world-comprar-sexo-nota { margin: 7px 0 0; font-size: .85em; color: #a9b7aa; line-height: 1.45; }
+#sec-solidworld .world-shop-repro { color: #f2a0b5; line-height: 1.45; }
+#sec-solidworld .world-shop-repro .world-repro-casal { vertical-align: middle; }
+/* Mini-desenhos no lote da casa: macho/filhote/ovo no canto inferior
+   esquerdo, sem cobrir o selo de moradores (centro) nem o nome. */
+#sec-solidworld .world-casa-mini {
+    position: absolute; bottom: 0; left: 0; z-index: 4;
+    display: inline-flex; align-items: flex-end; pointer-events: none;
+}
+#sec-solidworld .world-casa-mini svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); }
+#sec-solidworld .world-repro-modal-sprite { display: inline-flex; align-items: center; gap: 4px; width: auto; height: auto; border-radius: 16px; border-color: #c2437a; padding: 6px 16px; }
+@media (max-width: 480px) {
+    #sec-solidworld .world-comprar-sexo-botoes .world-btn-action { flex-basis: 100%; }
+}

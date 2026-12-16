@@ -31,8 +31,33 @@ const WorldCellSchema = new mongoose.Schema({
         // (lastCollected). Sem comida ou sem água, ele só não produz — não
         // morre. null = ainda não alimentado / sem água neste ciclo.
         alimentadoEm: { type: Date, default: null },
-        aguaEm: { type: Date, default: null }
+        aguaEm: { type: Date, default: null },
+        // Reprodução dos animais de corte (16/12/2026, §46): sexo só nas
+        // 8 espécies abatíveis ('femea' | 'macho'; null nas demais e nos
+        // moradores antigos até a migração preguiçosa no servidor, que
+        // atribui 'femea' a quem já existia — ninguém perde produção).
+        // gestacao vive NA FÊMEA: chocagem (aves) ou prenhez (mamíferos)
+        // com prazo; vencido o prazo, o filhote entra na casa se houver
+        // vaga ou aguarda vaga (a gestacao continua aqui, com o sexo do
+        // filhote já sorteado em filhoteSexo — nunca duplica). descansoAte
+        // é o cooldown da fêmea depois de cada cria.
+        sexo: { type: String, default: null },
+        descansoAte: { type: Date, default: null },
+        gestacao: {
+            type: new mongoose.Schema({
+                tipo: { type: String, required: true }, // 'chocagem' | 'prenhez'
+                especie: { type: String, required: true },
+                iniciadoEm: { type: Date, required: true },
+                prontoEm: { type: Date, required: true }, // quando nasce/eclode
+                filhoteSexo: { type: String, default: null } // sorteado ao vencer o prazo
+            }, { _id: false }),
+            default: null
+        }
     }],
+    // Reprodução (§46): sexo do animal ANTIGO solto no mapa (célula
+    // própria). A migração atribui 'femea' (produção intacta); animal
+    // solto não reproduz — reprodução é dentro da casa da espécie.
+    sexo: { type: String, default: null },
     // Cadeias de produção (Parte 1, 10/12/2026): animais ANTIGOS no mapa
     // como célula própria usam estes dois campos na própria célula — a
     // mesma regra de alimentação vale para eles (ver §24 das notas).

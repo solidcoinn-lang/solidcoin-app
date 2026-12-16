@@ -454,6 +454,206 @@
             '<circle cx="13" cy="30" r="1.8" fill="#1a1a1a"/><circle cx="19" cy="30" r="1.8" fill="#1a1a1a"/>' +
             '<path d="M49 36 q7 -2 5 -12 q-3 8 -8 9" stroke="#a06a35" stroke-width="4" fill="none" stroke-linecap="round"/>',
 
+        /* ----- Reprodução §46 (16/12/2026): machos das 8 espécies de
+           corte, filhotes e ovo chocando — desenhos próprios, sem
+           emoji, no mesmo estilo lateral dos animais atuais. As
+           fêmeas mantêm os sprites de sempre (galinha, pato, peru,
+           coelho, porco, cabra, ovelha, vaca); o macho se reconhece
+           pela cor/crista/chifres e o filhote pelo corpo menor, cabeça
+           maior e cores claras. Ids: <especie>_macho / <especie>_filhote
+           (galo/bode/carneiro/touro também têm id próprio, abaixo). */
+        galinha_macho: /* galo: crista grande, rabo colorido erguido */
+            SHADOW +
+            '<path d="M26 52 v-6 M36 52 v-6" stroke="#f08c3c" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<path d="M46 40 Q60 34 58 16 Q50 26 42 30 M46 42 Q62 42 60 26 Q52 34 43 35 M44 38 Q54 28 48 12 Q44 24 40 30" fill="#1d7a6e"/>' +
+            '<path d="M46 40 Q58 30 54 18" fill="none" stroke="#2b7fb8" stroke-width="3" stroke-linecap="round"/>' +
+            '<ellipse cx="33" cy="42" rx="15" ry="11" fill="#c2570f"/>' +
+            '<ellipse cx="33" cy="42" rx="15" ry="11" fill="none" stroke="#8a3b08" stroke-width="1.5"/>' +
+            '<ellipse cx="35" cy="42" rx="8" ry="6" fill="#e07830"/>' +
+            '<path d="M24 34 Q18 28 19 20 L28 24 Q27 32 24 34" fill="#f3c623"/>' +
+            '<circle cx="20" cy="24" r="8" fill="#e07830"/>' +
+            '<path d="M14 18 q0 -8 5 -4 q1 -7 6 -3 q3 -6 6 -1 l-2 8 h-14 Z" fill="#e03131"/>' +
+            '<polygon points="12,24 4,27 12,30" fill="#f08c3c"/>' +
+            '<circle cx="18" cy="23" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M17 31 q4 5 0 9 q-4 -4 0 -9" fill="#e03131"/>',
+        pato_macho: /* pato macho: cabeça verde, anel branco, peito castanho */
+            SHADOW +
+            '<path d="M26 52 v-6 M36 52 v-6" stroke="#f08c3c" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="42" rx="15" ry="11" fill="#c7cedb"/>' +
+            '<ellipse cx="34" cy="42" rx="15" ry="11" fill="none" stroke="#8a94a6" stroke-width="1.5"/>' +
+            '<ellipse cx="37" cy="41" rx="8" ry="6" fill="#2b7fb8"/>' +
+            '<path d="M46 38 q8 -4 9 -10 q0 9 -7 12" fill="#8a94a6"/>' +
+            '<path d="M24 34 q-3 6 1 10 l6 -2 q-4 -4 -3 -9 Z" fill="#8a4a2b"/>' +
+            '<circle cx="19" cy="28" r="8.5" fill="#1e8a4c"/>' +
+            '<path d="M22 35 q4 2 7 0 l-1 4 q-4 1 -7 -1 Z" fill="#ffffff"/>' +
+            '<polygon points="11,28 2,31 11,34" fill="#f3c623"/>' +
+            '<circle cx="17" cy="27" r="1.8" fill="#1a1a1a"/>',
+        peru_macho: /* peru macho: leque grande, cabeça azul/vermelha */
+            SHADOW +
+            '<path d="M26 52 v-6 M36 52 v-6" stroke="#c98a1b" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<path d="M40 46 Q58 40 56 14 Q48 28 38 32 M40 46 Q62 36 58 20 Q50 32 40 34 M40 44 Q52 26 42 10 Q38 26 34 32 M38 44 Q42 24 30 14 Q32 28 32 34" fill="#a06a35"/>' +
+            '<path d="M56 14 q-3 4 -6 6 M58 20 q-4 3 -7 4 M42 10 q-1 5 -3 8" stroke="#5d3617" stroke-width="2" fill="none"/>' +
+            '<ellipse cx="30" cy="43" rx="14" ry="11" fill="#4a2f1a"/>' +
+            '<ellipse cx="32" cy="43" rx="7" ry="6" fill="#6b4423"/>' +
+            '<circle cx="17" cy="30" r="7.5" fill="#2b7fb8"/>' +
+            '<polygon points="10,30 3,33 10,35" fill="#f3c623"/>' +
+            '<path d="M13 24 q5 -3 8 1 M16 37 q3 6 -1 10" stroke="#e03131" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="15" cy="29" r="1.8" fill="#1a1a1a"/>',
+        coelho_macho: /* coelho macho: maior, cinza-escuro, orelhas firmes */
+            SHADOW +
+            '<path d="M22 50 v-6 M30 51 v-6 M38 51 v-6 M44 50 v-6" stroke="#5d4a3a" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<ellipse cx="33" cy="41" rx="16" ry="12" fill="#7a6a5c"/>' +
+            '<ellipse cx="33" cy="41" rx="16" ry="12" fill="none" stroke="#5d4a3a" stroke-width="1.5"/>' +
+            '<circle cx="15" cy="34" r="8.5" fill="#7a6a5c"/>' +
+            '<ellipse cx="12" cy="18" rx="3.2" ry="11" fill="#7a6a5c" transform="rotate(-8 12 18)"/>' +
+            '<ellipse cx="20" cy="17" rx="3.2" ry="11" fill="#7a6a5c" transform="rotate(6 20 17)"/>' +
+            '<ellipse cx="12" cy="19" rx="1.4" ry="6.5" fill="#c98a9c" transform="rotate(-8 12 19)"/>' +
+            '<ellipse cx="20" cy="18" rx="1.4" ry="6.5" fill="#c98a9c" transform="rotate(6 20 18)"/>' +
+            '<circle cx="13" cy="33" r="1.8" fill="#1a1a1a"/>' +
+            '<circle cx="10" cy="37" r="2" fill="#c98a9c"/>' +
+            '<circle cx="49" cy="42" r="5" fill="#e8e0d4"/>',
+        porco_macho: /* cachaço: cerdas no dorso, presas, focinho grande */
+            SHADOW +
+            '<path d="M22 50 v-6 M30 51 v-6 M38 51 v-6 M44 50 v-6" stroke="#a34a63" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<ellipse cx="33" cy="40" rx="17" ry="12.5" fill="#d67f97"/>' +
+            '<ellipse cx="33" cy="40" rx="17" ry="12.5" fill="none" stroke="#a34a63" stroke-width="1.5"/>' +
+            '<path d="M24 30 l2 -5 M31 28 l2 -5 M38 28 l2 -5 M45 30 l2 -5" stroke="#7a3b4f" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<circle cx="15" cy="34" r="9" fill="#d67f97"/>' +
+            '<polygon points="11,27 9,19 17,23" fill="#d67f97"/><polygon points="20,26 22,18 25,24" fill="#d67f97"/>' +
+            '<ellipse cx="10" cy="36" rx="5" ry="4" fill="#c2577a"/>' +
+            '<circle cx="9" cy="36" r="1" fill="#7a3b4f"/><circle cx="12" cy="36" r="1" fill="#7a3b4f"/>' +
+            '<path d="M13 42 q-2 4 2 5 q1 -3 -2 -5" fill="#ffffff"/>' +
+            '<circle cx="15" cy="31" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M50 38 q6 -2 4 4 q-2 4 -5 2" stroke="#a34a63" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+        cabra_macho: /* bode: chifres grandes curvados e barba */
+            SHADOW +
+            '<path d="M20 50 v-8 M28 51 v-8 M40 51 v-8 M48 50 v-8" stroke="#b8a88e" stroke-width="4" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="40" rx="17" ry="12" fill="#cbb99a"/>' +
+            '<ellipse cx="34" cy="40" rx="17" ry="12" fill="none" stroke="#a8842a" stroke-width="1.5"/>' +
+            '<ellipse cx="30" cy="36" rx="6" ry="4.5" fill="#a8842a"/><ellipse cx="42" cy="44" rx="5" ry="4" fill="#8a6a3b"/>' +
+            '<ellipse cx="16" cy="32" rx="8" ry="9" fill="#cbb99a"/>' +
+            '<path d="M11 26 Q1 24 1 13 Q8 17 12 22 M21 26 Q31 24 31 13 Q24 17 20 22" fill="none" stroke="#8a6a3b" stroke-width="4" stroke-linecap="round"/>' +
+            '<ellipse cx="16" cy="37" rx="5" ry="4" fill="#e8dfce"/>' +
+            '<circle cx="14" cy="37" r="1" fill="#7a3b4f"/><circle cx="18" cy="37" r="1" fill="#7a3b4f"/>' +
+            '<circle cx="13" cy="30" r="1.8" fill="#1a1a1a"/><circle cx="19" cy="30" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M15 41 q-1 7 -4 10 M18 41 q1 7 -1 10" stroke="#8a6a3b" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<path d="M51 36 q7 -4 6 -10" stroke="#cbb99a" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
+        ovelha_macho: /* carneiro: chifres enrolados grandes */
+            SHADOW +
+            '<path d="M22 50 v-6 M28 51 v-6 M38 51 v-6 M44 50 v-6" stroke="#3a3a3a" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<circle cx="34" cy="38" r="15" fill="#efe9dc"/>' +
+            '<circle cx="22" cy="41" r="9" fill="#efe9dc"/><circle cx="46" cy="41" r="9" fill="#efe9dc"/>' +
+            '<circle cx="26" cy="30" r="8" fill="#ffffff"/><circle cx="42" cy="30" r="8" fill="#ffffff"/>' +
+            '<ellipse cx="16" cy="37" rx="7" ry="9" fill="#3a3a3a"/>' +
+            '<path d="M10 28 a7 7 0 1 1 7 7 a4.5 4.5 0 1 0 -4.5 -4.5" fill="none" stroke="#c98d4e" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<path d="M23 27 a6 6 0 1 1 6 6" fill="none" stroke="#c98d4e" stroke-width="3" stroke-linecap="round"/>' +
+            '<circle cx="14" cy="36" r="1.8" fill="#fff"/><circle cx="14" cy="41" r="1.2" fill="#fff" opacity="0.7"/>',
+        vaca_macho: /* touro: marrom, chifres grandes, argola no focinho */
+            SHADOW +
+            '<path d="M20 50 v-8 M28 51 v-8 M40 51 v-8 M48 50 v-8" stroke="#6b4423" stroke-width="4.5" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="40" rx="17" ry="12.5" fill="#8a5a2b"/>' +
+            '<ellipse cx="34" cy="40" rx="17" ry="12.5" fill="none" stroke="#5d3617" stroke-width="1.5"/>' +
+            '<path d="M24 31 q6 -6 13 -2 q-6 4 -13 2" fill="#6b4423"/>' +
+            '<ellipse cx="16" cy="32" rx="8.5" ry="9.5" fill="#8a5a2b"/>' +
+            '<path d="M10 27 Q1 26 0 18 Q7 20 11 24 M22 27 Q31 26 32 18 Q25 20 21 24" fill="none" stroke="#e8dfce" stroke-width="4" stroke-linecap="round"/>' +
+            '<ellipse cx="16" cy="38" rx="6" ry="4.5" fill="#c98d6b"/>' +
+            '<circle cx="14" cy="38" r="1" fill="#5d3617"/><circle cx="18" cy="38" r="1" fill="#5d3617"/>' +
+            '<circle cx="16" cy="44" r="3" fill="none" stroke="#f3c623" stroke-width="2"/>' +
+            '<circle cx="12" cy="30" r="1.8" fill="#1a1a1a"/><circle cx="20" cy="30" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M51 36 q6 2 4 10" stroke="#8a5a2b" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="55" cy="47" r="2.5" fill="#3a2410"/>',
+        galinha_filhote: /* pintinho */
+            SHADOW +
+            '<path d="M28 52 v-5 M36 52 v-5" stroke="#f08c3c" stroke-width="2" stroke-linecap="round"/>' +
+            '<circle cx="33" cy="41" r="12" fill="#f7d154"/>' +
+            '<ellipse cx="36" cy="42" rx="6" ry="4.5" fill="#eab308"/>' +
+            '<circle cx="22" cy="32" r="8" fill="#f7d154"/>' +
+            '<polygon points="15,32 8,35 15,37" fill="#f08c3c"/>' +
+            '<circle cx="21" cy="31" r="1.8" fill="#1a1a1a"/>' +
+            '<path d="M20 25 q2 -4 5 -1" stroke="#eab308" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        pato_filhote: /* patinho */
+            SHADOW +
+            '<path d="M28 52 v-5 M36 52 v-5" stroke="#f08c3c" stroke-width="2" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="42" rx="12" ry="9" fill="#f7d154"/>' +
+            '<ellipse cx="37" cy="42" rx="6" ry="4.5" fill="#eab308"/>' +
+            '<circle cx="22" cy="32" r="8" fill="#f7d154"/>' +
+            '<ellipse cx="13" cy="34" rx="5" ry="3" fill="#f08c3c"/>' +
+            '<circle cx="21" cy="31" r="1.8" fill="#1a1a1a"/>',
+        peru_filhote: /* peru filhote */
+            SHADOW +
+            '<path d="M28 52 v-5 M36 52 v-5" stroke="#c98a1b" stroke-width="2" stroke-linecap="round"/>' +
+            '<path d="M42 44 q8 -8 4 -16 q-3 7 -8 9" fill="#c98d6b"/>' +
+            '<ellipse cx="32" cy="42" rx="11" ry="9" fill="#d9b380"/>' +
+            '<ellipse cx="35" cy="42" rx="5.5" ry="4.5" fill="#c98d6b"/>' +
+            '<circle cx="22" cy="32" r="7.5" fill="#d9b380"/>' +
+            '<polygon points="15,32 9,35 15,37" fill="#f3c623"/>' +
+            '<circle cx="21" cy="31" r="1.8" fill="#1a1a1a"/>',
+        coelho_filhote: /* coelhinho */
+            SHADOW +
+            '<ellipse cx="33" cy="43" rx="11" ry="8.5" fill="#f0ebe2"/>' +
+            '<ellipse cx="33" cy="43" rx="11" ry="8.5" fill="none" stroke="#cbb99a" stroke-width="1.5"/>' +
+            '<circle cx="21" cy="36" r="7.5" fill="#f0ebe2"/>' +
+            '<ellipse cx="18" cy="24" rx="2.6" ry="8" fill="#f0ebe2" transform="rotate(-10 18 24)"/>' +
+            '<ellipse cx="25" cy="24" rx="2.6" ry="8" fill="#f0ebe2" transform="rotate(8 25 24)"/>' +
+            '<ellipse cx="18" cy="25" rx="1.2" ry="4.5" fill="#f2c9c9" transform="rotate(-10 18 25)"/>' +
+            '<ellipse cx="25" cy="25" rx="1.2" ry="4.5" fill="#f2c9c9" transform="rotate(8 25 25)"/>' +
+            '<circle cx="20" cy="35" r="1.7" fill="#1a1a1a"/>' +
+            '<circle cx="17" cy="38" r="1.8" fill="#f2c9c9"/>' +
+            '<circle cx="44" cy="43" r="4" fill="#ffffff"/>',
+        porco_filhote: /* leitão */
+            SHADOW +
+            '<path d="M26 51 v-5 M34 51 v-5 M40 51 v-5" stroke="#e07f9c" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="42" rx="12" ry="9" fill="#f7c3d2"/>' +
+            '<ellipse cx="34" cy="42" rx="12" ry="9" fill="none" stroke="#e07f9c" stroke-width="1.5"/>' +
+            '<circle cx="21" cy="36" r="7.5" fill="#f7c3d2"/>' +
+            '<polygon points="17,30 16,24 21,27" fill="#f7c3d2"/><polygon points="24,29 26,23 28,28" fill="#f7c3d2"/>' +
+            '<ellipse cx="16" cy="37" rx="3.8" ry="3" fill="#f2a0b5"/>' +
+            '<circle cx="15" cy="37" r="0.9" fill="#a34a63"/><circle cx="17.5" cy="37" r="0.9" fill="#a34a63"/>' +
+            '<circle cx="20" cy="33" r="1.7" fill="#1a1a1a"/>' +
+            '<path d="M46 40 q5 -1 3 3 q-1 3 -4 2" stroke="#e07f9c" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        cabra_filhote: /* cabritinho */
+            SHADOW +
+            '<path d="M25 51 v-6 M33 51 v-6 M41 51 v-6" stroke="#e8e8e0" stroke-width="3" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="42" rx="12" ry="9" fill="#f8f4ea"/>' +
+            '<ellipse cx="34" cy="42" rx="12" ry="9" fill="none" stroke="#d8cdb8" stroke-width="1.5"/>' +
+            '<ellipse cx="21" cy="34" rx="6.5" ry="7.5" fill="#f8f4ea"/>' +
+            '<path d="M17 28 q-3 -4 -1 -7 M25 28 q3 -4 1 -7" fill="none" stroke="#c98d4e" stroke-width="2" stroke-linecap="round"/>' +
+            '<ellipse cx="21" cy="38" rx="4" ry="3" fill="#e8dfce"/>' +
+            '<circle cx="18" cy="32" r="1.7" fill="#1a1a1a"/><circle cx="24" cy="32" r="1.7" fill="#1a1a1a"/>' +
+            '<path d="M46 38 q5 -3 4 -8" stroke="#f8f4ea" stroke-width="3" fill="none" stroke-linecap="round"/>',
+        ovelha_filhote: /* cordeiro */
+            SHADOW +
+            '<path d="M26 51 v-5 M34 51 v-5 M41 51 v-5" stroke="#4a4a4a" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<circle cx="34" cy="41" r="11" fill="#ffffff"/>' +
+            '<circle cx="25" cy="43" r="7" fill="#ffffff"/><circle cx="43" cy="43" r="7" fill="#ffffff"/>' +
+            '<circle cx="29" cy="34" r="6" fill="#f8f8f4"/><circle cx="40" cy="34" r="6" fill="#f8f8f4"/>' +
+            '<ellipse cx="20" cy="38" rx="5.5" ry="7" fill="#6b5a4a"/>' +
+            '<circle cx="18" cy="36" r="1.6" fill="#fff"/>',
+        vaca_filhote: /* bezerro */
+            SHADOW +
+            '<path d="M25 51 v-6 M33 51 v-6 M41 51 v-6" stroke="#e8dcc8" stroke-width="3" stroke-linecap="round"/>' +
+            '<ellipse cx="34" cy="42" rx="12.5" ry="9" fill="#f5ead8"/>' +
+            '<ellipse cx="34" cy="42" rx="12.5" ry="9" fill="none" stroke="#d8cdb8" stroke-width="1.5"/>' +
+            '<ellipse cx="36" cy="39" rx="4.5" ry="3.5" fill="#c98d6b"/><ellipse cx="28" cy="45" rx="3" ry="2.5" fill="#c98d6b"/>' +
+            '<ellipse cx="21" cy="34" rx="6.5" ry="7.5" fill="#f5ead8"/>' +
+            '<ellipse cx="14" cy="30" rx="3.5" ry="2" fill="#e8dcc8" transform="rotate(-25 14 30)"/>' +
+            '<ellipse cx="28" cy="30" rx="3.5" ry="2" fill="#e8dcc8" transform="rotate(25 28 30)"/>' +
+            '<ellipse cx="21" cy="38" rx="4.5" ry="3.2" fill="#f2c9c9"/>' +
+            '<circle cx="19.5" cy="38" r="0.9" fill="#a34a63"/><circle cx="22.5" cy="38" r="0.9" fill="#a34a63"/>' +
+            '<circle cx="18" cy="32" r="1.7" fill="#1a1a1a"/><circle cx="24" cy="32" r="1.7" fill="#1a1a1a"/>' +
+            '<path d="M46 39 q5 1 3 8" stroke="#f5ead8" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+        ovo_chocando: /* ovo fecundado no ninho */
+            SHADOW +
+            '<path d="M12 48 Q32 58 52 48 L46 40 Q32 47 18 40 Z" fill="#c98d4e"/>' +
+            '<path d="M14 46 q6 4 12 1 M26 49 q7 2 13 -1 M38 47 q6 1 10 -2" stroke="#8a5a2b" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+            '<ellipse cx="32" cy="34" rx="11" ry="14" fill="#fdf6e3"/>' +
+            '<ellipse cx="32" cy="34" rx="11" ry="14" fill="none" stroke="#d8cdb8" stroke-width="1.5"/>' +
+            '<circle cx="27" cy="28" r="1.6" fill="#e8d9b8"/><circle cx="37" cy="36" r="1.4" fill="#e8d9b8"/><circle cx="30" cy="41" r="1.2" fill="#e8d9b8"/>' +
+            '<path d="M32 12 q2 3 0 5 M24 15 q1 3 -1 5 M40 15 q1 3 -1 5" stroke="#f3c623" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        coracao:
+            '<path d="M32 52 Q10 38 12 22 Q14 10 26 12 Q32 13 32 20 Q32 13 38 12 Q50 10 52 22 Q54 38 32 52 Z" fill="#e75480"/>' +
+            '<path d="M32 52 Q10 38 12 22 Q14 10 26 12 Q32 13 32 20 Q32 13 38 12 Q50 10 52 22 Q54 38 32 52 Z" fill="none" stroke="#b03a5e" stroke-width="2"/>' +
+            '<ellipse cx="23" cy="21" rx="4" ry="2.5" fill="#ffffff" opacity="0.55" transform="rotate(-25 23 21)"/>',
+
         /* ------------------------- PRÉDIOS (isométricos, 3 faces no SVG) ------------------------- */
         casa_simples:
             SHADOW +
@@ -1832,6 +2032,12 @@
     CASAS_ANIMAIS_DEFS.forEach(function (d) {
         for (var i = 0; i < 3; i++) WORLD_SPRITES[d.tipo + '_' + d.suf[i]] = d.fn(i);
     });
+
+    /* Apelidos dos machos com nome próprio (§46): mesmo desenho. */
+    WORLD_SPRITES.galo = WORLD_SPRITES.galinha_macho;
+    WORLD_SPRITES.bode = WORLD_SPRITES.cabra_macho;
+    WORLD_SPRITES.carneiro = WORLD_SPRITES.ovelha_macho;
+    WORLD_SPRITES.touro = WORLD_SPRITES.vaca_macho;
 
     /* ------------------------- NPCs MORADORES (Parte 2, 10/12/2026) ---- */
     /* Pessoas simples em 2D, no mesmo estilo dos demais desenhos: sombra

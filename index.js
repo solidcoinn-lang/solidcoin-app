@@ -562,9 +562,28 @@ function worldEstadoAnimal(estado, agoraMs) {
     const alimentado = !!(estado && estado.alimentadoEm && new Date(estado.alimentadoEm).getTime() >= inicio);
     const comAgua = !!(estado && estado.aguaEm && new Date(estado.aguaEm).getTime() >= inicio);
     const cicloPronto = !!inicio && (agoraMs - inicio) >= WORLD_HARVEST_CYCLE_MS;
-    const pronto = cicloPronto && alimentado && comAgua;
-    const estadoTxt = pronto ? 'pronto' : (!alimentado ? 'fome' : (!comAgua ? 'sede' : 'alimentado'));
-    return { alimentado, comAgua, cicloPronto, pronto, estado: estadoTxt };
+    // Reprodução (§46): filhote JOVEM (< 24h na casa, mesma idade mínima
+    // do abate) não produz — nem SC nem produto — mesmo alimentado e com
+    // água. Pode ser alimentado/dar água (prepara o primeiro ciclo, que
+    // fecha junto com a idade adulta). Sem compradoEm/placedAt (legado),
+    // é adulto, como no abate.
+    const adulto = worldAnimalAdulto(estado, agoraMs);
+    const pronto = adulto && cicloPronto && alimentado && comAgua;
+    const estadoTxt = !adulto ? 'jovem' : (pronto ? 'pronto' : (!alimentado ? 'fome' : (!comAgua ? 'sede' : 'alimentado')));
+    return { alimentado, comAgua, cicloPronto, pronto, adulto, jovem: !adulto, estado: estadoTxt };
+}
+
+// Adulto = chegou à casa (compra ou nascimento) há pelo menos 1 ciclo de
+// 24h — a MESMA idade mínima do abate (§44) e da reprodução (§46).
+// `estado` é o morador (compradoEm) ou a célula do animal solto (placedAt).
+function worldAnimalAdulto(estado, agoraMs) {
+    const chegou = estado && (estado.compradoEm || estado.placedAt);
+    if (!chegou) return true;
+    return (agoraMs - new Date(chegou).getTime()) >= WORLD_HARVEST_CYCLE_MS;
+}
+function worldAnimalAdultoEm(estado) {
+    const chegou = estado && (estado.compradoEm || estado.placedAt);
+    return chegou ? new Date(chegou).getTime() + WORLD_HARVEST_CYCLE_MS : null;
 }
 
 // Morador pronto para colher? Mesmo ciclo de 24h dos itens do mapa
@@ -595,12 +614,29 @@ function worldCasaInfo(c, agoraMs) {
     const item = WORLD_ITEMS[c.itemId] || {};
     if (!item.casaAnimal) return null;
     const casa = WORLD_CASAS_ANIMAIS[item.casaAnimal];
-    const moradores = (c.moradores || []).map(m => {
+    const capacidadeCasa = item.capacidade || 0;
+    const moradores = (c.moradores || []).map((m, idx) => {
         const est = worldEstadoAnimal(m, agoraMs);
         const cfg = WORLD_ALIMENTACAO_ANIMAIS[m.especie];
+        const repro = WORLD_REPRODUCAO[m.especie] || null;
+        // §46: sexo exibido já migrado (quem existia antes é fêmea — a
+        // migração grava no perfil; aqui o fallback é o mesmo valor, para
+        // /visitar mostrar igual antes de o dono abrir o jogo).
+        const sexo = repro ? (worldSexoValido(m.sexo) ? m.sexo : 'femea') : null;
+        const gestacao = worldGestacaoInfo(m, c, agoraMs);
+        const recurso = worldProducaoRecursoAnimal(m.especie, sexo, m.gestacao);
+        const descansoAteMs = m.descansoAte ? new Date(m.descansoAte).getTime() : null;
         return {
+            idx,
             especie: m.especie,
-            nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie,
+            especieNome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie,
+            // §46: nome pelo sexo (Galo, Pata, Touro...); sem sexo (gato,
+            // abelha...), o nome do catálogo, como antes.
+            nome: worldNomeAnimalSexo(m.especie, sexo),
+            sexo,
+            adulto: est.adulto,
+            jovem: est.jovem,
+            adultoEm: worldAnimalAdultoEm(m),
             pronto: est.pronto,
             alimentado: est.alimentado,
             comAgua: est.comAgua,
@@ -614,6 +650,17 @@ function worldCasaInfo(c, agoraMs) {
             // regra continua validada na rota do abate.
             compradoEm: m.compradoEm ? new Date(m.compradoEm).getTime() : null,
             estado: est.estado,
+            // §46: o que este animal rende ao colher (SC do ciclo sempre;
+            // produto conforme sexo/chocagem — macho não põe ovo nem dá
+            // leite, fêmea chocando não põe ovo de consumo).
+            produz: {
+                sc: (WORLD_ITEMS[m.especie] || {}).producao || 0,
+                recurso: recurso ? { inventario: recurso.inventario, chave: recurso.chave, nome: worldNomeProdutoServidor(recurso.chave), quantidade: recurso.quantidade } : null,
+                motivoSemProduto: recurso ? null : worldMotivoSemProduto(m.especie, sexo, m.gestacao)
+            },
+            gestacao,
+            descansoAte: descansoAteMs,
+            emDescanso: !!(descansoAteMs && agoraMs < descansoAteMs),
             comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null } : null
         };
     });
@@ -625,14 +672,17 @@ function worldCasaInfo(c, agoraMs) {
         tipo: item.casaAnimal,
         nome: casa ? casa.nome : item.casaAnimal,
         tamanho: item.tamanhoCasa || '',
-        capacidade: item.capacidade || 0,
+        capacidade: capacidadeCasa,
         total: moradores.length,
         prontos: moradores.filter(m => m.pronto).length,
         comFome: moradores.filter(m => m.estado === 'fome').length,
         comSede: moradores.filter(m => m.estado === 'sede').length,
         especies: casa ? casa.especies : [],
         comidas,
-        moradores
+        moradores,
+        // §46: resumo da reprodução DESTA casa para a UI montar a ação
+        // sem duplicar regra (a validação continua na rota).
+        reproducao: worldReproducaoCasaInfo(c, moradores, agoraMs)
     };
 }
 
@@ -1625,6 +1675,264 @@ const WORLD_ABATE = {
 };
 const WORLD_ABATE_IDADE_MIN_MS = WORLD_HARVEST_CYCLE_MS; // adulto = 1 ciclo de vida na cidade
 
+// =========================================================================
+// --- REPRODUÇÃO DOS ANIMAIS DE CORTE (16/12/2026, §46) ---
+// As 8 espécies abatíveis ganham macho e fêmea. Aves põem ovo fecundado
+// que choca; mamíferos ficam prenhas e nasce o filhote. Conversão de
+// tempo pedida pelo Amaury: meses reais -> dias no jogo; dias reais ->
+// horas no jogo. Tabela (tempo real conferido):
+//   galinha: incubação 21 dias          -> 21h de chocagem
+//   pata:    incubação ~28 dias         -> 28h
+//   perua:   incubação 28 dias          -> 28h
+//   coelha:  gestação ~31 dias (~1 mês) -> 1 dia (24h)
+//   porca:   gestação ~114 dias (~4m)   -> 4 dias
+//   cabra:   gestação ~150 dias (5m)    -> 5 dias
+//   ovelha:  gestação ~147 dias (~5m)   -> 5 dias
+//   vaca:    gestação ~283 dias (~9m)   -> 9 dias
+// Gato/cachorro/cavalo/abelha/peixe/tilápia ficam fora (sem sexo, como
+// antes). Regras (fonte única, servidor; a UI só exibe):
+// - Sexo escolhido na compra (mesmo preço); sem enviar, fêmea (mantém o
+//   comportamento de quem comprava antes: ovo/leite). MIGRAÇÃO: animal
+//   que já existia vira FÊMEA — ninguém perde produção de ovo/leite
+//   (alternar macho/fêmea cortaria ~metade dos ovos/leite de quem já
+//   tinha o plantel; macho se compra quando quiser reproduzir). Kit
+//   inicial mantém 2 galinhas fêmeas (1 galo cortaria os ovos do kit de
+//   4 para 2 por ciclo; o galo custa 40 SC, alcançável no começo).
+// - Produção viva por sexo: ovo e leite SÓ da fêmea; lã (ovelha/coelho)
+//   e banha (porco) dos dois sexos (vida real); o SC do ciclo é dos dois
+//   (alimentado + água, como sempre). Fêmea CHOCANDO não põe ovo de
+//   consumo (SC do ciclo mantém); prenha produz normal (leite/lã/banha
+//   durante a gestação, simplificação da vida real). Sem macho, a fêmea
+//   continua pondo ovo de consumo; com macho, idem — reprodução é ação
+//   separada do jogador, nunca automática.
+// - Reproduzir exige casal adulto (>= 24h) da mesma espécie na mesma
+//   casa, os dois alimentados e com água no ciclo atual, fêmea sem
+//   gestação/chocagem, fora do descanso e sem filhote aguardando vaga.
+//   Custo debitado atomicamente: 2 rações próprias da espécie (estoque
+//   legado aceito primeiro, como ao alimentar) + 2 águas + taxa SC de
+//   20% do preço do animal (vai ao admin). Uma gestação por fêmea; o
+//   macho pode cobrir mais de uma fêmea. Não exige vaga livre para
+//   começar: se a casa estiver lotada no nascimento, o filhote AGUARDA
+//   VAGA (não se perde) e entra na próxima abertura de vaga processada
+//   ao carregar o perfil (status/qualquer ação) ou na rota de registrar
+//   nascimento. Descanso da fêmea após cada cria: tabela abaixo (tempo
+//   de criar/amamentar o filhote, na escala do jogo).
+// - Filhote nasce JOVEM: não produz, não reproduz e não abate até
+//   completar 24h na casa (pode ser alimentado/dar água). Sexo sorteado
+//   50/50 ao vencer o prazo (gravado — registrar de novo não duplica
+//   nem troca o sexo). XP ao entrar na casa = metade do XP de compra.
+// - Abate (§44) vale para macho e fêmea adultos, mesmos rendimentos.
+//   Fêmea prenha/chocando (ou com filhote aguardando vaga) NÃO abate —
+//   motivo claro na recusa; em descanso, abate normal. O pai pode ser
+//   abatido durante a gestação (a gestação continua na fêmea).
+// Equilíbrio (contas em §46 das notas): custo total da reprodução
+// (ração+água à referência da cidade + taxa SC) fica em 25–60% do preço
+// de comprar o animal, com tempo de gestação + descanso + vaga ocupada
+// limitando o ritmo; abater o filhote assim que fica adulto rende, no
+// máximo, ~o mesmo por dia que a produção viva da espécie — filhote não
+// é impressora de SC e a taxa + o custo do abate voltam ao admin antes
+// de qualquer venda de carne à cidade.
+// =========================================================================
+const WORLD_REPRODUCAO = {
+    galinha: { femea: 'Galinha', macho: 'Galo',     tipo: 'chocagem', tempoReal: 'incubação de 21 dias',        duracaoHoras: 21,  descansoHoras: 72 },
+    pato:    { femea: 'Pata',    macho: 'Pato',     tipo: 'chocagem', tempoReal: 'incubação de ~28 dias',       duracaoHoras: 28,  descansoHoras: 96 },
+    peru:    { femea: 'Perua',   macho: 'Peru',     tipo: 'chocagem', tempoReal: 'incubação de 28 dias',        duracaoHoras: 28,  descansoHoras: 120 },
+    coelho:  { femea: 'Coelha',  macho: 'Coelho',   tipo: 'prenhez',  tempoReal: 'gestação de ~31 dias (1 mês)', duracaoHoras: 24,  descansoHoras: 96 },
+    porco:   { femea: 'Porca',   macho: 'Porco',    tipo: 'prenhez',  tempoReal: 'gestação de ~114 dias (4 meses)', duracaoHoras: 96, descansoHoras: 96 },
+    cabra:   { femea: 'Cabra',   macho: 'Bode',     tipo: 'prenhez',  tempoReal: 'gestação de ~150 dias (5 meses)', duracaoHoras: 120, descansoHoras: 120 },
+    ovelha:  { femea: 'Ovelha',  macho: 'Carneiro', tipo: 'prenhez',  tempoReal: 'gestação de ~147 dias (5 meses)', duracaoHoras: 120, descansoHoras: 120 },
+    vaca:    { femea: 'Vaca',    macho: 'Touro',    tipo: 'prenhez',  tempoReal: 'gestação de ~283 dias (9 meses)', duracaoHoras: 216, descansoHoras: 168 }
+};
+// Custo da reprodução (por cria): ração própria extra + água + taxa SC.
+const WORLD_REPRODUCAO_CUSTO = { racaoQuantidade: 2, aguaQuantidade: 2, taxaFracaoPreco: 0.2 };
+function worldSexoValido(sexo) { return sexo === 'femea' || sexo === 'macho'; }
+// Aceita 'femea'/'fêmea'/'macho' (caixa/acentos livres); null se inválido.
+function worldNormalizarSexo(valor) {
+    if (valor === undefined || valor === null || valor === '') return null;
+    const s = String(valor).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return worldSexoValido(s) ? s : 'invalido';
+}
+function worldNomeAnimalSexo(especie, sexo) {
+    const repro = WORLD_REPRODUCAO[especie];
+    if (repro && worldSexoValido(sexo)) return repro[sexo];
+    return (WORLD_ITEMS[especie] || {}).nome || especie;
+}
+function worldCustoReproducao(especie) {
+    const animal = WORLD_ITEMS[especie] || {};
+    const cfg = WORLD_ALIMENTACAO_ANIMAIS[especie];
+    return {
+        custoSC: Math.round((animal.preco || 0) * WORLD_REPRODUCAO_CUSTO.taxaFracaoPreco),
+        racao: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: WORLD_REPRODUCAO_CUSTO.racaoQuantidade, legadoChave: cfg.legado || null } : null,
+        agua: WORLD_REPRODUCAO_CUSTO.aguaQuantidade
+    };
+}
+function worldXpFilhote(especie) {
+    return Math.max(1, Math.round(((WORLD_ITEMS[especie] || {}).xp || 0) / 2));
+}
+// Produto vivo deste animal ao colher (null = só o SC do ciclo).
+// Ovo/leite só da fêmea; lã/banha dos dois; chocando não põe ovo.
+function worldProducaoRecursoAnimal(especie, sexo, gestacao) {
+    const rec = (WORLD_ITEMS[especie] || {}).producaoRecurso || null;
+    if (!rec) return null;
+    if ((rec.chave === 'ovos' || rec.chave === 'leite') && sexo === 'macho') return null;
+    if (rec.chave === 'ovos' && gestacao && gestacao.tipo === 'chocagem') return null;
+    return rec;
+}
+function worldMotivoSemProduto(especie, sexo, gestacao) {
+    const rec = (WORLD_ITEMS[especie] || {}).producaoRecurso || null;
+    if (!rec) return null;
+    if ((rec.chave === 'ovos' || rec.chave === 'leite') && sexo === 'macho') return 'macho';
+    if (rec.chave === 'ovos' && gestacao && gestacao.tipo === 'chocagem') return 'chocando';
+    return null;
+}
+// Estado serializado da gestação/chocagem de uma fêmea (null sem gestação).
+// estado: 'chocando' | 'prenhez' (no prazo) | 'aguardando_vaga' (prazo
+// vencido e casa lotada — o filhote não se perde) | 'pronto' (prazo
+// vencido com vaga; entra no próximo processamento do perfil).
+function worldGestacaoInfo(morador, celula, agoraMs) {
+    const g = morador && morador.gestacao;
+    if (!g || !g.prontoEm) return null;
+    const prontoEmMs = new Date(g.prontoEm).getTime();
+    const item = WORLD_ITEMS[celula.itemId] || {};
+    const vagaLivre = (celula.moradores || []).length < (item.capacidade || 0);
+    const vencida = agoraMs >= prontoEmMs;
+    return {
+        tipo: g.tipo,
+        especie: g.especie,
+        iniciadoEm: g.iniciadoEm ? new Date(g.iniciadoEm).getTime() : null,
+        prontoEm: prontoEmMs,
+        restanteMs: Math.max(0, prontoEmMs - agoraMs),
+        estado: !vencida ? (g.tipo === 'chocagem' ? 'chocando' : 'prenhez') : (vagaLivre ? 'pronto' : 'aguardando_vaga'),
+        filhoteSexo: g.filhoteSexo || null,
+        filhoteNome: g.filhoteSexo ? worldNomeAnimalSexo(g.especie, g.filhoteSexo) : null
+    };
+}
+// Resumo de reprodução da casa (por espécie reprodutível abrigada ou que
+// a casa aceita): contagens e se dá para reproduzir agora, com motivo.
+function worldReproducaoCasaInfo(celula, moradoresInfo, agoraMs) {
+    const item = WORLD_ITEMS[celula.itemId] || {};
+    const casa = WORLD_CASAS_ANIMAIS[item.casaAnimal];
+    const especies = {};
+    for (const especie of (casa ? casa.especies : [])) {
+        const repro = WORLD_REPRODUCAO[especie];
+        if (!repro) continue;
+        const daEspecie = moradoresInfo.filter(m => m.especie === especie);
+        const femeas = daEspecie.filter(m => m.sexo === 'femea');
+        const machos = daEspecie.filter(m => m.sexo === 'macho');
+        const femeasDisponiveis = femeas.filter(m => m.adulto && !m.gestacao && !m.emDescanso);
+        const machosAdultos = machos.filter(m => m.adulto);
+        let motivo = null;
+        if (!femeas.length) motivo = 'sem_femea';
+        else if (!machos.length) motivo = 'sem_macho';
+        else if (!femeasDisponiveis.length) motivo = femeas.some(m => m.gestacao) ? 'femea_ocupada' : (femeas.some(m => m.emDescanso) ? 'femea_descanso' : 'femea_jovem');
+        else if (!machosAdultos.length) motivo = 'macho_jovem';
+        especies[especie] = {
+            especie,
+            nomeFemea: repro.femea,
+            nomeMacho: repro.macho,
+            tipo: repro.tipo,
+            femeas: femeas.length,
+            machos: machos.length,
+            femeasAdultas: femeas.filter(m => m.adulto).length,
+            machosAdultos: machosAdultos.length,
+            femeasDisponiveis: femeasDisponiveis.length,
+            gestacoes: daEspecie.filter(m => m.gestacao).length,
+            aguardandoVaga: daEspecie.filter(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga').length,
+            podeReproduzir: !motivo,
+            motivo
+        };
+    }
+    return {
+        especies,
+        vagaLivre: moradoresInfo.length < (item.capacidade || 0),
+        aguardandoVaga: moradoresInfo.filter(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga').length,
+        gestacoes: moradoresInfo.filter(m => m.gestacao).map(m => ({ moradorIdx: m.idx, especie: m.especie, nome: m.nome, ...m.gestacao }))
+    };
+}
+// Tabela serializada para /status e /receitas (fonte única p/ a UI).
+function worldReproducaoSerializada() {
+    const tabela = {};
+    for (const [especie, repro] of Object.entries(WORLD_REPRODUCAO)) {
+        tabela[especie] = {
+            especie,
+            nomeFemea: repro.femea,
+            nomeMacho: repro.macho,
+            tipo: repro.tipo,
+            tempoReal: repro.tempoReal,
+            duracaoHoras: repro.duracaoHoras,
+            descansoHoras: repro.descansoHoras,
+            idadeMinHoras: WORLD_HARVEST_CYCLE_MS / (60 * 60 * 1000),
+            custo: worldCustoReproducao(especie),
+            xpFilhote: worldXpFilhote(especie),
+            precoAnimal: (WORLD_ITEMS[especie] || {}).preco || 0
+        };
+    }
+    return tabela;
+}
+// MIGRAÇÃO (§46): animal que já existia sem sexo vira FÊMEA (casa e solto)
+// — produção de ovo/leite intacta, ninguém perde nada. Determinística,
+// estável (grava uma vez) e idempotente. Devolve true se mudou algo.
+function worldMigrarSexoAnimais(world) {
+    let mudou = false;
+    for (const c of world.cells || []) {
+        if (WORLD_REPRODUCAO[c.itemId] && !worldSexoValido(c.sexo)) { c.sexo = 'femea'; mudou = true; }
+        for (const m of c.moradores || []) {
+            if (WORLD_REPRODUCAO[m.especie] && !worldSexoValido(m.sexo)) { m.sexo = 'femea'; mudou = true; }
+        }
+    }
+    return mudou;
+}
+// NASCIMENTOS (§46): processa gestações/chocagens vencidas. Com vaga, o
+// filhote entra na casa (jovem, sexo sorteado uma única vez e gravado,
+// XP creditado, fêmea entra em descanso a partir do parto/eclosão).
+// Sem vaga, fica AGUARDANDO VAGA na gestação da mãe — não se perde e
+// entra no próximo processamento com vaga. Idempotente: a gestação sai
+// da mãe no mesmo save em que o filhote entra. Chamado ao carregar o
+// perfil (status/qualquer ação) e após o abate liberar vaga.
+// Devolve a lista de nascimentos processados agora (para a resposta).
+function worldProcessarNascimentos(world, agoraMs) {
+    const nascimentos = [];
+    for (const c of world.cells || []) {
+        const item = WORLD_ITEMS[c.itemId] || {};
+        if (!item.casaAnimal || !c.moradores) continue;
+        for (const m of c.moradores) {
+            const g = m.gestacao;
+            if (!g || !g.prontoEm || agoraMs < new Date(g.prontoEm).getTime()) continue;
+            // Sexo sorteado ao vencer o prazo, gravado na gestação: se
+            // aguardar vaga, o filhote já tem sexo e nunca troca/duplica.
+            if (!worldSexoValido(g.filhoteSexo)) g.filhoteSexo = Math.random() < 0.5 ? 'femea' : 'macho';
+            if (c.moradores.length >= (item.capacidade || 0)) continue; // aguardando vaga
+            const especie = g.especie;
+            const sexo = g.filhoteSexo;
+            const prontoEmMs = new Date(g.prontoEm).getTime();
+            const repro = WORLD_REPRODUCAO[especie];
+            m.gestacao = null;
+            // Descanso conta do parto/eclosão (prontoEm), não da vaga.
+            m.descansoAte = new Date(prontoEmMs + (repro ? repro.descansoHoras : 72) * 60 * 60 * 1000);
+            const agoraData = new Date(agoraMs);
+            c.moradores.push({
+                especie, sexo,
+                compradoEm: agoraData, // nascimento: jovem por 24h
+                lastCollected: agoraData,
+                alimentadoEm: null, aguaEm: null,
+                descansoAte: null, gestacao: null
+            });
+            const xp = worldXpFilhote(especie);
+            world.xp += xp;
+            world.xpTotal += xp;
+            nascimentos.push({
+                x: c.x, y: c.y, especie, sexo,
+                nome: worldNomeAnimalSexo(especie, sexo),
+                nomeMae: worldNomeAnimalSexo(m.especie, m.sexo),
+                tipo: g.tipo, xpGanho: xp,
+                moradorIdx: c.moradores.length - 1
+            });
+        }
+    }
+    if (nascimentos.length) processarSubidaDeNivelMundo(world);
+    return nascimentos;
+}
+
 // RESÍDUOS: coleta MANUAL por lote-fonte, 1x por ciclo de 24h por lote
 // (c.ultimoResiduoEm), sem SC direto e sem produção automática — o resíduo
 // só vira valor depois da receita no Centro de Reciclagem (ou venda entre
@@ -1715,15 +2023,28 @@ function worldCadeias() {
         // cadeia (o animal vivo continua produzindo igual até lá).
         const abate = WORLD_ABATE[especie] || null;
         const abateSaidas = abate ? Object.entries(abate.outputs.produtos).map(([k, q]) => `${q} ${worldNomeProdutoServidor(k)}`) : [];
+        // Reprodução (§46): espécie de corte ganha macho/fêmea, custo,
+        // prazo e descanso na cadeia (fonte única p/ a UI).
+        const repro = WORLD_REPRODUCAO[especie] || null;
+        const custoRepro = repro ? worldCustoReproducao(especie) : null;
+        const produtoChave = a.producaoRecurso ? a.producaoRecurso.chave : null;
+        const soFemea = produtoChave === 'ovos' || produtoChave === 'leite';
         animais[especie] = {
             comida: { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: comidaNome, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null },
             agua: 1,
             produz: produz.join(' + ') || '—',
             abate: abate ? { custoSC: abate.custoSC, duracaoMin: abate.duracaoMin, outputs: abate.outputs, idadeMinHoras: WORLD_ABATE_IDADE_MIN_MS / (60 * 60 * 1000) } : null,
+            reproducao: repro ? {
+                nomeFemea: repro.femea, nomeMacho: repro.macho, tipo: repro.tipo,
+                tempoReal: repro.tempoReal, duracaoHoras: repro.duracaoHoras,
+                descansoHoras: repro.descansoHoras, custo: custoRepro,
+                xpFilhote: worldXpFilhote(especie), produtoSoFemea: soFemea
+            } : null,
             passos: [
                 ...worldCadeiaComida(cfg.comida.chave),
                 `Alimentar: 1 ${comidaNome} + 1 água (por animal, por ciclo de 24h)`,
-                `Colher após 24h: ${produz.join(' + ') || '—'}`,
+                `Colher após 24h: ${produz.join(' + ') || '—'}${soFemea ? ` (${worldNomeProdutoServidor(produtoChave)} só da ${repro.femea.toLowerCase()}; o ${repro.macho.toLowerCase()} rende só o SC do ciclo)` : ''}`,
+                ...(repro ? [`Reproduzir: casal adulto (${repro.femea.toLowerCase()} + ${repro.macho.toLowerCase()}) na mesma casa, alimentado e com água, por ${custoRepro.racao.quantidade} ${custoRepro.racao.nome} + ${custoRepro.agua} água + ${custoRepro.custoSC} SC — ${repro.tipo === 'chocagem' ? `ovo fecundado choca em ${repro.duracaoHoras}h` : `prenhez de ${repro.duracaoHoras}h`} (${repro.tempoReal} na vida real) e nasce um filhote jovem (+${worldXpFilhote(especie)} XP); a fêmea descansa ${repro.descansoHoras}h depois da cria`] : []),
                 ...(abate ? [`Ou abater o animal adulto no Frigorífico (${abate.custoSC} SC, ${abate.duracaoMin} min): ${abateSaidas.join(' + ')} — o animal sai da casa e a vaga libera`] : [])
             ]
         };
@@ -3457,6 +3778,11 @@ app.post('/api/game/comprar-movimentos', checkAuthenticated, async (req, res) =>
 // SolidCrush) e tem teto de WORLD_DAILY_HARVEST_CAP_SC por dia/usuário.
 // =========================================================================
 
+// Nascimentos processados ao carregar o perfil, por documento em memória
+// (para a rota de registrar nascimento responder o que acabou de nascer
+// sem duplicar nada — o processamento em si é idempotente).
+const worldNascimentosRecentes = new WeakMap();
+
 async function obterPerfilMundo(userId) {
     let world = await WorldProfile.findOne({ userId });
     if (!world) {
@@ -3471,12 +3797,26 @@ async function obterPerfilMundo(userId) {
             // Cadeias de produção (Parte 1): as 2 galinhas do kit nascem
             // ALIMENTADAS e COM ÁGUA no ciclo inicial, para o primeiro dia
             // não travar — o próximo ciclo já exige alimentar e dar água.
+            // Reprodução (§46): as 2 do kit são FÊMEAS (ovos do kit
+            // intactos: 4 por ciclo; 1 galo cortaria para 2 — o galo
+            // custa 40 SC e o iniciante compra quando quiser reproduzir).
             if (kit.moradores && kit.moradores.length) {
-                celula.moradores = kit.moradores.map(especie => ({ especie, compradoEm: agora, lastCollected: agora, alimentadoEm: agora, aguaEm: agora }));
+                celula.moradores = kit.moradores.map(especie => ({ especie, sexo: WORLD_REPRODUCAO[especie] ? 'femea' : null, compradoEm: agora, lastCollected: agora, alimentadoEm: agora, aguaEm: agora }));
             }
             world.cells.push(celula);
         }
         world.kitClaimed = true;
+        await world.save();
+    }
+    // Reprodução (§46): migração preguiçosa do sexo (quem já existia vira
+    // fêmea, sem perda) + nascimentos vencidos entram na casa se houver
+    // vaga (senão aguardam vaga). Roda ao carregar o perfil — ou seja,
+    // no /status e em qualquer ação do jogador — e só grava se mudou.
+    const migrou = worldMigrarSexoAnimais(world);
+    const nascimentos = worldProcessarNascimentos(world, Date.now());
+    if (nascimentos.length) worldNascimentosRecentes.set(world, nascimentos);
+    if (migrou || nascimentos.length) {
+        world.updatedAt = new Date();
         await world.save();
     }
     return world;
@@ -3541,6 +3881,10 @@ function serializarMundo(world, saldo) {
         abate: WORLD_ABATE,
         residuos: WORLD_RESIDUOS,
         adubo: WORLD_ADUBO,
+        // Reprodução (§46): tabela macho/fêmea, prazos, descanso e custo
+        // por espécie — FONTE ÚNICA no servidor; o front só exibe/monta
+        // a ação (compra com sexo, reproduzir, registrar nascimento).
+        reproducao: worldReproducaoSerializada(),
         // §45: consumo de energia/agua por predio e regra da estrada —
         // FONTE UNICA no servidor; o front (fase B) so exibe/valida visual.
         consumoPredios: WORLD_CONSUMO_PREDIO,
@@ -3557,9 +3901,18 @@ function serializarMundo(world, saldo) {
             const animal = (!casa && WORLD_ANIMAIS[c.itemId]) ? (() => {
                 const est = worldEstadoAnimal(c, agora);
                 const cfg = WORLD_ALIMENTACAO_ANIMAIS[c.itemId];
+                // §46: animal solto antigo é fêmea (migração sem perda) e
+                // não reproduz fora da casa; sexo/nome expostos p/ a UI.
+                const sexo = WORLD_REPRODUCAO[c.itemId] ? (worldSexoValido(c.sexo) ? c.sexo : 'femea') : null;
+                const recurso = worldProducaoRecursoAnimal(c.itemId, sexo, null);
                 return {
                     especie: c.itemId,
-                    nome: item.nome || c.itemId,
+                    especieNome: item.nome || c.itemId,
+                    nome: worldNomeAnimalSexo(c.itemId, sexo),
+                    sexo,
+                    adulto: est.adulto,
+                    jovem: est.jovem,
+                    adultoEm: worldAnimalAdultoEm(c),
                     pronto: est.pronto,
                     alimentado: est.alimentado,
                     comAgua: est.comAgua,
@@ -3568,6 +3921,12 @@ function serializarMundo(world, saldo) {
                     // Fase B (§44): idade do animal solto p/ o abate (UI).
                     compradoEm: c.placedAt ? new Date(c.placedAt).getTime() : null,
                     estado: est.estado,
+                    produz: {
+                        sc: item.producao || 0,
+                        recurso: recurso ? { inventario: recurso.inventario, chave: recurso.chave, nome: worldNomeProdutoServidor(recurso.chave), quantidade: recurso.quantidade } : null,
+                        motivoSemProduto: recurso ? null : worldMotivoSemProduto(c.itemId, sexo, null)
+                    },
+                    gestacao: null,
                     comida: cfg ? { inventario: cfg.comida.inventario, chave: cfg.comida.chave, nome: WORLD_ALIMENTO_NOMES[cfg.comida.chave] || cfg.comida.chave, quantidade: cfg.comida.quantidade, legadoChave: cfg.legado || null, legadoNome: cfg.legado ? (WORLD_ALIMENTO_NOMES[cfg.legado] || cfg.legado) : null } : null
                 };
             })() : null;
@@ -3992,6 +4351,15 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
         const animal = WORLD_ITEMS[especie];
         const tipoCasa = WORLD_ANIMAIS[especie];
         if (!animal || !tipoCasa) return res.status(400).json({ sucesso: false, mensagem: 'Animal inválido.' });
+        // Reprodução (§46): sexo escolhido na compra nas 8 espécies de
+        // corte (mesmo preço macho/fêmea). Sem enviar, FÊMEA (mantém o
+        // comportamento antigo: ovo/leite). Sexo inválido ou espécie sem
+        // macho/fêmea no jogo: recusa clara, sem débito.
+        const sexoPedido = worldNormalizarSexo(req.body.sexo);
+        if (sexoPedido === 'invalido') return res.status(400).json({ sucesso: false, mensagem: 'Sexo inválido — envie "femea" ou "macho".' });
+        if (sexoPedido && !WORLD_REPRODUCAO[especie]) return res.status(400).json({ sucesso: false, mensagem: `${animal.nome} não tem macho e fêmea no SolidWorld — só os animais de corte (galinha, pato, peru, coelho, porco, cabra, ovelha e vaca) têm.` });
+        const sexo = WORLD_REPRODUCAO[especie] ? (sexoPedido || 'femea') : null;
+        const nomeAnimal = worldNomeAnimalSexo(especie, sexo);
         if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
         const casaDef = WORLD_CASAS_ANIMAIS[tipoCasa];
         const world = await obterPerfilMundo(req.session.user.id);
@@ -4024,7 +4392,7 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
         try {
             const agora = new Date();
             if (!casaCelula.moradores) casaCelula.moradores = [];
-            casaCelula.moradores.push({ especie, compradoEm: agora, lastCollected: agora });
+            casaCelula.moradores.push({ especie, sexo, compradoEm: agora, lastCollected: agora });
             world.xp += animal.xp;
             world.xpTotal += animal.xp;
             subiu = processarSubidaDeNivelMundo(world);
@@ -4039,12 +4407,12 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
         const user = await User.findById(req.session.user.id);
         const admin = await User.findOne({ email: ADMIN_EMAIL });
         const promessas = [
-            new Transaction({ userId: user._id, tipo: 'Compra Animal SolidWorld', descricao: `${animal.emoji} ${animal.nome} no ${casaDef.nome} (${x},${y})`, valor: -animal.preco }).save()
+            new Transaction({ userId: user._id, tipo: 'Compra Animal SolidWorld', descricao: `${animal.emoji} ${nomeAnimal} no ${casaDef.nome} (${x},${y})`, valor: -animal.preco }).save()
         ];
         if (admin && user.email !== ADMIN_EMAIL) {
             admin.saldo += animal.preco;
             promessas.push(admin.save());
-            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${animal.nome} (${user.nome})`, valor: animal.preco }).save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${nomeAnimal} (${user.nome})`, valor: animal.preco }).save());
         }
         await Promise.all(promessas);
 
@@ -4053,11 +4421,12 @@ app.post('/api/world/animais/comprar', checkAuthenticated, async (req, res) => {
         const msgNivel = subiu > 0 ? ` Você subiu para o nível ${dados.level}!` : '';
         res.json({
             sucesso: true,
-            mensagem: `${animal.emoji} ${animal.nome} agora mora no seu ${casaDef.nome}! +${animal.xp} XP.${msgNivel}`,
+            mensagem: `${animal.emoji} ${nomeAnimal} agora mora no seu ${casaDef.nome}! +${animal.xp} XP.${msgNivel}`,
             subiuNivel: subiu > 0 ? dados.level : 0,
             mundo: dados,
             inventario: dados.inventario,
             novoSaldo: user.saldo,
+            animal: { especie, sexo, nome: nomeAnimal, preco: animal.preco },
             casa: { x, y, total: total + 1, capacidade }
         });
     } catch (e) {
@@ -4108,15 +4477,15 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
             const moradores = celula.moradores || [];
             if (!moradores.length) return res.status(400).json({ sucesso: false, mensagem: 'Esta casa ainda não tem moradores. Compre um animal no painel da casa.' });
             if (todos) {
-                alvos = moradores.map((m, idx) => ({ estado: m, nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie, especie: m.especie, idx }));
+                alvos = moradores.map((m, idx) => ({ estado: m, nome: worldNomeAnimalSexo(m.especie, m.sexo), especie: m.especie, idx }));
             } else {
                 if (!Number.isInteger(moradorIdx) || moradorIdx < 0 || moradorIdx >= moradores.length) return res.status(400).json({ sucesso: false, mensagem: 'Animal não encontrado nesta casa.' });
                 const m = moradores[moradorIdx];
-                alvos = [{ estado: m, nome: (WORLD_ITEMS[m.especie] || {}).nome || m.especie, especie: m.especie, idx: moradorIdx }];
+                alvos = [{ estado: m, nome: worldNomeAnimalSexo(m.especie, m.sexo), especie: m.especie, idx: moradorIdx }];
             }
         } else if (WORLD_ANIMAIS[celula.itemId]) {
             if (todos || moradorIdx !== null) return res.status(400).json({ sucesso: false, mensagem: 'Este animal mora solto no mapa — cuide de um de cada vez, sem "todos".' });
-            alvos = [{ estado: celula, nome: casaItem.nome || celula.itemId, especie: celula.itemId, idx: null }];
+            alvos = [{ estado: celula, nome: worldNomeAnimalSexo(celula.itemId, celula.sexo), especie: celula.itemId, idx: null }];
         } else {
             return res.status(400).json({ sucesso: false, mensagem: 'Este lote não tem animal para alimentar.' });
         }
@@ -4268,8 +4637,10 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
                     const est = worldEstadoAnimal(m, agora);
                     if (est.pronto) {
                         const a = WORLD_ITEMS[m.especie] || {};
-                        unidades.push({ celula: c, moradorIdx: idx, itemId: m.especie, producao: a.producao || 0, producaoRecurso: a.producaoRecurso || null });
-                    } else if (est.cicloPronto) {
+                        // §46: ovo/leite só da fêmea, chocando sem ovo de
+                        // consumo; lã/banha dos dois sexos; SC sempre.
+                        unidades.push({ celula: c, moradorIdx: idx, itemId: m.especie, producao: a.producao || 0, producaoRecurso: worldProducaoRecursoAnimal(m.especie, m.sexo, m.gestacao) });
+                    } else if (est.cicloPronto && est.adulto) {
                         if (est.estado === 'fome') pendentesFome++;
                         else if (est.estado === 'sede') pendentesSede++;
                     }
@@ -4280,13 +4651,16 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
                     // do produto/recurso na colheita final (SC e semente
                     // inalterados — teto diário e tesouraria intactos).
                     const bonus = (worldEhPlantaSemente(c.itemId) && item.producaoRecurso) ? worldBonusAdubo(c) : null;
-                    const recColheita = item.producaoRecurso
-                        ? { ...item.producaoRecurso, quantidade: item.producaoRecurso.quantidade + (bonus ? bonus.quantidade : 0) }
+                    // §46: animal solto rende produto conforme o sexo
+                    // (migração = fêmea, produção intacta).
+                    const recBase = WORLD_ANIMAIS[c.itemId] ? worldProducaoRecursoAnimal(c.itemId, c.sexo, null) : item.producaoRecurso;
+                    const recColheita = recBase
+                        ? { ...recBase, quantidade: recBase.quantidade + (bonus ? bonus.quantidade : 0) }
                         : null;
                     unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: recColheita, plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null, bonusAdubo: bonus });
                 } else if (WORLD_ANIMAIS[c.itemId]) {
                     const est = worldEstadoAnimal(c, agora);
-                    if (est.cicloPronto) {
+                    if (est.cicloPronto && est.adulto) {
                         if (est.estado === 'fome') pendentesFome++;
                         else if (est.estado === 'sede') pendentesSede++;
                     }
@@ -4307,11 +4681,17 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
                 const casaAlvo = alvo ? worldCasaInfo(alvo, agora) : null;
                 if (casaAlvo) {
                     if (casaAlvo.total === 0) return res.status(400).json({ sucesso: false, mensagem: `Este ${casaAlvo.nome} ainda não tem moradores. Compre um animal no painel da casa.` });
-                    // Diz exatamente o que falta: fome, sede ou só o tempo.
-                    const primeiroFalta = (alvo.moradores || []).map(m => ({ m, est: worldEstadoAnimal(m, agora) }))
+                    // Diz exatamente o que falta: jovem, fome, sede ou tempo.
+                    const estadosCasa = (alvo.moradores || []).map(m => ({ m, est: worldEstadoAnimal(m, agora) }));
+                    const jovemCasa = estadosCasa.find(({ est }) => est.jovem);
+                    if (jovemCasa && estadosCasa.every(({ est }) => est.jovem)) {
+                        const faltaH = Math.max(1, Math.ceil((worldAnimalAdultoEm(jovemCasa.m) - agora) / (60 * 60 * 1000)));
+                        return res.status(400).json({ sucesso: false, mensagem: `${worldNomeAnimalSexo(jovemCasa.m.especie, jovemCasa.m.sexo)} ainda é filhote — só produz depois de adulto (24h na casa, faltam ${faltaH}h). Alimente e dê água para preparar o primeiro ciclo.` });
+                    }
+                    const primeiroFalta = estadosCasa
                         .find(({ est }) => est.estado === 'fome' || est.estado === 'sede');
                     if (primeiroFalta) {
-                        const nomeAnimal = (WORLD_ITEMS[primeiroFalta.m.especie] || {}).nome || primeiroFalta.m.especie;
+                        const nomeAnimal = worldNomeAnimalSexo(primeiroFalta.m.especie, primeiroFalta.m.sexo);
                         return res.status(400).json({ sucesso: false, mensagem: worldMensagemFaltaAnimal(nomeAnimal, primeiroFalta.m.especie, primeiroFalta.est) });
                     }
                     return res.status(400).json({ sucesso: false, mensagem: `Nenhum animal pronto para colher neste ${casaAlvo.nome} — a produção leva 24h.` });
@@ -4326,7 +4706,11 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
                 // Animal antigo solto no mapa: mesma mensagem específica.
                 if (alvo && WORLD_ANIMAIS[alvo.itemId]) {
                     const estAlvo = worldEstadoAnimal(alvo, agora);
-                    const msgFalta = worldMensagemFaltaAnimal((WORLD_ITEMS[alvo.itemId] || {}).nome || alvo.itemId, alvo.itemId, estAlvo);
+                    if (estAlvo.jovem) {
+                        const faltaH = Math.max(1, Math.ceil((worldAnimalAdultoEm(alvo) - agora) / (60 * 60 * 1000)));
+                        return res.status(400).json({ sucesso: false, mensagem: `${worldNomeAnimalSexo(alvo.itemId, alvo.sexo)} ainda é filhote — só produz depois de adulto (24h, faltam ${faltaH}h).` });
+                    }
+                    const msgFalta = worldMensagemFaltaAnimal(worldNomeAnimalSexo(alvo.itemId, alvo.sexo), alvo.itemId, estAlvo);
                     if (msgFalta) return res.status(400).json({ sucesso: false, mensagem: msgFalta });
                 }
                 return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher neste lote.' });
@@ -4535,6 +4919,7 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         // Remover uma casa remove também os moradores (sem reembolso, como
         // qualquer item) — a mensagem avisa quantos animais saem junto.
         const nMoradores = (world.cells[idx].moradores || []).length;
+        const nGestacoes = (world.cells[idx].moradores || []).filter(m => m.gestacao).length;
         // NPCs moradores (Parte 2): remover uma residência dispensa os
         // moradores junto (sem reembolso) — a mensagem avisa quantos saem.
         const nNpcs = (world.cells[idx].npcs || []).length;
@@ -4543,10 +4928,11 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         await world.save();
         const user = await User.findById(req.session.user.id);
         const avisoMoradores = nMoradores > 0 ? ` ${nMoradores} ${nMoradores === 1 ? 'animal morava' : 'animais moravam'} na casa e foram removidos junto.` : '';
+        const avisoGestacoes = nGestacoes > 0 ? ` ${nGestacoes} ${nGestacoes === 1 ? 'gestação/chocagem foi removida' : 'gestações/chocagens foram removidas'} junto, sem reembolso.` : '';
         const avisoNpcs = nNpcs > 0 ? ` ${nNpcs} ${nNpcs === 1 ? 'morador foi dispensado' : 'moradores foram dispensados'} junto.` : '';
         const dadosRemover = serializarMundo(world, user ? user.saldo : 0);
         dadosRemover.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
-        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores}${avisoNpcs} O lote está livre (sem reembolso).`, mundo: dadosRemover, inventario: dadosRemover.inventario });
+        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores}${avisoGestacoes}${avisoNpcs} O lote está livre (sem reembolso).`, mundo: dadosRemover, inventario: dadosRemover.inventario });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao remover o item.' });
     }
@@ -4895,6 +5281,255 @@ app.post('/api/world/regar', checkAuthenticated, async (req, res) => {
 // sem duplicar animal, carne, resíduo ou efeito.
 // =========================================================================
 
+// Reproduzir um casal de animais de corte (§46).
+// POST /api/world/animais/reproduzir { x, y, especie, femeaIdx?, machoIdx? }
+// - (x,y) é a casa; especie é a espécie do casal. femeaIdx/machoIdx são
+//   opcionais: sem eles, o servidor escolhe a primeira fêmea disponível
+//   e o primeiro macho adulto da espécie na casa. Com eles, valida sexo,
+//   espécie e idade naquele índice (guarda contra índice deslocado).
+// - Exige casal ADULTO (>= 24h) da mesma espécie na mesma casa, os dois
+//   alimentados e com água no ciclo atual, fêmea sem gestação/chocagem,
+//   fora do descanso e sem filhote aguardando vaga. Não exige vaga livre
+//   (filhote aguardando vaga não se perde — ver nascimento).
+// - Custo: 2 rações próprias da espécie (legado primeiro) + 2 águas +
+//   taxa SC de 20% do preço (vai ao admin), tudo debitado
+//   condicional/atomicamente ANTES de gravar a gestação; falha ao salvar
+//   estorna tudo. Mesma fila por usuário da colheita/abate.
+app.post('/api/world/animais/reproduzir', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const especie = String(req.body.especie || '');
+        const femeaIdxPedido = (req.body.femeaIdx !== undefined && req.body.femeaIdx !== null) ? parseInt(req.body.femeaIdx, 10) : null;
+        const machoIdxPedido = (req.body.machoIdx !== undefined && req.body.machoIdx !== null) ? parseInt(req.body.machoIdx, 10) : null;
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const repro = WORLD_REPRODUCAO[especie];
+        if (!repro) {
+            const nomeEsp = (WORLD_ITEMS[especie] || {}).nome || especie;
+            return res.status(400).json({ sucesso: false, mensagem: `${nomeEsp} não reproduz no SolidWorld — só os animais de corte (galinha, pato, peru, coelho, porco, cabra, ovelha e vaca) têm macho e fêmea.` });
+        }
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const casaItem = WORLD_ITEMS[celula.itemId];
+        if (!casaItem || !casaItem.casaAnimal) {
+            return res.status(400).json({ sucesso: false, mensagem: `A reprodução acontece dentro da casa da espécie — toque num ${(WORLD_CASAS_ANIMAIS[WORLD_ANIMAIS[especie]] || {}).nome || 'casa de animais'} com um casal de ${repro.femea.toLowerCase()} e ${repro.macho.toLowerCase()}.` });
+        }
+        const moradores = celula.moradores || [];
+        const agora = Date.now();
+        // Escolhe/valida a fêmea e o macho.
+        function escolher(idxPedido, sexo, nomeSexo) {
+            if (idxPedido !== null) {
+                if (!Number.isInteger(idxPedido) || idxPedido < 0 || idxPedido >= moradores.length) return { erro: 'Animal não encontrado nesta casa.' };
+                const m = moradores[idxPedido];
+                if (m.especie !== especie || m.sexo !== sexo) return { erro: `Este animal não é ${sexo === 'femea' ? 'uma' : 'um'} ${nomeSexo.toLowerCase()} — atualize a cidade e tente de novo.` };
+                return { morador: m, idx: idxPedido };
+            }
+            const idx = moradores.findIndex(m => m.especie === especie && m.sexo === sexo &&
+                worldAnimalAdulto(m, agora) && (sexo === 'macho' || (!m.gestacao && !(m.descansoAte && agora < new Date(m.descansoAte).getTime()))));
+            if (idx < 0) {
+                const existe = moradores.some(m => m.especie === especie && m.sexo === sexo);
+                if (!existe) return { erro: sexo === 'femea'
+                    ? `Não há nenhuma ${repro.femea.toLowerCase()} nesta casa — compre uma ${repro.femea.toLowerCase()} para reproduzir.`
+                    : `Falta um ${repro.macho.toLowerCase()} nesta casa — compre um ${repro.macho.toLowerCase()} (mesmo preço da ${repro.femea.toLowerCase()}) para o casal reproduzir.` };
+                return { erro: null, semDisponivel: true };
+            }
+            return { morador: moradores[idx], idx };
+        }
+        const escolhaFemea = escolher(femeaIdxPedido, 'femea', repro.femea);
+        if (escolhaFemea.erro) return res.status(400).json({ sucesso: false, mensagem: escolhaFemea.erro });
+        const escolhaMacho = escolher(machoIdxPedido, 'macho', repro.macho);
+        if (escolhaMacho.erro) return res.status(400).json({ sucesso: false, mensagem: escolhaMacho.erro });
+        if (escolhaFemea.semDisponivel) {
+            const femeas = moradores.filter(m => m.especie === especie && m.sexo === 'femea');
+            if (femeas.some(m => m.gestacao && agora >= new Date(m.gestacao.prontoEm).getTime())) {
+                return res.status(400).json({ sucesso: false, codigo: 'aguardando_vaga', mensagem: `Um filhote de ${repro.femea.toLowerCase()} está aguardando vaga nesta casa — libere uma vaga para ele entrar antes de reproduzir de novo.` });
+            }
+            if (femeas.some(m => m.gestacao)) {
+                return res.status(400).json({ sucesso: false, codigo: 'femea_ocupada', mensagem: `A ${repro.femea.toLowerCase()} já está ${repro.tipo === 'chocagem' ? 'chocando um ovo fecundado' : 'prenha'} — uma cria por vez; espere o filhote nascer.` });
+            }
+            const emDescanso = femeas.find(m => m.descansoAte && agora < new Date(m.descansoAte).getTime());
+            if (emDescanso) {
+                const faltaH = Math.ceil((new Date(emDescanso.descansoAte).getTime() - agora) / (60 * 60 * 1000));
+                return res.status(400).json({ sucesso: false, codigo: 'femea_descanso', mensagem: `A ${repro.femea.toLowerCase()} está descansando depois da última cria — pode reproduzir de novo em ${faltaH}h.` });
+            }
+            return res.status(400).json({ sucesso: false, codigo: 'femea_jovem', mensagem: `A ${repro.femea.toLowerCase()} ainda é jovem — só reproduz adulta, com 24h na casa.` });
+        }
+        if (escolhaMacho.semDisponivel) {
+            return res.status(400).json({ sucesso: false, codigo: 'macho_jovem', mensagem: `O ${repro.macho.toLowerCase()} ainda é jovem — só reproduz adulto, com 24h na casa.` });
+        }
+        const femea = escolhaFemea.morador;
+        const macho = escolhaMacho.morador;
+        // Validações do casal escolhido (também quando veio por índice).
+        if (!worldAnimalAdulto(femea, agora)) {
+            const faltaH = Math.ceil((worldAnimalAdultoEm(femea) - agora) / (60 * 60 * 1000));
+            return res.status(400).json({ sucesso: false, codigo: 'femea_jovem', mensagem: `${repro.femea} ainda é jovem — só reproduz adulta, com 24h na casa (faltam ${faltaH}h).` });
+        }
+        if (!worldAnimalAdulto(macho, agora)) {
+            const faltaH = Math.ceil((worldAnimalAdultoEm(macho) - agora) / (60 * 60 * 1000));
+            return res.status(400).json({ sucesso: false, codigo: 'macho_jovem', mensagem: `${repro.macho} ainda é jovem — só reproduz adulto, com 24h na casa (faltam ${faltaH}h).` });
+        }
+        if (femea.gestacao) {
+            const aguardando = agora >= new Date(femea.gestacao.prontoEm).getTime();
+            return res.status(400).json({ sucesso: false, codigo: aguardando ? 'aguardando_vaga' : 'femea_ocupada', mensagem: aguardando
+                ? `${repro.femea} tem um filhote aguardando vaga nesta casa — libere uma vaga para ele entrar antes de reproduzir de novo.`
+                : `${repro.femea} já está ${repro.tipo === 'chocagem' ? 'chocando um ovo fecundado' : 'prenha'} — uma cria por vez; espere o filhote nascer.` });
+        }
+        if (femea.descansoAte && agora < new Date(femea.descansoAte).getTime()) {
+            const faltaH = Math.ceil((new Date(femea.descansoAte).getTime() - agora) / (60 * 60 * 1000));
+            return res.status(400).json({ sucesso: false, codigo: 'femea_descanso', mensagem: `${repro.femea} está descansando depois da última cria — pode reproduzir de novo em ${faltaH}h.` });
+        }
+        // Casal cuidado: os dois alimentados e com água no ciclo atual.
+        for (const [animalCasal, nomeCasal] of [[femea, repro.femea], [macho, repro.macho]]) {
+            const est = worldEstadoAnimal(animalCasal, agora);
+            if (!est.alimentado || !est.comAgua) {
+                const falta = [!est.alimentado ? 'alimentar' : null, !est.comAgua ? 'dar água' : null].filter(Boolean).join(' e ');
+                return res.status(400).json({ sucesso: false, codigo: 'casal_sem_cuidado', mensagem: `Para reproduzir, o casal precisa estar cuidado neste ciclo — falta ${falta} para ${nomeCasal.toLowerCase() === repro.femea.toLowerCase() ? 'a' : 'o'} ${nomeCasal.toLowerCase()}.` });
+            }
+        }
+        // Custo: 2 rações próprias (legado primeiro) + 2 águas + taxa SC.
+        const custo = worldCustoReproducao(especie);
+        const inv = await obterInventarioMundo(req.session.user.id);
+        const estoque = { ...(inv.produtos && inv.produtos.toObject ? inv.produtos.toObject() : inv.produtos || {}) };
+        const needs = [];
+        let restanteRacao = custo.racao.quantidade;
+        for (const chave of [custo.racao.legadoChave, custo.racao.chave]) {
+            if (!chave || restanteRacao <= 0) continue;
+            const usar = Math.min(restanteRacao, estoque[chave] || 0);
+            if (usar > 0) { needs.push({ inventario: 'produtos', chave, quantidade: usar }); restanteRacao -= usar; }
+        }
+        const temAgua = (inv.recursos && inv.recursos.agua) || 0;
+        if (restanteRacao > 0 || temAgua < custo.agua) {
+            const faltas = [];
+            if (restanteRacao > 0) faltas.push(`${custo.racao.quantidade} ${custo.racao.nome} (você tem ${(estoque[custo.racao.chave] || 0) + (custo.racao.legadoChave ? (estoque[custo.racao.legadoChave] || 0) : 0)})`);
+            if (temAgua < custo.agua) faltas.push(`${custo.agua} Água (você tem ${temAgua})`);
+            return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `Faltam insumos para a reprodução: ${faltas.join(', ')}. Ração extra: ${worldDicaAlimento(custo.racao.chave)}.` });
+        }
+        needs.push({ inventario: 'recursos', chave: 'agua', quantidade: custo.agua });
+        // Débito ATÔMICO da taxa SC (vai ao admin, como as receitas).
+        const debito = await User.updateOne(
+            { _id: req.session.user.id, saldo: { $gte: custo.custoSC } },
+            { $inc: { saldo: -custo.custoSC } }
+        );
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! A reprodução de ${repro.femea.toLowerCase()} custa ${custo.custoSC} SC de taxa, além de ${custo.racao.quantidade} ${custo.racao.nome} e ${custo.agua} águas.` });
+        const consumiu = await inventarioDebitarCondicional(req.session.user.id, needs);
+        if (!consumiu) {
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: custo.custoSC } });
+            return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: 'Insumos insuficientes no inventário para a reprodução.' });
+        }
+        // Grava a gestação/chocagem na fêmea; falha estorna tudo.
+        const iniciadoEm = new Date();
+        const prontoEm = new Date(iniciadoEm.getTime() + repro.duracaoHoras * 60 * 60 * 1000);
+        try {
+            femea.gestacao = { tipo: repro.tipo, especie, iniciadoEm, prontoEm, filhoteSexo: null };
+            world.updatedAt = iniciadoEm;
+            await world.save();
+        } catch (eSalvar) {
+            femea.gestacao = null;
+            await inventarioCreditar(req.session.user.id, needs).catch(() => {});
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: custo.custoSC } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao registrar a reprodução. Nada foi debitado.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const promessas = [
+            new Transaction({ userId: user._id, tipo: 'Reprodução SolidWorld', descricao: `Reprodução: ${repro.femea} + ${repro.macho} (${x},${y})`, valor: -custo.custoSC }).save()
+        ];
+        if (admin && user.email !== ADMIN_EMAIL) {
+            admin.saldo += custo.custoSC;
+            promessas.push(admin.save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Reprodução: ${repro.femea} (${user.nome})`, valor: custo.custoSC }).save());
+        }
+        await Promise.all(promessas);
+        const dados = serializarMundo(world, user.saldo);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const vagaLivre = moradores.length < (casaItem.capacidade || 0);
+        res.json({
+            sucesso: true,
+            mensagem: repro.tipo === 'chocagem'
+                ? `${repro.femea} pôs um ovo fecundado e começou a chocar! O filhote nasce em ${repro.duracaoHoras}h (${repro.tempoReal} na vida real).${vagaLivre ? '' : ' Atenção: a casa está lotada — libere uma vaga para o filhote entrar quando nascer.'}`
+                : `${repro.femea} ficou prenha! O filhote nasce em ${repro.duracaoHoras}h (${repro.tempoReal} na vida real).${vagaLivre ? '' : ' Atenção: a casa está lotada — libere uma vaga para o filhote entrar quando nascer.'}`,
+            reproducao: {
+                especie, tipo: repro.tipo,
+                femeaIdx: escolhaFemea.idx, machoIdx: escolhaMacho.idx,
+                nomeFemea: repro.femea, nomeMacho: repro.macho,
+                iniciadoEm: iniciadoEm.getTime(), prontoEm: prontoEm.getTime(),
+                duracaoHoras: repro.duracaoHoras, descansoHoras: repro.descansoHoras,
+                custo: { custoSC: custo.custoSC, racao: custo.racao, agua: custo.agua },
+                consumidos: needs, vagaLivre
+            },
+            mundo: dados,
+            inventario: dados.inventario,
+            novoSaldo: user.saldo
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao reproduzir os animais.' });
+    }
+});
+
+// Registrar nascimento(s) de uma casa (§46).
+// POST /api/world/animais/nascimento { x, y }
+// Os nascimentos vencidos também entram sozinhos ao carregar o perfil
+// (status/qualquer ação) e quando o abate libera vaga; esta rota é a
+// ação explícita da UI e é IDEMPOTENTE: chamar de novo não duplica
+// filhote nem XP. Casa lotada: responde aguardando_vaga, sem perder o
+// filhote — ele entra quando uma vaga liberar.
+app.post('/api/world/animais/nascimento', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const casaItem = WORLD_ITEMS[celula.itemId];
+        if (!casaItem || !casaItem.casaAnimal) return res.status(400).json({ sucesso: false, mensagem: 'Este lote não é uma casa de animais — filhotes nascem dentro da casa da espécie.' });
+        // obterPerfilMundo já processou os vencidos com vaga; processa de
+        // novo por segurança (idempotente — sem gestação vencida, nada muda).
+        const agora = Date.now();
+        const novos = worldProcessarNascimentos(world, agora);
+        if (novos.length) {
+            world.updatedAt = new Date();
+            await world.save();
+        }
+        const recentes = (worldNascimentosRecentes.get(world) || []).filter(n => n.x === x && n.y === y);
+        const nascimentos = [...recentes, ...novos.filter(n => n.x === x && n.y === y)];
+        const casa = worldCasaInfo(celula, agora);
+        const aguardando = casa.reproducao.gestacoes.filter(g => g.estado === 'aguardando_vaga');
+        const emAndamento = casa.reproducao.gestacoes.filter(g => g.estado === 'chocando' || g.estado === 'prenhez');
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        let mensagem;
+        if (nascimentos.length) {
+            mensagem = nascimentos.map(n => `Nasceu um filhote: ${n.nome} ${n.sexo === 'femea' ? '(fêmea)' : '(macho)'} de ${n.nomeMae.toLowerCase()}! +${n.xpGanho} XP. Ele é jovem por 24h — alimente e dê água para preparar o primeiro ciclo.`).join(' ');
+        } else if (aguardando.length) {
+            mensagem = `O filhote já nasceu, mas a casa está lotada (${casa.total}/${casa.capacidade}) — ele está aguardando vaga e entra assim que uma liberar (abata ou remova outro animal). Nada se perde.`;
+        } else if (emAndamento.length) {
+            const g = emAndamento[0];
+            const faltaH = Math.max(1, Math.ceil(g.restanteMs / (60 * 60 * 1000)));
+            mensagem = g.tipo === 'chocagem'
+                ? `O ovo fecundado ainda está chocando — o filhote nasce em ${faltaH}h.`
+                : `A fêmea ainda está prenha — o filhote nasce em ${faltaH}h.`;
+        } else {
+            mensagem = 'Nenhum nascimento para registrar nesta casa agora.';
+        }
+        res.json({
+            sucesso: true,
+            mensagem,
+            nascimentos,
+            aguardandoVaga: aguardando,
+            gestacoes: casa.reproducao.gestacoes,
+            mundo: dados,
+            inventario: dados.inventario
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao registrar o nascimento.' });
+    }
+});
+
 // Abater um animal adulto no Frigorífico.
 // POST /api/world/animais/abater { x, y, moradorIdx?, especie? }
 // - (x,y) é a casa do animal (moradorIdx = índice na casa) ou o animal
@@ -4945,10 +5580,21 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
         if (especiePedida && especiePedida !== especie) {
             return res.status(400).json({ sucesso: false, mensagem: 'Este animal não é o que você selecionou — atualize a cidade e tente de novo.' });
         }
-        const nomeAnimal = (WORLD_ITEMS[especie] || {}).nome || especie;
+        const sexoAnimal = morador ? morador.sexo : celula.sexo;
+        const nomeAnimal = worldNomeAnimalSexo(especie, sexoAnimal);
         const abate = WORLD_ABATE[especie];
         if (!abate) {
             return res.status(400).json({ sucesso: false, mensagem: `${nomeAnimal} não é animal de corte — gato, cachorro, cavalo, abelha, peixe e tilápia não são abatidos no Frigorífico.` });
+        }
+        // §46: fêmea prenha/chocando (ou com filhote aguardando vaga)
+        // NÃO abate — o filhote se perderia. Em descanso, abate normal;
+        // o pai pode ser abatido durante a gestação.
+        if (morador && morador.gestacao) {
+            const g = morador.gestacao;
+            const aguardando = Date.now() >= new Date(g.prontoEm).getTime();
+            return res.status(400).json({ sucesso: false, codigo: 'femea_gestante', mensagem: aguardando
+                ? `${nomeAnimal} tem um filhote aguardando vaga nesta casa — libere uma vaga (abata ou remova outro animal) para o filhote entrar antes de abater a mãe.`
+                : `${nomeAnimal} está ${g.tipo === 'chocagem' ? 'chocando um ovo fecundado' : 'prenha'} e não pode ser abatida agora — espere o filhote nascer.` });
         }
         const idadeMs = compradoEm ? (Date.now() - new Date(compradoEm).getTime()) : WORLD_ABATE_IDADE_MIN_MS;
         if (idadeMs < WORLD_ABATE_IDADE_MIN_MS) {
@@ -4981,12 +5627,16 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
         }
         // Tira o animal da casa (vaga libera) ou do mapa (lote libera) e
         // grava a produção do abate. Qualquer falha devolve animal + custo.
-        const celulaSolta = morador ? null : { x: celula.x, y: celula.y, itemId: celula.itemId, placedAt: celula.placedAt, lastCollected: celula.lastCollected, alimentadoEm: celula.alimentadoEm || null, aguaEm: celula.aguaEm || null };
-        const moradorRemovido = morador ? { especie: morador.especie, compradoEm: morador.compradoEm, lastCollected: morador.lastCollected, alimentadoEm: morador.alimentadoEm || null, aguaEm: morador.aguaEm || null } : null;
+        const celulaSolta = morador ? null : { x: celula.x, y: celula.y, itemId: celula.itemId, sexo: celula.sexo || null, placedAt: celula.placedAt, lastCollected: celula.lastCollected, alimentadoEm: celula.alimentadoEm || null, aguaEm: celula.aguaEm || null };
+        const moradorRemovido = morador ? { especie: morador.especie, sexo: morador.sexo || null, compradoEm: morador.compradoEm, lastCollected: morador.lastCollected, alimentadoEm: morador.alimentadoEm || null, aguaEm: morador.aguaEm || null, descansoAte: morador.descansoAte || null, gestacao: morador.gestacao || null } : null;
         let prod = null;
+        let nascimentosAbate = [];
         try {
             if (morador) celula.moradores.splice(moradorIdx, 1);
             else world.cells = world.cells.filter(c => !(c.x === x && c.y === y));
+            // §46: a vaga liberada pode receber um filhote que aguardava
+            // vaga nesta casa — entra agora, no mesmo save.
+            nascimentosAbate = worldProcessarNascimentos(world, Date.now());
             world.updatedAt = new Date();
             await world.save();
             const agora = new Date();
@@ -5042,9 +5692,10 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
         const saidasTxt = Object.entries(abate.outputs.produtos).map(([k, q]) => `${q} ${worldNomeProdutoServidor(k)}`).join(' + ');
         res.json({
             sucesso: true,
-            mensagem: `${nomeAnimal} foi para o Frigorífico. Em ${abate.duracaoMin} min você coleta: ${saidasTxt}. A vaga na casa ficou livre.`,
+            mensagem: `${nomeAnimal} foi para o Frigorífico. Em ${abate.duracaoMin} min você coleta: ${saidasTxt}. A vaga na casa ficou livre.${nascimentosAbate.length ? ` Um filhote que aguardava vaga entrou na casa: ${nascimentosAbate.map(n => n.nome).join(', ')}!` : ''}`,
             producao: { id: prod._id, receitaId: prod.receitaId, buildingCellId: prod.buildingCellId, startedAt: prod.startedAt, finishesAt: prod.finishesAt, status: prod.status },
-            abate: { especie, nome: nomeAnimal, custoSC: abate.custoSC, duracaoMin: abate.duracaoMin, outputs: abate.outputs },
+            abate: { especie, sexo: sexoAnimal || null, nome: nomeAnimal, custoSC: abate.custoSC, duracaoMin: abate.duracaoMin, outputs: abate.outputs },
+            nascimentos: nascimentosAbate,
             mundo: dados,
             inventario: dados.inventario,
             novoSaldo: user.saldo
@@ -5172,7 +5823,7 @@ app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
 
 app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     try {
-        res.json({ sucesso: true, receitas: worldReceitasSerializadas(), consumoPredios: WORLD_CONSUMO_PREDIO, consumoAbate: WORLD_CONSUMO_ABATE, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO });
+        res.json({ sucesso: true, receitas: worldReceitasSerializadas(), consumoPredios: WORLD_CONSUMO_PREDIO, consumoAbate: WORLD_CONSUMO_ABATE, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO, reproducao: worldReproducaoSerializada() });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
     }
