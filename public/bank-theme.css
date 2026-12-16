@@ -1175,6 +1175,20 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-msg[style*="255, 107, 107"]:not(:empty) {
     background: #512c2c; color: #ffdada !important;
 }
+/* Ícone(s) do que foi colhido/coletado na mensagem (16/12/2026):
+   sprite SVG do recurso/produto em chip dourado, antes do texto —
+   substitui o trigo fixo que aparecia em qualquer colheita. */
+#sec-solidworld .world-msg-icones {
+    display: inline-flex; gap: 4px; flex-wrap: wrap;
+    vertical-align: middle; margin-right: 7px;
+}
+#sec-solidworld .world-msg-icone {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: rgba(212, 175, 55, .16);
+    border: 1px solid rgba(212, 175, 55, .55);
+}
+#sec-solidworld .world-msg-icone svg { width: 26px; height: 26px; display: block; }
 #sec-solidworld .world-suspenso {
     background: #512c2c; border: 1px solid #8a4a4a; color: #ffdada; border-radius: 14px;
 }

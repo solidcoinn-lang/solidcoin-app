@@ -5185,9 +5185,12 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
         const avisoPendentes = (tudo && (pendentesFome > 0 || pendentesSede > 0))
             ? ` ${pendentesFome > 0 ? `${pendentesFome} ${pendentesFome === 1 ? 'animal está' : 'animais estão'} com fome` : ''}${pendentesFome > 0 && pendentesSede > 0 ? ' e ' : ''}${pendentesSede > 0 ? `${pendentesSede} ${pendentesSede === 1 ? 'animal está' : 'animais estão'} com sede` : ''} — alimente e dê água para colherem no próximo ciclo.`
             : '';
+        // Sem ícone fixo no texto (antes era um trigo 🌾 para qualquer
+        // colheita — até água): o front desenha o sprite do que foi
+        // colhido a partir de recursosColhidos/totalSC desta resposta.
         res.json({
             sucesso: true,
-            mensagem: `🌾 Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}${resumoSementes}${resumoLotes}${avisoPendentes}`,
+            mensagem: `Você colheu ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} e ganhou +${totalSC} SC e +${xpGanho} XP!${resumoRecursos}${resumoSementes}${resumoLotes}${avisoPendentes}`,
             mundo: dados, inventario: dados.inventario, novoSaldo: user.saldo, totalSC, itensColhidos: colhidos.length,
             recursosColhidos: creditosRecurso, plantasColhidas: plantasColhidas.length,
             sementesGanhas, lotesLivres, bonusAdubo: bonusAduboColhidos

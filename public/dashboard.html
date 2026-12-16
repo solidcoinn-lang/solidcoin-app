@@ -3080,10 +3080,58 @@
             tentar();
         }
 
-        function worldMostrarMsg(texto, erro, rolar) {
+        // Ícone do que foi colhido/coletado na mensagem (16/12/2026):
+        // antes a colheita vinha sempre com um trigo fixo no texto do
+        // servidor — colher água mostrava trigo. Agora o front desenha
+        // o sprite (SVG próprio, sem emoji) de cada recurso/produto
+        // creditado, a partir dos créditos que a resposta já traz
+        // (recursosColhidos/produtos/residuos). Texto e valores da
+        // mensagem não mudam; só o ícone acompanha o que foi colhido.
+        function worldIconesMensagemHtml(icones) {
+            if (!icones || !icones.length || typeof worldSprite !== 'function') return '';
+            const chips = icones.slice(0, 6).map(ic => {
+                const chave = typeof ic === 'string' ? ic : ic.chave;
+                const rotulo = (typeof ic === 'object' && ic.rotulo) ? ic.rotulo : worldNomeProduto(chave);
+                return `<span class="world-msg-icone" title="${worldEsc(rotulo)}" role="img" aria-label="${worldEsc(rotulo)}">${worldSpriteProduto(chave, 26)}</span>`;
+            }).join('');
+            return `<span class="world-msg-icones">${chips}</span>`;
+        }
+        // Créditos [{chave, quantidade}] -> um ícone por recurso/produto
+        // distinto (soma as quantidades no rótulo; semente só aparece se
+        // for a única coisa colhida — com milho, o ícone é o milho).
+        function worldIconesDeCreditos(creditos) {
+            const soma = new Map();
+            for (const c of (creditos || [])) {
+                if (!c || !c.chave) continue;
+                soma.set(c.chave, (soma.get(c.chave) || 0) + (c.quantidade || 0));
+            }
+            let chaves = [...soma.keys()].filter(k => !String(k).startsWith('semente_'));
+            if (!chaves.length) chaves = [...soma.keys()];
+            return chaves.map(k => ({ chave: k, rotulo: `+${soma.get(k)} ${worldNomeProduto(k)}` }));
+        }
+        // Outputs de receita {recursos:{}, produtos:{}} -> mesmos ícones.
+        function worldIconesDeOutputs(outputs) {
+            const creditos = [];
+            for (const [chave, qtd] of Object.entries((outputs && outputs.recursos) || {})) creditos.push({ chave, quantidade: qtd });
+            for (const [chave, qtd] of Object.entries((outputs && outputs.produtos) || {})) creditos.push({ chave, quantidade: qtd });
+            return worldIconesDeCreditos(creditos);
+        }
+        // Colheita: ícone de cada recurso/produto colhido e, quando a
+        // colheita também rende SC, a moeda ao lado (água com +0 SC
+        // mostra só a água). Colheita só de SC (serviço, animal sem
+        // produto no ciclo) mostra só a moeda.
+        function worldIconesColheita(data) {
+            const icones = worldIconesDeCreditos(data && data.recursosColhidos);
+            const totalSC = (data && data.totalSC) || 0;
+            if (totalSC > 0 || !icones.length) icones.push({ chave: 'moeda', rotulo: `+${totalSC} SC` });
+            return icones;
+        }
+        function worldMostrarMsg(texto, erro, rolar, icones) {
             const el = document.getElementById('world-msg');
             if (!el) return;
-            el.textContent = texto || '';
+            const iconesHtml = worldIconesMensagemHtml(icones);
+            if (iconesHtml) el.innerHTML = iconesHtml + `<span>${worldEsc(texto || '')}</span>`;
+            else el.textContent = texto || '';
             el.style.color = erro ? '#ff6b6b' : '#22c55e';
             // Feedback de colheita precisa ser VISTO: o #world-msg fica no
             // topo e o botão Colher, bem abaixo — sem rolar, a recusa
@@ -3133,7 +3181,7 @@
                 // primeiro acesso do dia): avisa uma vez por sessão.
                 if (worldData.bonusAgua && worldData.bonusAgua.creditado && !worldBonusAguaAvisado) {
                     worldBonusAguaAvisado = true;
-                    worldMostrarMsg(`Bônus diário: +${worldData.bonusAgua.quantidade} águas no seu inventário! Use para regar suas plantas.`);
+                    worldMostrarMsg(`Bônus diário: +${worldData.bonusAgua.quantidade} águas no seu inventário! Use para regar suas plantas.`, false, false, [{ chave: 'agua', rotulo: `+${worldData.bonusAgua.quantidade} Água` }]);
                 }
                 // NPCs moradores (Parte 2): avisos da rotina diária
                 // (chegadas e partidas) — uma mensagem só, junto com o
@@ -4620,8 +4668,9 @@
                     worldSelectedCell = { x, y };
                     worldDesenharTudo();
                     worldAbrirInspetor(x, y);
-                    worldMostrarMsg(data.mensagem);
-                    worldMostrarMsgInspetor(data.mensagem, true);
+                    const iconesResiduos = worldIconesDeCreditos(data.residuos);
+                    worldMostrarMsg(data.mensagem, false, false, iconesResiduos);
+                    worldMostrarMsgInspetor(data.mensagem, true, iconesResiduos);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível coletar os resíduos.', true);
@@ -4700,10 +4749,12 @@
         }
         // Mensagem dentro do painel aberto (balão ou Detalhes) — é onde o
         // jogador está olhando depois de uma ação.
-        function worldMostrarMsgInspetor(texto, sucesso) {
+        function worldMostrarMsgInspetor(texto, sucesso, icones) {
             const el = document.getElementById(worldPainelModo === 'balao' ? 'world-balao-msg' : 'world-insp-msg');
             if (!el) return false;
-            el.textContent = texto || '';
+            const iconesHtml = worldIconesMensagemHtml(icones);
+            if (iconesHtml) el.innerHTML = iconesHtml + `<span>${worldEsc(texto || '')}</span>`;
+            else el.textContent = texto || '';
             el.classList.toggle('world-insp-msg-sucesso', !!sucesso);
             el.classList.add('world-insp-msg-visivel');
             if (worldPainelModo !== 'balao') el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -5363,7 +5414,7 @@
             const qtd = sementeId ? worldQtdSemente(sementeId) : 0;
             const bonusLote = (data.bonusAdubo || []).find(b => b.x === x && b.y === y);
             const corpo = `
-                <div class="world-insp-msg world-insp-msg-sucesso world-insp-msg-visivel" role="alert">${worldEsc((data.mensagem || 'Colheita feita!') + worldTextoBonusAdubo(data))}</div>
+                <div class="world-insp-msg world-insp-msg-sucesso world-insp-msg-visivel" role="alert">${worldIconesMensagemHtml(worldIconesColheita(data))}<span>${worldEsc((data.mensagem || 'Colheita feita!') + worldTextoBonusAdubo(data))}</span></div>
                 ${bonusLote ? `<p class="world-plantio-adubado">${worldSprite('adubo_organico', 18)} O adubo rendeu <strong>+${bonusLote.quantidade} ${worldEsc(worldNomeProduto(bonusLote.chave))} a mais</strong> (+50%) nesta colheita!</p>` : ''}
                 <p>A planta foi colhida e <strong>o lote (${x}, ${y}) ficou livre</strong> para uma nova plantação.</p>
                 <p><strong>+1 ${worldEsc(nomeSemente)}</strong> foi para o seu inventário (você tem <strong>${qtd}</strong>) — dá para plantar de novo com a semente da colheita, sem comprar.</p>
@@ -6129,12 +6180,12 @@
                     } else if (peloInspetor && worldData.cells.some(c => c.x === x && c.y === y)) {
                         worldSelectedCell = { x, y };
                         worldAbrirInspetor(x, y);
-                        worldMostrarMsgInspetor(mensagemColheita, true);
+                        worldMostrarMsgInspetor(mensagemColheita, true, worldIconesColheita(data));
                     } else {
                         worldSelectedCell = null;
                         worldFecharInspetor();
                     }
-                    worldMostrarMsg(mensagemColheita, false, !peloInspetor);
+                    worldMostrarMsg(mensagemColheita, false, !peloInspetor, worldIconesColheita(data));
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
                     const msg = data.mensagem || 'Nada para colher.';
@@ -6247,7 +6298,7 @@
                     worldDesenharTudo();
                     worldFecharInspetor();
                     if (data.totalSC) worldMostrarFloat(`+${data.totalSC} SC`, null, null, 'world-float-gold');
-                    worldMostrarMsg(data.mensagem + worldTextoBonusAdubo(data), false, true);
+                    worldMostrarMsg(data.mensagem + worldTextoBonusAdubo(data), false, true, worldIconesColheita(data));
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Nada pronto para colher.', true, true);
@@ -6594,11 +6645,16 @@
                 if (!data.sucesso) { worldMostrarMsg(data.mensagem || 'Não foi possível coletar o aluguel.', true); worldMostrarMsgInspetor(data.mensagem || 'Não foi possível coletar o aluguel.', false); return; }
                 worldData = data.mundo;
                 if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
-                worldMostrarMsg(data.mensagem);
+                const celAluguel = worldData.cells.find(cc => cc.x === x && cc.y === y);
+                const iconesAluguel = [
+                    ...(celAluguel ? [{ chave: celAluguel.itemId, rotulo: 'Aluguel' }] : []),
+                    { chave: 'moeda', rotulo: `+${data.valor} SC de aluguel` }
+                ];
+                worldMostrarMsg(data.mensagem, false, false, iconesAluguel);
                 worldMostrarFloat(`+${data.valor} SC`, x, y, 'world-float-gold');
                 worldDesenharTudo();
                 const c = worldData.cells.find(cc => cc.x === x && cc.y === y);
-                if (c) { worldSelectedCell = { x, y }; worldAbrirInspetor(x, y); worldMostrarMsgInspetor(data.mensagem, true); }
+                if (c) { worldSelectedCell = { x, y }; worldAbrirInspetor(x, y); worldMostrarMsgInspetor(data.mensagem, true, iconesAluguel); }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao coletar o aluguel.', true);
             }
@@ -6796,12 +6852,12 @@
                     const lista = worldLerProducoes();
                     lista.push({ id: data.producao.id, receitaId, buildingCellId: data.producao.buildingCellId, startedAt: data.producao.startedAt, finishesAt: data.producao.finishesAt, status: 'produzindo' });
                     worldSalvarProducoes(lista);
-                    worldMostrarMsg(data.mensagem);
+                    worldMostrarMsg(data.mensagem, false, false, worldIconesDeOutputs(r.outputs));
                     worldDesenharProducoesAndamento();
                     await carregarStatusSolidWorld();
                     await worldCarregarInventario();
                     worldReabrirInspetorSeAberto();
-                    worldMostrarMsgInspetor(data.mensagem, true);
+                    worldMostrarMsgInspetor(data.mensagem, true, worldIconesDeOutputs(r.outputs));
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
                     worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0);
                 } else {
@@ -6887,13 +6943,13 @@
                 const data = await res.json();
                 if (data.sucesso) {
                     worldSalvarProducoes(worldLerProducoes().filter(p => String(p.id) !== String(producaoId)));
-                    worldMostrarMsg(data.mensagem);
+                    worldMostrarMsg(data.mensagem, false, false, worldIconesDeCreditos(data.produtos));
                     worldDesenharProducoesAndamento();
                     await carregarStatusSolidWorld();
                     await worldCarregarInventario();
                     await worldCarregarMissoes();
                     worldReabrirInspetorSeAberto();
-                    worldMostrarMsgInspetor(data.mensagem, true);
+                    worldMostrarMsgInspetor(data.mensagem, true, worldIconesDeCreditos(data.produtos));
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível coletar.', true);
                     worldMostrarMsgInspetor(data.mensagem || 'Não foi possível coletar.', false);
@@ -7557,7 +7613,8 @@
                 });
                 const data = await res.json();
                 if (data.sucesso) {
-                    worldMostrarMsg(data.mensagem);
+                    worldMostrarMsg(data.mensagem, false, false,
+                        data.recompensaSC ? [{ chave: 'moeda', rotulo: `+${data.recompensaSC} SC` }] : null);
                     await worldCarregarMissoes();
                     await carregarStatusSolidWorld();
                 } else {
