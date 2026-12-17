@@ -2395,60 +2395,52 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld.world-tela-cheia .world-card { padding: 10px 12px; }
 }
 
-/* --- Água com litros e fusão redonda (16/12/2026, §54) ---
-   Rios/lagos vizinhos se fundem num corpo só: cada lote desenha uma
-   elipse arredondada sobre o losango e pontes elípticas para os
-   vizinhos ortogonais, sem borda interna — quanto mais lotes, maior
-   e mais redondo o lago. Selo com os litros do lote e rótulo do
-   corpo (Rio/Lago + litros totais) no lote representante. */
-#sec-solidworld .world-agua-fusao {
-    position: absolute; left: 50%; top: 50%;
-    width: 76px; height: 38px;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: radial-gradient(ellipse at 42% 38%, #9de4ec 0%, #5db6d6 55%, #3d93bc 100%);
-    box-shadow: inset 0 0 0 2px rgba(52, 127, 154, .55);
-    pointer-events: none; z-index: 1;
+/* --- Água encaixada no losango + selos legíveis (16/12/2026, §58) ---
+   Correção do print do Amaury: a elipse da §54 parecia uma bolha azul
+   solta sobre os lotes e o selo de litros era cortado pelos lotes da
+   frente. O desenho agora é um SVG dentro do losango do lote (praia de
+   areia nas arestas expostas, faixas rasa→funda, espuma, ondas e
+   brilho recortados; aresta com vizinho de água sem praia nem borda,
+   fusão sem costura). Os selos de litros/capacidade vivem numa camada
+   por cima de TODOS os lotes (dentro do lote nenhum z-index vence o
+   lote da frente), contra-escalados no zoom de longe para ler. */
+#sec-solidworld .world-agua-desenho {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; pointer-events: none;
 }
-#sec-solidworld .world-agua-fusao::after {
-    content: ""; position: absolute; inset: 7px 12px;
-    border-radius: 50%;
-    background: radial-gradient(ellipse at 45% 40%, rgba(255,255,255,.5), rgba(255,255,255,0) 65%);
+#sec-solidworld .world-agua-desenho .world-water-flow {
+    animation: worldWaterFlow 3.2s ease-in-out infinite alternate;
 }
-#sec-solidworld .world-agua-ponte {
-    position: absolute; left: 50%; top: 50%;
-    width: 58px; height: 30px;
-    border-radius: 50%;
-    background: radial-gradient(ellipse at 45% 40%, #7cc8e2, #459ec2 75%);
-    pointer-events: none; z-index: 1;
+#sec-solidworld .world-agua-brilho { animation: worldAguaBrilho 3.8s ease-in-out infinite; }
+@keyframes worldAguaBrilho { 0%, 100% { opacity: .08; } 50% { opacity: .28; } }
+#sec-solidworld .world-selos-camada {
+    position: absolute; inset: 0; z-index: 600; pointer-events: none;
 }
-/* Vizinhos isométricos: +x direita-baixo, +y esquerda-baixo,
-   -x esquerda-cima, -y direita-cima (centros a 36px/18px). */
-#sec-solidworld .world-agua-ponte-leste { transform: translate(calc(-50% + 18px), calc(-50% + 9px)) rotate(26.565deg); }
-#sec-solidworld .world-agua-ponte-sul { transform: translate(calc(-50% - 18px), calc(-50% + 9px)) rotate(-26.565deg); }
-#sec-solidworld .world-agua-ponte-oeste { transform: translate(calc(-50% - 18px), calc(-50% - 9px)) rotate(26.565deg); }
-#sec-solidworld .world-agua-ponte-norte { transform: translate(calc(-50% + 18px), calc(-50% - 9px)) rotate(-26.565deg); }
-#sec-solidworld .world-cell-water .world-water-waves { z-index: 2; }
-#sec-solidworld .world-agua-selo {
-    position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
-    z-index: 4; pointer-events: none;
-    background: rgba(16, 27, 20, .88); color: #a8dcf9;
-    border: 1px solid #347f9a; border-radius: 9px;
-    font-size: 9px; font-weight: bold; line-height: 1.5;
-    padding: 0 5px; white-space: nowrap;
+/* No modo mover os selos apagam junto com os lotes ocupados. */
+#sec-solidworld .world-iso-world.world-movendo .world-selos-camada { opacity: .35; }
+#sec-solidworld .world-selos-camada .world-agua-selo {
+    position: absolute; z-index: 2; pointer-events: none;
+    transform: translate(-50%, -50%)
+        scale(min(2.3, max(1, calc(0.82 / var(--world-zoom, 1)))));
+    background: rgba(16, 27, 20, .92); color: #d8f1ff;
+    border: 1px solid #62bede; border-radius: 10px;
+    font-size: 10.5px; font-weight: bold; line-height: 1.55;
+    padding: 0 8px; white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(16, 27, 20, .55);
 }
-#sec-solidworld .world-agua-selo-baixo { color: #ffb86b; border-color: #c97b2d; }
-#sec-solidworld .world-agua-rotulo {
-    position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%);
-    z-index: 5; pointer-events: none;
-    background: rgba(16, 27, 20, .9); color: #d8f1ff;
-    border: 1px solid #347f9a; border-radius: 10px;
-    font-size: 10px; font-weight: bold; line-height: 1.6;
-    padding: 0 7px; white-space: nowrap;
+#sec-solidworld .world-selos-camada .world-agua-selo-baixo { color: #ffb86b; border-color: #c97b2d; }
+/* De longe (zoom < 0,6) o selo do corpo mostra só os litros — o nome
+   volta ao aproximar; assim o selo legível não cobre os vizinhos. */
+#sec-solidworld .world-zoom-longe .world-agua-nome { display: none; }
+#sec-solidworld .world-selos-camada .world-casa-selo {
+    position: absolute; top: auto; left: auto; z-index: 1; pointer-events: none;
+    transform: translate(-50%, -50%)
+        scale(min(1.45, max(1, calc(0.55 / var(--world-zoom, 1)))));
+    box-shadow: 0 1px 3px rgba(16, 27, 20, .5);
 }
 #sec-solidworld .world-agua-linha { color: #a8dcf9; }
 #sec-solidworld .world-reservatorio-selo {
-    background: rgba(16, 27, 20, .88); color: #a8dcf9; border-color: #347f9a;
+    background: rgba(16, 27, 20, .92); color: #a8dcf9; border-color: #347f9a;
 }
 
 /* ==========================================================================

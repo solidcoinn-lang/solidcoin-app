@@ -3747,6 +3747,7 @@
                 // Zoom atual p/ o CSS contra-escalar a etiqueta do lote
                 // selecionado (nome legível mesmo no zoom de encaixe).
                 grid.style.setProperty('--world-zoom', worldCam.zoom);
+                grid.classList.toggle('world-zoom-longe', worldCam.zoom < 0.6);
             }
             // Porcentagem + botões desabilitados nos limites do zoom.
             const pct = document.getElementById('world-zoom-pct');
@@ -3949,19 +3950,102 @@
             return { x, y };
         }
 
-        // Ondas do rio/lago DENTRO do losango do lote: o <span> vive dentro
-        // de .world-iso-ground, que é recortado pelo clip-path do losango —
-        // então a água nunca sai do lote nem flutua acima dele. Os caminhos
-        // são mais largos que o losango (x de -8 a 88) para o vai-e-vem
-        // horizontal não deixar borda vazia. O desenho flutuante antigo
-        // (sprite 52×52 ancorado na base de um lote 64×32 + worldBob) era
-        // o que fazia o rio parecer uma mancha azul flutuando no print.
-        function worldOndasAgua() {
-            return '<span class="world-water-waves"><svg viewBox="0 0 64 32" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g class="world-water-flow">'
-                + '<path d="M-8 11 Q4 7 16 11 T40 11 T64 11 T88 11" fill="none" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round" opacity="0.9"/>'
-                + '<path d="M-8 19 Q4 15 16 19 T40 19 T64 19 T88 19" fill="none" stroke="#a8dcf9" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>'
-                + '<path d="M-8 26 Q4 23 16 26 T40 26 T64 26" fill="none" stroke="#d8f1ff" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>'
-                + '</g></svg></span>';
+        // Água encaixada no losango do lote (§58, correção visual do
+        // print do Amaury de 16/12/2026): a elipse da §54 flutuava sobre
+        // os lotes vizinhos ("bolha azul solta") e o selo de litros,
+        // dentro do lote, era cortado pelos lotes da frente. Agora o
+        // desenho é um SVG DENTRO do .world-iso-ground (recortado pelo
+        // clip-path do losango 72×36): praia de areia clara só nas
+        // arestas EXPOSTAS (vizinho de terra/estrada/construção/bloqueado),
+        // água rasa → funda em faixas paralelas à margem, espuma branca
+        // na linha d'água exposta, ondas animadas e brilho recortados
+        // pela forma da água. Aresta com vizinho de água NÃO tem praia
+        // nem borda: a água vai até a aresta e os lotes fundidos viram
+        // um corpo só, sem costura interna (§54 intacta). Arestas do
+        // losango: norte = NE (topo→direita), leste = SE, sul = SW,
+        // oeste = NW — mesma vizinhança ortogonal do servidor.
+        function worldAguaDesenhoSvg(c, prefixo) {
+            const v = (c.agua && c.agua.vizinhos) || {};
+            const exposta = { norte: !v.norte, leste: !v.leste, sul: !v.sul, oeste: !v.oeste };
+            const ordemArestas = ['norte', 'leste', 'sul', 'oeste'];
+            // Forma da água recuada `margem` px (perpendicular) só nas
+            // arestas expostas, com cantos arredondados: canto entre duas
+            // arestas expostas arredonda mais (ponta da praia), canto com
+            // um vizinho de água só suaviza, canto interno do lago (dois
+            // vizinhos de água) preenche o vértice sem deixar areia.
+            function forma(margem, raioMax) {
+                const d = e => exposta[e] ? margem : 0;
+                const r5 = Math.sqrt(5);
+                const linhas = {
+                    norte: [1, -2, 36 - d('norte') * r5],
+                    leste: [1, 2, 108 - d('leste') * r5],
+                    sul: [1, -2, -36 + d('sul') * r5],
+                    oeste: [1, 2, 36 + d('oeste') * r5]
+                };
+                const inter = (l1, l2) => {
+                    const det = l1[0] * l2[1] - l2[0] * l1[1];
+                    return [(l1[2] * l2[1] - l2[2] * l1[1]) / det, (l1[0] * l2[2] - l2[0] * l1[2]) / det];
+                };
+                const verts = [
+                    { p: inter(linhas.oeste, linhas.norte), arestas: ['oeste', 'norte'] },
+                    { p: inter(linhas.norte, linhas.leste), arestas: ['norte', 'leste'] },
+                    { p: inter(linhas.leste, linhas.sul), arestas: ['leste', 'sul'] },
+                    { p: inter(linhas.sul, linhas.oeste), arestas: ['sul', 'oeste'] }
+                ];
+                const fmt = q => q[0].toFixed(1) + ' ' + q[1].toFixed(1);
+                const aoLongo = (de, para, dist) => {
+                    const dx = para[0] - de[0], dy = para[1] - de[1];
+                    const len = Math.hypot(dx, dy) || 1;
+                    const t = Math.min(dist, len / 2) / len;
+                    return [de[0] + dx * t, de[1] + dy * t];
+                };
+                verts.forEach((vert, i) => {
+                    const nExp = vert.arestas.filter(e => exposta[e]).length;
+                    const raio = nExp === 2 ? raioMax : (nExp === 1 ? Math.min(3, raioMax) : 0);
+                    vert.entrada = aoLongo(vert.p, verts[(i + 3) % 4].p, raio);
+                    vert.saida = aoLongo(vert.p, verts[(i + 1) % 4].p, raio);
+                    vert.raio = raio;
+                });
+                let caminho = '';
+                verts.forEach((vert, i) => {
+                    caminho += (i === 0 ? 'M' : ' L') + fmt(vert.entrada);
+                    caminho += vert.raio > 0 ? ' Q' + fmt(vert.p) + ' ' + fmt(vert.saida) : ' L' + fmt(vert.saida);
+                });
+                // Espuma só nos trechos expostos da linha d'água.
+                let espuma = '';
+                ordemArestas.forEach((aresta, i) => {
+                    if (!exposta[aresta]) return;
+                    espuma += ' M' + fmt(verts[i].saida) + ' L' + fmt(verts[(i + 1) % 4].entrada);
+                });
+                return { caminho: caminho + ' Z', espuma };
+            }
+            const rasa = forma(4.6, 9);
+            const idClip = 'world-agua-clip-' + prefixo + '-' + c.x + '-' + c.y;
+            // Contorno da praia só nas arestas expostas do losango.
+            const cantos = [[36, 0], [72, 18], [36, 36], [0, 18]];
+            let contorno = '';
+            ordemArestas.forEach((aresta, i) => {
+                if (!exposta[aresta]) return;
+                const a = cantos[i], b = cantos[(i + 1) % 4];
+                contorno += ' M' + a[0] + ' ' + a[1] + ' L' + b[0] + ' ' + b[1];
+            });
+            return '<svg class="world-agua-desenho" viewBox="0 0 72 36" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+                + '<defs><clipPath id="' + idClip + '"><path d="' + rasa.caminho + '"/></clipPath></defs>'
+                + '<polygon points="36,0 72,18 36,36 0,18" fill="#eedcae"/>'
+                + '<path d="' + forma(2.1, 7).caminho + '" fill="#e6cf96"/>'
+                + '<path d="' + rasa.caminho + '" fill="#a8e4ee"/>'
+                + '<path d="' + forma(7.6, 11).caminho + '" fill="#62bede"/>'
+                + '<path d="' + forma(11.2, 13).caminho + '" fill="#4da9cf"/>'
+                + '<g clip-path="url(#' + idClip + ')">'
+                + '<ellipse class="world-agua-brilho" cx="27" cy="11" rx="17" ry="5" fill="#ffffff" opacity="0.20"/>'
+                + '<g class="world-water-flow" fill="none" stroke-linecap="round">'
+                + '<path d="M-8 11 Q4 7 16 11 T40 11 T64 11 T88 11" stroke="#eafaff" stroke-width="1.4" opacity="0.5"/>'
+                + '<path d="M-8 19 Q4 15 16 19 T40 19 T64 19 T88 19" stroke="#d8f1ff" stroke-width="1.2" opacity="0.38"/>'
+                + '<path d="M-8 26 Q4 23 16 26 T40 26 T64 26" stroke="#ffffff" stroke-width="1.1" opacity="0.28"/>'
+                + '</g></g>'
+                + (rasa.espuma ? '<path d="' + rasa.espuma + '" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>' : '')
+                + (contorno ? '<path d="' + contorno + '" fill="none" stroke="#b3924f" stroke-width="1.4" opacity="0.75"/>' : '')
+                + '</svg>';
         }
 
         // Chão do lote (visual do protótipo aprovado por Amaury em
@@ -4043,25 +4127,79 @@
             return `<span class="world-iso-rotulo">${worldEsc(worldNomeCurtoLote(item.nome))}</span>`;
         }
 
-        // Água fundida (§54): elipse arredondada + pontes para os
-        // vizinhos ortogonais, selo de litros do lote e rótulo do corpo
-        // no lote representante (o de menor x+y do corpo fundido).
-        function worldAguaFusaoHtml(c, mapa) {
-            if (!c.agua) return '';
-            const v = c.agua.vizinhos || {};
-            let html = '<span class="world-agua-fusao" aria-hidden="true"></span>';
-            if (v.leste) html += '<span class="world-agua-ponte world-agua-ponte-leste" aria-hidden="true"></span>';
-            if (v.sul) html += '<span class="world-agua-ponte world-agua-ponte-sul" aria-hidden="true"></span>';
-            if (v.oeste) html += '<span class="world-agua-ponte world-agua-ponte-oeste" aria-hidden="true"></span>';
-            if (v.norte) html += '<span class="world-agua-ponte world-agua-ponte-norte" aria-hidden="true"></span>';
-            const baixo = c.agua.capacidade > 0 && c.agua.litros <= c.agua.capacidade * 0.2;
-            html += `<span class="world-agua-selo${baixo ? ' world-agua-selo-baixo' : ''}">${c.agua.litros}L</span>`;
-            // Representante do corpo: nenhum vizinho de água com x+y menor.
-            const ehRepresentante = !v.oeste && !v.norte;
-            if (ehRepresentante && c.agua.corpoLotes > 1) {
-                html += `<span class="world-agua-rotulo">${worldEsc(c.agua.corpoNome)} • ${c.agua.corpoLitros}L</span>`;
-            }
-            return html;
+        // Selos de capacidade/litros numa camada POR CIMA de todos os
+        // lotes (§58): dentro do lote, o selo ficava preso no contexto
+        // de empilhamento dele e os lotes da frente (z-index maior)
+        // cortavam o texto ("...00" escondido no print do Amaury) —
+        // nenhum z-index interno resolve isso. A camada é irmã dos
+        // lotes, no fim do mapa, com pointer-events none: o balão e os
+        // botões de zoom (fora do grid) continuam por cima dela.
+        // Água: UM selo por corpo fundido, no centro do corpo —
+        // "Lago • 437L" / "Rio • 292L" / "100L" no lote sozinho
+        // (litros por lote continuam no balão e no aria-label). Casa,
+        // chocadeira, residência e reservatório: selo sobre o desenho,
+        // abaixo do nome do lote. O CSS contra-escala os selos no zoom
+        // de longe (--world-zoom) para continuarem legíveis, e de longe
+        // o nome do corpo some (.world-zoom-longe), ficando só os litros.
+        function worldSelosCamadaHtml(cells, centroFn) {
+            let html = '';
+            (cells || []).forEach(c => {
+                let selo = null;
+                if (c.casa) selo = { texto: c.casa.total + '/' + c.casa.capacidade, classe: 'world-casa-selo' };
+                else if (c.chocadeira) selo = { texto: c.chocadeira.ocupacaoEspacos + '/' + c.chocadeira.capacidadeEspacos, classe: 'world-casa-selo world-chocadeira-selo' };
+                else if (c.residencia && c.residencia.total > 0) selo = { texto: c.residencia.total + ' mor.', classe: 'world-casa-selo' };
+                if (c.reservatorio) selo = { texto: c.reservatorio.guardado + '/' + c.reservatorio.capacidade + 'L', classe: 'world-casa-selo world-reservatorio-selo' };
+                if (!selo) return;
+                const centro = centroFn(c.x, c.y);
+                html += '<span class="' + selo.classe + '" style="left:' + centro.x.toFixed(1) + 'px;top:' + (centro.y - 27).toFixed(1) + 'px">' + worldEsc(selo.texto) + '</span>';
+            });
+            const aguas = (cells || []).filter(c => c.itemId === 'rio' || c.itemId === 'lago');
+            const porPos = {};
+            aguas.forEach(c => { porPos[c.x + ',' + c.y] = c; });
+            const vistos = new Set();
+            aguas.forEach(inicio => {
+                if (vistos.has(inicio.x + ',' + inicio.y)) return;
+                const lotes = [];
+                const fila = [inicio];
+                vistos.add(inicio.x + ',' + inicio.y);
+                while (fila.length) {
+                    const atual = fila.pop();
+                    lotes.push(atual);
+                    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+                        const viz = porPos[(atual.x + dx) + ',' + (atual.y + dy)];
+                        if (viz && !vistos.has(viz.x + ',' + viz.y)) { vistos.add(viz.x + ',' + viz.y); fila.push(viz); }
+                    });
+                }
+                const info = inicio.agua || {};
+                const nome = info.corpoNome || (lotes.length > 1 ? 'Lago' : (inicio.itemId === 'lago' ? 'Lago' : 'Rio'));
+                const litros = info.corpoLitros !== undefined ? info.corpoLitros
+                    : lotes.reduce((soma, c) => soma + ((c.agua && c.agua.litros) || 0), 0);
+                const capacidade = info.corpoCapacidade !== undefined ? info.corpoCapacidade
+                    : lotes.reduce((soma, c) => soma + ((c.agua && c.agua.capacidade) || 0), 0);
+                const centros = lotes.map(c => centroFn(c.x, c.y));
+                const centroide = {
+                    x: centros.reduce((soma, q) => soma + q.x, 0) / centros.length,
+                    y: centros.reduce((soma, q) => soma + q.y, 0) / centros.length
+                };
+                // Lote mais perto do centroide (corpo em L: o centroide
+                // puro cairia na terra do canto interno).
+                let medoide = centros[0];
+                centros.forEach(q => {
+                    if (Math.hypot(q.x - centroide.x, q.y - centroide.y) < Math.hypot(medoide.x - centroide.x, medoide.y - centroide.y)) medoide = q;
+                });
+                const pos = { x: medoide.x * 0.45 + centroide.x * 0.55, y: medoide.y * 0.45 + centroide.y * 0.55 };
+                // Rio de 1 lote/fileira: selo um pouco acima da água para
+                // não tapar o desenho; lago fundido: selo no centro.
+                if (lotes.length === 1) pos.y -= 15;
+                else if (nome === 'Rio') pos.y -= 10;
+                const baixo = capacidade > 0 && litros <= capacidade * 0.2;
+                const texto = lotes.length > 1
+                    ? '<span class="world-agua-nome">' + worldEsc(nome) + ' • </span>' + litros + 'L'
+                    : litros + 'L';
+                html += '<span class="world-agua-selo' + (lotes.length > 1 ? ' world-agua-rotulo' : '')
+                    + (baixo ? ' world-agua-selo-baixo' : '') + '" style="left:' + pos.x.toFixed(1) + 'px;top:' + pos.y.toFixed(1) + 'px">' + texto + '</span>';
+            });
+            return html ? '<div class="world-selos-camada" aria-hidden="true">' + html + '</div>' : '';
         }
         // Bloco do rio/lago (balão e Detalhes): litros do lote e do
         // corpo fundido, barras e a regra da coleta manual/recarga.
@@ -4173,17 +4311,10 @@
                         // Gota de água: a planta precisa de rega hoje.
                         const gota = (c.plantio && c.plantio.precisaRegaHoje)
                             ? `<span class="world-plantio-gota">${worldSprite('agua', 18)}</span>` : '';
-                        // Selo da casa de animais: quantos moradores tem (ex.: 7/10).
-                        // Residência (NPCs, Parte 2): mesmo selo, com moradores.
-                        const seloCasa = c.casa
-                            ? `<span class="world-casa-selo">${c.casa.total}/${c.casa.capacidade}</span>`
-                            : (c.chocadeira
-                                ? `<span class="world-casa-selo world-chocadeira-selo">${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos}</span>`
-                                : ((c.residencia && c.residencia.total > 0)
-                                    ? `<span class="world-casa-selo">${c.residencia.total} mor.</span>` : ''));
-                        const fusaoAgua = agua ? worldAguaFusaoHtml(c, mapa) : '';
-                        const seloReservatorio = c.reservatorio
-                            ? `<span class="world-casa-selo world-reservatorio-selo">${c.reservatorio.guardado}/${c.reservatorio.capacidade}L</span>` : '';
+                        // Selos de capacidade/litros (casa, reservatório,
+                        // água) vivem na camada por cima dos lotes
+                        // (worldSelosCamadaHtml, §58) — dentro do lote os
+                        // lotes da frente cortavam o texto.
                         const miniChocadeira = (c.chocadeira && c.chocadeira.totalOvos > 0)
                             ? `<span class="world-casa-mini" aria-hidden="true">${worldSprite('ovo_chocando', 18)}</span>` : '';
                         // NPC parado na casa (Parte 2): o primeiro morador
@@ -4232,7 +4363,7 @@
                         const ehOrigemMover = !!(worldMover && worldMover.x === x && worldMover.y === y);
                         const classeMover = ehOrigemMover ? ' world-mover-origem' : (worldMover ? ' world-mover-apagado' : '');
                         const etiquetaMover = ehOrigemMover ? '<span class="world-mover-etiqueta">Movendo</span>' : '';
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.agua ? ` — ${c.agua.corpoNome}, ${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros` : ''}${c.reservatorio ? ` — ${c.reservatorio.guardado}/${c.reservatorio.capacidade} litros guardados` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${fusaoAgua}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${seloReservatorio}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.agua ? ` — ${c.agua.corpoNome}, ${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros` : ''}${c.reservatorio ? ` — ${c.reservatorio.guardado}/${c.reservatorio.capacidade} litros guardados` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? worldAguaDesenhoSvg(c, 'cidade') : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         // Modo mover: lote livre válido acende em verde com
                         // alvo no centro; livre inválido (ex.: tanque longe
@@ -4264,7 +4395,7 @@
                     }
                 }
             }
-            grid.innerHTML = html;
+            grid.innerHTML = html + worldSelosCamadaHtml(worldData.cells, worldIsoCentro);
             if (!worldCameraPronta) { worldCentralizarCamera(); worldCameraPronta = true; }
             else worldAplicarCamera();
         }
@@ -8633,20 +8764,21 @@
                         const ehAguaVisita = (c.itemId === 'rio' || c.itemId === 'lago');
                         const spriteVisitaId = c.animal ? worldSpriteAnimalId(c.animal.especie, c.animal.sexo, c.animal.jovem) : c.itemId;
                         const spriteVisita = ehAguaVisita ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(spriteVisitaId, 52) : ''}</span>`;
-                        const seloVisita = c.casa ? `<span class="world-casa-selo">${c.casa.total}/${c.casa.capacidade}</span>` : '';
-                        const fusaoVisita = ehAguaVisita ? worldAguaFusaoHtml(c, porCelula) : '';
-                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${fusaoVisita}${seloVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? worldAguaDesenhoSvg(c, 'visita') : ''}</span>${spriteVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
                     } else {
-                        html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
+                        html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
                     }
                 }
             }
-            mapa.innerHTML = `<div class="world-visita-mundo" style="width:${largura}px;height:${altura}px;">${html}</div>`;
+            const centroVisita = (x, y) => ({ x: (n * W) / 2 + (x - y) * (W / 2), y: TOPO + (x + y) * (H / 2) });
+            mapa.innerHTML = `<div class="world-visita-mundo" style="width:${largura}px;height:${altura}px;">${html}${worldSelosCamadaHtml(cidade.cells, centroVisita)}</div>`;
             requestAnimationFrame(() => {
                 const mundo = mapa.querySelector('.world-visita-mundo');
                 if (!mundo || !mapa.clientWidth) return;
                 const escala = Math.min(1, (mapa.clientWidth - 4) / largura);
                 mundo.style.transform = `scale(${escala})`;
+                mundo.style.setProperty('--world-zoom', escala);
+                mundo.classList.toggle('world-zoom-longe', escala < 0.6);
                 mundo.style.transformOrigin = 'top left';
                 mapa.style.height = Math.ceil(altura * escala) + 'px';
             });
