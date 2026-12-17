@@ -2325,3 +2325,72 @@ label { font-weight: 600; color: var(--bank-muted); }
     border: 1px solid #ff9f43; border-radius: 10px;
 }
 #sec-solidworld .world-comprar-balao-falta-macho svg { flex: 0 0 auto; }
+
+/* ==========================================================================
+   SOLIDWORLD — TELA CHEIA + SONS (16/12/2026, §53)
+   Botões de som e tela cheia no cabeçalho (toque grande, ícones SVG
+   próprios) e layout de tela cheia adaptável: celular em pé, celular
+   deitado e PC. Fora da tela cheia, nada muda.
+   ========================================================================== */
+#sec-solidworld .world-cabecalho {
+    display: flex; align-items: flex-start; gap: 10px;
+}
+#sec-solidworld .world-cabecalho .world-title { flex: 1 1 auto; min-width: 0; }
+#sec-solidworld .world-cabecalho-botoes {
+    display: flex; gap: 8px; flex: 0 0 auto; margin-left: auto;
+}
+#sec-solidworld .world-cabecalho-btn {
+    width: 48px; height: 48px; min-width: 48px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #315c3b; color: #e6bd58;
+    border: 2px solid #e6bd58; border-radius: 12px;
+    cursor: pointer; padding: 0; line-height: 1;
+}
+#sec-solidworld .world-cabecalho-btn:hover { background: #3a6b45; }
+#sec-solidworld .world-cabecalho-btn:active { transform: scale(.94); }
+#sec-solidworld .world-cabecalho-btn-desligado {
+    background: #22301f; color: #8fa393; border-color: #526653;
+}
+
+/* --- Tela cheia: o jogo ocupa a tela inteira e se adapta --- */
+#sec-solidworld:fullscreen,
+#sec-solidworld.world-tela-cheia {
+    background: linear-gradient(135deg, #101713, #17271d);
+    width: 100%; height: 100%;
+    overflow-y: auto; overflow-x: hidden;
+    padding: 10px; box-sizing: border-box;
+}
+#sec-solidworld:fullscreen .voltar-btn,
+#sec-solidworld.world-tela-cheia .voltar-btn { display: none; }
+#sec-solidworld:fullscreen .world-card,
+#sec-solidworld.world-tela-cheia .world-card {
+    max-width: 1440px; margin: 0 auto;
+    min-height: calc(100dvh - 20px); box-sizing: border-box;
+}
+/* Mapa bem maior em tela cheia (celular em pé e PC). */
+#sec-solidworld:fullscreen .world-iso-viewport,
+#sec-solidworld.world-tela-cheia .world-iso-viewport {
+    height: min(72dvh, 860px);
+}
+/* Celular deitado (pouca altura): cabeçalho compacto para o mapa
+   ganhar a tela; textos longos somem, estatísticas encolhem. */
+@media (orientation: landscape) and (max-height: 520px) {
+    #sec-solidworld:fullscreen .world-subtitle,
+    #sec-solidworld:fullscreen .world-slogan,
+    #sec-solidworld:fullscreen .world-desbloqueios,
+    #sec-solidworld:fullscreen .world-hint,
+    #sec-solidworld.world-tela-cheia .world-subtitle,
+    #sec-solidworld.world-tela-cheia .world-slogan,
+    #sec-solidworld.world-tela-cheia .world-desbloqueios,
+    #sec-solidworld.world-tela-cheia .world-hint { display: none; }
+    #sec-solidworld:fullscreen .world-title,
+    #sec-solidworld.world-tela-cheia .world-title { font-size: 19px; }
+    #sec-solidworld:fullscreen .world-stat-box,
+    #sec-solidworld.world-tela-cheia .world-stat-box { padding: 6px 10px; }
+    #sec-solidworld:fullscreen .world-stat-box strong,
+    #sec-solidworld.world-tela-cheia .world-stat-box strong { font-size: 16px; }
+    #sec-solidworld:fullscreen .world-iso-viewport,
+    #sec-solidworld.world-tela-cheia .world-iso-viewport { height: 56dvh; }
+    #sec-solidworld:fullscreen .world-card,
+    #sec-solidworld.world-tela-cheia .world-card { padding: 10px 12px; }
+}

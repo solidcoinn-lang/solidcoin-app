@@ -902,7 +902,13 @@
         <div id="sec-solidworld" class="feature-section">
             <button class="voltar-btn" onclick="voltarMenu()">🔙 Voltar ao Menu Inicial</button>
             <div class="card world-card">
-                <h2 class="world-title"><span class="world-icon" data-world-sprite="globo" data-world-sprite-size="26"></span> SOLIDCOIN WORLD <span class="world-title-nivel">• Nível <span id="world-level-num">1</span></span></h2>
+                <div class="world-cabecalho">
+                    <h2 class="world-title"><span class="world-icon" data-world-sprite="globo" data-world-sprite-size="26"></span> SOLIDCOIN WORLD <span class="world-title-nivel">• Nível <span id="world-level-num">1</span></span></h2>
+                    <div class="world-cabecalho-botoes">
+                        <button type="button" id="world-btn-som" class="world-cabecalho-btn" onclick="worldAlternarSom()" title="Som ligado (música e efeitos) — toque para desligar" aria-label="Ligar ou desligar o som do jogo" aria-pressed="true"></button>
+                        <button type="button" id="world-btn-tela-cheia" class="world-cabecalho-btn" onclick="worldAlternarTelaCheia()" title="Tela cheia" aria-label="Entrar ou sair da tela cheia" aria-pressed="false"></button>
+                    </div>
+                </div>
                 <p class="world-subtitle">
                     Recrie um mundo melhor: construa casas, plante árvores, crie animais e
                     cuide dos rios. Tudo é pago com seu saldo SolidCoin. Cada construção dá
@@ -3184,6 +3190,7 @@
             if (iconesHtml) el.innerHTML = iconesHtml + `<span>${worldEsc(texto || '')}</span>`;
             else el.textContent = texto || '';
             el.style.color = erro ? '#ff6b6b' : '#22c55e';
+            if (erro && texto) worldSom('erro');
             // Feedback de colheita precisa ser VISTO: o #world-msg fica no
             // topo e o botão Colher, bem abaixo — sem rolar, a recusa
             // parecia "clicar e nada acontecer" (bug de 12/12/2026).
@@ -3221,6 +3228,251 @@
             const modal = document.getElementById('world-saldo-modal');
             if (modal) modal.hidden = true;
         }
+
+        // =================================================================
+        // TELA CHEIA + SONS (16/12/2026, §53) — pedido do Amaury:
+        // botão de tela cheia que se adapta a celular (em pé/deitado) e
+        // PC, efeitos sonoros nas interações e música de fundo estilo
+        // fazendinha. Tudo gerado no próprio navegador com WebAudio:
+        // nenhum arquivo externo, nenhuma música de terceiros — a
+        // melodia é composição própria em código (pentatônica calma
+        // sobre C–Am–F–G, dedilhado suave + baixo).
+        // Regras dos navegadores: o áudio só nasce depois da primeira
+        // interação do jogador; a preferência liga/desliga fica salva
+        // no navegador; com a aba oculta, silêncio.
+        // =================================================================
+        let worldAudioCtx = null;
+        let worldGainEfeitos = null;
+        let worldGainMusica = null;
+        let worldSomLigado = true;
+        try { worldSomLigado = localStorage.getItem('solidworld-som') !== '0'; } catch (e) { /* sem storage: ligado */ }
+        let worldMusicaTimer = null;
+        let worldMusicaPasso = 0;
+        let worldMusicaProximaNota = 0;
+        let worldUltimoErroSom = 0;
+        window.__worldSonsTocados = window.__worldSonsTocados || [];
+
+        function worldNotaHz(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+        // Uma nota dedilhada/curta: oscilador + envelope que decai.
+        function worldTocarNota(midi, quando, duracao, destino, volume, tipo, deslizaPara) {
+            if (!worldAudioCtx || !destino) return;
+            const osc = worldAudioCtx.createOscillator();
+            const gain = worldAudioCtx.createGain();
+            osc.type = tipo || 'triangle';
+            osc.frequency.setValueAtTime(worldNotaHz(midi), quando);
+            if (deslizaPara) osc.frequency.exponentialRampToValueAtTime(worldNotaHz(deslizaPara), quando + duracao);
+            gain.gain.setValueAtTime(0.0001, quando);
+            gain.gain.exponentialRampToValueAtTime(volume, quando + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, quando + duracao);
+            osc.connect(gain); gain.connect(destino);
+            osc.start(quando); osc.stop(quando + duracao + 0.05);
+        }
+
+        // Efeitos: [nota MIDI, atraso s, duração s, volume, tipo, desliza]
+        const WORLD_EFEITOS = {
+            toque:     [[88, 0, 0.09, 0.35, 'sine']],
+            abrir:     [[76, 0, 0.12, 0.4, 'triangle'], [79, 0.06, 0.14, 0.4, 'triangle']],
+            colher:    [[72, 0, 0.16, 0.5, 'triangle'], [76, 0.07, 0.16, 0.5, 'triangle'], [79, 0.14, 0.18, 0.5, 'triangle'], [84, 0.21, 0.26, 0.45, 'sine']],
+            plantar:   [[60, 0, 0.18, 0.55, 'sine'], [64, 0.1, 0.2, 0.45, 'sine']],
+            regar:     [[84, 0, 0.16, 0.35, 'sine', 76], [81, 0.12, 0.16, 0.35, 'sine', 74], [79, 0.24, 0.2, 0.3, 'sine', 72]],
+            alimentar: [[64, 0, 0.16, 0.5, 'triangle'], [67, 0.1, 0.16, 0.5, 'triangle'], [64, 0.2, 0.22, 0.45, 'triangle']],
+            agua:      [[79, 0, 0.16, 0.4, 'sine', 84], [84, 0.12, 0.22, 0.35, 'sine', 88]],
+            comprar:   [[88, 0, 0.1, 0.45, 'triangle'], [93, 0.08, 0.3, 0.45, 'triangle']],
+            produzir:  [[57, 0, 0.12, 0.55, 'triangle'], [60, 0.12, 0.12, 0.55, 'triangle'], [64, 0.24, 0.22, 0.5, 'triangle']],
+            coletar:   [[76, 0, 0.14, 0.45, 'triangle'], [79, 0.08, 0.14, 0.45, 'triangle'], [84, 0.16, 0.26, 0.45, 'sine']],
+            vender:    [[93, 0, 0.1, 0.4, 'triangle'], [88, 0.08, 0.12, 0.4, 'triangle'], [84, 0.18, 0.28, 0.4, 'triangle']],
+            erro:      [[55, 0, 0.16, 0.3, 'sawtooth'], [52, 0.14, 0.24, 0.3, 'sawtooth']],
+            nivel:     [[72, 0, 0.18, 0.5, 'triangle'], [76, 0.12, 0.18, 0.5, 'triangle'], [79, 0.24, 0.18, 0.5, 'triangle'], [84, 0.36, 0.3, 0.5, 'triangle'], [88, 0.52, 0.42, 0.45, 'sine']],
+            nascimento:[[79, 0, 0.12, 0.45, 'sine', 84], [84, 0.12, 0.12, 0.45, 'sine', 88], [79, 0.26, 0.12, 0.4, 'sine', 84], [88, 0.38, 0.3, 0.45, 'sine']]
+        };
+
+        function worldSom(nome) {
+            if (!worldSomLigado || !worldAudioCtx || worldAudioCtx.state !== 'running') return;
+            const efeito = WORLD_EFEITOS[nome];
+            if (!efeito) return;
+            if (nome === 'erro') { // recusa pode vir em dose dupla (modal + mensagem)
+                const agora = Date.now();
+                if (agora - worldUltimoErroSom < 600) return;
+                worldUltimoErroSom = agora;
+            }
+            const t = worldAudioCtx.currentTime + 0.01;
+            efeito.forEach(n => worldTocarNota(n[0], t + n[1], n[2], worldGainEfeitos, n[3], n[4], n[5]));
+            window.__worldSonsTocados.push(nome);
+            if (window.__worldSonsTocados.length > 80) window.__worldSonsTocados.shift();
+        }
+
+        // --- Música fazendinha: loop de 4 compassos (C–Am–F–G), ---
+        // colcheias a ~100 bpm. Melodia pentatônica dedilhada,
+        // arpejo do acorde bem baixinho e baixo nos tempos 1 e 3.
+        const WORLD_MUSICA_MELODIA = [
+            72, 0, 76, 0, 79, 76, 74, 72,
+            69, 0, 72, 0, 76, 72, 69, 0,
+            77, 0, 76, 74, 72, 0, 74, 76,
+            74, 0, 71, 0, 67, 71, 72, 0
+        ];
+        const WORLD_MUSICA_ACORDES = [ // [baixo, notas do arpejo]
+            [48, [60, 64, 67]], [45, [57, 60, 64]], [41, [53, 57, 60]], [43, [55, 59, 62]]
+        ];
+        function worldMusicaAgendar() {
+            if (!worldAudioCtx) return;
+            const colcheia = 0.3; // 100 bpm
+            while (worldMusicaProximaNota < worldAudioCtx.currentTime + 0.7) {
+                const passo = worldMusicaPasso % 32;
+                const compasso = Math.floor(passo / 8);
+                const dentro = passo % 8;
+                const quando = Math.max(worldMusicaProximaNota, worldAudioCtx.currentTime + 0.02);
+                const melodia = WORLD_MUSICA_MELODIA[passo];
+                if (melodia) worldTocarNota(melodia, quando, 0.55, worldGainMusica, 0.5, 'triangle');
+                const acorde = WORLD_MUSICA_ACORDES[compasso];
+                if (dentro === 0 || dentro === 4) worldTocarNota(acorde[0], quando, 0.8, worldGainMusica, 0.55, 'sine');
+                if (dentro % 2 === 0) worldTocarNota(acorde[1][(dentro / 2) % 3], quando, 0.5, worldGainMusica, 0.16, 'triangle');
+                worldMusicaProximaNota = quando + colcheia;
+                worldMusicaPasso++;
+            }
+        }
+        function worldMusicaLigar() {
+            if (!worldAudioCtx || worldMusicaTimer || !worldSomLigado || document.hidden) return;
+            worldMusicaProximaNota = worldAudioCtx.currentTime + 0.05;
+            worldMusicaAgendar();
+            worldMusicaTimer = setInterval(worldMusicaAgendar, 250);
+        }
+        function worldMusicaDesligar() {
+            if (worldMusicaTimer) { clearInterval(worldMusicaTimer); worldMusicaTimer = null; }
+        }
+
+        // Nasce na primeira interação (regra dos navegadores).
+        function worldAudioIniciar() {
+            if (worldAudioCtx) {
+                if (worldAudioCtx.state === 'suspended' && worldSomLigado && !document.hidden) {
+                    worldAudioCtx.resume().then(() => worldMusicaLigar()).catch(() => {});
+                }
+                return;
+            }
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            try {
+                worldAudioCtx = new AC();
+                const filtro = worldAudioCtx.createBiquadFilter();
+                filtro.type = 'lowpass'; filtro.frequency.value = 5200;
+                filtro.connect(worldAudioCtx.destination);
+                worldGainEfeitos = worldAudioCtx.createGain(); worldGainEfeitos.gain.value = 0.14;
+                worldGainEfeitos.connect(filtro);
+                worldGainMusica = worldAudioCtx.createGain(); worldGainMusica.gain.value = 0.05;
+                worldGainMusica.connect(filtro);
+                if (worldAudioCtx.state === 'suspended') worldAudioCtx.resume().catch(() => {});
+                worldMusicaLigar();
+            } catch (e) { worldAudioCtx = null; }
+        }
+
+        const WORLD_ICONE_SOM_LIGADO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>';
+        const WORLD_ICONE_SOM_DESLIGADO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+        const WORLD_ICONE_TELA_CHEIA = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+        const WORLD_ICONE_SAIR_TELA_CHEIA = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+
+        function worldAtualizarBotoesCabecalho() {
+            const btnSom = document.getElementById('world-btn-som');
+            if (btnSom) {
+                btnSom.innerHTML = worldSomLigado ? WORLD_ICONE_SOM_LIGADO : WORLD_ICONE_SOM_DESLIGADO;
+                btnSom.setAttribute('aria-pressed', worldSomLigado ? 'true' : 'false');
+                btnSom.title = worldSomLigado ? 'Som ligado (música e efeitos) — toque para desligar' : 'Som desligado — toque para ligar a música e os efeitos';
+                btnSom.classList.toggle('world-cabecalho-btn-desligado', !worldSomLigado);
+            }
+            const btnTela = document.getElementById('world-btn-tela-cheia');
+            if (btnTela) {
+                const cheia = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                btnTela.innerHTML = cheia ? WORLD_ICONE_SAIR_TELA_CHEIA : WORLD_ICONE_TELA_CHEIA;
+                btnTela.setAttribute('aria-pressed', cheia ? 'true' : 'false');
+                btnTela.title = cheia ? 'Sair da tela cheia' : 'Tela cheia';
+            }
+        }
+
+        function worldAlternarSom() {
+            worldSomLigado = !worldSomLigado;
+            try { localStorage.setItem('solidworld-som', worldSomLigado ? '1' : '0'); } catch (e) { /* segue sem salvar */ }
+            if (worldSomLigado) {
+                worldAudioIniciar();
+                if (worldAudioCtx && worldAudioCtx.state === 'suspended') worldAudioCtx.resume().catch(() => {});
+                worldMusicaLigar();
+                setTimeout(() => worldSom('abrir'), 60);
+            } else {
+                worldMusicaDesligar();
+                if (worldAudioCtx && worldAudioCtx.state === 'running') worldAudioCtx.suspend().catch(() => {});
+            }
+            worldAtualizarBotoesCabecalho();
+        }
+
+        function worldAlternarTelaCheia() {
+            const sec = document.getElementById('sec-solidworld');
+            if (!sec) return;
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                const sair = document.exitFullscreen || document.webkitExitFullscreen;
+                if (sair) { const r = sair.call(document); if (r && r.catch) r.catch(() => {}); }
+                return;
+            }
+            const pedir = sec.requestFullscreen || sec.webkitRequestFullscreen;
+            if (!pedir) {
+                worldMostrarMsg('Este navegador não permite tela cheia aqui — no iPhone, vire o aparelho deitado para ver o mapa maior.', true);
+                return;
+            }
+            try {
+                const r = pedir.call(sec, { navigationUI: 'hide' });
+                if (r && r.catch) r.catch(() => {
+                    const r2 = pedir.call(sec);
+                    if (r2 && r2.catch) r2.catch(() => worldMostrarMsg('Não foi possível entrar em tela cheia neste navegador.', true));
+                });
+            } catch (e) {
+                try { pedir.call(sec); } catch (e2) { worldMostrarMsg('Não foi possível entrar em tela cheia neste navegador.', true); }
+            }
+        }
+
+        function worldAoMudarTelaCheia() {
+            const sec = document.getElementById('sec-solidworld');
+            const cheia = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            if (sec) sec.classList.toggle('world-tela-cheia', cheia);
+            worldAtualizarBotoesCabecalho();
+            // O mapa muda de tamanho: recentraliza no encaixe (100%) e
+            // recoloca o balão aberto dentro da tela.
+            setTimeout(() => {
+                if (typeof worldCentralizarCamera === 'function') worldCentralizarCamera();
+                if (typeof worldReposicionarBalao === 'function') worldReposicionarBalao();
+            }, 120);
+        }
+
+        // Estado para conferência/testes.
+        function worldSomEstado() {
+            return {
+                ligado: worldSomLigado,
+                contexto: worldAudioCtx ? worldAudioCtx.state : 'nao-criado',
+                musicaTocando: !!worldMusicaTimer,
+                telaCheia: !!(document.fullscreenElement || document.webkitFullscreenElement)
+            };
+        }
+
+        (function worldSomTelaCheiaInit() {
+            const ligar = () => {
+                worldAtualizarBotoesCabecalho();
+                const sec = document.getElementById('sec-solidworld');
+                if (sec) {
+                    sec.addEventListener('pointerdown', worldAudioIniciar, { passive: true });
+                    sec.addEventListener('keydown', worldAudioIniciar);
+                }
+                document.addEventListener('fullscreenchange', worldAoMudarTelaCheia);
+                document.addEventListener('webkitfullscreenchange', worldAoMudarTelaCheia);
+                document.addEventListener('visibilitychange', () => {
+                    if (!worldAudioCtx) return;
+                    if (document.hidden) {
+                        worldMusicaDesligar();
+                        if (worldAudioCtx.state === 'running') worldAudioCtx.suspend().catch(() => {});
+                    } else if (worldSomLigado) {
+                        worldAudioCtx.resume().then(() => worldMusicaLigar()).catch(() => {});
+                    }
+                });
+                window.addEventListener('orientationchange', () => setTimeout(worldAoMudarTelaCheia, 250));
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar);
+            else ligar();
+        })();
 
         async function carregarStatusSolidWorld(semAnimacao) {
             try {
@@ -3388,6 +3640,7 @@
                 setTimeout(() => titulo.classList.remove('world-levelup'), 1500);
             }
             worldMostrarFloat(`Nível ${nivel}!`, null, null, 'world-float-gold');
+            worldSom('nivel');
         }
 
         // A cada 60s recarrega o status (só se a seção estiver visível) para
@@ -4436,6 +4689,7 @@
                         worldAbrirInspetor(x, y);
                         worldMostrarMsgInspetor(data.mensagem, !!(data.nascimentos && data.nascimentos.length));
                     }
+                    if (data.nascimentos && data.nascimentos.length) worldSom('nascimento');
                     worldMostrarMsg(data.mensagem, !(data.nascimentos && data.nascimentos.length));
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
@@ -5569,9 +5823,11 @@
         function worldRenderBalao(x, y, innerHtml) {
             const balao = document.getElementById('world-balao');
             if (!balao) return;
+            const balaoEstavaFechado = balao.hidden;
             worldPainelModo = 'balao';
             worldPainelCell = { x, y };
             balao.innerHTML = innerHtml;
+            if (balaoEstavaFechado) worldSom('abrir');
             balao.hidden = false;
             worldZoomControlesVisibilidade();
             worldReposicionarBalao();
@@ -6265,6 +6521,7 @@
                     worldLimparSelecaoLoja();
                     worldSelectedSeed = sementeId;
                     worldDesenharTudo();
+                    worldSom('comprar');
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
@@ -6293,6 +6550,7 @@
                     if (worldQtdSemente(sementeId) <= 0) worldSelectedSeed = null;
                     worldDesenharTudo();
                     worldAnimarPop(x, y);
+                    worldSom('plantar');
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
@@ -6317,6 +6575,7 @@
                     worldData = data.mundo;
                     worldDesenharTudo();
                     worldAnimarRega(x, y);
+                    worldSom('regar');
                     worldMostrarMsg(data.mensagem);
                     if (peloPainel) {
                         worldSelectedCell = { x, y };
@@ -6407,6 +6666,7 @@
                     worldSelectedItem = null;
                     worldDesenharTudo();
                     worldAnimarPop(x, y);
+                    worldSom('comprar');
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
@@ -6460,6 +6720,7 @@
                         worldSelectedCell = null;
                         worldFecharInspetor();
                     }
+                    worldSom('colher');
                     worldMostrarMsg(mensagemColheita, false, !peloInspetor, worldIconesColheita(data));
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
@@ -6501,6 +6762,7 @@
                     worldSelectedCell = { x, y };
                     worldDesenharTudo();
                     worldAbrirInspetor(x, y);
+                    worldSom('comprar');
                     worldMostrarMsg(data.mensagem);
                     worldMostrarMsgInspetor(data.mensagem, true);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
@@ -6545,6 +6807,7 @@
                     // mostra se saiu o legado genérico ou a ração própria.
                     const consumidosTxt = (Array.isArray(data.consumidos) && data.consumidos.length)
                         ? ` Consumido: ${data.consumidos.map(cn => `${cn.quantidade} ${worldNomeProduto(cn.chave)}`).join(' + ')}.` : '';
+                    worldSom(acao === 'dar-agua' ? 'agua' : 'alimentar');
                     worldMostrarMsg(data.mensagem + consumidosTxt);
                     worldMostrarMsgInspetor(data.mensagem + consumidosTxt, true);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
@@ -6575,6 +6838,7 @@
                     worldDesenharTudo();
                     worldFecharInspetor();
                     if (data.totalSC) worldMostrarFloat(`+${data.totalSC} SC`, null, null, 'world-float-gold');
+                    worldSom('colher');
                     worldMostrarMsg(data.mensagem + worldTextoBonusAdubo(data), false, true, worldIconesColheita(data));
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
@@ -6943,6 +7207,7 @@
 
         // ---- Abas da seção -------------------------------------------------
         function worldTrocarAba(aba) {
+            if (worldAbaAtual !== aba) worldSom('toque');
             worldAbaAtual = aba;
             document.querySelectorAll('#sec-solidworld [data-world-aba]').forEach(b =>
                 b.classList.toggle('world-tab-ativa', b.dataset.worldAba === aba));
@@ -7129,6 +7394,7 @@
                     const lista = worldLerProducoes();
                     lista.push({ id: data.producao.id, receitaId, buildingCellId: data.producao.buildingCellId, startedAt: data.producao.startedAt, finishesAt: data.producao.finishesAt, status: 'produzindo' });
                     worldSalvarProducoes(lista);
+                    worldSom('produzir');
                     worldMostrarMsg(data.mensagem, false, false, worldIconesDeOutputs(r.outputs));
                     worldDesenharProducoesAndamento();
                     await carregarStatusSolidWorld();
@@ -7220,6 +7486,7 @@
                 const data = await res.json();
                 if (data.sucesso) {
                     worldSalvarProducoes(worldLerProducoes().filter(p => String(p.id) !== String(producaoId)));
+                    worldSom('coletar');
                     worldMostrarMsg(data.mensagem, false, false, worldIconesDeCreditos(data.produtos));
                     worldDesenharProducoesAndamento();
                     await carregarStatusSolidWorld();
@@ -7284,6 +7551,7 @@
                 });
                 const data = await res.json();
                 if (data.sucesso) {
+                    worldSom('vender');
                     worldMostrarMsg(data.mensagem);
                     if (data.novoSaldo !== undefined && worldData) worldData.saldo = data.novoSaldo;
                     await carregarStatusSolidWorld();
@@ -7788,6 +8056,7 @@
                     meus.push({ id: data.anuncio.id, produto: data.anuncio.produto, quantidade: data.anuncio.quantidade, precoUnitarioSC: data.anuncio.precoUnitarioSC });
                     worldSalvarMeusAnuncios(meus);
                     worldMercadoItemSel = data.anuncio.produto;
+                    worldSom('vender');
                     worldMostrarMsg(data.mensagem);
                     await worldCarregarMercado();
                     await worldCarregarInventario();
@@ -7824,6 +8093,7 @@
                 const data = await res.json();
                 if (data.sucesso) {
                     if (oferta) worldMercadoItemSel = oferta.produto;
+                    worldSom('comprar');
                     worldMostrarMsg(data.mensagem);
                     await worldCarregarMercado();
                     await worldCarregarInventario();
