@@ -144,6 +144,12 @@ const WorldInventorySchema = new mongoose.Schema({
         cimento: { type: Number, default: 0 },
         blocos_concreto: { type: Number, default: 0 },
         componentes: { type: Number, default: 0 },
+        // Materiais do Reservatório com Bomba (16/12/2026, §55): cano de
+        // PVC, vedação de borracha e motor elétrico (Centro de
+        // Reciclagem). Inventários existentes ganham os campos com 0.
+        cano_pvc: { type: Number, default: 0 },
+        vedacao_borracha: { type: Number, default: 0 },
+        motor_eletrico: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
         moveis_luxo: { type: Number, default: 0 },

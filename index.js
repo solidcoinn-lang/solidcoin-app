@@ -254,10 +254,14 @@ const WORLD_ITEMS = {
     // 1 lote AO LADO do rio/lago (8 vizinhos, diagonal conta) e bombeia
     // a água do corpo d'água vizinho para guardar (capacidade 50 L):
     // até 10 L por ciclo com 1 energia. Sem ele, a coleta manual é só
-    // 1 água/ciclo por lote. Incomum, 600 SC, nível 4 (faixa da
-    // reciclagem/casa família; depois do solar nv3 que dá a energia).
-    // Precisa de estrada ao lado, como fábrica (§45).
-    reservatorio_agua: { nome: 'Reservatório com Bomba', emoji: '🛢️', preco: 600, nivelMin: 4, xp: 120, producao: 0, precisaAgua: false, raridade: 'incomum', reservatorio: true },
+    // 1 água/ciclo por lote. Incomum, nível 4 (faixa da reciclagem/casa
+    // família; depois do solar nv3 que dá a energia). Precisa de estrada
+    // ao lado, como fábrica (§45).
+    // §55 (16/12/2026, noite): ele é FABRICADO com materiais reais
+    // (WORLD_CONSTRUCAO_MATERIAIS) — o preco do catálogo passa a ser só
+    // a INSTALAÇÃO (250 SC); os materiais valem ~295 SC na cidade, total
+    // ~545 SC + custos de produção, perto dos 600 SC de antes.
+    reservatorio_agua: { nome: 'Reservatório com Bomba', emoji: '🛢️', preco: 250, nivelMin: 4, xp: 120, producao: 0, precisaAgua: false, raridade: 'incomum', reservatorio: true },
     casa_familia: { nome: 'Casa Família',       emoji: '🏡', preco: 600,  nivelMin: 3,  xp: 150,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     reciclagem:   { nome: 'Centro de Reciclagem', emoji: '♻️', preco: 600, nivelMin: 4, xp: 120, producao: 4, precisaAgua: false, raridade: 'incomum' },
     serraria:     { nome: 'Serraria',           emoji: '🪵', preco: 650,  nivelMin: 3,  xp: 130,  producao: 0, precisaAgua: false, raridade: 'incomum' },
@@ -563,7 +567,12 @@ const WORLD_PRODUTO_NOMES = {
     quartzo: 'Quartzo', marmore: 'Mármore', cobre: 'Cobre',
     aluminio: 'Alumínio', metal_nobre: 'Metais Nobres (Ouro/Prata)',
     cimento: 'Cimento e Tijolos', blocos_concreto: 'Blocos de Concreto',
-    componentes: 'Componentes Solares/Eólicos'
+    componentes: 'Componentes Solares/Eólicos',
+    // Materiais do Reservatório com Bomba (16/12/2026, §55): cano de PVC,
+    // vedação de borracha e motor elétrico — fabricados no Centro de
+    // Reciclagem (nível 4, o nível do reservatório).
+    cano_pvc: 'Cano de PVC', vedacao_borracha: 'Vedação de Borracha',
+    motor_eletrico: 'Motor Elétrico'
 };
 function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
 
@@ -998,7 +1007,10 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
     'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado',
     'biocombustivel', 'papel_livros',
     'brita_areia', 'argila', 'calcario', 'quartzo', 'marmore', 'cobre',
-    'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto', 'componentes'];
+    'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto', 'componentes',
+    // Materiais do reservatório (16/12/2026, §55): vendáveis na cidade e
+    // negociáveis no mercado. Migração só de acréscimos (chaves com 0).
+    'cano_pvc', 'vedacao_borracha', 'motor_eletrico'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -1361,7 +1373,25 @@ const WORLD_RECIPES = {
     blocos_concreto: { id: 'blocos_concreto', nome: 'Blocos de Concreto', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
         inputs: { produtos: { cimento: 2, brita_areia: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { blocos_concreto: 2 } } },
     componentes: { id: 'componentes', nome: 'Componentes Solares/Eólicos', buildingItemId: 'fabrica', buildingNome: 'Fábrica',
-        inputs: { produtos: { quartzo: 1, cobre: 1, aluminio: 1, sucata_metal: 1 } }, custoSC: 25, duracaoMin: 180, outputs: { produtos: { componentes: 1 } } }
+        inputs: { produtos: { quartzo: 1, cobre: 1, aluminio: 1, sucata_metal: 1 } }, custoSC: 25, duracaoMin: 180, outputs: { produtos: { componentes: 1 } } },
+    // --- Materiais do Reservatório com Bomba (16/12/2026, §55) ---
+    // Pedido do Amaury: o reservatório e a bomba são FEITOS com materiais
+    // reais; o que faltava foi adicionado com fonte completa até o nível
+    // 4 (o nível do reservatório). Aço/pregos (Mina de Metal nv6),
+    // componentes/vidro (Fábrica nv8) e cobre (nv6) NÃO entram: seriam
+    // beco sem saída para quem acabou de liberar o reservatório. As três
+    // peças novas saem do Centro de Reciclagem (nv4), que já fazia o
+    // plástico e a sucata: cano de PVC moldado do plástico reciclado,
+    // vedação de borracha recuperada de pneu/borracha do resíduo
+    // reciclável e motor elétrico rebobinado/montado da sucata metálica
+    // (carcaça e fio de cobre da sucata) com carcaça de plástico.
+    // Consumo do prédio (§45) soma 1 energia + 1 água por produção.
+    cano_pvc: { id: 'cano_pvc', nome: 'Cano de PVC', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { plastico_reciclado: 2 } }, custoSC: 8, duracaoMin: 60, outputs: { produtos: { cano_pvc: 2 } } },
+    vedacao_borracha: { id: 'vedacao_borracha', nome: 'Vedação de Borracha', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { residuo_reciclavel: 3 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { vedacao_borracha: 2 } } },
+    motor_eletrico: { id: 'motor_eletrico', nome: 'Motor Elétrico', buildingItemId: 'reciclagem', buildingNome: 'Centro de Reciclagem',
+        inputs: { produtos: { sucata_metal: 2, plastico_reciclado: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { motor_eletrico: 1 } } }
 };
 
 // =========================================================================
@@ -1513,7 +1543,11 @@ const WORLD_PRODUCT_PRICES = {
     biocombustivel: 26, papel_livros: 26,
     brita_areia: 8, argila: 11, calcario: 15, quartzo: 18, marmore: 30,
     cobre: 22, aluminio: 26, metal_nobre: 110, cimento: 42,
-    blocos_concreto: 68, componentes: 140
+    blocos_concreto: 68, componentes: 140,
+    // §55: cano (2 plásticos + custo + consumo ≈ 38/2), vedação (resíduo
+    // + custo + consumo) e motor (2 sucatas + plástico + custo + consumo
+    // ≈ 63) — margem pequena vendendo à cidade, como as demais receitas.
+    cano_pvc: 20, vedacao_borracha: 12, motor_eletrico: 75
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
@@ -1563,7 +1597,10 @@ const WORLD_PRODUCT_RARITY = {
     brita_areia: 'comum', argila: 'comum', calcario: 'incomum',
     quartzo: 'incomum', marmore: 'incomum', cobre: 'incomum',
     aluminio: 'incomum', cimento: 'incomum', blocos_concreto: 'incomum',
-    metal_nobre: 'raro', componentes: 'raro'
+    metal_nobre: 'raro', componentes: 'raro',
+    // §55: cano e vedação são Comum (moldagem simples); o motor é Incomum
+    // (montagem/rebobinagem, cadeia mais longa) — alimenta o sugerido.
+    cano_pvc: 'comum', vedacao_borracha: 'comum', motor_eletrico: 'incomum'
 };
 
 // =========================================================================
@@ -2122,7 +2159,8 @@ function worldChocadeiraInfo(celula, world, agoraMs) {
 // - Estoque: rio 100 L/lote, lago 150 L/lote. SEM evaporação: o estoque
 //   só cai com coleta manual (1 L) e bomba — quem não joga não é punido.
 // - Manual: 1 água/ciclo (24h) por lote, debitando 1 litro do lote.
-// - Reservatório com Bomba: 600 SC, nível 4, Incomum, capacidade 50 L,
+// - Reservatório com Bomba: nível 4, Incomum, capacidade 50 L (§55:
+//   fabricado com materiais + 250 SC de instalação; antes 600 SC pronto),
 //   ao lado da água (8 vizinhos) e de estrada (§45). Bombeia até
 //   10 L/ciclo com 1 energia do corpo vizinho (debita os lotes do corpo
 //   em rodízio, para secar por igual); a água guardada é coletada
@@ -2270,6 +2308,59 @@ function worldResumoAgua() {
         bombaEnergia: WORLD_AGUA.bombaEnergia,
         recargaLitrosPorSC: WORLD_AGUA.recargaLitrosPorSC
     };
+}
+
+// =========================================================================
+// --- CONSTRUÇÃO COM MATERIAIS (16/12/2026, §55) ---
+// Pedido do Amaury: "o reservatório e a bomba sejam feitos, então se não
+// tiver os materiais e se ainda não der para conseguir, adicione".
+// O Reservatório com Bomba deixa de vir pronto: construir consome os
+// materiais reais abaixo (debitados do inventário, condicional e
+// atômico) + a instalação em SC (preco do catálogo, 250 SC — vai ao
+// admin como as demais compras). Conta: materiais valem ~295 SC aos
+// preços da cidade (4 plástico 40 + 4 cano 80 + 1 motor 75 + 2 vedação
+// 24 + 4 tábuas 60 + 2 energia ~16) + 250 de instalação ≈ 545 SC, mais
+// os custos/tempos de produção — perto dos 600 SC de antes, sem encarecer
+// o conjunto. Cadeia inteira até o nível 4 (o do reservatório): resíduo
+// reciclável da casa de animais (kit) -> Centro de Reciclagem (nv4)
+// faz plástico/sucata/cano/vedação/motor; tábuas da Serraria (nv3) com
+// madeira das árvores; energia da Energia Solar (nv3). Quem já tem
+// reservatório construído mantém — nada muda para os existentes.
+// A tabela é genérica (itemId -> materiais) para futuras construções
+// fabricadas entrarem sem mudar a rota; o front só exibe o serializado.
+// =========================================================================
+const WORLD_CONSTRUCAO_MATERIAIS = {
+    reservatorio_agua: {
+        instalacaoSC: 250,
+        materiais: [
+            { inventario: 'produtos', chave: 'plastico_reciclado', quantidade: 4, uso: "caixa d'água", fonte: 'Centro de Reciclagem (nível 4), do Resíduo Reciclável' },
+            { inventario: 'produtos', chave: 'cano_pvc', quantidade: 4, uso: 'canos de entrada e saída', fonte: 'Centro de Reciclagem (nível 4), do Plástico Reciclado' },
+            { inventario: 'produtos', chave: 'motor_eletrico', quantidade: 1, uso: 'motor da bomba', fonte: 'Centro de Reciclagem (nível 4), da Sucata Metálica + Plástico Reciclado' },
+            { inventario: 'produtos', chave: 'vedacao_borracha', quantidade: 2, uso: 'vedação das juntas e da tampa', fonte: 'Centro de Reciclagem (nível 4), do Resíduo Reciclável' },
+            { inventario: 'produtos', chave: 'tabuas', quantidade: 4, uso: 'suporte/estrutura', fonte: 'Serraria (nível 3), da Madeira das árvores' },
+            { inventario: 'recursos', chave: 'energia', quantidade: 2, uso: 'testar a bomba na instalação', fonte: 'Energia Solar (nível 3) ou Usina Eólica (nível 7)' }
+        ]
+    }
+};
+function worldMateriaisConstrucao(itemId) {
+    const cfg = WORLD_CONSTRUCAO_MATERIAIS[itemId];
+    return cfg ? cfg.materiais : null;
+}
+function worldConstrucaoMateriaisSerializado() {
+    const out = {};
+    for (const [itemId, cfg] of Object.entries(WORLD_CONSTRUCAO_MATERIAIS)) {
+        out[itemId] = {
+            instalacaoSC: cfg.instalacaoSC,
+            materiais: cfg.materiais.map(m => ({ ...m, nome: worldNomeProdutoServidor(m.chave) }))
+        };
+    }
+    return out;
+}
+// Lista do que falta (com tem/falta e onde conseguir) para a recusa e a UI.
+function worldFaltamMateriais(inv, materiais) {
+    return (materiais || [])
+        .map(m => ({ ...m, nome: worldNomeProdutoServidor(m.chave), tem: (inv && inv[m.inventario] && inv[m.inventario][m.chave]) || 0 }))
+        .filter(m => m.tem < m.quantidade);
 }
 
 // Produto vivo deste animal ao colher (null = só o SC do ciclo).
@@ -2537,7 +2628,12 @@ const WORLD_RESIDUOS = {
         mercado:      { residuo_organico: 1, residuo_reciclavel: 3 },
         shopping:     { residuo_organico: 2, residuo_reciclavel: 4 }
     },
-    casaAnimal: { residuo_organico: 2, residuo_reciclavel: 0, exigeMorador: true }
+    // §55: casa de animais também rende 1 resíduo reciclável (embalagens
+    // de ração, garrafas e latas do trato diário). Sem isso, o resíduo
+    // reciclável só vinha de casa com morador NPC — que exige serviço de
+    // nível 5+ — e a cadeia da reciclagem (prédio nível 4) e dos
+    // materiais do reservatório (nível 4) ficava sem fonte no nível.
+    casaAnimal: { residuo_organico: 2, residuo_reciclavel: 1, exigeMorador: true }
 };
 // Estado da coleta de resíduos de uma célula (null = não é fonte).
 // disponivel=false traz o motivo (cooldown, sem morador) para a UI e para
@@ -2728,8 +2824,8 @@ function worldCadeias() {
                         'A cidade não compra resíduo — ele é insumo (ou venda no mercado entre jogadores)'
                     ]
                     : [
-                        'Coletar manualmente (1x por dia por lote) em casas com moradores, Mercado, Centro Comercial ou Restaurante',
-                        'Levar ao Centro de Reciclagem: vira Plástico/Papel/Vidro Reciclado ou Sucata Metálica',
+                        'Coletar manualmente (1x por dia por lote) em casas de animais com animais dentro (embalagens de ração), casas com moradores, Mercado, Centro Comercial ou Restaurante',
+                        'Levar ao Centro de Reciclagem: vira Plástico/Papel/Vidro Reciclado, Sucata Metálica, Cano de PVC, Vedação de Borracha ou Motor Elétrico',
                         'A cidade não compra resíduo — ele é insumo (ou venda no mercado entre jogadores)'
                     ]
             };
@@ -4625,6 +4721,9 @@ function serializarMundo(world, saldo) {
         // Água com litros (§54): tabela de litros/bomba/recarga — FONTE
         // ÚNICA no servidor; o front só exibe/monta as ações.
         agua: worldResumoAgua(),
+        // Construção com materiais (§55): lista do reservatório (e futuras)
+        // — FONTE ÚNICA no servidor; o front mostra tem/falta na loja.
+        construcaoMateriais: worldConstrucaoMateriaisSerializado(),
         // §45: consumo de energia/agua por predio e regra da estrada —
         // FONTE UNICA no servidor; o front (fase B) so exibe/valida visual.
         consumoPredios: WORLD_CONSUMO_PREDIO,
@@ -5025,13 +5124,38 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         if (worldPrecisaEstrada(itemId) && !worldTemEstradaPerto(world.cells, x, y)) {
             return res.status(400).json({ sucesso: false, codigo: 'precisa_estrada', mensagem: worldMensagemEstrada(item.nome) });
         }
+        // §55: construção FABRICADA com materiais (Reservatório com
+        // Bomba): valida o estoque ANTES de qualquer débito — sem
+        // material, recusa dizendo o que falta, quanto tem e onde
+        // conseguir cada um. Nada é debitado na recusa.
+        const materiaisConstrucao = worldMateriaisConstrucao(itemId);
+        if (materiaisConstrucao) {
+            const invAntes = await obterInventarioMundo(req.session.user.id);
+            const faltam = worldFaltamMateriais(invAntes, materiaisConstrucao);
+            if (faltam.length) {
+                const lista = faltam.map(m => `${m.quantidade} ${m.nome} para ${m.uso} (você tem ${m.tem}; consiga em: ${m.fonte})`).join('; ');
+                return res.status(400).json({ sucesso: false, codigo: 'faltam_materiais', mensagem: `${item.nome} é feito com materiais — faltam: ${lista}. Junte os materiais (ou compre no mercado entre jogadores) e toque no lote de novo. Nada foi debitado.` });
+            }
+        }
 
         // Débito ATÔMICO: só debita se o saldo for suficiente no momento da escrita.
         const debito = await User.updateOne(
             { _id: req.session.user.id, saldo: { $gte: item.preco } },
             { $inc: { saldo: -item.preco } }
         );
-        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Este item custa ${item.preco} SC.` });
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: materiaisConstrucao
+            ? `Saldo insuficiente! A instalação do ${item.nome} custa ${item.preco} SC (mais os materiais).`
+            : `Saldo insuficiente! Este item custa ${item.preco} SC.` });
+        // §55: consome os materiais (condicional e atômico — se o estoque
+        // mudou entre a checagem e aqui, estorna a instalação e recusa).
+        if (materiaisConstrucao) {
+            const consumiu = await inventarioDebitarCondicional(req.session.user.id,
+                materiaisConstrucao.map(m => ({ inventario: m.inventario, chave: m.chave, quantidade: m.quantidade })));
+            if (!consumiu) {
+                await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: item.preco } });
+                return res.status(400).json({ sucesso: false, codigo: 'faltam_materiais', mensagem: `Faltam materiais para fazer o ${item.nome} — confira a lista na carta da loja (aba Energia e Água). Nada foi debitado.` });
+            }
+        }
 
         let subiu = 0;
         try {
@@ -5051,6 +5175,11 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         } catch (eSalvar) {
             // Estorna o débito se o mundo não foi salvo (nunca debita sem entregar).
             await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: item.preco } });
+            // §55: devolve também os materiais consumidos.
+            if (materiaisConstrucao) {
+                await inventarioCreditar(req.session.user.id,
+                    materiaisConstrucao.map(m => ({ inventario: m.inventario, chave: m.chave, quantidade: m.quantidade })));
+            }
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao colocar o item. Seu saldo foi estornado.' });
         }
 
@@ -5072,10 +5201,13 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         // já fazem — senão o front sobrescreve worldData com um mundo sem
         // inventario e as contagens da tela ficam desatualizadas.
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const msgMateriais = materiaisConstrucao
+            ? ` Feito com ${materiaisConstrucao.map(m => `${m.quantidade} ${worldNomeProdutoServidor(m.chave)}`).join(' + ')} e ${item.preco} SC de instalação.`
+            : '';
         const msgNivel = subiu > 0 ? ` 🎉 Você subiu para o nível ${dados.level}!` : '';
         res.json({
             sucesso: true,
-            mensagem: `${item.emoji} ${item.nome} construído! +${item.xp} XP.${msgNivel}`,
+            mensagem: `${item.emoji} ${item.nome} construído! +${item.xp} XP.${msgMateriais}${msgNivel}`,
             subiuNivel: subiu > 0 ? dados.level : 0,
             mundo: dados,
             inventario: dados.inventario,
@@ -6940,7 +7072,7 @@ app.get('/api/world/inventario', checkAuthenticated, async (req, res) => {
 
 app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     try {
-        res.json({ sucesso: true, receitas: worldReceitasSerializadas(), consumoPredios: WORLD_CONSUMO_PREDIO, consumoAbate: WORLD_CONSUMO_ABATE, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO, reproducao: worldReproducaoSerializada(), filhotesMercado: worldFilhotesMercadoSerializado(), chocadeira: worldChocadeirasResumo({ cells: [] }, Date.now()) });
+        res.json({ sucesso: true, receitas: worldReceitasSerializadas(), consumoPredios: WORLD_CONSUMO_PREDIO, consumoAbate: WORLD_CONSUMO_ABATE, precosCidade: WORLD_PRODUCT_PRICES, raridadeProdutos: WORLD_PRODUCT_RARITY, precosSugeridos: worldPrecosSugeridos(), multiplicadoresRaridade: WORLD_RARITY_PRICE_MULTIPLIER, cadeias: worldCadeias(), abate: WORLD_ABATE, residuos: WORLD_RESIDUOS, adubo: WORLD_ADUBO, reproducao: worldReproducaoSerializada(), filhotesMercado: worldFilhotesMercadoSerializado(), chocadeira: worldChocadeirasResumo({ cells: [] }, Date.now()), construcaoMateriais: worldConstrucaoMateriaisSerializado() });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as receitas.' });
     }

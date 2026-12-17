@@ -2999,7 +2999,7 @@
             // Economia fase 2 (15/12/2026, Fase B): carnes e subprodutos
             // do abate, reciclagem e mineração em camadas.
             { id: 'carnes', nome: 'Carnes e subprodutos', chaves: ['carne_frango', 'carne_pato', 'carne_peru', 'carne_coelho', 'carne_suina', 'carne_cabra', 'carne_ovelha', 'carne_bovina', 'penas', 'ossos', 'couro', 'couro_macio'] },
-            { id: 'reciclagem', nome: 'Reciclagem e adubo', chaves: ['residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas', 'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado'] },
+            { id: 'reciclagem', nome: 'Reciclagem e adubo', chaves: ['residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas', 'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado', 'cano_pvc', 'vedacao_borracha', 'motor_eletrico'] },
             { id: 'mineracao', nome: 'Mineração', chaves: ['brita_areia', 'argila', 'calcario', 'quartzo', 'marmore', 'cobre', 'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto'] },
             { id: 'recursos', nome: 'Recursos', chaves: ['agua', 'energia', 'madeira', 'pedra', 'metal'] },
             { id: 'produtos', nome: 'Produtos da cidade', chaves: ['pao', 'queijo', 'bolo', 'suco', 'geleia', 'mel', 'la', 'cera', 'vela', 'tabuas', 'moveis', 'moveis_luxo', 'mesa', 'cadeira', 'cerca', 'doce_leite', 'pao_mel', 'bolo_fuba', 'torta_frutas', 'prato_feito', 'peixada', 'caixote', 'sabao', 'vidro', 'ferramentas',
@@ -6400,6 +6400,30 @@
             const inv = (worldData && worldData.inventario) || worldInventario;
             return (inv && inv.recursos && inv.recursos.agua) || 0;
         }
+        // Construção com materiais (§55): tabela do servidor
+        // (worldData.construcaoMateriais) — o card da loja mostra cada
+        // material com tem/falta, para que serve e onde conseguir.
+        function worldMateriaisItem(itemId) {
+            const cfg = worldData && worldData.construcaoMateriais && worldData.construcaoMateriais[itemId];
+            return cfg && cfg.materiais && cfg.materiais.length ? cfg : null;
+        }
+        function worldFaltamMateriaisItem(itemId) {
+            const cfg = worldMateriaisItem(itemId);
+            if (!cfg) return [];
+            return cfg.materiais
+                .map(m => ({ ...m, tem: worldQtdInventario(m.inventario, m.chave) }))
+                .filter(m => m.tem < m.quantidade);
+        }
+        function worldMateriaisLinhaHtml(itemId) {
+            const cfg = worldMateriaisItem(itemId);
+            if (!cfg) return '';
+            const linhas = cfg.materiais.map(m => {
+                const tem = worldQtdInventario(m.inventario, m.chave);
+                const falta = tem < m.quantidade;
+                return `<div class="world-shop-material${falta ? ' world-shop-material-falta' : ''}"><span class="world-shop-comida-sprite">${worldSprite(m.chave, 18)}</span> ${m.quantidade} ${worldEsc(m.nome)} <span class="world-shop-material-uso">(${worldEsc(m.uso)})</span> — você tem <strong>${tem}</strong>${falta ? ` <span class="world-shop-material-fonte">consiga em: ${worldEsc(m.fonte)}</span>` : ''}</div>`;
+            }).join('');
+            return `<div class="world-shop-prod world-shop-materiais"><div class="world-shop-materiais-titulo">Feito com materiais (não vem pronto) + ${cfg.instalacaoSC} SC de instalação:</div>${linhas}</div>`;
+        }
         function worldDesenharLoja() {
             const shop = document.getElementById('world-shop');
             const tabsEl = document.getElementById('world-shop-tabs');
@@ -6520,7 +6544,7 @@
                 if (id === 'solar' || id === 'eolica') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Fonte de energia das fábricas — colha a energia a cada ciclo</div>`;
                 else if (id === 'rio') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">100 litros por lote • coleta manual 1 água/ciclo • vizinhos se fundem num rio/lago redondo • seca se zerar (recarregue pagando a taxa)</div>`;
                 else if (id === 'lago') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">150 litros por lote • coleta manual 1 água/ciclo • vizinhos se fundem num lago redondo • seca se zerar (recarregue pagando a taxa)</div>`;
-                else if (id === 'reservatorio_agua') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Ao lado do rio/lago: bombeia até 10 L/ciclo com 1 energia e guarda até 50 L — colete quando quiser</div>`;
+                else if (id === 'reservatorio_agua') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Ao lado do rio/lago e de uma estrada: bombeia até 10 L/ciclo com 1 energia e guarda até 50 L — colete quando quiser</div>`;
                 else if (id === 'estrada') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Fábricas e casas precisam de uma estrada ao lado para serem construídas (vale na diagonal)</div>`;
                 // Economia fase 2: papel dos prédios novos na carta da loja.
                 let fase2Linha = '';
@@ -6532,8 +6556,8 @@
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
-                    <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC</span>
-                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${reproLinha}${animalComidaLinha}${predioReceitasLinha}${consumoLinha}${estradaLinha}${fonteLinha}${fase2Linha}${cadeiaAnimalLinha}
+                    <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC${worldMateriaisItem(id) ? ' de instalação + materiais' : ''}</span>
+                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${reproLinha}${animalComidaLinha}${predioReceitasLinha}${consumoLinha}${estradaLinha}${fonteLinha}${fase2Linha}${worldMateriaisLinhaHtml(id)}${cadeiaAnimalLinha}
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                 </button>`);
             });
@@ -6586,9 +6610,15 @@
             worldDesenharLoja();
             worldDesenharCidade();
             if (worldSelectedItem) {
-                worldMostrarMsg(worldPrecisaEstradaItem(itemId)
-                    ? `Você escolheu ${item.nome} (${item.preco} SC). Toque num lote livre aceso em verde — ao lado de uma estrada (vale na diagonal).`
-                    : `Você escolheu ${item.nome} (${item.preco} SC). Toque num lote livre para construir.`);
+                const cfgMat = worldMateriaisItem(itemId);
+                const faltamMat = cfgMat ? worldFaltamMateriaisItem(itemId) : [];
+                if (cfgMat && faltamMat.length) {
+                    worldMostrarMsg(`Você escolheu ${item.nome} (${item.preco} SC de instalação + materiais). Ainda faltam: ${faltamMat.map(m => `${m.quantidade} ${m.nome} (você tem ${m.tem}; consiga em: ${m.fonte})`).join('; ')}. Junte os materiais e toque num lote livre ao lado do rio/lago e de uma estrada.`, true);
+                } else {
+                    worldMostrarMsg(worldPrecisaEstradaItem(itemId)
+                        ? `Você escolheu ${item.nome} (${item.preco} SC${cfgMat ? ' de instalação + materiais' : ''}). Toque num lote livre aceso em verde — ao lado de uma estrada (vale na diagonal).`
+                        : `Você escolheu ${item.nome} (${item.preco} SC). Toque num lote livre para construir.`);
+                }
             }
             else worldMostrarMsg('');
         }
@@ -6813,6 +6843,11 @@
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
                     worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0);
+                } else if (data.codigo === 'faltam_materiais') {
+                    const aviso = data.mensagem || 'Faltam materiais para fazer esta construção — confira a lista na carta da loja.';
+                    worldMostrarMsg(aviso, true);
+                    worldMostrarBalaoAviso(x, y, worldSelectedItem, 'Faltam materiais', aviso);
+                    worldDesenharCidade();
                 } else if (data.codigo === 'precisa_estrada') {
                     // Recusa do servidor (ex.: estrada removida entre o
                     // toque e a resposta): mesmo balão no local.
@@ -7088,6 +7123,9 @@
             aluminio: 'Alumínio', metal_nobre: 'Metais Nobres (Ouro/Prata)',
             cimento: 'Cimento e Tijolos', blocos_concreto: 'Blocos de Concreto',
             componentes: 'Componentes Solares/Eólicos',
+            // Materiais do reservatório (16/12/2026, §55).
+            cano_pvc: 'Cano de PVC', vedacao_borracha: 'Vedação de Borracha',
+            motor_eletrico: 'Motor Elétrico',
             semente_milho: 'Semente de Milho', semente_cana_acucar: 'Semente de Cana-de-Açúcar',
             semente_soja: 'Semente de Soja', semente_capim: 'Semente de Capim', semente_cenoura: 'Semente de Cenoura',
             semente_trigo: 'Semente de Trigo',

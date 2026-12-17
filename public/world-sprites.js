@@ -1695,6 +1695,35 @@
             '<g stroke="#e8eef4" stroke-width="3" stroke-linecap="round"><line x1="45.7" y1="28" x2="45.7" y2="12"/><line x1="45.7" y1="28" x2="58" y2="36"/><line x1="45.7" y1="28" x2="34" y2="36"/></g>' +
             '<circle cx="14" cy="12" r="5" fill="#f3c623"/><g stroke="#f3c623" stroke-width="2" stroke-linecap="round"><line x1="14" y1="3" x2="14" y2="5.4"/><line x1="5" y1="12" x2="7.4" y2="12"/><line x1="20.6" y1="12" x2="23" y2="12"/></g>',
 
+        /* Materiais do Reservatório com Bomba (16/12/2026, §55): cano de
+           PVC azul com joelho, anel de vedação de borracha e motor
+           elétrico com aletas e eixo — desenhos próprios, sem emoji. */
+        cano_pvc:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.2)"/>' +
+            '<path d="M14 50 V22 a6 6 0 0 1 6 -6 h26" fill="none" stroke="#2b7fb8" stroke-width="11" stroke-linecap="round"/>' +
+            '<path d="M14 50 V22 a6 6 0 0 1 6 -6 h26" fill="none" stroke="#7fd4ff" stroke-width="4" stroke-linecap="round"/>' +
+            '<rect x="6" y="44" width="16" height="9" rx="3" fill="#1d4e89"/>' +
+            '<rect x="42" y="8" width="10" height="16" rx="3" fill="#1d4e89"/>' +
+            '<ellipse cx="47" cy="16" rx="3" ry="5" fill="#0f2f52"/>',
+        vedacao_borracha:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<circle cx="28" cy="34" r="17" fill="none" stroke="#2f333b" stroke-width="9"/>' +
+            '<circle cx="28" cy="34" r="17" fill="none" stroke="#5b6472" stroke-width="3" stroke-dasharray="7 6"/>' +
+            '<circle cx="45" cy="42" r="11" fill="none" stroke="#3b4048" stroke-width="7"/>' +
+            '<circle cx="45" cy="42" r="11" fill="none" stroke="#8a94a6" stroke-width="2.2" stroke-dasharray="5 5"/>' +
+            '<path d="M18 24 a14 14 0 0 1 8 -5" fill="none" stroke="#e8eef4" stroke-width="2.6" stroke-linecap="round"/>',
+        motor_eletrico:
+            '<ellipse cx="32" cy="55" rx="21" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<rect x="16" y="24" width="30" height="24" rx="6" fill="#2b7fb8"/>' +
+            '<rect x="16" y="24" width="30" height="24" rx="6" fill="none" stroke="#1d4e89" stroke-width="1.8"/>' +
+            '<path d="M22 24 v24 M29 24 v24 M36 24 v24 M43 24 v24" stroke="#1d4e89" stroke-width="2.6"/>' +
+            '<rect x="24" y="15" width="14" height="9" rx="3" fill="#14608a"/>' +
+            '<circle cx="31" cy="19.5" r="2.4" fill="#f3c623"/>' +
+            '<rect x="46" y="32" width="11" height="7" rx="2" fill="#c7cedb" stroke="#8a94a6" stroke-width="1.4"/>' +
+            '<circle cx="57" cy="35.5" r="3.4" fill="#8a94a6"/>' +
+            '<path d="M19 52 h24 M22 48 v4 M40 48 v4" stroke="#5b6472" stroke-width="3.4" stroke-linecap="round"/>' +
+            '<path d="M31 30 l-4 7 h5 l-3 7" fill="none" stroke="#f3c623" stroke-width="2.6" stroke-linejoin="round"/>',
+
         /* ------------------------- OUTROS ITENS ------------------------- */
         solar:
             SHADOW +

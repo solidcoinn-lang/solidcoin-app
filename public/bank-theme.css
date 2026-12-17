@@ -2450,3 +2450,22 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-reservatorio-selo {
     background: rgba(16, 27, 20, .88); color: #a8dcf9; border-color: #347f9a;
 }
+
+/* ==========================================================================
+   SOLIDWORLD — Construção com materiais (16/12/2026, §55)
+   Card da loja do Reservatório com Bomba: lista de materiais com
+   tem/falta (falta em laranja, como os motivos do balão), uso e fonte.
+   Verde/dourado do jogo; quebra de linha, sem rolagem horizontal.
+   ========================================================================== */
+#sec-solidworld .world-shop-materiais {
+    color: #d7e8d7; text-align: left; width: 100%;
+    background: rgba(212, 175, 55, .08);
+    border: 1px solid rgba(230, 189, 88, .4);
+    border-radius: 10px; padding: 7px 9px; margin-top: 4px;
+    line-height: 1.5; overflow-wrap: anywhere;
+}
+#sec-solidworld .world-shop-materiais-titulo { color: #f3c623; font-weight: bold; }
+#sec-solidworld .world-shop-material svg { vertical-align: -4px; }
+#sec-solidworld .world-shop-material-uso { color: #a9b7aa; }
+#sec-solidworld .world-shop-material-falta { color: #ffb37a; }
+#sec-solidworld .world-shop-material-fonte { color: #a8dcf9; }
