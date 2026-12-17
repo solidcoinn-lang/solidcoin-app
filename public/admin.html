@@ -731,6 +731,30 @@
                     </table>
                 </div>
 
+                <h3 style="color: #22c55e; margin-top: 25px;">Encomendas dos comerciantes (NPCs)</h3>
+                <p style="color:#aaa;font-size:.85em;">11 NPCs donos de negócios (José do frigorífico, Dona Maria da padaria, Seu Carlos do mercado...) pedem em atacado tudo o que os jogadores produzem, pagando acima do preço da cidade. Você define aqui a <strong>pool de liquidez</strong>: o teto total de SC que eles podem pagar. É só um teto — o SC continua na sua carteira e cada entrega é debitada dela pela tesouraria. Pool em 0 = nenhuma encomenda é gerada. Uma rodada completa dos 11 comerciantes gira em torno de 2.600 SC; ao aceitar, o jogador tem 3 dias para entregar.</p>
+                <div id="world-adm-encomendas-pool" class="world-adm-grid"><p style="color:#aaa;">Carregando encomendas...</p></div>
+                <div class="world-adm-form">
+                    <label>Pool de liquidez total (SC)
+                        <input type="number" id="world-adm-encomendas-pool-input" class="input-admin" min="0" step="1" placeholder="Ex: 10000">
+                    </label>
+                    <label>Margem-base do atacado (% sobre a cidade, item Comum)
+                        <input type="number" id="world-adm-encomendas-margem" class="input-admin" min="5" max="80" step="1" placeholder="25">
+                    </label>
+                    <button onclick="worldAdmSalvarEncomendas()" class="btn-admin" style="background:#22c55e;color:#000;">Salvar pool e margem</button>
+                    <button onclick="worldAdmGerarEncomendas()" class="btn-admin" style="background:#333;color:#fcff52;border:1px solid #fcff52;">Gerar encomendas de hoje</button>
+                </div>
+                <p style="color:#aaa;font-size:.85em;margin-top:-6px;">Margem final por raridade: Comum = margem-base, Incomum = base + 5, Raro = base + 15 (padrão 25% → 25/30/40% acima da cidade). Mudar a margem vale para as próximas encomendas geradas; as já criadas mantêm o preço.</p>
+                <h4 style="color: #ffd32a;">Comerciantes (pausar/reativar)</h4>
+                <div id="world-adm-encomendas-npcs" class="world-adm-grid"><p style="color:#aaa;">Carregando comerciantes...</p></div>
+                <h4 style="color: #ffd32a;">Encomendas recentes</h4>
+                <div class="world-adm-tabela-wrap">
+                    <table>
+                        <thead><tr><th>Criada em</th><th>Comerciante</th><th>Pedido</th><th>Total</th><th>Status</th></tr></thead>
+                        <tbody id="world-adm-encomendas-lista"><tr><td colspan="5" style="text-align:center;color:#aaa;">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+
                 <h3 style="color: #22c55e; margin-top: 25px;">Relatório econômico</h3>
                 <div id="world-adm-relatorio" class="world-adm-grid"><p style="color:#aaa;">Carregando relatório...</p></div>
 
@@ -910,7 +934,7 @@
             await Promise.all([
                 worldAdmCarregarTesouraria(), worldAdmCarregarRelatorio(),
                 worldAdmCarregarJogadores(), worldAdmCarregarRecompensas(1),
-                worldAdmCarregarMissoes()
+                worldAdmCarregarMissoes(), worldAdmCarregarEncomendas()
             ]);
         }
 
@@ -966,6 +990,96 @@
             } catch (e) { worldAdmMsg('Erro de conexão ao definir o orçamento.', true); }
         }
 
+        // --- Encomendas dos NPCs donos de negócios (§56): pool de
+        // liquidez (teto), margem do atacado, pausa por NPC e contagens.
+        // A pool é só um teto — cada entrega é debitada da carteira do
+        // CEO via tesouraria, com verificação de saldo.
+        async function worldAdmCarregarEncomendas() {
+            const el = document.getElementById('world-adm-encomendas-pool');
+            const elNpcs = document.getElementById('world-adm-encomendas-npcs');
+            const elLista = document.getElementById('world-adm-encomendas-lista');
+            try {
+                const res = await fetch('/api/admin/world/encomendas');
+                const data = await res.json();
+                if (!data.sucesso) {
+                    if (el) el.innerHTML = '<p style="color:#ff6b6b;">' + worldAdmEsc(data.mensagem || 'Erro ao carregar as encomendas.') + '</p>';
+                    return;
+                }
+                const p = data.pool, c = data.contagens || {};
+                const conta = s => (c[s] ? c[s].n : 0);
+                if (el) el.innerHTML = `
+                    <div class="world-adm-card"><span>Pool total (teto)</span><strong>${worldAdmNum(p.poolTotalSC)} SC</strong></div>
+                    <div class="world-adm-card"><span>Já pago aos jogadores</span><strong>${worldAdmNum(p.poolPagoSC)} SC</strong></div>
+                    <div class="world-adm-card"><span>Reservado (aceitas)</span><strong>${worldAdmNum(p.poolReservadoSC)} SC</strong></div>
+                    <div class="world-adm-card"><span>Pool livre</span><strong class="world-adm-verde">${worldAdmNum(p.poolLivreSC)} SC</strong></div>
+                    <div class="world-adm-card"><span>Margem-base do atacado</span><strong>${p.margemBasePct}%</strong></div>
+                    <div class="world-adm-card"><span>Saldo da carteira do CEO</span><strong>${worldAdmNum(data.saldoCeoSC)} SC</strong></div>
+                    <div class="world-adm-card"><span>Disponíveis / aceitas</span><strong>${conta('disponivel')} / ${conta('aceita') + conta('processando')}</strong></div>
+                    <div class="world-adm-card"><span>Entregues / expiradas</span><strong>${conta('entregue')} / ${conta('expirada')}</strong></div>`;
+                const inputPool = document.getElementById('world-adm-encomendas-pool-input');
+                if (inputPool && document.activeElement !== inputPool) inputPool.value = p.poolTotalSC;
+                const inputMargem = document.getElementById('world-adm-encomendas-margem');
+                if (inputMargem && document.activeElement !== inputMargem) inputMargem.value = p.margemBasePct;
+                if (elNpcs) {
+                    elNpcs.innerHTML = (data.npcs || []).map(n => `
+                        <div class="world-adm-card" style="text-align:left;">
+                            <span>${worldAdmEsc(n.ramo)} • ${n.itens} itens</span>
+                            <strong>${worldAdmEsc(n.nome)} — ${worldAdmEsc(n.negocio)}</strong>
+                            <button onclick="worldAdmPausarNpc('${worldAdmEsc(n.id)}', ${n.pausado ? 'false' : 'true'})" class="btn-admin" style="margin-top:8px;background:${n.pausado ? '#22c55e' : '#ef4444'};color:${n.pausado ? '#000' : '#fff'};">${n.pausado ? 'Reativar comerciante' : 'Pausar comerciante'}</button>
+                            ${n.pausado ? '<span style="color:#ff6b6b;">Pausado — não gera pedido novo</span>' : '<span style="color:#4ade80;">Ativo</span>'}
+                        </div>`).join('');
+                }
+                if (elLista) {
+                    const lista = data.encomendas || [];
+                    const rotulo = { disponivel: 'Disponível', aceita: 'Aceita', processando: 'Entregando', entregue: 'Entregue', expirada: 'Expirada' };
+                    elLista.innerHTML = lista.length ? lista.map(o => `
+                        <tr><td>${worldAdmData(o.criadoEm)}</td>
+                        <td><strong>${worldAdmEsc(o.npcNome)}</strong><br><span style="color:#888;font-size:.85em;">${worldAdmEsc(o.negocio)}</span></td>
+                        <td>${o.quantidade}x ${worldAdmEsc(o.produtoNome)}<br><span style="color:#888;font-size:.85em;">${o.precoUnitarioSC} SC/un. (cidade ${o.precoBaseSC})</span></td>
+                        <td>${worldAdmNum(o.totalSC)} SC</td>
+                        <td>${worldAdmEsc(rotulo[o.status] || o.status)}${o.jogador ? `<br><span style="color:#888;font-size:.85em;">${worldAdmEsc(o.jogador)}</span>` : ''}${o.prazoEntregaEm && o.status === 'aceita' ? `<br><span style="color:#888;font-size:.85em;">entregar até ${worldAdmData(o.prazoEntregaEm)}</span>` : ''}</td></tr>`).join('')
+                        : '<tr><td colspan="5" style="text-align:center;color:#aaa;">Nenhuma encomenda ainda — defina a pool acima para os comerciantes começarem a pedir.</td></tr>';
+                }
+            } catch (e) {
+                if (el) el.innerHTML = '<p style="color:#ff6b6b;">Erro de conexão ao carregar as encomendas.</p>';
+            }
+        }
+        async function worldAdmSalvarEncomendas() {
+            const poolTotalSC = parseInt(document.getElementById('world-adm-encomendas-pool-input').value, 10);
+            const margemBasePct = parseInt(document.getElementById('world-adm-encomendas-margem').value, 10);
+            if (!Number.isInteger(poolTotalSC) || poolTotalSC < 0) { worldAdmMsg('Informe a pool em SC (0 ou mais).', true); return; }
+            if (!Number.isInteger(margemBasePct) || margemBasePct < 5 || margemBasePct > 80) { worldAdmMsg('Informe a margem-base de 5% a 80%.', true); return; }
+            try {
+                const res = await fetch('/api/admin/world/encomendas/config', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ poolTotalSC, margemBasePct })
+                });
+                const data = await res.json();
+                worldAdmMsg(data.mensagem || (data.sucesso ? 'Salvo.' : 'Não foi possível salvar.'), !data.sucesso);
+                if (data.sucesso) worldAdmCarregarEncomendas();
+            } catch (e) { worldAdmMsg('Erro de conexão ao salvar as encomendas.', true); }
+        }
+        async function worldAdmPausarNpc(npcId, pausado) {
+            try {
+                const res = await fetch('/api/admin/world/encomendas/npc', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ npcId, pausado })
+                });
+                const data = await res.json();
+                worldAdmMsg(data.mensagem || (data.sucesso ? 'Feito.' : 'Não foi possível.'), !data.sucesso);
+                if (data.sucesso) worldAdmCarregarEncomendas();
+            } catch (e) { worldAdmMsg('Erro de conexão ao pausar/reativar o comerciante.', true); }
+        }
+        async function worldAdmGerarEncomendas() {
+            try {
+                const res = await fetch('/api/admin/world/encomendas/gerar', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+                });
+                const data = await res.json();
+                worldAdmMsg(data.mensagem || (data.sucesso ? 'Feito.' : 'Não foi possível gerar.'), !data.sucesso);
+                if (data.sucesso) worldAdmCarregarEncomendas();
+            } catch (e) { worldAdmMsg('Erro de conexão ao gerar encomendas.', true); }
+        }
         async function worldAdmCarregarRelatorio() {
             const el = document.getElementById('world-adm-relatorio');
             if (!el) return;

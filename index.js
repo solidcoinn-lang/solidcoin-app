@@ -163,6 +163,8 @@ const WorldMission = require('./models/WorldMission');
 const WorldPlayerMission = require('./models/WorldPlayerMission');
 const WorldEvent = require('./models/WorldEvent');
 const WorldAlliance = require('./models/WorldAlliance');
+const WorldEncomenda = require('./models/WorldEncomenda');
+const WorldEncomendaConfig = require('./models/WorldEncomendaConfig');
 const investimentosRoutes = require('./routes/investimentos'); 
 
 const app = express();
@@ -7220,6 +7222,477 @@ app.post('/api/world/vender-produto', checkAuthenticated, async (req, res) => {
         res.json({ sucesso: true, mensagem: `Você vendeu ${quantidade}x ${produto} ao mercado da cidade por ${totalSC} SC!`, totalSC, novoSaldo: userAtual.saldo });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao vender o produto.' });
+    }
+});
+
+// =========================================================================
+// --- ENCOMENDAS DOS NPCs DONOS DE NEGÓCIOS (§56, 16/12/2026) ---
+// Pedido do Amaury: NPCs donos de negócios (ex.: o José, do frigorífico,
+// quer galinhas abatidas) enviam solicitações aos jogadores querendo
+// comprar em ATACADO o que os jogadores produzem. O CEO define no painel
+// a POOL DE LIQUIDEZ (teto de SC que os NPCs podem pagar no total); ao
+// aceitar, o jogador tem 3 dias para entregar do inventário.
+//
+// EQUILÍBRIO (números documentados):
+// - 11 NPCs cobrem TODOS os 112 itens negociáveis (106 produtos + 6
+//   recursos), cada um só pede itens do seu ramo (lista abaixo).
+// - Preço de atacado = preço da cidade (ou base de referência dos itens
+//   que a cidade não compra) + margem por raridade: Comum +25%,
+//   Incomum +30%, Raro +40% (margem-base do CEO, padrão 25%, + bônus de
+//   raridade 0/5/15/20/25/30). Mínimo: base + 1 SC (arredondamento em
+//   item barato pode dar margem efetiva maior, ex.: resíduo 1 -> 2 SC).
+// - Quantidade em atacado mira ~240 SC por encomenda:
+//   qtd = clamp(round(240 / preço unitário), 2, 40). Ex.: 22 carnes de
+//   frango a 11 SC (cidade 9) = 242 SC; 40 milhos a 5 SC = 200 SC;
+//   2 componentes a 196 SC = 392 SC. Rodada completa (11 NPCs) ≈ 2.600 SC.
+// - Rodízio: no máximo 1 encomenda nova por NPC por dia (dia
+//   America/Bahia), item seguinte da lista do ramo a cada geração —
+//   com o tempo o NPC pede tudo do ramo dele. Janela p/ aceitar: 2 dias.
+// - Aceitar reserva a encomenda p/ aquele jogador (some da lista dos
+//   outros) e RESERVA o total na pool. Prazo de entrega: 3 dias
+//   corridos. Não entregou: volta p/ a lista, SEM multa. Desistir idem.
+// - Anti-abuso: máx. 3 encomendas aceitas por jogador ao mesmo tempo
+//   (e 1 por NPC, pois só existe 1 ativa por NPC). Entrega debita o
+//   inventário atomicamente e paga UMA vez (trava 'processando').
+// - Pool: encomenda só NASCE se a pool livre cobre o total integral;
+//   aceitar só se a pool livre cobre (reserva); entregar consome a pool
+//   (poolPago) e paga da tesouraria do CEO via distribuirRecompensaMundo
+//   (débito real, registro, bloqueio sem saldo). Sem pool/saldo: nada
+//   nasce e a entrega é recusada com motivo, sem debitar inventário.
+//   Pool nasce 0 = sistema desligado até o CEO definir o orçamento.
+// - Encomenda é VENDA de produção (consome inventário), por isso NÃO
+//   conta nos tetos diários de colheita/aluguel — quem limita é a pool.
+// - CEO entregando a própria encomenda: distribuirRecompensaMundo não
+//   transfere SC p/ o próprio CEO (pagamento registrado 0), mas a pool
+//   é consumida igual — o teto continua valendo p/ todo mundo.
+// =========================================================================
+const WORLD_NPCS_ENCOMENDA = [
+    { id: 'jose_frigorifico', nome: 'José', negocio: 'Frigorífico do José', ramo: 'Carnes e abate', sprite: 'npc_jose',
+      itens: ['carne_frango', 'carne_bovina', 'carne_suina', 'carne_peru', 'carne_pato', 'carne_coelho', 'carne_cabra', 'carne_ovelha', 'linguica', 'carne_seca', 'banha', 'penas', 'ossos', 'couro', 'couro_macio'] },
+    { id: 'maria_padaria', nome: 'Dona Maria', negocio: 'Padaria Pão Dourado', ramo: 'Pães, bolos e farinhas', sprite: 'npc_maria',
+      itens: ['pao', 'bolo', 'farinha', 'bolo_fuba', 'pao_mel', 'torta_frutas', 'fuba', 'acucar', 'fermento'] },
+    { id: 'carlos_mercado', nome: 'Seu Carlos', negocio: 'Mercado Central', ramo: 'Ovos, leite e mercearia', sprite: 'npc_carlos',
+      itens: ['ovos', 'leite', 'queijo', 'manteiga', 'doce_leite', 'sal', 'oleo_vegetal', 'sabao'] },
+    { id: 'ana_restaurante', nome: 'Ana', negocio: 'Restaurante Sabor da Terra', ramo: 'Pratos prontos e peixes', sprite: 'npc_ana',
+      itens: ['prato_feito', 'peixada', 'frango_assado', 'assado_nobre', 'jantar_gourmet', 'caldo_ossos', 'peixe_fresco', 'file_tilapia', 'alimentos', 'agua'] },
+    { id: 'pedro_marcenaria', nome: 'Pedro', negocio: 'Marcenaria Madeira Viva', ramo: 'Madeira e móveis', sprite: 'npc_pedro',
+      itens: ['tabuas', 'moveis', 'mesa', 'cadeira', 'cerca', 'caixote', 'moveis_luxo', 'madeira'] },
+    { id: 'lucia_racoes', nome: 'Lúcia', negocio: 'Loja de Rações Bicho Feliz', ramo: 'Rações de todos os animais', sprite: 'npc_lucia',
+      itens: ['racao_galinha', 'racao_pato', 'racao_peru', 'racao_porco', 'racao_coelho', 'racao_vaca', 'racao_cabra', 'racao_ovelha', 'racao_cavalo', 'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro', 'xarope_abelha', 'racao', 'feno'] },
+    { id: 'roberto_construtora', nome: 'Roberto', negocio: 'Construtora Alicerce', ramo: 'Construção e materiais', sprite: 'npc_roberto',
+      itens: ['cimento', 'blocos_concreto', 'vidro', 'pregos', 'brita_areia', 'argila', 'calcario', 'marmore', 'pedra', 'cano_pvc', 'vedacao_borracha'] },
+    { id: 'fernanda_emporio', nome: 'Fernanda', negocio: 'Empório da Fazenda', ramo: 'Mel, doces e artesanato', sprite: 'npc_fernanda',
+      itens: ['mel', 'geleia', 'suco', 'cera', 'vela', 'la', 'almofada_penas', 'calcados_couro'] },
+    { id: 'marcos_oficina', nome: 'Marcos', negocio: 'Oficina e Ferragens do Marcos', ramo: 'Metal, ferramentas e energia', sprite: 'npc_marcos',
+      itens: ['aco', 'ferramentas', 'componentes', 'cobre', 'aluminio', 'metal_nobre', 'quartzo', 'motor_eletrico', 'metal', 'energia'] },
+    { id: 'juliana_feira', nome: 'Juliana', negocio: 'Feira Livre da Juliana', ramo: 'Grãos e hortaliças', sprite: 'npc_juliana',
+      itens: ['milho', 'trigo', 'cana', 'soja', 'capim', 'cenoura', 'farelo_soja'] },
+    { id: 'rafael_reciclagem', nome: 'Rafael', negocio: 'Recicladora Verde', ramo: 'Reciclagem e adubo', sprite: 'npc_rafael',
+      itens: ['residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas', 'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado', 'biocombustivel', 'papel_livros'] }
+];
+const WORLD_ENCOMENDA_PRAZO_DIAS = 3;        // dias p/ entregar após aceitar
+const WORLD_ENCOMENDA_JANELA_DIAS = 2;       // dias p/ alguém aceitar
+const WORLD_ENCOMENDA_MAX_ACEITAS = 3;       // por jogador, ao mesmo tempo
+const WORLD_ENCOMENDA_ALVO_TOTAL_SC = 240;   // alvo de total por encomenda
+const WORLD_ENCOMENDA_MARGEM_BONUS = { comum: 0, incomum: 5, raro: 15, epico: 20, lendario: 25, mitico: 30 };
+
+function worldNpcEncomenda(npcId) {
+    return WORLD_NPCS_ENCOMENDA.find(n => n.id === npcId) || null;
+}
+// Preço/quantidade de atacado de um item (margem-base definida pelo CEO).
+function worldEncomendaPreco(produto, margemBasePct) {
+    const info = worldPrecoSugerido(produto);
+    if (!info || !info.precoBaseSC) return null;
+    const margemPct = (parseInt(margemBasePct, 10) || 25) + (WORLD_ENCOMENDA_MARGEM_BONUS[info.raridade] || 0);
+    const precoUnitarioSC = Math.max(info.precoBaseSC + 1, Math.round(info.precoBaseSC * (1 + margemPct / 100)));
+    const quantidade = Math.min(40, Math.max(2, Math.round(WORLD_ENCOMENDA_ALVO_TOTAL_SC / precoUnitarioSC)));
+    return {
+        categoria: info.categoria, raridade: info.raridade, raridadeNome: info.raridadeNome,
+        precoBaseSC: info.precoBaseSC, fontePrecoBase: info.fontePrecoBase,
+        margemPct, precoUnitarioSC, quantidade, totalSC: precoUnitarioSC * quantidade
+    };
+}
+function worldDiaBahiaStr(data) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(data || new Date());
+}
+async function worldEncomendaConfig() {
+    let cfg = await WorldEncomendaConfig.findOne({ chave: 'ceo' });
+    if (!cfg) {
+        cfg = new WorldEncomendaConfig({ chave: 'ceo' });
+        try { await cfg.save(); } catch (e) { cfg = await WorldEncomendaConfig.findOne({ chave: 'ceo' }); }
+    }
+    return cfg;
+}
+// Pool: total (teto do CEO) - pago (entregas) - reservado (aceitas) = livre.
+async function worldEncomendaPoolResumo(cfg) {
+    const agg = await WorldEncomenda.aggregate([
+        { $match: { status: { $in: ['aceita', 'processando'] } } },
+        { $group: { _id: null, reservado: { $sum: '$totalSC' }, aceitas: { $sum: 1 } } }
+    ]);
+    const reservadoSC = (agg[0] && agg[0].reservado) || 0;
+    return {
+        poolTotalSC: cfg.poolTotalSC || 0,
+        poolPagoSC: cfg.poolPagoSC || 0,
+        poolReservadoSC: reservadoSC,
+        poolLivreSC: Math.max(0, (cfg.poolTotalSC || 0) - (cfg.poolPagoSC || 0) - reservadoSC),
+        margemBasePct: cfg.margemBasePct,
+        npcsPausados: cfg.npcsPausados || []
+    };
+}
+// Expirações preguiçosas (rodam ao listar/aceitar/entregar — sem cron):
+// aceita vencida volta p/ a lista sem multa; disponível vencida expira;
+// 'processando' travado há +5 min volta p/ aceita (recuperação).
+async function worldEncomendasExpirar(agora) {
+    agora = agora || new Date();
+    await WorldEncomenda.updateMany(
+        { status: 'processando', processandoEm: { $lt: new Date(agora.getTime() - 5 * 60000) } },
+        { $set: { status: 'aceita', processandoEm: null } }
+    );
+    await WorldEncomenda.updateMany(
+        { status: 'aceita', prazoEntregaEm: { $lt: agora } },
+        { $set: { status: 'disponivel', jogadorId: null, aceitaEm: null, prazoEntregaEm: null,
+                  expiraEm: new Date(agora.getTime() + WORLD_ENCOMENDA_JANELA_DIAS * 86400000) },
+          $inc: { expiracoes: 1 } }
+    );
+    await WorldEncomenda.updateMany(
+        { status: 'disponivel', expiraEm: { $lt: agora } },
+        { $set: { status: 'expirada', jogadorId: null } }
+    );
+}
+// Gera a encomenda do dia de cada NPC ativo, se a pool livre cobre o
+// total integral. Devolve quantas nasceram.
+async function worldEncomendasGerar(agora) {
+    agora = agora || new Date();
+    const cfg = await worldEncomendaConfig();
+    if (!cfg.poolTotalSC || cfg.poolTotalSC <= 0) return 0; // pool 0 = desligado
+    const pool = await worldEncomendaPoolResumo(cfg);
+    let livre = pool.poolLivreSC;
+    if (livre <= 0) return 0;
+    const hoje = worldDiaBahiaStr(agora);
+    let criadas = 0;
+    for (const npc of WORLD_NPCS_ENCOMENDA) {
+        if ((cfg.npcsPausados || []).includes(npc.id)) continue;
+        const ativa = await WorldEncomenda.findOne({ npcId: npc.id, status: { $in: ['disponivel', 'aceita', 'processando'] } }).lean();
+        if (ativa) continue;
+        const ultima = await WorldEncomenda.findOne({ npcId: npc.id }).sort({ criadoEm: -1 }).lean();
+        if (ultima && ultima.diaGeracao === hoje) continue; // já gerou hoje (rodízio diário)
+        const totalGeradas = await WorldEncomenda.countDocuments({ npcId: npc.id });
+        const produto = npc.itens[totalGeradas % npc.itens.length];
+        const preco = worldEncomendaPreco(produto, cfg.margemBasePct);
+        if (!preco || preco.totalSC > livre) continue; // sem pool p/ o total: não nasce
+        await new WorldEncomenda({
+            npcId: npc.id, produto, categoria: preco.categoria,
+            quantidade: preco.quantidade, precoUnitarioSC: preco.precoUnitarioSC,
+            precoBaseSC: preco.precoBaseSC, totalSC: preco.totalSC, raridade: preco.raridade,
+            status: 'disponivel', diaGeracao: hoje,
+            expiraEm: new Date(agora.getTime() + WORLD_ENCOMENDA_JANELA_DIAS * 86400000),
+            criadoEm: agora
+        }).save();
+        livre -= preco.totalSC;
+        criadas += 1;
+    }
+    return criadas;
+}
+function worldEncomendaSerializar(o, inv) {
+    const npc = worldNpcEncomenda(o.npcId) || {};
+    const chaveInv = o.categoria === 'recurso' ? 'recursos' : 'produtos';
+    const tem = (inv && inv[chaveInv] && inv[chaveInv][o.produto]) || 0;
+    const agora = Date.now();
+    return {
+        id: o._id, npcId: o.npcId, npcNome: npc.nome || o.npcId, negocio: npc.negocio || '',
+        ramo: npc.ramo || '', sprite: npc.sprite || 'npc1',
+        produto: o.produto, produtoNome: worldNomeProdutoServidor(o.produto), categoria: o.categoria,
+        quantidade: o.quantidade, precoUnitarioSC: o.precoUnitarioSC, precoBaseSC: o.precoBaseSC,
+        totalSC: o.totalSC, raridade: o.raridade,
+        raridadeNome: (WORLD_RARITY[o.raridade] || {}).nome || o.raridade,
+        status: o.status, temNoInventario: tem, falta: Math.max(0, o.quantidade - tem),
+        expiraEm: o.expiraEm, aceitaEm: o.aceitaEm, prazoEntregaEm: o.prazoEntregaEm,
+        entregueEm: o.entregueEm, pagamentoSC: o.pagamentoSC || 0, expiracoes: o.expiracoes || 0,
+        diasRestantes: o.prazoEntregaEm ? Math.max(0, Math.ceil((new Date(o.prazoEntregaEm).getTime() - agora) / 86400000)) : null,
+        horasRestantes: o.prazoEntregaEm ? Math.max(0, Math.ceil((new Date(o.prazoEntregaEm).getTime() - agora) / 3600000)) : null
+    };
+}
+
+app.get('/api/world/encomendas', checkAuthenticated, async (req, res) => {
+    try {
+        const agora = new Date();
+        await worldEncomendasExpirar(agora);
+        await worldEncomendasGerar(agora);
+        const cfg = await worldEncomendaConfig();
+        const inv = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const pausados = cfg.npcsPausados || [];
+        const disponiveis = (await WorldEncomenda.find({ status: 'disponivel' }).sort({ criadoEm: 1 }).lean())
+            .filter(o => !pausados.includes(o.npcId));
+        const minhas = await WorldEncomenda.find({ jogadorId: req.session.user.id, status: { $in: ['aceita', 'processando'] } })
+            .sort({ prazoEntregaEm: 1 }).lean();
+        const entregues = await WorldEncomenda.find({ jogadorId: req.session.user.id, status: 'entregue' })
+            .sort({ entregueEm: -1 }).limit(5).lean();
+        res.json({
+            sucesso: true,
+            poolAtiva: (cfg.poolTotalSC || 0) > 0,
+            regras: {
+                prazoDias: WORLD_ENCOMENDA_PRAZO_DIAS, janelaDias: WORLD_ENCOMENDA_JANELA_DIAS,
+                maxAceitas: WORLD_ENCOMENDA_MAX_ACEITAS, margemBasePct: cfg.margemBasePct
+            },
+            npcs: WORLD_NPCS_ENCOMENDA.map(n => ({ id: n.id, nome: n.nome, negocio: n.negocio, ramo: n.ramo, sprite: n.sprite, itens: n.itens, pausado: pausados.includes(n.id) })),
+            disponiveis: disponiveis.map(o => worldEncomendaSerializar(o, inv)),
+            minhas: minhas.map(o => worldEncomendaSerializar(o, inv)),
+            entregues: entregues.map(o => worldEncomendaSerializar(o, inv))
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as encomendas.' });
+    }
+});
+
+app.post('/api/world/encomendas/aceitar', checkAuthenticated, async (req, res) => {
+    try {
+        const agora = new Date();
+        await worldEncomendasExpirar(agora);
+        const encomendaId = String(req.body.encomendaId || '');
+        if (!mongoose.Types.ObjectId.isValid(encomendaId)) return res.status(400).json({ sucesso: false, mensagem: 'Encomenda inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const ordem = await WorldEncomenda.findById(encomendaId).lean();
+        if (!ordem || ordem.status !== 'disponivel') return res.status(400).json({ sucesso: false, mensagem: 'Esta encomenda não está mais disponível — outro jogador pode ter aceitado antes.' });
+        const cfg = await worldEncomendaConfig();
+        if ((cfg.npcsPausados || []).includes(ordem.npcId)) return res.status(400).json({ sucesso: false, mensagem: 'Este comerciante está pausado no momento.' });
+        const minhasAceitas = await WorldEncomenda.countDocuments({ jogadorId: req.session.user.id, status: { $in: ['aceita', 'processando'] } });
+        if (minhasAceitas >= WORLD_ENCOMENDA_MAX_ACEITAS) return res.status(400).json({ sucesso: false, mensagem: `Você já tem ${WORLD_ENCOMENDA_MAX_ACEITAS} encomendas aceitas — entregue ou desista de uma antes de aceitar outra.` });
+        const pool = await worldEncomendaPoolResumo(cfg);
+        if (ordem.totalSC > pool.poolLivreSC) return res.status(400).json({ sucesso: false, mensagem: 'O orçamento dos comerciantes (pool do CEO) não cobre esta encomenda agora. Tente mais tarde.' });
+        // Reserva atômica: só o primeiro a aceitar fica com a encomenda.
+        const prazo = new Date(agora.getTime() + WORLD_ENCOMENDA_PRAZO_DIAS * 86400000);
+        const reservada = await WorldEncomenda.findOneAndUpdate(
+            { _id: ordem._id, status: 'disponivel', expiraEm: { $gte: agora } },
+            { $set: { status: 'aceita', jogadorId: req.session.user.id, aceitaEm: agora, prazoEntregaEm: prazo } },
+            { new: true }
+        ).lean();
+        if (!reservada) return res.status(400).json({ sucesso: false, mensagem: 'Esta encomenda não está mais disponível — outro jogador pode ter aceitado antes.' });
+        // Corrida do limite de 3: se estourou, devolve p/ a lista.
+        const totalAceitas = await WorldEncomenda.countDocuments({ jogadorId: req.session.user.id, status: { $in: ['aceita', 'processando'] } });
+        if (totalAceitas > WORLD_ENCOMENDA_MAX_ACEITAS) {
+            await WorldEncomenda.updateOne({ _id: reservada._id, status: 'aceita', jogadorId: req.session.user.id },
+                { $set: { status: 'disponivel', jogadorId: null, aceitaEm: null, prazoEntregaEm: null } });
+            return res.status(400).json({ sucesso: false, mensagem: `Você já tem ${WORLD_ENCOMENDA_MAX_ACEITAS} encomendas aceitas — entregue ou desista de uma antes de aceitar outra.` });
+        }
+        const npc = worldNpcEncomenda(reservada.npcId) || {};
+        const inv = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        res.json({
+            sucesso: true,
+            mensagem: `Encomenda aceita! ${npc.nome || ''} (${npc.negocio || ''}) quer ${reservada.quantidade}x ${worldNomeProdutoServidor(reservada.produto)} por ${reservada.totalSC} SC. Você tem ${WORLD_ENCOMENDA_PRAZO_DIAS} dias para entregar do seu inventário.`,
+            encomenda: worldEncomendaSerializar(reservada, inv)
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao aceitar a encomenda.' });
+    }
+});
+
+app.post('/api/world/encomendas/desistir', checkAuthenticated, async (req, res) => {
+    try {
+        const encomendaId = String(req.body.encomendaId || '');
+        if (!mongoose.Types.ObjectId.isValid(encomendaId)) return res.status(400).json({ sucesso: false, mensagem: 'Encomenda inválida.' });
+        const agora = new Date();
+        const devolvida = await WorldEncomenda.findOneAndUpdate(
+            { _id: encomendaId, status: 'aceita', jogadorId: req.session.user.id },
+            { $set: { status: 'disponivel', jogadorId: null, aceitaEm: null, prazoEntregaEm: null,
+                      expiraEm: new Date(agora.getTime() + WORLD_ENCOMENDA_JANELA_DIAS * 86400000) } },
+            { new: true }
+        ).lean();
+        if (!devolvida) return res.status(400).json({ sucesso: false, mensagem: 'Encomenda não encontrada entre as suas aceitas.' });
+        res.json({ sucesso: true, mensagem: 'Você desistiu da encomenda — ela voltou para a lista, sem multa.' });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao desistir da encomenda.' });
+    }
+});
+
+app.post('/api/world/encomendas/entregar', checkAuthenticated, async (req, res) => {
+    let ordem = null;
+    let poolConsumida = false;
+    let inventarioDebitado = false;
+    try {
+        const agora = new Date();
+        await worldEncomendasExpirar(agora);
+        const encomendaId = String(req.body.encomendaId || '');
+        if (!mongoose.Types.ObjectId.isValid(encomendaId)) return res.status(400).json({ sucesso: false, mensagem: 'Encomenda inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const existente = await WorldEncomenda.findById(encomendaId).lean();
+        if (existente && existente.status === 'entregue' && String(existente.jogadorId) === String(req.session.user.id)) {
+            return res.json({ sucesso: true, jaEntregue: true, mensagem: 'Esta encomenda já foi entregue e paga — pagamento único, sem duplicar.' });
+        }
+        // Trava atômica da entrega: só uma chamada processa (sem pagamento duplo).
+        ordem = await WorldEncomenda.findOneAndUpdate(
+            { _id: encomendaId, status: 'aceita', jogadorId: req.session.user.id, prazoEntregaEm: { $gte: agora } },
+            { $set: { status: 'processando', processandoEm: agora } },
+            { new: true }
+        ).lean();
+        if (!ordem) return res.status(400).json({ sucesso: false, mensagem: 'Encomenda não encontrada entre as suas aceitas (ou o prazo de entrega venceu e ela voltou para a lista).' });
+        const npc = worldNpcEncomenda(ordem.npcId) || {};
+        const desfazer = async (mensagem) => {
+            if (inventarioDebitado) {
+                await inventarioCreditar(req.session.user.id, [{ inventario: ordem.categoria === 'recurso' ? 'recursos' : 'produtos', chave: ordem.produto, quantidade: ordem.quantidade }]);
+                inventarioDebitado = false;
+            }
+            if (poolConsumida) {
+                await WorldEncomendaConfig.updateOne({ chave: 'ceo' }, { $inc: { poolPagoSC: -ordem.totalSC }, $set: { updatedAt: new Date() } });
+                poolConsumida = false;
+            }
+            await WorldEncomenda.updateOne({ _id: ordem._id, status: 'processando' },
+                { $set: { status: 'aceita', processandoEm: null } });
+            return res.status(400).json({ sucesso: false, mensagem });
+        };
+        // 1) Consome a pool atomicamente (teto do CEO) ANTES de debitar.
+        const cfg = await worldEncomendaConfig();
+        const consumiu = await WorldEncomendaConfig.findOneAndUpdate(
+            { _id: cfg._id, $expr: { $lte: [{ $add: ['$poolPagoSC', ordem.totalSC] }, '$poolTotalSC'] } },
+            { $inc: { poolPagoSC: ordem.totalSC }, $set: { updatedAt: new Date() } },
+            { new: true }
+        );
+        if (!consumiu) return desfazer('O orçamento dos comerciantes (pool do CEO) não cobre o pagamento desta encomenda agora. Nada foi debitado do seu inventário — tente mais tarde ou desista da encomenda.');
+        poolConsumida = true;
+        // 2) Debita o inventário atomicamente (tudo de uma vez).
+        const inv = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const chaveInv = ordem.categoria === 'recurso' ? 'recursos' : 'produtos';
+        const tem = (inv[chaveInv] && inv[chaveInv][ordem.produto]) || 0;
+        inventarioDebitado = await inventarioDebitarCondicional(req.session.user.id,
+            [{ inventario: chaveInv, chave: ordem.produto, quantidade: ordem.quantidade }]);
+        if (!inventarioDebitado) {
+            return desfazer(`Você ainda não tem a quantidade completa: precisa de ${ordem.quantidade}x ${worldNomeProdutoServidor(ordem.produto)} e tem ${tem}. Produza ou compre o que falta e entregue dentro do prazo.`);
+        }
+        // 3) Paga da tesouraria do CEO (débito real, bloqueio sem saldo).
+        const pagto = await distribuirRecompensaMundo(req.session.user.id, ordem.totalSC,
+            `Encomenda SolidWorld — ${npc.nome || ordem.npcId} (${npc.negocio || ''}): ${ordem.quantidade}x ${worldNomeProdutoServidor(ordem.produto)}`);
+        if (!pagto.ok) return desfazer(`Pagamento recusado: ${pagto.erro} Nada foi debitado do seu inventário.`);
+        await WorldEncomenda.updateOne({ _id: ordem._id, status: 'processando' },
+            { $set: { status: 'entregue', entregueEm: new Date(), processandoEm: null, pagamentoSC: ordem.totalSC } });
+        const usuario = await User.findById(req.session.user.id);
+        res.json({
+            sucesso: true,
+            mensagem: pagto.semTransferencia
+                ? `Encomenda entregue a ${npc.nome || ''}! Como você é o CEO, não houve transferência de SC (o pagamento sairia da sua própria tesouraria), mas a pool foi consumida.`
+                : `Encomenda entregue! ${npc.nome || ''} (${npc.negocio || ''}) pagou ${ordem.totalSC} SC por ${ordem.quantidade}x ${worldNomeProdutoServidor(ordem.produto)} — direto da tesouraria do CEO.`,
+            pagamentoSC: pagto.semTransferencia ? 0 : ordem.totalSC,
+            novoSaldo: usuario ? usuario.saldo : 0
+        });
+    } catch (e) {
+        // Falha inesperada no meio: tenta devolver inventário/pool e destravar.
+        try {
+            if (ordem && inventarioDebitado) {
+                await inventarioCreditar(req.session.user.id, [{ inventario: ordem.categoria === 'recurso' ? 'recursos' : 'produtos', chave: ordem.produto, quantidade: ordem.quantidade }]);
+            }
+            if (ordem && poolConsumida) {
+                await WorldEncomendaConfig.updateOne({ chave: 'ceo' }, { $inc: { poolPagoSC: -ordem.totalSC } });
+            }
+            if (ordem) await WorldEncomenda.updateOne({ _id: ordem._id, status: 'processando' }, { $set: { status: 'aceita', processandoEm: null } });
+        } catch (e2) { /* recuperação preguiçosa destrava 'processando' em 5 min */ }
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao entregar a encomenda.' });
+    }
+});
+
+// --- Painel do CEO: pool de liquidez, margem, pausa de NPCs, contagens ---
+app.get('/api/admin/world/encomendas', isAdmin, async (req, res) => {
+    try {
+        const agora = new Date();
+        await worldEncomendasExpirar(agora);
+        await worldEncomendasGerar(agora);
+        const cfg = await worldEncomendaConfig();
+        const pool = await worldEncomendaPoolResumo(cfg);
+        const contagens = {};
+        const aggStatus = await WorldEncomenda.aggregate([{ $group: { _id: '$status', n: { $sum: 1 }, totalSC: { $sum: '$totalSC' } } }]);
+        for (const s of ['disponivel', 'aceita', 'processando', 'entregue', 'expirada']) contagens[s] = { n: 0, totalSC: 0 };
+        for (const a of aggStatus) contagens[a._id] = { n: a.n, totalSC: a.totalSC };
+        const recentes = await WorldEncomenda.find({}).sort({ criadoEm: -1 }).limit(50)
+            .populate('jogadorId', 'nome email').lean();
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        res.json({
+            sucesso: true, pool, contagens,
+            saldoCeoSC: admin ? admin.saldo : 0,
+            regras: { prazoDias: WORLD_ENCOMENDA_PRAZO_DIAS, janelaDias: WORLD_ENCOMENDA_JANELA_DIAS, maxAceitas: WORLD_ENCOMENDA_MAX_ACEITAS },
+            npcs: WORLD_NPCS_ENCOMENDA.map(n => ({
+                id: n.id, nome: n.nome, negocio: n.negocio, ramo: n.ramo,
+                itens: n.itens.length, pausado: (cfg.npcsPausados || []).includes(n.id)
+            })),
+            encomendas: recentes.map(o => ({
+                ...worldEncomendaSerializar(o, null),
+                jogador: o.jogadorId ? (o.jogadorId.nome || o.jogadorId.email || '') : '',
+                diaGeracao: o.diaGeracao, criadoEm: o.criadoEm
+            }))
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as encomendas.' });
+    }
+});
+
+app.post('/api/admin/world/encomendas/config', isAdmin, async (req, res) => {
+    try {
+        const cfg = await worldEncomendaConfig();
+        const pool = await worldEncomendaPoolResumo(cfg);
+        const updates = { updatedAt: new Date() };
+        if (req.body.poolTotalSC !== undefined) {
+            const valor = parseInt(req.body.poolTotalSC, 10);
+            if (!Number.isInteger(valor) || valor < 0) return res.status(400).json({ sucesso: false, mensagem: 'Pool inválida: informe um valor inteiro de 0 ou mais.' });
+            const comprometido = pool.poolPagoSC + pool.poolReservadoSC;
+            if (valor < comprometido) return res.status(400).json({ sucesso: false, mensagem: `A pool não pode ficar abaixo do já pago + reservado em encomendas aceitas (${comprometido} SC).` });
+            updates.poolTotalSC = valor;
+        }
+        if (req.body.margemBasePct !== undefined) {
+            const margem = parseInt(req.body.margemBasePct, 10);
+            if (!Number.isInteger(margem) || margem < 5 || margem > 80) return res.status(400).json({ sucesso: false, mensagem: 'Margem inválida: informe de 5% a 80% (Comum; Incomum +5, Raro +15 sobre ela).' });
+            updates.margemBasePct = margem;
+        }
+        await WorldEncomendaConfig.updateOne({ _id: cfg._id }, { $set: updates });
+        const criadas = await worldEncomendasGerar(new Date());
+        const cfgNova = await worldEncomendaConfig();
+        const poolNova = await worldEncomendaPoolResumo(cfgNova);
+        res.json({
+            sucesso: true,
+            mensagem: `Encomendas atualizadas: pool de ${poolNova.poolTotalSC} SC (pago ${poolNova.poolPagoSC}, reservado ${poolNova.poolReservadoSC}, livre ${poolNova.poolLivreSC}), margem-base ${poolNova.margemBasePct}%. ${criadas} encomenda(s) nova(s) gerada(s). A pool é só um teto — o SC continua na sua carteira e cada entrega é debitada dela.`,
+            pool: poolNova, criadas
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao salvar a configuração das encomendas.' });
+    }
+});
+
+app.post('/api/admin/world/encomendas/npc', isAdmin, async (req, res) => {
+    try {
+        const npc = worldNpcEncomenda(String(req.body.npcId || ''));
+        if (!npc) return res.status(400).json({ sucesso: false, mensagem: 'NPC inválido.' });
+        const pausar = req.body.pausado === true || req.body.pausado === 'true';
+        const cfg = await worldEncomendaConfig();
+        const pausados = new Set(cfg.npcsPausados || []);
+        if (pausar) pausados.add(npc.id); else pausados.delete(npc.id);
+        await WorldEncomendaConfig.updateOne({ _id: cfg._id }, { $set: { npcsPausados: [...pausados], updatedAt: new Date() } });
+        const criadas = pausar ? 0 : await worldEncomendasGerar(new Date());
+        res.json({
+            sucesso: true,
+            mensagem: pausar
+                ? `${npc.nome} (${npc.negocio}) pausado: não gera encomenda nova e a disponível some da lista dos jogadores (aceitas continuam valendo).`
+                : `${npc.nome} (${npc.negocio}) reativado.${criadas ? ` ${criadas} encomenda(s) gerada(s).` : ''}`,
+            pausado: pausar
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao pausar/reativar o NPC.' });
+    }
+});
+
+app.post('/api/admin/world/encomendas/gerar', isAdmin, async (req, res) => {
+    try {
+        const agora = new Date();
+        await worldEncomendasExpirar(agora);
+        const criadas = await worldEncomendasGerar(agora);
+        const cfg = await worldEncomendaConfig();
+        const pool = await worldEncomendaPoolResumo(cfg);
+        res.json({
+            sucesso: true, criadas, pool,
+            mensagem: criadas
+                ? `${criadas} encomenda(s) nova(s) gerada(s) para os jogadores.`
+                : (pool.poolTotalSC <= 0
+                    ? 'Nenhuma encomenda gerada: a pool está em 0. Defina o orçamento da pool para os NPCs começarem a pedir.'
+                    : 'Nenhuma encomenda nova agora: cada NPC já tem a sua do dia, está pausado, ou a pool livre não cobre o total da próxima.')
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao gerar encomendas.' });
     }
 });
 

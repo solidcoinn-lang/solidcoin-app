@@ -2145,6 +2145,58 @@
         '<circle cx="25" cy="11" r="3.4" fill="#1f2937"/><circle cx="32" cy="9" r="3.4" fill="#1f2937"/><circle cx="39" cy="11" r="3.4" fill="#1f2937"/>' +
         '<path d="M23 17 Q23 9 32 9 Q41 9 41 17 Q37 12 32 12 Q27 12 23 17" fill="#1f2937"/>');
 
+    /* ----------------- NPCs DONOS DE NEGÓCIOS (§56, 16/12/2026) ---- */
+    /* Retratos dos comerciantes das encomendas em atacado: mesma base
+       npcPessoa, roupa/pele/cabelo próprios + o sinal do ramo (chapéu
+       do frigorífico, touca da padaria, boné do mercado, lenço do
+       restaurante, lápis da marcenaria, patinha das rações, capacete
+       da construtora, flor do empório, chave da oficina, chapéu de
+       palha da feira, folha da reciclagem). Sem emoji. */
+    function npcComSinal(base, sinal) { return base + sinal; }
+    WORLD_SPRITES.npc_jose = npcComSinal(npcPessoa('#e8eef4', '#c98d5f',
+        '<path d="M23 17 Q23 8 32 8 Q41 8 41 17 Q37 12 32 12 Q27 12 23 17" fill="#2b2b2b"/>' +
+        '<path d="M27 25 Q32 28 37 25 L36 29 Q32 31 28 29 Z" fill="#2b2b2b"/>'),
+        '<rect x="20" y="6" width="24" height="5" rx="2.5" fill="#b03a2e"/><rect x="25" y="1.5" width="14" height="6" rx="3" fill="#d64541"/>');
+    WORLD_SPRITES.npc_maria = npcComSinal(npcPessoa('#f6d365', '#f2c89b',
+        '<circle cx="32" cy="7" r="4.5" fill="#8a5a3b"/><path d="M23 17 Q23 8 32 8 Q41 8 41 17 Q37 12 32 12 Q27 12 23 17" fill="#8a5a3b"/>'),
+        '<ellipse cx="32" cy="6" rx="10" ry="5" fill="#ffffff" stroke="#d8cdb8" stroke-width="1.2"/><rect x="23" y="8" width="18" height="4" rx="2" fill="#f4f3e9"/>');
+    WORLD_SPRITES.npc_carlos = npcComSinal(npcPessoa('#2f5d3a', '#8a5a3b',
+        '<path d="M23 16 Q24 8 32 8 Q40 8 41 16 Q37 11 32 11 Q27 11 23 16" fill="#1f2937"/>'),
+        '<path d="M22 13 Q22 5 32 5 Q42 5 42 13 L46 13 Q46 16 42 16 L22 16 Q18 16 18 13 Z" fill="#1d4ed8"/><circle cx="32" cy="5" r="2" fill="#d4af37"/>');
+    WORLD_SPRITES.npc_ana = npcComSinal(npcPessoa('#c2437a', '#c98d5f',
+        '<path d="M23 16 Q24 7 32 7 Q40 7 41 16 L41 25 L38 25 Q39 13 32 12 Q25 13 26 25 L23 25 Z" fill="#3b2f2f"/>'),
+        '<path d="M22 14 Q32 4 42 14 L42 17 Q32 10 22 17 Z" fill="#ef4444"/><circle cx="42" cy="15" r="2.6" fill="#b91c1c"/>');
+    WORLD_SPRITES.npc_pedro = npcComSinal(npcPessoa('#8a5a3b', '#f2c89b',
+        '<path d="M23 17 Q23 8 32 8 Q41 8 41 17 Q37 12 32 12 Q27 12 23 17" fill="#6b4226"/>'),
+        '<rect x="40" y="4" width="3" height="11" rx="1.5" fill="#f3c623" transform="rotate(24 41 9)"/><polygon points="44.5,13 46.5,16.5 43,15" fill="#8a5a3b"/>');
+    WORLD_SPRITES.npc_lucia = npcComSinal(npcPessoa('#2b7fb8', '#8a5a3b',
+        '<circle cx="25" cy="11" r="3.6" fill="#1f2937"/><circle cx="32" cy="9" r="3.6" fill="#1f2937"/><circle cx="39" cy="11" r="3.6" fill="#1f2937"/>' +
+        '<path d="M23 17 Q23 9 32 9 Q41 9 41 17 Q37 12 32 12 Q27 12 23 17" fill="#1f2937"/>'),
+        '<g fill="#ffffff"><ellipse cx="32" cy="38" rx="3.4" ry="2.8"/><circle cx="27.5" cy="34.5" r="1.6"/><circle cx="30.5" cy="33" r="1.6"/><circle cx="33.5" cy="33" r="1.6"/><circle cx="36.5" cy="34.5" r="1.6"/></g>');
+    WORLD_SPRITES.npc_roberto = npcComSinal(npcPessoa('#f59e0b', '#c98d5f',
+        '<path d="M23 17 Q23 9 32 9 Q41 9 41 17 Q37 12 32 12 Q27 12 23 17" fill="#2b2b2b"/>'),
+        '<path d="M21 14 Q21 4 32 4 Q43 4 43 14 Z" fill="#f3c623" stroke="#d4af37" stroke-width="1.2"/><rect x="19" y="13" width="26" height="3.6" rx="1.8" fill="#d4af37"/>');
+    WORLD_SPRITES.npc_fernanda = npcComSinal(npcPessoa('#7c3aed', '#f2c89b',
+        '<path d="M23 16 Q24 7 32 7 Q40 7 41 16 L41 24 L38 24 Q39 13 32 12 Q25 13 26 24 L23 24 Z" fill="#b45309"/>'),
+        '<g><circle cx="41" cy="10" r="2.6" fill="#f472b6"/><circle cx="44.5" cy="13" r="2.6" fill="#f472b6"/><circle cx="38" cy="13.5" r="2.6" fill="#f9a8d4"/><circle cx="41.2" cy="12.4" r="1.7" fill="#f3c623"/></g>');
+    WORLD_SPRITES.npc_marcos = npcComSinal(npcPessoa('#374151', '#8a5a3b',
+        '<path d="M23 17 Q23 8 32 8 Q41 8 41 17 Q37 12 32 12 Q27 12 23 17" fill="#111827"/>' +
+        '<path d="M27 25 Q32 28 37 25 L36 29 Q32 31 28 29 Z" fill="#111827"/>'),
+        '<path d="M45 30 a5 5 0 1 1 -6.4 4.6 L32 42 l3.4 3.4 7.4-6.6 A5 5 0 0 0 45 30 Z" fill="#9fb2c8" stroke="#5b6b7f" stroke-width="1.2"/>');
+    WORLD_SPRITES.npc_juliana = npcComSinal(npcPessoa('#22c55e', '#c98d5f',
+        '<path d="M23 16 Q24 7 32 7 Q40 7 41 16 L41 24 L38 24 Q39 13 32 12 Q25 13 26 24 L23 24 Z" fill="#2b2b2b"/>'),
+        '<ellipse cx="32" cy="11" rx="17" ry="4.6" fill="#e8c07a" stroke="#c98d4e" stroke-width="1.2"/><path d="M24 11 Q25 3 32 3 Q39 3 40 11 Z" fill="#f2d8a7" stroke="#c98d4e" stroke-width="1.2"/>');
+    WORLD_SPRITES.npc_rafael = npcComSinal(npcPessoa('#15803d', '#f2c89b',
+        '<path d="M23 18 Q22 9 32 9 Q42 9 41 18 Q38 11 32 11 Q26 11 23 18" fill="#4b5563"/>'),
+        '<path d="M42 30 Q52 20 54 8 Q42 10 40 22 Q40 28 42 30 Z" fill="#4ade80" stroke="#2f7a3d" stroke-width="1.4"/><path d="M42 30 Q47 20 53 10" fill="none" stroke="#2f7a3d" stroke-width="1.4"/>');
+    /* Ícone da aba Encomendas: prancheta de pedido com moeda dourada. */
+    WORLD_SPRITES.aba_encomendas =
+        '<rect x="16" y="12" width="30" height="42" rx="4" fill="#fdf6e3" stroke="#b98d4f" stroke-width="2.4"/>' +
+        '<rect x="24" y="7" width="14" height="9" rx="3" fill="#d4af37" stroke="#a8842a" stroke-width="1.6"/>' +
+        '<path d="M22 26 h18 M22 33 h18 M22 40 h11" stroke="#8a5a3b" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="44" cy="46" r="11" fill="#f3c623" stroke="#a8842a" stroke-width="2.4"/>' +
+        '<text x="44" y="51" font-size="13" font-weight="bold" fill="#7a5c00" text-anchor="middle" font-family="sans-serif">S</text>';
+
     function worldSprite(id, tamanho, estilo) {
         var inner = WORLD_SPRITES[id];
         if (!inner) {

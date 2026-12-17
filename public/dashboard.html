@@ -1020,6 +1020,7 @@
                     <button type="button" class="world-tab" data-world-aba="producao" onclick="worldTrocarAba('producao')"><span class="world-tab-icone" data-world-sprite="fabrica" data-world-sprite-size="20"></span><span>Produção</span></button>
                     <button type="button" class="world-tab" data-world-aba="inventario" onclick="worldTrocarAba('inventario')"><span class="world-tab-icone" data-world-sprite="aba_caixa" data-world-sprite-size="20"></span><span>Inventário</span></button>
                     <button type="button" class="world-tab" data-world-aba="mercado" onclick="worldTrocarAba('mercado')"><span class="world-tab-icone" data-world-sprite="carrinho" data-world-sprite-size="20"></span><span>Mercado</span></button>
+                    <button type="button" class="world-tab" data-world-aba="encomendas" onclick="worldTrocarAba('encomendas')"><span class="world-tab-icone" data-world-sprite="aba_encomendas" data-world-sprite-size="20"></span><span>Encomendas</span></button>
                     <button type="button" class="world-tab" data-world-aba="missoes" onclick="worldTrocarAba('missoes')"><span class="world-tab-icone" data-world-sprite="aba_alvo" data-world-sprite-size="20"></span><span>Missões</span></button>
                     <button type="button" class="world-tab" data-world-aba="rankings" onclick="worldTrocarAba('rankings')"><span class="world-tab-icone" data-world-sprite="trofeu" data-world-sprite-size="20"></span><span>Rankings</span></button>
                 </div>
@@ -1142,6 +1143,21 @@
                     </div>
                     <div id="world-mercado-itens"><p style="color:#aaa;">Carregando itens...</p></div>
                     <div id="world-mercado-grafico"></div>
+                </div>
+
+                <!-- Encomendas dos NPCs donos de negócios (§56): atacado
+                     acima do preço da cidade, pago da pool do CEO. -->
+                <div id="world-tab-encomendas" class="world-tab-pane" hidden>
+                    <h3 class="world-panel-title">Encomendas dos comerciantes</h3>
+                    <p class="world-panel-sub">Donos de negócios da cidade querem comprar em <strong>atacado</strong> o que você produz — pagando <strong>acima do preço da cidade</strong>. Aceite um pedido, produza a quantidade e entregue do seu inventário em até <strong>3 dias</strong> para receber o total em SC, direto da tesouraria do CEO. Se o prazo vencer, a encomenda volta para a lista, sem multa. Cada comerciante faz 1 pedido por dia, sempre do ramo dele.</p>
+                    <h4 class="world-panel-subtitulo">Pedidos de hoje</h4>
+                    <div id="world-encomendas-disponiveis"><p style="color:#aaa;text-align:center;">Carregando encomendas...</p></div>
+                    <h4 class="world-panel-subtitulo">Minhas encomendas aceitas</h4>
+                    <div id="world-encomendas-minhas"><p style="color:#aaa;">Carregando...</p></div>
+                    <h4 class="world-panel-subtitulo">Entregas recentes</h4>
+                    <div id="world-encomendas-entregues"><p style="color:#aaa;">Carregando...</p></div>
+                    <h4 class="world-panel-subtitulo">Comerciantes da cidade</h4>
+                    <div id="world-encomendas-npcs" class="world-encomendas-comerciantes"></div>
                 </div>
 
                 <!-- Missões e eventos sociais -->
@@ -7148,6 +7164,7 @@
         let worldRaridadeProdutos = null; // WORLD_PRODUCT_RARITY
         let worldInventario = null;       // { recursos, produtos }
         let worldMissoes = [];
+        let worldEncomendas = null;   // { poolAtiva, regras, npcs, disponiveis, minhas, entregues } (§56)
         let worldEventos = [];
         let worldMercado = null;          // { ofertas, historicoPrecos, itens, multiplicadoresRaridade }
         let worldMercadoItemSel = null;   // produto do gráfico de velas
@@ -7398,13 +7415,14 @@
                 barraAbas.scrollTo({ left: pilulaAtiva.offsetLeft - (barraAbas.clientWidth - pilulaAtiva.offsetWidth) / 2, behavior: 'smooth' });
             }
             if (aba !== 'cidade') { worldFecharBalao(); worldSairModoMover(false); }
-            ['cidade', 'producao', 'inventario', 'mercado', 'missoes', 'rankings'].forEach(a => {
+            ['cidade', 'producao', 'inventario', 'mercado', 'encomendas', 'missoes', 'rankings'].forEach(a => {
                 const el = document.getElementById(`world-tab-${a}`);
                 if (el) el.hidden = (a !== aba);
             });
             if (aba === 'producao') { worldDesenharReceitas(); worldDesenharProducoesAndamento(); worldDesenharVendaCidade(); worldSincronizarProducoes(); }
             if (aba === 'inventario') worldDesenharInventario(worldInventario);
             if (aba === 'mercado') worldDesenharMercado();
+            if (aba === 'encomendas') { worldDesenharEncomendas(); worldCarregarEncomendas(); }
             if (aba === 'missoes') { worldDesenharMissoes(); worldDesenharEventos(); worldDesenharAliancas(); }
             if (aba === 'rankings') worldRenderRankings();
             if (aba === 'cidade') { worldAplicarCamera(); }
@@ -7422,7 +7440,7 @@
             worldExpansaoCarregada = true;
             await Promise.all([
                 worldCarregarReceitas(), worldCarregarInventario(),
-                worldCarregarMissoes(), worldCarregarEventos(),
+                worldCarregarMissoes(), worldCarregarEventos(), worldCarregarEncomendas(),
                 worldCarregarMercado(), worldCarregarAliancas(),
                 worldSincronizarProducoes()
             ]);
@@ -8307,6 +8325,140 @@
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao cancelar.', true);
             }
+        }
+        // ---- Encomendas dos NPCs donos de negócios (§56) -------------------
+        // Aba própria entre Mercado e Missões: comerciantes pedem em
+        // atacado (acima do preço da cidade), o jogador aceita (reserva,
+        // 3 dias p/ entregar) e entrega do inventário; o pagamento sai da
+        // tesouraria do CEO, limitado pela pool que ele define no painel.
+        async function worldCarregarEncomendas() {
+            try {
+                const res = await fetch('/api/world/encomendas');
+                const data = await res.json();
+                if (data.sucesso) { worldEncomendas = data; worldDesenharEncomendas(); }
+            } catch (e) { /* opcional */ }
+        }
+        function worldEncomendaCardHtml(o, modo) {
+            const spriteNpc = (typeof worldSprite === 'function') ? worldSprite(o.sprite || 'npc1', 54) : '';
+            const spriteItem = (typeof worldSprite === 'function') ? worldSprite(o.produto, 30) : '';
+            const margem = o.precoBaseSC > 0 ? Math.round(((o.precoUnitarioSC / o.precoBaseSC) - 1) * 100) : 0;
+            const temTudo = o.temNoInventario >= o.quantidade;
+            let prazoLinha = '';
+            if (modo === 'minha') {
+                prazoLinha = `<div class="world-card-linha world-encomenda-prazo">${worldIconesBotaoHtml(['aba_alvo'], 14)} Prazo: <strong>${o.diasRestantes} dia(s)</strong> restantes (até ${new Date(o.prazoEntregaEm).toLocaleDateString('pt-BR')}) — se vencer, a encomenda volta para a lista, sem multa.</div>`;
+            } else if (modo === 'disponivel') {
+                prazoLinha = `<div class="world-card-linha">Ao aceitar, você tem <strong>3 dias</strong> para entregar. Pedido válido até ${new Date(o.expiraEm).toLocaleDateString('pt-BR')}.</div>`;
+            } else if (modo === 'entregue') {
+                prazoLinha = `<div class="world-card-linha">Entregue em ${o.entregueEm ? new Date(o.entregueEm).toLocaleDateString('pt-BR') : ''} • recebido: <strong>${o.pagamentoSC} SC</strong></div>`;
+            }
+            const botoes = modo === 'disponivel'
+                ? `<button type="button" class="world-btn-action" style="background:#22c55e;color:#000;" onclick="worldAceitarEncomenda('${worldEsc(o.id)}')">${worldIconesBotaoHtml(['aba_encomendas'])} Aceitar encomenda</button>`
+                : modo === 'minha'
+                ? `<span class="world-encomenda-acoes"><button type="button" class="world-btn-action" style="background:${temTudo ? '#d4af37' : '#2f5d3a'};color:${temTudo ? '#000' : '#fff'};" onclick="worldEntregarEncomenda('${worldEsc(o.id)}')">${worldIconesBotaoHtml([o.produto])} Entregar ${o.quantidade}x e receber ${o.totalSC} SC</button><button type="button" class="world-btn-action world-btn-pequeno" style="background:#2a3345;color:#fff;" onclick="worldDesistirEncomenda('${worldEsc(o.id)}')">Desistir (sem multa)</button></span>`
+                : '';
+            return `<div class="world-card-box world-encomenda-card">
+                <span class="world-card-sprite world-encomenda-npc">${spriteNpc}</span>
+                <div class="world-card-corpo">
+                    <strong>${worldEsc(o.npcNome)}</strong> <span class="world-rar-badge" style="--rar-cor:#d4af37">${worldEsc(o.negocio)}</span>
+                    <div class="world-card-linha">${worldEsc(o.ramo)} — quer comprar em atacado:</div>
+                    <div class="world-encomenda-pedido">${spriteItem}<span><strong>${o.quantidade}x ${worldEsc(o.produtoNome)}</strong> <span class="world-rar-badge" style="--rar-cor:#22c55e">${worldEsc(o.raridadeNome)}</span><br>
+                    ${worldIconesBotaoHtml(['moeda'], 14)} <strong>${o.precoUnitarioSC} SC/un.</strong> (cidade paga ${o.precoBaseSC} SC — atacado +${margem}%) • Total: <strong>${o.totalSC} SC</strong></span></div>
+                    ${modo === 'entregue' ? '' : `<div class="world-card-linha">No seu inventário: <strong>${o.temNoInventario} de ${o.quantidade}</strong>${temTudo ? (modo === 'minha' ? ' — você já tem tudo, pode entregar agora!' : ' — você já tem tudo, pode entregar na hora ao aceitar!') : ` — faltam ${o.falta} (produza ou compre no mercado entre jogadores).`}</div>`}
+                    ${prazoLinha}
+                </div>
+                ${botoes}
+            </div>`;
+        }
+        function worldDesenharEncomendas() {
+            const elDisp = document.getElementById('world-encomendas-disponiveis');
+            const elMinhas = document.getElementById('world-encomendas-minhas');
+            const elEntregues = document.getElementById('world-encomendas-entregues');
+            const elNpcs = document.getElementById('world-encomendas-npcs');
+            if (!elDisp || !worldEncomendas) return;
+            const d = worldEncomendas;
+            if (!d.poolAtiva) {
+                elDisp.innerHTML = '<p style="color:#aaa;text-align:center;">Os comerciantes estão sem orçamento no momento — o CEO define a pool de liquidez no painel dele. Volte mais tarde: quando houver orçamento, os pedidos aparecem aqui.</p>';
+            } else if (!d.disponiveis.length) {
+                elDisp.innerHTML = '<p style="color:#aaa;text-align:center;">Nenhum pedido novo agora — cada comerciante faz 1 pedido por dia e os de hoje já foram aceitos ou expiraram. Amanhã tem rodízio novo!</p>';
+            } else {
+                elDisp.innerHTML = d.disponiveis.map(o => worldEncomendaCardHtml(o, 'disponivel')).join('');
+            }
+            if (elMinhas) {
+                elMinhas.innerHTML = d.minhas.length
+                    ? d.minhas.map(o => worldEncomendaCardHtml(o, 'minha')).join('')
+                    : '<p style="color:#aaa;">Você não tem encomenda aceita no momento. Aceite um pedido acima (máx. 3 ao mesmo tempo) e entregue em até 3 dias.</p>';
+            }
+            if (elEntregues) {
+                elEntregues.innerHTML = d.entregues.length
+                    ? d.entregues.map(o => worldEncomendaCardHtml(o, 'entregue')).join('')
+                    : '<p style="color:#aaa;">Nenhuma entrega ainda — a primeira pode ser hoje!</p>';
+            }
+            if (elNpcs) {
+                elNpcs.innerHTML = (d.npcs || []).map(n =>
+                    `<span class="world-encomenda-comerciante" title="${worldEsc(n.ramo)}">${(typeof worldSprite === 'function') ? worldSprite(n.sprite, 40) : ''}<span><strong>${worldEsc(n.nome)}</strong><br>${worldEsc(n.negocio)}${n.pausado ? '<br><em>pausado</em>' : ''}</span></span>`
+                ).join('');
+            }
+        }
+        function worldAcharEncomenda(id) {
+            if (!worldEncomendas) return null;
+            return [...(worldEncomendas.disponiveis || []), ...(worldEncomendas.minhas || [])]
+                .find(o => String(o.id) === String(id)) || null;
+        }
+        async function worldAceitarEncomenda(id) {
+            if (worldBloqueado()) return;
+            const o = worldAcharEncomenda(id);
+            if (o && !confirm(`Aceitar a encomenda de ${o.npcNome} (${o.negocio})?\n\n• ${o.quantidade}x ${o.produtoNome} por ${o.totalSC} SC (${o.precoUnitarioSC} SC/un.)\n• Você tem 3 dias para entregar do seu inventário (tem ${o.temNoInventario} de ${o.quantidade} agora)\n• A encomenda fica reservada para você; se o prazo vencer, ela volta para a lista, sem multa.`)) return;
+            try {
+                const res = await fetch('/api/world/encomendas/aceitar', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ encomendaId: id })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldSom('abrir');
+                    worldMostrarMsg(data.mensagem, false, false, o ? [{ chave: o.produto, rotulo: `${o.quantidade}x ${o.produtoNome}` }] : null);
+                    await worldCarregarEncomendas();
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível aceitar a encomenda.', true);
+                    await worldCarregarEncomendas();
+                }
+            } catch (e) { worldMostrarMsg('Erro de conexão ao aceitar a encomenda.', true); }
+        }
+        async function worldEntregarEncomenda(id) {
+            if (worldBloqueado()) return;
+            const o = worldAcharEncomenda(id);
+            if (o && !confirm(`Entregar ${o.quantidade}x ${o.produtoNome} para ${o.npcNome} (${o.negocio})?\n\n• Saem ${o.quantidade} un. do seu inventário (você tem ${o.temNoInventario})\n• Você recebe ${o.totalSC} SC da tesouraria do CEO\n• A entrega é de uma vez só, com a quantidade completa.`)) return;
+            try {
+                const res = await fetch('/api/world/encomendas/entregar', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ encomendaId: id })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldSom('vender');
+                    worldMostrarMsg(data.mensagem, false, false,
+                        data.pagamentoSC ? [{ chave: 'moeda', rotulo: `+${data.pagamentoSC} SC` }] : null);
+                    await worldCarregarEncomendas();
+                    await worldCarregarInventario();
+                    await carregarStatusSolidWorld();
+                } else {
+                    worldMostrarMsg(data.mensagem || 'Não foi possível entregar a encomenda.', true);
+                    await worldCarregarEncomendas();
+                }
+            } catch (e) { worldMostrarMsg('Erro de conexão ao entregar a encomenda.', true); }
+        }
+        async function worldDesistirEncomenda(id) {
+            const o = worldAcharEncomenda(id);
+            if (o && !confirm(`Desistir da encomenda de ${o.npcNome} (${o.quantidade}x ${o.produtoNome})? Ela volta para a lista e outro jogador pode aceitar. Sem multa.`)) return;
+            try {
+                const res = await fetch('/api/world/encomendas/desistir', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ encomendaId: id })
+                });
+                const data = await res.json();
+                worldMostrarMsg(data.mensagem || (data.sucesso ? 'Encomenda devolvida.' : 'Não foi possível desistir.'), !data.sucesso);
+                await worldCarregarEncomendas();
+            } catch (e) { worldMostrarMsg('Erro de conexão ao desistir da encomenda.', true); }
         }
         // ---- Missões e eventos -------------------------------------------------
         function worldDesenharMissoes() {

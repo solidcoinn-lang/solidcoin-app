@@ -2469,3 +2469,44 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-shop-material-uso { color: #a9b7aa; }
 #sec-solidworld .world-shop-material-falta { color: #ffb37a; }
 #sec-solidworld .world-shop-material-fonte { color: #a8dcf9; }
+
+/* ==========================================================================
+   SOLIDWORLD — Encomendas dos NPCs donos de negócios (16/12/2026, §56)
+   Card do comerciante com retrato, pedido em atacado e prazo; grade dos
+   11 comerciantes. Verde/dourado do jogo, responsivo, sem rolagem lateral.
+   ========================================================================== */
+#sec-solidworld .world-encomenda-card { align-items: flex-start; text-align: left; }
+#sec-solidworld .world-encomenda-npc {
+    background: rgba(212, 175, 55, .12);
+    border: 1px solid rgba(230, 189, 88, .45);
+    border-radius: 14px; padding: 4px;
+}
+#sec-solidworld .world-encomenda-pedido {
+    display: flex; align-items: center; gap: 10px; margin-top: 6px;
+    background: rgba(34, 197, 94, .10);
+    border: 1px solid rgba(74, 222, 128, .35);
+    border-radius: 10px; padding: 7px 10px; line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-encomenda-pedido svg { flex: 0 0 auto; }
+#sec-solidworld .world-encomenda-prazo { color: #ffe98a; }
+#sec-solidworld .world-encomenda-acoes {
+    display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;
+}
+#sec-solidworld .world-encomendas-comerciantes {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+}
+#sec-solidworld .world-encomenda-comerciante {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(212, 175, 55, .08);
+    border: 1px solid rgba(230, 189, 88, .35);
+    border-radius: 12px; padding: 8px 10px;
+    font-size: .85em; line-height: 1.35; min-width: 0;
+}
+#sec-solidworld .world-encomenda-comerciante svg { flex: 0 0 auto; }
+@media (max-width: 640px) {
+    #sec-solidworld .world-encomenda-acoes { width: 100%; }
+    #sec-solidworld .world-encomenda-acoes .world-btn-action { width: 100%; }
+    #sec-solidworld .world-encomendas-comerciantes { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+}
