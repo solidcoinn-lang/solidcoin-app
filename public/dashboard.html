@@ -925,7 +925,7 @@
                         <strong id="world-grade-val">8 × 8</strong>
                     </div>
                     <div class="world-stat-box">
-                        <span><span class="world-icon" data-world-sprite="trigo" data-world-sprite-size="15"></span> Colhido hoje</span>
+                        <span><span class="world-icon" data-world-sprite="moeda" data-world-sprite-size="15"></span> Colhido hoje</span>
                         <strong id="world-colhido-val">0 / 100 SC</strong>
                     </div>
                     <div class="world-stat-box">
@@ -1073,7 +1073,7 @@
                 <div id="world-inspector" class="world-inspector" hidden></div>
 
                 <div class="world-actions-row">
-                    <button class="world-btn-action" style="background: #22c55e; color: #000;" onclick="colherTudoSolidWorld()"><span class="world-icon" data-world-sprite="trigo" data-world-sprite-size="18"></span> Colher Tudo Pronto</button>
+                    <button class="world-btn-action" style="background: #22c55e; color: #000;" onclick="colherTudoSolidWorld()"><span class="world-icon" id="world-colher-tudo-icones" data-world-sprite="sparkle" data-world-sprite-size="18"></span> Colher Tudo Pronto</button>
                     <button class="world-btn-action" style="background: #e74c3c; color: #fff;" onclick="removerSelecionadoSolidWorld()"><span class="world-icon" data-world-sprite="lixeira" data-world-sprite-size="18"></span> Remover Selecionado</button>
                 </div>
 
@@ -3128,6 +3128,55 @@
             if (totalSC > 0 || !icones.length) icones.push({ chave: 'moeda', rotulo: `+${totalSC} SC` });
             return icones;
         }
+        // Ícone(s) do BOTÃO de ação (16/12/2026, §50): o botão "Colher
+        // +0 SC" do balão ainda mostrava o sprite de trigo fixo para
+        // qualquer lote (rio, galinheiro, fábrica...). Agora cada botão
+        // desenha o que ele realmente colhe/faz: recurso/produto próprio
+        // (+ moeda quando também rende SC; só SC = só moeda; só recurso
+        // = só o recurso). Texto e valores dos botões não mudam.
+        function worldIconesBotaoHtml(chaves, tamanho) {
+            if (typeof worldSprite !== 'function') return '';
+            const unicas = [...new Set((chaves || []).filter(Boolean))].slice(0, 4);
+            return unicas.map(k => `<span class="world-btn-icone" data-icone="${worldEsc(k)}" aria-hidden="true">${worldSpriteProduto(k, tamanho || 16)}</span>`).join('');
+        }
+        function worldIconeColheitaBotao(chaves, sc, tamanho) {
+            const lista = (chaves || []).filter(Boolean);
+            if (sc > 0 || !lista.length) lista.push('moeda');
+            return worldIconesBotaoHtml(lista, tamanho);
+        }
+        // Chaves de saída de uma receita {recursos:{}, produtos:{}}.
+        function worldChavesOutputs(outputs) {
+            return [...Object.keys((outputs && outputs.produtos) || {}),
+                    ...Object.keys((outputs && outputs.recursos) || {})];
+        }
+        // "Colher Tudo Pronto": os ícones acompanham o que está pronto
+        // AGORA na cidade (água do rio, ovos, leite... + moeda se rende
+        // SC); sem nada pronto, o brilho de "pronto" — nunca trigo fixo.
+        function worldAtualizarIconeColherTudo() {
+            const el = document.getElementById('world-colher-tudo-icones');
+            if (!el || !worldData || typeof worldSprite !== 'function') return;
+            const chaves = [];
+            let sc = 0;
+            for (const c of (worldData.cells || [])) {
+                if (!c.pronto) continue;
+                if (c.casa) {
+                    for (const m of (c.casa.moradores || [])) {
+                        if (!m.pronto) continue;
+                        if (m.produz && m.produz.recurso) chaves.push(m.produz.recurso.chave);
+                        sc += (m.produz && m.produz.sc) || 0;
+                    }
+                } else if (c.animal) {
+                    if (c.animal.produz && c.animal.produz.recurso) chaves.push(c.animal.produz.recurso.chave);
+                    sc += (c.animal.produz && c.animal.produz.sc) || 0;
+                } else {
+                    if (c.producaoRecurso) chaves.push(c.producaoRecurso.chave);
+                    sc += ((worldData.catalogo || {})[c.itemId] || {}).producao || 0;
+                }
+            }
+            el.innerHTML = (chaves.length || sc > 0)
+                ? worldIconeColheitaBotao(chaves, sc, 18)
+                : worldIconesBotaoHtml(['sparkle'], 18);
+        }
         function worldMostrarMsg(texto, erro, rolar, icones) {
             const el = document.getElementById('world-msg');
             if (!el) return;
@@ -3235,6 +3284,7 @@
         function worldDesenharTudo() {
             if (!worldData) return;
             worldPreencherIcones();
+            worldAtualizarIconeColherTudo();
             document.getElementById('world-level-num').textContent = worldData.level;
             document.getElementById('world-level-val').textContent = worldData.level;
             document.getElementById('world-saldo-val').textContent = `${(worldData.saldo || 0).toLocaleString('pt-BR')} SC`;
@@ -4187,8 +4237,8 @@
                     .map(({ m, idx }) => worldLinhaGestacao(m, x, y, idx)).join('');
                 const motivo = worldMotivoReproducao(casa, especie);
                 const btnReproduzir = motivo
-                    ? worldBotaoAcao({ rotulo: `${worldSprite('coracao', 16)} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}${info.tipo === 'chocagem' ? ' (ninho)' : ''}`, fundo: '#c2437a', disponivel: false, motivo })
-                    : worldBotaoAcao({ rotulo: `${worldSprite('coracao', 16)} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}${info.tipo === 'chocagem' ? ' (ninho)' : ''}`, fundo: '#c2437a', disponivel: true, onclick: `worldConfirmarReproduzir(${x}, ${y}, '${especie}', 'ninho')` });
+                    ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['coracao'])} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}${info.tipo === 'chocagem' ? ' (ninho)' : ''}`, fundo: '#c2437a', disponivel: false, motivo })
+                    : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['coracao'])} Reproduzir: ${info.nomeFemea} + ${info.nomeMacho}${info.tipo === 'chocagem' ? ' (ninho)' : ''}`, fundo: '#c2437a', disponivel: true, onclick: `worldConfirmarReproduzir(${x}, ${y}, '${especie}', 'ninho')` });
                 // §49: aves podem pôr o ovo direto na chocadeira épica —
                 // descanso da fêmea pela metade, 2 energia + 1 água por ovo
                     // (aquecer + umidade, como na vida real).
@@ -4198,18 +4248,18 @@
                     const descansoChoc = rChoc && rChoc.descansoHoras ? rChoc.descansoHoras[especie] : Math.round(info.descansoHoras / 2);
                     const motivoChoc = motivo || worldMotivoChocadeira(especie);
                     btnReproduzirChocadeira = motivoChoc
-                        ? worldBotaoAcao({ rotulo: `${worldSprite('chocadeira', 16)} Reproduzir → chocadeira (descanso só ${descansoChoc}h)`, fundo: '#7c3aed', disponivel: false, motivo: motivoChoc })
-                        : worldBotaoAcao({ rotulo: `${worldSprite('chocadeira', 16)} Reproduzir → chocadeira (descanso só ${descansoChoc}h • ${rChoc.energiaPorOvo || 2} energia + ${rChoc.aguaPorOvo || 1} água)`, fundo: '#7c3aed', disponivel: true, onclick: `worldConfirmarReproduzir(${x}, ${y}, '${especie}', 'chocadeira')` });
+                        ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['chocadeira'])} Reproduzir → chocadeira (descanso só ${descansoChoc}h)`, fundo: '#7c3aed', disponivel: false, motivo: motivoChoc })
+                        : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['chocadeira'])} Reproduzir → chocadeira (descanso só ${descansoChoc}h • ${rChoc.energiaPorOvo || 2} energia + ${rChoc.aguaPorOvo || 1} água)`, fundo: '#7c3aed', disponivel: true, onclick: `worldConfirmarReproduzir(${x}, ${y}, '${especie}', 'chocadeira')` });
                 }
                 const temAguardando = casa.moradores.some(m => m.especie === especie && m.gestacao && m.gestacao.estado === 'aguardando_vaga');
                 const temPronto = casa.moradores.some(m => m.especie === especie && m.gestacao && m.gestacao.estado === 'pronto');
                 let btnNascimento = '';
                 if (temPronto) {
-                    btnNascimento = worldBotaoAcao({ rotulo: `${worldSprite(especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
+                    btnNascimento = worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
                 } else if (temAguardando) {
                     btnNascimento = casa.reproducao.vagaLivre
-                        ? worldBotaoAcao({ rotulo: `${worldSprite(especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` })
-                        : worldBotaoAcao({ rotulo: `${worldSprite(especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', disponivel: false, motivo: `A casa está lotada (${casa.total}/${casa.capacidade}) — libere uma vaga e o filhote entra na hora. Ele não se perde.` });
+                        ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` })
+                        : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', disponivel: false, motivo: `A casa está lotada (${casa.total}/${casa.capacidade}) — libere uma vaga e o filhote entra na hora. Ele não se perde.` });
                 }
                 const avisoLotada = !motivo && !casa.reproducao.vagaLivre
                     ? `<p class="world-repro-aviso">Casa lotada: pode reproduzir agora, mas libere uma vaga antes do nascimento para o ${filhote} entrar (se não liberar, ele fica aguardando vaga, sem se perder).</p>` : '';
@@ -4359,7 +4409,7 @@
         function worldBotaoTransferirChocadeira(x, y, moradorIdx, ovoIdx, especie, gestacao) {
             if (!gestacao || gestacao.estado === 'aguardando_vaga' || gestacao.estado === 'pronto') return '';
             const r = worldChocadeiraResumo();
-            const rotulo = `${worldSprite('chocadeira', 16)} Transferir para a chocadeira`;
+            const rotulo = `${worldIconesBotaoHtml(['chocadeira'])} Transferir para a chocadeira`;
             if (gestacao.anuncioMercadoId) {
                 return worldBotaoAcao({ rotulo, fundo: '#7c3aed', pequeno: true, disponivel: false,
                     motivo: 'Este ovo está anunciado no mercado — cancele o anúncio na aba Mercado antes de transferir para a chocadeira.' });
@@ -4413,11 +4463,11 @@
                 let botoes = '';
                 if (o.estado === 'aguardando_vaga') {
                     texto = `<strong>${worldEsc(o.nomeFilhote)} aguardando vaga!</strong> O ovo de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())} já chocou (${o.filhoteSexo === 'femea' ? 'fêmea' : 'macho'}), mas não há vaga na casa da espécie — libere uma vaga e ele entra. Nada se perde.`;
-                    botoes = worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: false,
+                    botoes = worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([o.especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: false,
                         motivo: 'Sem vaga na casa da espécie — libere uma vaga (abata, remova ou venda outro animal) e o filhote entra na hora.' });
                 } else if (o.estado === 'pronto') {
                     texto = `<strong>O ${worldEsc(filhote)} está nascendo!</strong> Registre o nascimento para ele entrar na casa da espécie.`;
-                    botoes = worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
+                    botoes = worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([o.especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
                 } else {
                     const total = Math.max(1, (o.prontoEm || 0) - (o.iniciadoEm || 0));
                     const pctOvo = Math.max(0, Math.min(100, (1 - (o.prontoEm - Date.now()) / total) * 100));
@@ -4452,7 +4502,7 @@
             if (!m || !m.jovem || !WORLD_ESPECIES_REPRO.includes(m.especie)) return '';
             const info = worldInfoFilhoteMercado(m.especie);
             const nomeFilhote = (info && info.nomeFilhote) || m.nomeFilhote || WORLD_FILHOTE_NOMES[m.especie] || 'Filhote';
-            const rotulo = `${worldSprite(m.especie + '_filhote', 16)} Vender ${worldEsc(nomeFilhote.toLowerCase())} no mercado`;
+            const rotulo = `${worldIconesBotaoHtml([m.especie + '_filhote'])} Vender ${worldEsc(nomeFilhote.toLowerCase())} no mercado`;
             if (m.anuncioMercadoId) {
                 return worldBotaoAcao({ rotulo: `${rotulo} — anunciado${m.anuncioPrecoSC ? ` por ${m.anuncioPrecoSC} SC` : ''}`, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: false,
                     motivo: `Este ${nomeFilhote.toLowerCase()} já está anunciado no mercado entre jogadores, reservado nesta casa — edite o preço ou cancele na aba Mercado. Se completar 24h sem vender, o anúncio expira e ele vira adulto aqui.` });
@@ -4468,7 +4518,7 @@
         function worldBotaoVenderOvo(x, y, moradorIdx, ovoIdx, especie, gestacao) {
             const info = worldInfoOvoMercado(especie);
             if (!info || !gestacao) return '';
-            const rotulo = `${worldSprite('ovo_chocando', 16)} Vender ovo fecundado no mercado`;
+            const rotulo = `${worldIconesBotaoHtml(['ovo_chocando'])} Vender ovo fecundado no mercado`;
             if (gestacao.anuncioMercadoId) {
                 return worldBotaoAcao({ rotulo: `${rotulo} — anunciado${gestacao.anuncioPrecoSC ? ` por ${gestacao.anuncioPrecoSC} SC` : ''}`, fundo: '#d4af37', cor: '#000', pequeno: true, disponivel: false,
                     motivo: 'Este ovo fecundado já está anunciado no mercado entre jogadores, chocando aqui — edite o preço ou cancele na aba Mercado. Se completar a chocagem sem vender, o anúncio expira e o filhote nasce nesta casa.' });
@@ -4492,11 +4542,11 @@
                 if (o.estado === 'aguardando_vaga') {
                     texto = `<strong>${worldEsc(o.nomeFilhote)} aguardando vaga!</strong> O ovo fecundado de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())} já chocou (${o.filhoteSexo === 'femea' ? 'fêmea' : 'macho'}), mas a casa está lotada — libere uma vaga e ele entra. Nada se perde.`;
                     botoes = casa.reproducao && casa.reproducao.vagaLivre
-                        ? worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` })
-                        : worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: false, motivo: `A casa está lotada (${casa.total}/${casa.capacidade}) — libere uma vaga e o ${filhote} entra na hora. Ele não se perde.` });
+                        ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([o.especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` })
+                        : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([o.especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: false, motivo: `A casa está lotada (${casa.total}/${casa.capacidade}) — libere uma vaga e o ${filhote} entra na hora. Ele não se perde.` });
                 } else if (o.estado === 'pronto') {
                     texto = `<strong>O ${worldEsc(filhote)} está nascendo!</strong> O ovo fecundado completou a chocagem — registre o nascimento para ele entrar na casa.`;
-                    botoes = worldBotaoAcao({ rotulo: `${worldSprite(o.especie + '_filhote', 16)} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
+                    botoes = worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([o.especie + '_filhote'])} Registrar nascimento`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldRegistrarNascimento(${x}, ${y})` });
                 } else {
                     texto = `<strong>Ovo fecundado de ${worldEsc(String(o.nomeFemea || o.especieNome).toLowerCase())} chocando nesta casa</strong> — o ${worldEsc(filhote)} nasce ${worldFormatarFalta(o.prontoEm - Date.now())} (faltam ${worldFormatarContagem(o.prontoEm - Date.now())}).`;
                     botoes = worldBotaoTransferirChocadeira(x, y, null, ovoIdx, o.especie, o) + worldBotaoVenderOvo(x, y, null, ovoIdx, o.especie, o);
@@ -4665,7 +4715,7 @@
             const ab = worldAbateInfo(especie);
             if (!ab) return '';
             const nome = (morador && morador.nome) || (worldData.catalogo[especie] || {}).nome || especie;
-            const rotulo = `${worldSprite('frigorifico', 16)} Abater ${worldEsc(nome)} (${ab.custoSC} SC)`;
+            const rotulo = `${worldIconesBotaoHtml(['frigorifico'])} Abater ${worldEsc(nome)} (${ab.custoSC} SC)`;
             const motivo = worldMotivoAbate(especie, compradoEm, morador);
             if (motivo) return worldBotaoAcao({ rotulo, fundo: '#b03a2e', pequeno: !!pequeno, disponivel: false, motivo });
             const idxTxt = (idx === null || idx === undefined) ? 'null' : idx;
@@ -4765,7 +4815,7 @@
             const rendeTxt = worldTextoRendeResiduo(residuo.rende);
             const info = `<p class="world-residuo-info">${worldSprite('reciclagem', 18)} Resíduos deste lote: <strong>${rendeTxt}</strong> a cada ${residuo.cooldownHoras || 24}h — leve ao Centro de Reciclagem para virar adubo e reciclados. A cidade não compra resíduo.</p>`;
             if (residuo.disponivel) {
-                return info + worldBotaoAcao({ rotulo: `Coletar resíduos (${Object.entries(residuo.rende || {}).map(([k, q]) => `+${q} ${worldNomeProduto(k)}`).join(', ')})`, fundo: '#2f7a3d', disponivel: true, onclick: `worldColetarResiduos(${x}, ${y})` });
+                return info + worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(Object.keys(residuo.rende || {}))} Coletar resíduos (${Object.entries(residuo.rende || {}).map(([k, q]) => `+${q} ${worldNomeProduto(k)}`).join(', ')})`, fundo: '#2f7a3d', disponivel: true, onclick: `worldColetarResiduos(${x}, ${y})` });
             }
             let motivo;
             if (residuo.motivo === 'sem_morador') motivo = 'Sem moradores ainda — sem morador, sem resíduo para coletar. 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.';
@@ -4775,7 +4825,7 @@
                 motivo = `Resíduos já coletados neste ciclo — a próxima coleta fica pronta ${falta}.`;
             }
             if (worldData && worldData.suspenso) motivo = 'Sua cidade está suspensa.';
-            return info + worldBotaoAcao({ rotulo: 'Coletar resíduos', fundo: '#2f7a3d', disponivel: false, motivo });
+            return info + worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(Object.keys(residuo.rende || {}))} Coletar resíduos`, fundo: '#2f7a3d', disponivel: false, motivo });
         }
         async function worldColetarResiduos(x, y) {
             if (worldBloqueado()) return;
@@ -4901,9 +4951,8 @@
             const modoFinal = modo || ((worldPainelModo === 'detalhes' && worldPainelCell
                 && worldPainelCell.x === x && worldPainelCell.y === y) ? 'detalhes' : 'balao');
             const item = worldData.catalogo[c.itemId] || {};
-            const trigo = (typeof worldSprite === 'function') ? worldSprite('trigo', 16) : '';
-            const brilho = (typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : '';
-            const gota = (typeof worldSprite === 'function') ? worldSprite('agua', 16) : '';
+            const brilho = worldIconesBotaoHtml(['sparkle']);
+            const gota = worldIconesBotaoHtml(['agua']);
             const casa = c.casa || null;
             const residencia = c.residencia || null;
             const plantio = c.plantio || null;
@@ -4926,16 +4975,17 @@
                     const qtdComida = worldQtdComidaTotal(m.comida);
                     const estoqueTxt = m.comida ? worldTextoEstoqueComida(m.comida) : '?';
                     const ondeFabrica = worldOndeFabricaComida(m.comida);
+                    const iconeComida = m.comida ? worldIconesBotaoHtml([m.comida.chave]) : '';
                     const btnAlimentar = m.alimentado
-                        ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `${m.nome} já foi alimentado neste ciclo — a produção fica pronta ${m.prontoEm ? worldFormatarFalta(m.prontoEm - Date.now()) : 'depois do ciclo'}.` })
+                        ? worldBotaoAcao({ rotulo: `${iconeComida} Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `${m.nome} já foi alimentado neste ciclo — a produção fica pronta ${m.prontoEm ? worldFormatarFalta(m.prontoEm - Date.now()) : 'depois do ciclo'}.` })
                         : (qtdComida < 1
-                            ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `Falta ${m.comida ? m.comida.nome : 'comida'} no inventário para alimentar ${m.nome} — ${ondeFabrica ? `produza ${m.comida.nome} em ${ondeFabrica}` : 'produza a ração dele'} ou compre no mercado entre jogadores.` })
-                            : worldBotaoAcao({ rotulo: `Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', ${idx})` }));
+                            ? worldBotaoAcao({ rotulo: `${iconeComida} Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: false, motivo: `Falta ${m.comida ? m.comida.nome : 'comida'} no inventário para alimentar ${m.nome} — ${ondeFabrica ? `produza ${m.comida.nome} em ${ondeFabrica}` : 'produza a ração dele'} ou compre no mercado entre jogadores.` })
+                            : worldBotaoAcao({ rotulo: `${iconeComida} Alimentar (${estoqueTxt})`, fundo: '#c98d4e', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', ${idx})` }));
                     const btnAgua = m.comAgua
-                        ? worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: `${m.nome} já bebeu água neste ciclo.` })
+                        ? worldBotaoAcao({ rotulo: `${gota} Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: `${m.nome} já bebeu água neste ciclo.` })
                         : (aguaQtd < 1
-                            ? worldBotaoAcao({ rotulo: 'Dar água (0)', fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
-                            : worldBotaoAcao({ rotulo: `Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', ${idx})` }));
+                            ? worldBotaoAcao({ rotulo: `${gota} Dar água (0)`, fundo: '#2b7fb8', pequeno: true, disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
+                            : worldBotaoAcao({ rotulo: `${gota} Dar água (${aguaQtd})`, fundo: '#2b7fb8', pequeno: true, disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', ${idx})` }));
                     const btnAbater = worldBotaoAbater(x, y, idx, m.especie, m.compradoEm, true, m);
                     const btnVender = worldBotaoVenderFilhote(x, y, idx, m);
                     const linhaReproMorador = m.gestacao ? worldLinhaGestacao(m, x, y, idx)
@@ -4964,7 +5014,7 @@
                     const precoTxt = `${(a.preco || 0).toLocaleString('pt-BR')} SC`;
                     const infoRepro = worldReproInfo(esp);
                     if (!infoRepro) {
-                        return `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldComprarAnimal('${esp}', ${x}, ${y})">Comprar ${a.nome || esp} (${precoTxt})${motivo}</button>`;
+                        return `<button class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldComprarAnimal('${esp}', ${x}, ${y})">${worldSprite(esp, 22)} Comprar ${a.nome || esp} (${precoTxt})${motivo}</button>`;
                     }
                     // §46: escolha macho ou fêmea, mesmo preço, com nome e
                     // desenho de cada um; o cartão explica o casal.
@@ -5045,18 +5095,36 @@
                         faltasTodos.push(`falta ${m.comida.nome} para ${m.nome}${onde ? ` (produza em ${onde})` : ''}`);
                     }
                 });
+                const iconeAlimentarTodos = worldIconesBotaoHtml(comidasCasaLista.length
+                    ? comidasCasaLista.map(cm => cm.chave)
+                    : casa.especies.map(e => worldData.cadeias && worldData.cadeias.animais && worldData.cadeias.animais[e] && worldData.cadeias.animais[e].comida && worldData.cadeias.animais[e].comida.chave));
                 acoes.push(comFome === 0
-                    ? worldBotaoAcao({ rotulo: 'Alimentar todos', fundo: '#c98d4e', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com fome agora — todos já foram alimentados neste ciclo.' })
+                    ? worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} Alimentar todos`, fundo: '#c98d4e', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com fome agora — todos já foram alimentados neste ciclo.' })
                     : (faltasTodos.length
-                        ? worldBotaoAcao({ rotulo: `Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: false, motivo: `Não dá para alimentar todos: ${faltasTodos.join('; ')} — ou compre no mercado entre jogadores. Estoque: ${comidasCasa || '—'}.` })
-                        : worldBotaoAcao({ rotulo: `Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', null, true)` })));
+                        ? worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: false, motivo: `Não dá para alimentar todos: ${faltasTodos.join('; ')} — ou compre no mercado entre jogadores. Estoque: ${comidasCasa || '—'}.` })
+                        : worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', null, true)` })));
                 acoes.push(comSede === 0
-                    ? worldBotaoAcao({ rotulo: 'Dar água a todos', fundo: '#2b7fb8', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com sede agora — todos já beberam água neste ciclo.' })
+                    ? worldBotaoAcao({ rotulo: `${gota} Dar água a todos`, fundo: '#2b7fb8', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com sede agora — todos já beberam água neste ciclo.' })
                     : (aguaQtd < 1
-                        ? worldBotaoAcao({ rotulo: `Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
-                        : worldBotaoAcao({ rotulo: `Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', null, true)` })));
+                        ? worldBotaoAcao({ rotulo: `${gota} Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
+                        : worldBotaoAcao({ rotulo: `${gota} Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', null, true)` })));
+                // Ícone do Colher da casa = produto de quem está pronto
+                // (ovos, leite...); indisponível, o produto dos moradores
+                // (ou da espécie, casa vazia). + moeda quando rende SC.
+                const chavesColherCasa = (prontos.length ? prontos : casa.moradores)
+                    .map(m => m.produz && m.produz.recurso && m.produz.recurso.chave).filter(Boolean);
+                if (!chavesColherCasa.length) {
+                    for (const e of casa.especies) {
+                        const rec = (worldData.catalogo[e] || {}).producaoRecurso;
+                        if (rec) chavesColherCasa.push(rec.chave);
+                    }
+                }
+                const scColherCasa = prontos.length ? totalProntoSC
+                    : (casa.moradores.length ? casa.moradores : casa.especies.map(e => ({ produz: { sc: (worldData.catalogo[e] || {}).producao || 0 } })))
+                        .reduce((soma, m) => soma + ((m.produz && m.produz.sc) || 0), 0);
+                const iconeColherCasa = worldIconeColheitaBotao(chavesColherCasa, scColherCasa);
                 if (prontos.length > 0) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher produção (+${totalProntoSC} SC)`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCasa} Colher produção (+${totalProntoSC} SC)`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
                 } else {
                     let motivoColher;
                     if (casa.total === 0) motivoColher = 'Nada para colher — a casa está vazia.';
@@ -5067,7 +5135,7 @@
                         const prog = worldProgressoCiclo(Number.isFinite(proximo) ? proximo : null);
                         if (prog) acoes.push(worldBarraProgresso(prog.pct, `Produção dos moradores: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
                     }
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher produção`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: motivoColher }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCasa} Colher produção`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: motivoColher }));
                 }
             }
 
@@ -5088,17 +5156,17 @@
                     + (an.comida ? `<p class="world-casa-estoque"><span class="world-casa-morador-sprite">${worldSprite(an.comida.chave, 20)}</span> Come 1 ${worldEsc(an.comida.nome)} + 1 água/ciclo${ondeAn ? ` • fabrica em ${worldEsc(ondeAn)}` : ''} • estoque: ${worldEsc(estoqueAnTxt)}</p>` + worldAvisoLegado([an.comida]) : '')
                     + (cadeiaAn ? `<p class="world-cadeia"><strong>Cadeia:</strong> ${worldCadeiaPassos(cadeiaAn)}</p>` : '');
                 acoes.push(an.alimentado
-                    ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: false, motivo: `Já foi alimentado neste ciclo — a produção fica pronta ${an.prontoEm ? worldFormatarFalta(an.prontoEm - Date.now()) : 'depois do ciclo'}.` })
+                    ? worldBotaoAcao({ rotulo: `${an.comida ? worldIconesBotaoHtml([an.comida.chave]) : ''} Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: false, motivo: `Já foi alimentado neste ciclo — a produção fica pronta ${an.prontoEm ? worldFormatarFalta(an.prontoEm - Date.now()) : 'depois do ciclo'}.` })
                     : (qtdComidaAn < 1
-                        ? worldBotaoAcao({ rotulo: `Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: false, motivo: `Falta ${an.comida ? an.comida.nome : 'comida'} no inventário — ${ondeAn ? `produza ${an.comida.nome} em ${ondeAn}` : 'produza a ração dele'} ou compre no mercado entre jogadores.` })
-                        : worldBotaoAcao({ rotulo: `Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar')` })));
+                        ? worldBotaoAcao({ rotulo: `${an.comida ? worldIconesBotaoHtml([an.comida.chave]) : ''} Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: false, motivo: `Falta ${an.comida ? an.comida.nome : 'comida'} no inventário — ${ondeAn ? `produza ${an.comida.nome} em ${ondeAn}` : 'produza a ração dele'} ou compre no mercado entre jogadores.` })
+                        : worldBotaoAcao({ rotulo: `${an.comida ? worldIconesBotaoHtml([an.comida.chave]) : ''} Alimentar (${estoqueAnTxt})`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar')` })));
                 acoes.push(an.comAgua
-                    ? worldBotaoAcao({ rotulo: `Dar água (${worldQtdAgua()})`, fundo: '#2b7fb8', disponivel: false, motivo: 'Já bebeu água neste ciclo.' })
+                    ? worldBotaoAcao({ rotulo: `${gota} Dar água (${worldQtdAgua()})`, fundo: '#2b7fb8', disponivel: false, motivo: 'Já bebeu água neste ciclo.' })
                     : (worldQtdAgua() < 1
-                        ? worldBotaoAcao({ rotulo: 'Dar água (0)', fundo: '#2b7fb8', disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
-                        : worldBotaoAcao({ rotulo: `Dar água (${worldQtdAgua()})`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua')` })));
+                        ? worldBotaoAcao({ rotulo: `${gota} Dar água (0)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
+                        : worldBotaoAcao({ rotulo: `${gota} Dar água (${worldQtdAgua()})`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua')` })));
                 if (an.pronto) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher +${item.producao || 0} SC`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconeColheitaBotao([an.produz && an.produz.recurso && an.produz.recurso.chave], item.producao || 0)} Colher +${item.producao || 0} SC`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
                 } else {
                     const motivo = an.estado === 'fome'
                         ? `Nada pronto para colher — falta alimentar com 1 ${an.comida ? an.comida.nome : 'comida'}.`
@@ -5106,7 +5174,7 @@
                             : `Produção a caminho — fica pronta ${an.prontoEm ? worldFormatarFalta(an.prontoEm - Date.now()) : 'depois do ciclo de 24h'}.`);
                     const prog = worldProgressoCiclo(an.prontoEm);
                     if (prog && an.estado === 'alimentado') acoes.push(worldBarraProgresso(prog.pct, `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconeColheitaBotao([an.produz && an.produz.recurso && an.produz.recurso.chave], item.producao || 0)} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
                 }
                 // Abate do animal solto (fase 2): mesmo botão/confirmação
                 // da casa, sem moradorIdx — o lote fica livre.
@@ -5144,14 +5212,14 @@
                 <p>${worldEsc(faltaTxt)}</p>
                 ${chipsNpc ? `<div class="world-balao-chips">${chipsNpc}</div>` : '<p>Casa vazia — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.</p>'}`;
                 if (residencia.total > 0 && !residencia.aluguelColetadoHoje && residencia.aluguelDia > 0) {
-                    acoes.push(worldBotaoAcao({ rotulo: `Coletar aluguel (+${residencia.aluguelDia} SC hoje)`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldColetarAluguel(${x}, ${y})` }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([c.itemId, 'moeda'])} Coletar aluguel (+${residencia.aluguelDia} SC hoje)`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldColetarAluguel(${x}, ${y})` }));
                 } else {
                     const motivo = residencia.total === 0
                         ? 'Sem moradores ainda — 1 morador novo chega por dia, quando a cidade tem pelo menos 1 serviço.'
                         : (residencia.aluguelColetadoHoje
                             ? 'Aluguel de hoje já coletado — volte amanhã para coletar de novo.'
                             : 'Sem aluguel para coletar agora — volte amanhã.');
-                    acoes.push(worldBotaoAcao({ rotulo: 'Coletar aluguel', fundo: '#d4af37', cor: '#000', disponivel: false, motivo }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([c.itemId, 'moeda'])} Coletar aluguel`, fundo: '#d4af37', cor: '#000', disponivel: false, motivo }));
                 }
             }
 
@@ -5198,18 +5266,20 @@
                 // Colher: o botão segue a prontidão DO SERVIDOR (c.pronto),
                 // nunca só o crescimento — era a divergência que habilitava
                 // o clique numa planta que o servidor ainda recusava.
+                const iconeColherPlanta = worldIconeColheitaBotao(
+                    [c.producaoRecurso ? c.producaoRecurso.chave : ('semente_' + c.itemId)], item.producao || 0);
                 if (c.pronto) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${worldRotuloColheitaPlanta(c, item)}`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherPlanta} ${worldRotuloColheitaPlanta(c, item)}`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
                 } else if (plantio.pronta) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${worldRotuloColheitaPlanta(c, item)}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: 'Crescimento completo, mas o servidor ainda não liberou esta colheita — feche e abra o painel para atualizar o estado.' }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherPlanta} ${worldRotuloColheitaPlanta(c, item)}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: 'Crescimento completo, mas o servidor ainda não liberou esta colheita — feche e abra o painel para atualizar o estado.' }));
                 } else {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `Ainda crescendo (${nomesEstagio[plantio.estagio] || ''}) — faltam ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantio.regasRestantes} ${plantio.regasRestantes === 1 ? 'rega' : 'regas'} para colher.` }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherPlanta} Colher`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `Ainda crescendo (${nomesEstagio[plantio.estagio] || ''}) — faltam ${plantio.diasRestantes} ${plantio.diasRestantes === 1 ? 'dia' : 'dias'} e ${plantio.regasRestantes} ${plantio.regasRestantes === 1 ? 'rega' : 'regas'} para colher.` }));
                 }
                 // Adubar (fase 2): 1 Adubo Orgânico por plantio, +50% do
                 // produto na colheita final. Motivos em laranja quando
                 // já adubada, pronta ou sem adubo no estoque.
                 const aduboQtd = worldQtdInventario('produtos', 'adubo_organico');
-                const rotuloAdubar = `${worldSprite('adubo_organico', 16)} Adubar (1 Adubo Orgânico — você tem ${aduboQtd})`;
+                const rotuloAdubar = `${worldIconesBotaoHtml(['adubo_organico'])} Adubar (1 Adubo Orgânico — você tem ${aduboQtd})`;
                 if (plantio.adubado) {
                     acoes.push(worldBotaoAcao({ rotulo: rotuloAdubar, fundo: '#6b4a2b', disponivel: false, motivo: `Esta plantação já foi adubada neste plantio (1 adubo por plantio) — a colheita final rende ${bonusTxt} a mais (+50%).` }));
                 } else if (plantio.pronta) {
@@ -5235,15 +5305,15 @@
                     const pct = prontoProd ? 100 : Math.max(0, Math.min(100, (Date.now() - inicio) / Math.max(1, fim - inicio) * 100));
                     const barra = worldBarraProgresso(pct, prontoProd ? `${r.nome}: pronto para coletar!` : `${r.nome}: ${Math.round(pct)}% — falta ${worldFormatarContagem(fim - Date.now())}`, 'world-xp-fill-azul');
                     const btn = prontoProd
-                        ? worldBotaoAcao({ rotulo: `Coletar ${r.nome} (${worldFormatarOutputs(r.outputs)})`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: `worldColetarProducao('${worldEsc(p.id)}')` })
-                        : worldBotaoAcao({ rotulo: `Coletar ${r.nome}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `A produção de ${r.nome} ainda não terminou — fica pronta ${worldFormatarFalta(fim - Date.now())}.` });
+                        ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Coletar ${r.nome} (${worldFormatarOutputs(r.outputs)})`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: `worldColetarProducao('${worldEsc(p.id)}')` })
+                        : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Coletar ${r.nome}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: `A produção de ${r.nome} ainda não terminou — fica pronta ${worldFormatarFalta(fim - Date.now())}.` });
                     return `<div class="world-receita-linha"><p><strong>Produzindo: ${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>${barra}${btn}</div>`;
                 }).join('');
                 const linhasReceitas = receitasAqui.map(r => {
                     const faltas = worldFaltaParaReceita(r);
                     const btn = faltas.length
-                        ? worldBotaoAcao({ rotulo: `Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: false, motivo: `Não dá para produzir ${r.nome} agora: ${faltas.join('; ')}.` })
-                        : worldBotaoAcao({ rotulo: `Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldProduzir('${r.id}', ${x}, ${y})` });
+                        ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: false, motivo: `Não dá para produzir ${r.nome} agora: ${faltas.join('; ')}.` })
+                        : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldProduzir('${r.id}', ${x}, ${y})` });
                     const chaveSaida = Object.keys((r.outputs && r.outputs.produtos) || {})[0] || Object.keys((r.outputs && r.outputs.recursos) || {})[0] || r.buildingItemId;
                     return `<div class="world-receita-linha"><p><span class="world-receita-sprite">${worldSprite(chaveSaida, 26)}</span> <strong>${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>
                     <p>Insumos: ${worldInsumosComEstoque(r)}</p>
@@ -5261,15 +5331,20 @@
             const produzCiclo = ((item.producao || 0) > 0 || !!c.producaoRecurso) && !casa && !c.animal && !plantio && !residencia;
             if (produzCiclo) {
                 const plantaLegada = worldEhPlantaSemente(c);
+                // Rio = gota, milho = milho, solar = energia, serviço só
+                // de SC = moeda (recurso + moeda quando rende os dois).
+                const iconeColherCiclo = worldIconeColheitaBotao(
+                    [c.producaoRecurso ? c.producaoRecurso.chave : (plantaLegada ? ('semente_' + c.itemId) : null)],
+                    item.producao || 0);
                 if (c.pronto) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : `Colher +${item.producao || 0} SC`}`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCiclo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : `Colher +${item.producao || 0} SC`}`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
                 } else {
                     const prog = worldProgressoCiclo(c.prontoEm);
                     if (prog) acoes.push(worldBarraProgresso(prog.pct, plantaLegada ? `Colheita final: ${Math.round(prog.pct)}%` : `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
                     const motivo = plantaLegada
                         ? `Planta madura aguardando a colheita final — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}. Ao colher, você ganha +1 ${worldNomeSementeItem(c.itemId)} e o lote fica livre.`
                         : `Produção a caminho — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}.`;
-                    acoes.push(worldBotaoAcao({ rotulo: `${trigo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : 'Colher'}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCiclo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : 'Colher'}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
                 }
             }
 
@@ -5302,7 +5377,7 @@
                 : (residencia
                     ? `Moradia para até <strong>${residencia.capacidade} moradores</strong> — cada morador paga aluguel em SC por dia (1x/dia por casa).`
                     : (worldEhPlantaSemente(c)
-                        ? `${trigo} Colheita final: <strong>${item.producao ? `+${item.producao} SC` : 'sem SC'}</strong> + <strong>1 ${worldNomeSementeItem(c.itemId)}</strong> — depois o lote fica livre para uma nova plantação`
+                        ? `${worldIconeColheitaBotao([c.producaoRecurso ? c.producaoRecurso.chave : ('semente_' + c.itemId)], item.producao || 0)} Colheita final: <strong>${item.producao ? `+${item.producao} SC` : 'sem SC'}</strong> + <strong>1 ${worldNomeSementeItem(c.itemId)}</strong> — depois o lote fica livre para uma nova plantação`
                         : (c.itemId === 'chocadeira'
                         ? `Chocadeira <strong>épica</strong>: choca até <strong>100 ovos de galinha</strong> (50 de pata, 25 de perua; mistura permitida), consumindo <strong>2 energia + 1 água por ovo</strong> (aquecer + umidade, como na vida real) — e a fêmea descansa <strong>metade</strong> do tempo. Reproduza um casal de aves escolhendo a chocadeira, ou transfira um ovo do ninho.`
                         : (c.itemId === 'frigorifico'
@@ -5310,14 +5385,14 @@
                         : (c.itemId === 'mina_profunda'
                         ? `Camada profunda da mineração: colhe <strong>Quartzo</strong> por ciclo e fabrica Mármore e Metais Nobres (Ouro/Prata).`
                         : ((item.producao || 0) > 0
-                        ? `${trigo} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h${c.itemId === 'reciclagem' ? ' — e transforma resíduos coletados na cidade em adubo, biogás e reciclados (receitas abaixo)' : ''}`
+                        ? `${worldIconesBotaoHtml(['moeda'])} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h${c.itemId === 'reciclagem' ? ' — e transforma resíduos coletados na cidade em adubo, biogás e reciclados (receitas abaixo)' : ''}`
                         : (receitasAqui.length
                             ? `Prédio de produção — escolha uma receita abaixo para produzir.`
                             : 'Não produz SC — é moradia e decoração da sua cidade.')))))));
             const prodRec = c.producaoRecurso
                 ? (worldEhPlantaSemente(c)
-                    ? `<p>Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
-                    : `<p>Também produz <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> por ciclo (vai para o inventário).</p>`)
+                    ? `<p>${worldIconesBotaoHtml([c.producaoRecurso.chave])} Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
+                    : `<p>${worldIconesBotaoHtml([c.producaoRecurso.chave])} Também produz <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> por ciclo (vai para o inventário).</p>`)
                 : '';
             const rar = worldRaridadeSelo(c.raridade || item.raridade);
             // Cadeia do item: planta de semente (semente → rega → colheita)
@@ -5558,8 +5633,8 @@
                 <p><strong>+1 ${worldEsc(nomeSemente)}</strong> foi para o seu inventário (você tem <strong>${qtd}</strong>) — dá para plantar de novo com a semente da colheita, sem comprar.</p>
                 <div class="world-o-que-fazer">
                     <h5>O QUE FAZER AQUI</h5>
-                    ${sementeId && qtd > 0 ? `<div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldPlantarSementeAqui('${sementeId}', ${x}, ${y})">Plantar ${worldEsc(nomeSemente)} aqui</button></div>` : ''}
-                    <div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#2b7fb8;color:#fff" onclick="worldTrocarAba('inventario')">Ver a semente no inventário</button></div>
+                    ${sementeId && qtd > 0 ? `<div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#22c55e;color:#000" onclick="worldPlantarSementeAqui('${sementeId}', ${x}, ${y})">${worldIconesBotaoHtml([sementeId])} Plantar ${worldEsc(nomeSemente)} aqui</button></div>` : ''}
+                    <div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#2b7fb8;color:#fff" onclick="worldTrocarAba('inventario')">${worldIconesBotaoHtml(['aba_caixa'])} Ver a semente no inventário</button></div>
                 </div>`;
             if (worldPainelModo === 'detalhes') {
                 el.innerHTML = `
@@ -5877,7 +5952,6 @@
                     `<button type="button" class="world-shop-tab${worldLojaCategoria === cat.id ? ' world-tab-ativa' : ''}" onclick="worldTrocarLojaCategoria('${cat.id}')">${cat.nome}</button>`).join('');
             }
             const moeda = (typeof worldSprite === 'function') ? worldSprite('moeda', 14) : '';
-            const trigo = (typeof worldSprite === 'function') ? worldSprite('trigo', 14) : '';
             const cadeado = (typeof worldSprite === 'function') ? worldSprite('cadeado', 13) : '';
             const cartas = [];
             const mostrar = (cat) => worldLojaCategoria === 'todas' || worldLojaCategoria === cat;
@@ -5901,8 +5975,8 @@
                 const semSaldo = info.preco > worldSaldoAtual();
                 const qtd = worldQtdSemente(sementeId);
                 const sel = worldSelectedSeed === sementeId ? ' world-shop-item-selected' : '';
-                const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC na colheita final</div>` : '<div class="world-shop-prod">Colheita final sem SC</div>';
-                const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} + 1 semente • lote livre</div>` : '<div class="world-shop-prod" style="color:#7fd4ff;">+ 1 semente • lote livre</div>';
+                const prod = item.producao > 0 ? `<div class="world-shop-prod">${moeda} +${item.producao} SC na colheita final</div>` : '<div class="world-shop-prod">Colheita final sem SC</div>';
+                const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">${worldIconesBotaoHtml([item.producaoRecurso.chave], 14)} +${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} + 1 semente • lote livre</div>` : '<div class="world-shop-prod" style="color:#7fd4ff;">+ 1 semente • lote livre</div>';
                 const cadeiaSemente = worldCadeiaPlanta(info.itemId) || worldCadeiaProduto(info.itemId);
                 cartas.push(`<div class="world-shop-item world-shop-seed${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" role="button" tabindex="0" onclick="worldSelecionarSemente('${sementeId}')">
                     <span class="world-shop-sprite">${worldSprite(sementeId, 46)}</span>
@@ -5924,8 +5998,8 @@
                 const bloqueado = worldData.level < item.nivelMin;
                 const semSaldo = item.preco > worldSaldoAtual();
                 const sel = worldSelectedItem === id ? ' world-shop-item-selected' : '';
-                const prod = item.producao > 0 ? `<div class="world-shop-prod">${trigo} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
-                const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">+${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
+                const prod = item.producao > 0 ? `<div class="world-shop-prod">${moeda} +${item.producao} SC/dia</div>` : '<div class="world-shop-prod">—</div>';
+                const prodRec = item.producaoRecurso ? `<div class="world-shop-prod" style="color:#7fd4ff;">${worldIconesBotaoHtml([item.producaoRecurso.chave], 14)} +${item.producaoRecurso.quantidade} ${worldNomeProduto(item.producaoRecurso.chave)} / ciclo</div>` : '';
                 const rar = worldRaridadeSelo(item.raridade);
                 // Casa de animais: mostra a capacidade e as espécies que abriga.
                 const casaLinha = item.casaAnimal && worldData.casasAnimais && worldData.casasAnimais[item.casaAnimal]
@@ -6962,7 +7036,7 @@
                         <div class="world-card-linha">Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • Produz: <strong>${worldEsc(worldFormatarOutputs(r.outputs))}</strong> • +10 XP ao coletar</div>
                         ${!temPredio ? `<div class="world-card-linha" style="color:#ff9f43;">Construa um(a) ${worldEsc(r.buildingNome)} na cidade para usar esta receita.</div>` : ''}
                     </div>
-                    <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" ${pode ? '' : 'disabled'} onclick="worldProduzir('${r.id}')">Produzir</button>
+                    <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" ${pode ? '' : 'disabled'} onclick="worldProduzir('${r.id}')">${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Produzir</button>
                 </div>`;
                 }).join('');
                 const consumoPredioTxt = worldTextoConsumoPredio(predioId);
@@ -7043,15 +7117,15 @@
                 const fim = new Date(p.finishesAt).getTime();
                 const pronto = Date.now() >= fim;
                 return `<div class="world-card-box">
-                    <span class="world-card-sprite">${(typeof worldSprite === 'function') ? worldSprite(r.buildingItemId || 'fabrica', 40) : ''}</span>
+                    <span class="world-card-sprite">${(typeof worldSprite === 'function') ? worldSprite(worldChavesOutputs(r.outputs)[0] || r.buildingItemId || 'fabrica', 40) : ''}</span>
                     <div class="world-card-corpo">
                         <strong>${worldEsc(r.nome)}</strong> <span style="color:#aaa;font-size:.85em">(${worldEsc(p.buildingCellId || '')})</span>
                         <div class="world-card-linha">Produz: <strong>${worldEsc(worldFormatarOutputs(r.outputs))}</strong></div>
                         <div class="world-card-linha">Falta: <strong data-world-fim="${fim}">${pronto ? 'pronto' : worldFormatarContagem(fim - Date.now())}</strong></div>
                     </div>
                     ${pronto
-                        ? `<button type="button" class="world-btn-action" style="background:#22c55e;color:#000;" onclick="worldColetarProducao('${worldEsc(p.id)}')">Coletar</button>`
-                        : `<button type="button" class="world-btn-action" style="background:#2a3345;color:#fff;" disabled>Aguarde</button>`}
+                        ? `<button type="button" class="world-btn-action" style="background:#22c55e;color:#000;" onclick="worldColetarProducao('${worldEsc(p.id)}')">${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Coletar</button>`
+                        : `<button type="button" class="world-btn-action" style="background:#2a3345;color:#fff;" disabled>${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Aguarde</button>`}
                 </div>`;
             }).join('');
         }
@@ -7112,7 +7186,7 @@
                     <span class="world-venda-qtd">Você tem: <strong>${tem}</strong></span>
                     <span class="world-venda-preco">${preco} SC / un.</span>
                     <input id="world-venda-qtd-${chave}" type="number" min="1" max="${Math.max(1, tem)}" value="1" class="world-input world-input-qtd" ${tem <= 0 ? 'disabled' : ''}>
-                    <button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" ${tem <= 0 ? 'disabled' : ''} onclick="worldVenderProduto('${chave}')">Vender</button>
+                    <button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" ${tem <= 0 ? 'disabled' : ''} onclick="worldVenderProduto('${chave}')">${worldIconesBotaoHtml([chave])} Vender</button>
                 </div>`;
             };
             // Agrupado como o inventário: rações juntas, ingredientes,
@@ -7398,8 +7472,8 @@
                         <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} ${o.raridade ? worldRaridadeSelo(o.raridade) : ''}${ehFilhoteOvo ? `<span class="world-venda-detalhe">${worldEsc(worldDetalheOfertaFilhoteOvo(o))}</span>` : ` <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span>`}</span>
                         <span class="world-venda-qtd">${ehFilhoteOvo ? '1' : o.quantidade + ' un.'} • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
                         <span class="world-venda-preco">${o.precoUnitarioSC} SC${ehFilhoteOvo ? '' : ' / un.'} (total ${o.precoTotalSC} SC)</span>
-                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">Comprar</button>
-                        ${o.categoria === 'ovo_fecundado' && worldChocadeiraResumo() && worldChocadeiraResumo().total ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#7c3aed;color:#fff;" onclick="worldComprarMercado('${worldEsc(o.id)}', 'chocadeira')">Comprar p/ chocadeira</button>` : ''}
+                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">${worldIconesBotaoHtml([o.produto])} Comprar</button>
+                        ${o.categoria === 'ovo_fecundado' && worldChocadeiraResumo() && worldChocadeiraResumo().total ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#7c3aed;color:#fff;" onclick="worldComprarMercado('${worldEsc(o.id)}', 'chocadeira')">${worldIconesBotaoHtml(['chocadeira'])} Comprar p/ chocadeira</button>` : ''}
                     </div>`;
                 };
                 // §47: filhotes e ovos fecundados em grupos próprios.
@@ -7730,15 +7804,17 @@
                 const meta = m.meta || m.alvo?.quantidade || 0;
                 const pct = meta > 0 ? Math.min(100, Math.round((m.progresso / meta) * 100)) : 0;
                 const tipo = m.tipo === 'social' ? 'Social' : m.tipo === 'produzir' ? 'Produção' : m.tipo === 'construir' ? 'Construção' : m.tipo === 'colher' ? 'Colheita' : m.tipo;
+                const alvoIcones = m.alvo ? worldIconesBotaoHtml(
+                    m.alvo.itemIds || (m.alvo.itemId ? [m.alvo.itemId] : (m.alvo.produto ? [m.alvo.produto] : [])), 20) : '';
                 return `<div class="world-card-box">
                     <div class="world-card-corpo">
-                        <strong>${worldEsc(m.titulo)}</strong> <span class="world-rar-badge" style="--rar-cor:#22c55e">${worldEsc(tipo)}</span>
+                        ${alvoIcones}<strong>${worldEsc(m.titulo)}</strong> <span class="world-rar-badge" style="--rar-cor:#22c55e">${worldEsc(tipo)}</span>
                         <div class="world-card-linha">${worldEsc(m.descricao || '')}</div>
                         <div class="world-xp-wrap" style="margin:8px 0 4px;"><div class="world-xp-fill" style="width:${pct}%;"></div><div class="world-xp-label">${m.progresso} / ${meta}</div></div>
-                        <div class="world-card-linha">Recompensa: <strong>${m.recompensaSC} SC</strong>${m.recompensaPaga ? ' • já resgatada' : ''}</div>
+                        <div class="world-card-linha">Recompensa: ${worldIconesBotaoHtml(['moeda'], 14)} <strong>${m.recompensaSC} SC</strong>${m.recompensaPaga ? ' • já resgatada' : ''}</div>
                     </div>
                     ${m.podeResgatar
-                        ? `<button type="button" class="world-btn-action" style="background:#22c55e;color:#000;" onclick="worldResgatarMissao('${worldEsc(m.id)}')">Resgatar ${m.recompensaSC} SC</button>`
+                        ? `<button type="button" class="world-btn-action" style="background:#22c55e;color:#000;" onclick="worldResgatarMissao('${worldEsc(m.id)}')">${worldIconesBotaoHtml(['moeda'])} Resgatar ${m.recompensaSC} SC</button>`
                         : (m.concluida ? `<button type="button" class="world-btn-action" style="background:#2a3345;color:#fff;" disabled>${m.recompensaPaga ? 'Resgatada' : 'Concluída'}</button>` : '')}
                 </div>`;
             }).join('');
@@ -7785,7 +7861,7 @@
                         <div class="world-card-linha">${ev.contribuintes || 0} contribuinte(s) • Sua contribuição: <strong>${ev.minhaContribuicao || 0}</strong> • Recompensa por contribuinte: <strong>${ev.recompensaSC} SC</strong>${ev.jaRecompensado ? ' • você já recebeu' : ''}</div>
                         ${ev.terminaEm ? `<div class="world-card-linha" style="font-size:.82em">Termina em ${new Date(ev.terminaEm).toLocaleDateString('pt-BR')}</div>` : ''}
                     </div>
-                    ${encerrado ? '' : `<span class="world-evento-acoes"><input id="world-evento-qtd-${worldEsc(ev.id)}" type="number" min="1" value="1" class="world-input world-input-qtd" aria-label="Quantidade para contribuir"><button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" onclick="worldContribuirEvento('${worldEsc(ev.id)}')">Contribuir</button></span>`}
+                    ${encerrado ? '' : `<span class="world-evento-acoes"><input id="world-evento-qtd-${worldEsc(ev.id)}" type="number" min="1" value="1" class="world-input world-input-qtd" aria-label="Quantidade para contribuir"><button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" onclick="worldContribuirEvento('${worldEsc(ev.id)}')">${worldIconesBotaoHtml([ev.produto])} Contribuir</button></span>`}
                 </div>`;
             }).join('');
         }

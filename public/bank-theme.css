@@ -1189,6 +1189,13 @@ label { font-weight: 600; color: var(--bank-muted); }
     border: 1px solid rgba(212, 175, 55, .55);
 }
 #sec-solidworld .world-msg-icone svg { width: 26px; height: 26px; display: block; }
+/* Ícone(s) do botão de ação (16/12/2026, §50): sprite do que o botão
+   realmente colhe/faz (gota no rio, ovos no galinheiro, moeda no SC),
+   alinhado ao texto — substitui o trigo fixo do botão Colher. */
+#sec-solidworld .world-btn-icone {
+    display: inline-flex; vertical-align: -3px; margin-right: 2px;
+}
+#sec-solidworld .world-btn-icone svg { display: block; }
 #sec-solidworld .world-suspenso {
     background: #512c2c; border: 1px solid #8a4a4a; color: #ffdada; border-radius: 14px;
 }
