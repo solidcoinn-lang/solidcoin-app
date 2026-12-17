@@ -5098,16 +5098,19 @@
                 const iconeAlimentarTodos = worldIconesBotaoHtml(comidasCasaLista.length
                     ? comidasCasaLista.map(cm => cm.chave)
                     : casa.especies.map(e => worldData.cadeias && worldData.cadeias.animais && worldData.cadeias.animais[e] && worldData.cadeias.animais[e].comida && worldData.cadeias.animais[e].comida.chave));
+                // §51: parcial — com ração para parte da casa (ex.: 4
+                // rações antigas para 5 galinhas), alimenta quem dá.
+                const alimentaveis = comFome - faltasTodos.length;
                 acoes.push(comFome === 0
                     ? worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} Alimentar todos`, fundo: '#c98d4e', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com fome agora — todos já foram alimentados neste ciclo.' })
-                    : (faltasTodos.length
-                        ? worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: false, motivo: `Não dá para alimentar todos: ${faltasTodos.join('; ')} — ou compre no mercado entre jogadores. Estoque: ${comidasCasa || '—'}.` })
-                        : worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', null, true)` })));
+                    : (alimentaveis < 1
+                        ? worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} Alimentar todos (${comFome} com fome)`, fundo: '#c98d4e', disponivel: false, motivo: `Sem ração para alimentar: ${faltasTodos.join('; ')} — ou compre no mercado entre jogadores. Estoque: ${comidasCasa || '—'}.` })
+                        : worldBotaoAcao({ rotulo: `${iconeAlimentarTodos} ${faltasTodos.length ? `Alimentar ${alimentaveis} de ${comFome}` : `Alimentar todos (${comFome} com fome)`}`, fundo: '#c98d4e', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'alimentar', null, true)` })));
                 acoes.push(comSede === 0
                     ? worldBotaoAcao({ rotulo: `${gota} Dar água a todos`, fundo: '#2b7fb8', disponivel: false, motivo: casa.total === 0 ? 'A casa está vazia — compre um animal para começar.' : 'Nenhum morador com sede agora — todos já beberam água neste ciclo.' })
                     : (aguaQtd < 1
                         ? worldBotaoAcao({ rotulo: `${gota} Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: false, motivo: 'Sem água no inventário — colha de um rio ou lago, ou aguarde o bônus diário de 5 águas.' })
-                        : worldBotaoAcao({ rotulo: `${gota} Dar água a todos (${comSede} com sede)`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', null, true)` })));
+                        : worldBotaoAcao({ rotulo: `${gota} ${aguaQtd < comSede ? `Dar água a ${aguaQtd} de ${comSede}` : `Dar água a todos (${comSede} com sede)`}`, fundo: '#2b7fb8', disponivel: true, onclick: `worldCuidarAnimal(${x}, ${y}, 'dar-agua', null, true)` })));
                 // Ícone do Colher da casa = produto de quem está pronto
                 // (ovos, leite...); indisponível, o produto dos moradores
                 // (ou da espécie, casa vazia). + moeda quando rende SC.

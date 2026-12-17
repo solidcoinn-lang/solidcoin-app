@@ -5055,8 +5055,9 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
         }
         // Quem ainda precisa, neste ciclo?
         const campo = acao === 'alimentar' ? 'alimentadoEm' : 'aguaEm';
-        const pendentes = [];
+        let pendentes = [];
         let jaProntos = 0;
+        let semInsumo = 0; // §51: "todos" parcial (ex.: 5 galinhas, 4 rações antigas)
         for (const a of alvos) {
             const est = worldEstadoAnimal(a.estado, agora);
             const ja = acao === 'alimentar' ? est.alimentado : est.comAgua;
@@ -5095,7 +5096,14 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
                 }
                 if (restante > 0) faltas.push({ animal: a, cfg, restante });
             }
-            if (faltas.length) {
+            if (faltas.length && todos && faltas.length < pendentes.length) {
+                // §51: alimenta quem dá com o estoque que há (legado
+                // primeiro) em vez de travar todos — 5 galinhas com 4
+                // rações antigas alimentam 4; a 5ª espera mais ração.
+                const sem = new Set(faltas.map(f => f.animal));
+                semInsumo = faltas.length;
+                pendentes = pendentes.filter(a => !sem.has(a));
+            } else if (faltas.length) {
                 const f = faltas[0];
                 const nomeComida = WORLD_ALIMENTO_NOMES[f.cfg.comida.chave] || f.cfg.comida.chave;
                 const temPropria = (inv.produtos && inv.produtos[f.cfg.comida.chave]) || 0;
@@ -5105,8 +5113,12 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
             }
             for (const [chave, quantidade] of Object.entries(porChave)) needs.push({ inventario: 'produtos', chave, quantidade });
         } else {
-            needs.push({ inventario: 'recursos', chave: 'agua', quantidade: pendentes.length });
             const tem = (inv.recursos && inv.recursos.agua) || 0;
+            if (todos && tem >= 1 && tem < pendentes.length) {
+                semInsumo = pendentes.length - tem;
+                pendentes = pendentes.slice(0, tem);
+            }
+            needs.push({ inventario: 'recursos', chave: 'agua', quantidade: pendentes.length });
             if (tem < pendentes.length) {
                 return res.status(400).json({ sucesso: false, mensagem: `Falta água no inventário (você tem ${tem}, precisa de ${pendentes.length}). Colha água de um rio ou lago, ou volte amanhã para o bônus diário de ${WORLD_AGUA_BONUS_DIARIO} águas.` });
             }
@@ -5130,16 +5142,18 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
         const n = pendentes.length;
         const nomes = [...new Set(pendentes.map(a => a.nome))].join(', ');
         const verbo = acao === 'alimentar' ? `Você alimentou ${nomes} (${n} ${n === 1 ? 'animal' : 'animais'})` : `Você deu água para ${nomes} (${n} ${n === 1 ? 'animal' : 'animais'})`;
+        const extraParcial = semInsumo > 0 ? ` ${semInsumo} ficou(aram) sem ${acao === 'alimentar' ? 'ração' : 'água'} — ${acao === 'alimentar' ? 'produza mais ração no Moinho/Celeiro/Fábrica de Rações ou compre no mercado' : 'colha água de um rio ou lago'} e tente de novo.` : '';
         const extra = jaProntos > 0 ? ` ${jaProntos} já ${acao === 'alimentar' ? 'estava(m) alimentado(s)' : 'tinha(m) água'} neste ciclo.` : '';
         const faltaTempo = pendentes.some(a => !worldEstadoAnimal(a.estado, agora).cicloPronto);
         res.json({
             sucesso: true,
-            mensagem: `${verbo}.${extra}${faltaTempo ? ' Aguarde o ciclo de 24h para colher.' : ' Pronto para colher!'}`,
+            mensagem: `${verbo}.${extra}${extraParcial}${faltaTempo ? ' Aguarde o ciclo de 24h para colher.' : ' Pronto para colher!'}`,
             mundo: dados,
             inventario: dados.inventario,
             atendidos: n,
             consumidos: needs,
-            jaProntos
+            jaProntos,
+            semInsumo
         });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao cuidar do animal.' });
