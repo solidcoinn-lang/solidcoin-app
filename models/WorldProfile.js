@@ -122,7 +122,16 @@ const WorldCellSchema = new mongoose.Schema({
     // coleta manual de resíduos deste lote (cooldown de 24h por lote).
     // Células existentes ganham os campos null — nada muda para ninguém.
     adubadoEm: { type: Date, default: null },
-    ultimoResiduoEm: { type: Date, default: null }
+    ultimoResiduoEm: { type: Date, default: null },
+    // Água com litros (16/12/2026, §54): rio/lago têm estoque em litros
+    // que cai com a coleta manual e com a bomba do reservatório; zerou,
+    // o lote volta a ser terra. null = célula antiga (migração preguiçosa
+    // no servidor enche o estoque: rio 100 L, lago 150 L). O reservatório
+    // guarda a água bombeada em reservatorioLitros (capacidade 50 L) e
+    // bombeia 1x por ciclo (ultimoBombeamento).
+    aguaLitros: { type: Number, default: null },
+    reservatorioLitros: { type: Number, default: 0 },
+    ultimoBombeamento: { type: Date, default: null }
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({

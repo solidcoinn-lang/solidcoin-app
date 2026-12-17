@@ -119,6 +119,23 @@
             '<ellipse cx="45" cy="35" rx="6" ry="2.6" fill="#3f9e4d"/>' +
             '<circle cx="45" cy="32.5" r="2.2" fill="#f472b6"/><circle cx="43.5" cy="34" r="1.2" fill="#fbcfe8"/>' +
             '<path d="M14 26 q1.6 -6 3.2 0 M19 24 q1.6 -6 3.2 0" stroke="#57b368" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+        /* Reservatório com Bomba (16/12/2026, §54): caixa d'água azul
+           sobre pés de madeira, nível de água visível, bomba com cano
+           e manivela ao lado puxando do rio/lago vizinho. */
+        reservatorio_agua:
+            SHADOW +
+            '<path d="M18 44 L15 57 M46 44 L49 57 M20 51 h24" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>' +
+            '<rect x="14" y="14" width="36" height="30" rx="5" fill="#2b7fb8"/>' +
+            '<path d="M14 27 h36 v12 a5 5 0 0 1 -5 5 H19 a5 5 0 0 1 -5 -5 Z" fill="#3d9bd4"/>' +
+            '<path d="M14 27 q6 -3.5 12 0 t12 0 t12 0" fill="none" stroke="#a8dcf9" stroke-width="2.2" stroke-linecap="round"/>' +
+            '<rect x="14" y="14" width="36" height="30" rx="5" fill="none" stroke="#14608a" stroke-width="2.4"/>' +
+            '<path d="M11 14 L32 6 L53 14 Z" fill="#315c3b"/>' +
+            '<path d="M11 14 L32 6 L53 14" fill="none" stroke="#e6bd58" stroke-width="2" stroke-linejoin="round"/>' +
+            '<path d="M32 21 q5 6.5 5 10 a5 5 0 1 1 -10 0 q0 -3.5 5 -10" fill="#d8f1ff" opacity="0.9"/>' +
+            '<path d="M50 38 h6 a4 4 0 0 1 4 4 v8" fill="none" stroke="#5b6472" stroke-width="3" stroke-linecap="round"/>' +
+            '<circle cx="57" cy="38" r="4.6" fill="#e6bd58" stroke="#9a7629" stroke-width="1.8"/>' +
+            '<path d="M57 34.5 v7 M53.5 38 h7" stroke="#9a7629" stroke-width="1.8" stroke-linecap="round"/>' +
+            '<path d="M8 54 q4 -2.6 8 0 t8 0" fill="none" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round"/>',
         ponte:
             '<path d="M6 40 Q32 18 58 40 L58 46 Q32 26 6 46 Z" fill="#8a5a2b"/>' +
             '<rect x="4" y="34" width="56" height="7" rx="2" fill="#a06a35"/>' +

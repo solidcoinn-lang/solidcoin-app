@@ -2959,7 +2959,7 @@
         const WORLD_LOJA_ANIMAIS = ['galinha', 'peixe', 'ovelha', 'porco', 'vaca', 'cavalo',
             // Ampliação 10/12/2026: mais animais.
             'pato', 'tilapia', 'coelho', 'abelha', 'peru', 'cabra', 'gato', 'cachorro'];
-        const WORLD_LOJA_ENERGIA_AGUA = ['rio', 'lago', 'solar', 'eolica'];
+        const WORLD_LOJA_ENERGIA_AGUA = ['rio', 'lago', 'reservatorio_agua', 'solar', 'eolica']; // §54: reservatório com bomba
         const WORLD_LOJA_PRODUCAO = ['moinho', 'padaria', 'serraria', 'marcenaria', 'fabrica', 'reciclagem', 'mina_pedra', 'mina_metal', 'restaurante',
             // Ampliação 10/12/2026: queijaria (receita do queijo).
             'queijaria',
@@ -4027,6 +4027,85 @@
             return `<span class="world-iso-rotulo">${worldEsc(worldNomeCurtoLote(item.nome))}</span>`;
         }
 
+        // Água fundida (§54): elipse arredondada + pontes para os
+        // vizinhos ortogonais, selo de litros do lote e rótulo do corpo
+        // no lote representante (o de menor x+y do corpo fundido).
+        function worldAguaFusaoHtml(c, mapa) {
+            if (!c.agua) return '';
+            const v = c.agua.vizinhos || {};
+            let html = '<span class="world-agua-fusao" aria-hidden="true"></span>';
+            if (v.leste) html += '<span class="world-agua-ponte world-agua-ponte-leste" aria-hidden="true"></span>';
+            if (v.sul) html += '<span class="world-agua-ponte world-agua-ponte-sul" aria-hidden="true"></span>';
+            if (v.oeste) html += '<span class="world-agua-ponte world-agua-ponte-oeste" aria-hidden="true"></span>';
+            if (v.norte) html += '<span class="world-agua-ponte world-agua-ponte-norte" aria-hidden="true"></span>';
+            const baixo = c.agua.capacidade > 0 && c.agua.litros <= c.agua.capacidade * 0.2;
+            html += `<span class="world-agua-selo${baixo ? ' world-agua-selo-baixo' : ''}">${c.agua.litros}L</span>`;
+            // Representante do corpo: nenhum vizinho de água com x+y menor.
+            const ehRepresentante = !v.oeste && !v.norte;
+            if (ehRepresentante && c.agua.corpoLotes > 1) {
+                html += `<span class="world-agua-rotulo">${worldEsc(c.agua.corpoNome)} • ${c.agua.corpoLitros}L</span>`;
+            }
+            return html;
+        }
+        // Bloco do rio/lago (balão e Detalhes): litros do lote e do
+        // corpo fundido, barras e a regra da coleta manual/recarga.
+        function worldBlocoAgua(x, y, c) {
+            const a = c.agua;
+            if (!a) return '';
+            const pctCorpo = a.corpoCapacidade ? a.corpoLitros / a.corpoCapacidade * 100 : 0;
+            const pctLote = a.capacidade ? a.litros / a.capacidade * 100 : 0;
+            const fundido = a.corpoLotes > 1
+                ? `<p class="world-agua-linha">Lotes vizinhos fundidos num <strong>${worldEsc(a.corpoNome.toLowerCase())} só</strong> (${a.corpoLotes} lotes) — o desenho arredonda e cresce ao adicionar mais rios/lagos ao lado.</p>` : '';
+            return `<p class="world-agua-linha">${worldIconesBotaoHtml(['agua'])} <strong>${worldEsc(a.corpoNome)}</strong>: <strong>${a.corpoLitros}/${a.corpoCapacidade} litros</strong>${a.corpoLotes > 1 ? ` no corpo todo • este lote: ${a.litros}/${a.capacidade} L` : ''}. Coleta manual: <strong>1 água por ciclo</strong> neste lote. Para coletar mais, construa um <strong>Reservatório com Bomba</strong> ao lado (bombeia até 10 L/ciclo com 1 energia). Se secar (0 L), o lote volta a ser terra — recarregue antes pagando a taxa.</p>`
+                + worldBarraProgresso(pctCorpo, `${a.corpoNome}: ${a.corpoLitros}/${a.corpoCapacidade} litros`, 'world-xp-fill-azul')
+                + (a.corpoLotes > 1 ? worldBarraProgresso(pctLote, `Este lote: ${a.litros}/${a.capacidade} litros`, 'world-xp-fill-azul') : '')
+                + fundido;
+        }
+        // Bloco do reservatório (balão e Detalhes).
+        function worldBlocoReservatorio(x, y, c) {
+            const r = c.reservatorio;
+            if (!r) return '';
+            const pct = r.capacidade ? r.guardado / r.capacidade * 100 : 0;
+            const fonte = r.temAguaAoLado
+                ? `Puxa do <strong>${worldEsc(String(r.corpoNome || 'rio').toLowerCase())} ao lado</strong> (${r.corpoLitros}/${r.corpoCapacidade} litros${r.corpoLotes > 1 ? `, ${r.corpoLotes} lotes fundidos` : ''}).`
+                : 'Sem rio nem lago ao lado — mova o reservatório para um lote vizinho da água (vale na diagonal) para a bomba puxar.';
+            return `<p class="world-agua-linha">${worldIconesBotaoHtml(['reservatorio_agua'])} Guardado: <strong>${r.guardado}/${r.capacidade} litros</strong>. A bomba puxa até <strong>${r.bombaLitros} L por ciclo</strong> com <strong>${r.bombaEnergia} energia</strong> (você tem ${worldQtdEnergia()} energia). ${fonte} Colete a água guardada quando quiser.</p>`
+                + worldBarraProgresso(pct, `Reservatório: ${r.guardado}/${r.capacidade} litros`, 'world-xp-fill-azul');
+        }
+        async function worldAcaoAgua(rota, x, y, som) {
+            try {
+                const res = await fetch(rota, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ x, y })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    worldSelectedCell = { x, y };
+                    worldDesenharTudo();
+                    if (worldData.cells.some(c => c.x === x && c.y === y)) {
+                        worldAbrirInspetor(x, y);
+                        worldMostrarMsgInspetor(data.mensagem, true, worldIconesColheita(data));
+                    } else { worldSelectedCell = null; worldFecharInspetor(); }
+                    worldSom(som || 'agua');
+                    worldMostrarMsg(data.mensagem, false, false, worldIconesColheita(data));
+                    if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                } else {
+                    const msg = data.mensagem || 'Não deu para fazer isso agora.';
+                    worldMostrarMsgInspetor(msg, false);
+                    worldMostrarMsg(msg, true);
+                }
+            } catch (e) {
+                worldMostrarMsgInspetor('Erro de conexão.', false);
+                worldMostrarMsg('Erro de conexão.', true);
+            }
+        }
+        function worldRecarregarAgua(x, y) { worldAcaoAgua('/api/world/agua/recarregar', x, y, 'comprar'); }
+        function worldBombearReservatorio(x, y) { worldAcaoAgua('/api/world/reservatorio/bombear', x, y, 'agua'); }
+        function worldColetarReservatorio(x, y) { worldAcaoAgua('/api/world/reservatorio/coletar', x, y, 'coletar'); }
+
         // Desenha a cidade isométrica (substitui a grade quadrada). A câmera
         // é preservada entre redesenhos; só centraliza na primeira vez.
         function worldDesenharCidade() {
@@ -4086,6 +4165,9 @@
                                 ? `<span class="world-casa-selo world-chocadeira-selo">${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos}</span>`
                                 : ((c.residencia && c.residencia.total > 0)
                                     ? `<span class="world-casa-selo">${c.residencia.total} mor.</span>` : ''));
+                        const fusaoAgua = agua ? worldAguaFusaoHtml(c, mapa) : '';
+                        const seloReservatorio = c.reservatorio
+                            ? `<span class="world-casa-selo world-reservatorio-selo">${c.reservatorio.guardado}/${c.reservatorio.capacidade}L</span>` : '';
                         const miniChocadeira = (c.chocadeira && c.chocadeira.totalOvos > 0)
                             ? `<span class="world-casa-mini" aria-hidden="true">${worldSprite('ovo_chocando', 18)}</span>` : '';
                         // NPC parado na casa (Parte 2): o primeiro morador
@@ -4134,7 +4216,7 @@
                         const ehOrigemMover = !!(worldMover && worldMover.x === x && worldMover.y === y);
                         const classeMover = ehOrigemMover ? ' world-mover-origem' : (worldMover ? ' world-mover-apagado' : '');
                         const etiquetaMover = ehOrigemMover ? '<span class="world-mover-etiqueta">Movendo</span>' : '';
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.agua ? ` — ${c.agua.corpoNome}, ${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros` : ''}${c.reservatorio ? ` — ${c.reservatorio.guardado}/${c.reservatorio.capacidade} litros guardados` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${inner}${fusaoAgua}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${seloCasa}${seloReservatorio}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         // Modo mover: lote livre válido acende em verde com
                         // alvo no centro; livre inválido (ex.: tanque longe
@@ -4146,7 +4228,9 @@
                         // ficam apagados (tocar neles explica o motivo).
                         const construindoComEstrada = !worldMover && !!worldSelectedItem
                             && worldPrecisaEstradaItem(worldSelectedItem);
-                        const loteServeConstruir = construindoComEstrada && worldTemEstradaPerto(x, y);
+                        const loteServeConstruir = construindoComEstrada && worldTemEstradaPerto(x, y)
+                            && (worldSelectedItem !== 'reservatorio_agua'
+                                || worldData.cells.some(c2 => (c2.itemId === 'rio' || c2.itemId === 'lago') && Math.abs(c2.x - x) <= 1 && Math.abs(c2.y - y) <= 1));
                         const classeMoverLivre = worldMover
                             ? (destinoValido ? ' world-mover-valido' : ' world-mover-invalido')
                             : (construindoComEstrada
@@ -5653,14 +5737,16 @@
                     [c.producaoRecurso ? c.producaoRecurso.chave : (plantaLegada ? ('semente_' + c.itemId) : null)],
                     item.producao || 0);
                 if (c.pronto) {
-                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCiclo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : `Colher +${item.producao || 0} SC`}`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
+                    const rotuloCiclo = plantaLegada ? worldRotuloColheitaPlanta(c, item)
+                        : (c.agua ? 'Coletar 1 água (manual)' : `Colher +${item.producao || 0} SC`);
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCiclo} ${rotuloCiclo}`, fundo: c.agua ? '#2b7fb8' : '#22c55e', cor: c.agua ? '#fff' : '#000', disponivel: true, onclick: 'worldColherPeloInspetor()' }));
                 } else {
                     const prog = worldProgressoCiclo(c.prontoEm);
                     if (prog) acoes.push(worldBarraProgresso(prog.pct, plantaLegada ? `Colheita final: ${Math.round(prog.pct)}%` : `Produção: ${Math.round(prog.pct)}%`, 'world-xp-fill-verde'));
                     const motivo = plantaLegada
                         ? `Planta madura aguardando a colheita final — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}. Ao colher, você ganha +1 ${worldNomeSementeItem(c.itemId)} e o lote fica livre.`
                         : `Produção a caminho — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : `depois do ciclo de ${worldData.cicloHoras || 24}h`}.`;
-                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCiclo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : 'Colher'}`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo }));
+                    acoes.push(worldBotaoAcao({ rotulo: `${iconeColherCiclo} ${plantaLegada ? worldRotuloColheitaPlanta(c, item) : (c.agua ? 'Coletar 1 água (manual)' : 'Colher')}`, fundo: c.agua ? '#2b7fb8' : '#22c55e', cor: c.agua ? '#fff' : '#000', disponivel: false, motivo: c.agua ? `Coleta manual é 1 água por ciclo neste lote — fica pronta ${c.prontoEm ? worldFormatarFalta(c.prontoEm - Date.now()) : 'depois do ciclo'}. Com um Reservatório com Bomba ao lado, dá para bombear até 10 litros por ciclo.` : motivo }));
                 }
             }
 
@@ -5670,6 +5756,40 @@
             // servidor). Entra depois das ações principais do lote.
             if (c.residuo && c.residuo.fonte) {
                 acoes.push(worldAcaoResiduos(x, y, c.residuo));
+            }
+
+            // ---------- Água: recarregar / reservatório (§54) ----------
+            const blocoAgua = c.agua ? worldBlocoAgua(x, y, c) : '';
+            const blocoReservatorio = c.reservatorio ? worldBlocoReservatorio(x, y, c) : '';
+            if (c.agua) {
+                if (c.agua.faltamLitros > 0) {
+                    const semSaldoRecarga = worldSaldoAtual() < c.agua.taxaRecargaSC;
+                    acoes.push(semSaldoRecarga
+                        ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['agua', 'moeda'])} Recarregar ${worldEsc(c.agua.corpoNome.toLowerCase())} (+${c.agua.faltamLitros} L por ${c.agua.taxaRecargaSC} SC)`, fundo: '#2b7fb8', disponivel: false, motivo: `Saldo insuficiente para a taxa de recarga: custa ${c.agua.taxaRecargaSC} SC (1 SC a cada 2 litros) e seu saldo é ${worldSaldoAtual()} SC. Nada foi debitado.` })
+                        : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['agua', 'moeda'])} Recarregar ${worldEsc(c.agua.corpoNome.toLowerCase())} (+${c.agua.faltamLitros} L por ${c.agua.taxaRecargaSC} SC)`, fundo: '#2b7fb8', disponivel: true, onclick: `worldRecarregarAgua(${x}, ${y})` }));
+                } else {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['agua'])} Recarregar (já está cheio)`, fundo: '#2b7fb8', disponivel: false, motivo: `Este ${c.agua.corpoNome.toLowerCase()} está cheio (${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros) — recarregue quando os litros baixarem, antes de secar.` }));
+                }
+            }
+            if (c.reservatorio) {
+                const r = c.reservatorio;
+                const energia = worldQtdEnergia();
+                if (!r.temAguaAoLado) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['reservatorio_agua'])} Ligar a bomba`, fundo: '#2b7fb8', disponivel: false, motivo: 'Sem rio nem lago ao lado — mova o reservatório para um lote vizinho da água (vale na diagonal) para a bomba puxar.' }));
+                } else if (r.livre <= 0) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['reservatorio_agua'])} Ligar a bomba (cheio)`, fundo: '#2b7fb8', disponivel: false, motivo: `Reservatório cheio (${r.guardado}/${r.capacidade} litros) — colete a água guardada antes de bombear mais.` }));
+                } else if (!r.cicloPronto) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['reservatorio_agua'])} Ligar a bomba`, fundo: '#2b7fb8', disponivel: false, motivo: `A bomba já trabalhou neste ciclo — bombeia de novo ${r.prontoEm ? worldFormatarFalta(r.prontoEm - Date.now()) : 'no próximo ciclo'} (1x por ciclo de 24h).` }));
+                } else if (r.quantidadeBomba <= 0) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['reservatorio_agua'])} Ligar a bomba`, fundo: '#2b7fb8', disponivel: false, motivo: `O ${String(r.corpoNome || 'rio').toLowerCase()} ao lado está sem litros — recarregue a água pagando a taxa no balão dele.` }));
+                } else if (energia < r.bombaEnergia) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['reservatorio_agua', 'energia'])} Ligar a bomba (+${r.quantidadeBomba} L)`, fundo: '#2b7fb8', disponivel: false, motivo: `Falta energia para a bomba: precisa de ${r.bombaEnergia} energia (você tem ${energia}). ${worldDicaFaltaRecurso('energia')}` }));
+                } else {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['reservatorio_agua', 'energia'])} Ligar a bomba (+${r.quantidadeBomba} L • ${r.bombaEnergia} energia)`, fundo: '#2b7fb8', disponivel: true, onclick: `worldBombearReservatorio(${x}, ${y})` }));
+                }
+                acoes.push(r.guardado > 0
+                    ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['agua'])} Coletar água guardada (+${r.guardado} águas)`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: `worldColetarReservatorio(${x}, ${y})` })
+                    : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['agua'])} Coletar água guardada (vazio)`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: 'O reservatório está vazio — ligue a bomba para puxar água do rio/lago ao lado.' }));
             }
 
             // ---------- Chocadeira épica (§49) ----------
@@ -5683,7 +5803,7 @@
             }
 
             // ---------- Nada para fazer (serviço/decoração) ----------
-            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira;
+            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio;
             if (!temAcao) {
                 acoes.push('<p style="text-align:center;">Nada para fazer aqui agora — este item é serviço e decoração da sua cidade. Ele ajuda os moradores a ficarem felizes.</p>');
             }
@@ -5696,6 +5816,10 @@
                         ? `${worldIconeColheitaBotao([c.producaoRecurso ? c.producaoRecurso.chave : ('semente_' + c.itemId)], item.producao || 0)} Colheita final: <strong>${item.producao ? `+${item.producao} SC` : 'sem SC'}</strong> + <strong>1 ${worldNomeSementeItem(c.itemId)}</strong> — depois o lote fica livre para uma nova plantação`
                         : (c.itemId === 'chocadeira'
                         ? `Chocadeira <strong>épica</strong>: choca até <strong>100 ovos de galinha</strong> (50 de pata, 25 de perua; mistura permitida), consumindo <strong>2 energia + 1 água por ovo</strong> (aquecer + umidade, como na vida real) — e a fêmea descansa <strong>metade</strong> do tempo. Reproduza um casal de aves escolhendo a chocadeira, ou transfira um ovo do ninho.`
+                        : (c.agua
+                        ? `${worldIconesBotaoHtml(['agua'])} <strong>${worldEsc(c.agua.corpoNome)}</strong> com <strong>${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros</strong> — coleta manual de <strong>1 água por ciclo</strong> por lote; reservatório com bomba ao lado coleta mais.`
+                        : (c.reservatorio
+                        ? `${worldIconesBotaoHtml(['reservatorio_agua'])} Bombeia água do rio/lago ao lado e guarda até <strong>${c.reservatorio.capacidade} litros</strong> — colete quando quiser.`
                         : (c.itemId === 'frigorifico'
                         ? `Abate de animais <strong>adultos</strong> (1 ciclo de 24h na casa): toque na casa do animal e em <strong>Abater</strong> — a carne e os subprodutos são coletados aqui depois do processamento. Também fabrica Linguiça e Carne Seca.`
                         : (c.itemId === 'mina_profunda'
@@ -5704,8 +5828,8 @@
                         ? `${worldIconesBotaoHtml(['moeda'])} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h${c.itemId === 'reciclagem' ? ' — e transforma resíduos coletados na cidade em adubo, biogás e reciclados (receitas abaixo)' : ''}`
                         : (receitasAqui.length
                             ? `Prédio de produção — escolha uma receita abaixo para produzir.`
-                            : 'Não produz SC — é moradia e decoração da sua cidade.')))))));
-            const prodRec = c.producaoRecurso
+                            : 'Não produz SC — é moradia e decoração da sua cidade.')))))))));
+            const prodRec = (c.producaoRecurso && !c.agua)
                 ? (worldEhPlantaSemente(c)
                     ? `<p>${worldIconesBotaoHtml([c.producaoRecurso.chave])} Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
                     : `<p>${worldIconesBotaoHtml([c.producaoRecurso.chave])} Também produz <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> por ciclo (vai para o inventário).</p>`)
@@ -5753,6 +5877,8 @@
                 // Resumo compacto por tipo; o resto (listas, cadeia, origem
                 // dos insumos, comprar animal, remover) fica nos Detalhes.
                 const resumoBalao = casa ? blocoCasaBalao
+                    : (c.agua ? `${blocoAgua}`
+                    : (c.reservatorio ? `${blocoReservatorio}`
                     : (c.chocadeira ? `<p>${prod}</p>${blocoChocadeira}`
                     : (residencia ? blocoMoradoresBalao
                     : (plantio ? blocoPlantioBalao
@@ -5761,7 +5887,7 @@
                     // o papel no balão, acima das receitas/coleta.
                     : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
                         ? `<p>${prod}</p>${prodRec}`
-                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))))));
+                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))))))));
                 const resumoBalaoFinal = resumoBalao + blocoConsumoPredio + blocoSemEstrada;
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
@@ -5771,7 +5897,7 @@
                     </div>
                     <div class="world-balao-corpo">
                         ${resumoBalaoFinal}
-                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira) ? '' : `<p>${status}</p>`}
+                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio) ? '' : `<p>${status}</p>`}
                         <div class="world-o-que-fazer">
                             <h5>O QUE FAZER AQUI</h5>
                             <div id="world-balao-msg" class="world-insp-msg" role="alert"></div>
@@ -5796,6 +5922,8 @@
                 ${blocoConsumoPredio}
                 ${blocoSemEstrada}
                 ${blocoCasa}
+                ${blocoAgua}
+                ${blocoReservatorio}
                 ${blocoChocadeira}
                 ${blocoAnimal}
                 ${blocoMoradores}
@@ -6034,6 +6162,13 @@
                 && ![[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]].some(([vx, vy]) => aguas.has(`${vx},${vy}`)))) {
                 return false;
             }
+            // §54: reservatório só ao lado da água; mover a água não
+            // pode deixar reservatório que tinha água sem nenhuma.
+            const semAguaReservatorio = depois.some(c => c.itemId === 'reservatorio_agua'
+                && !depois.some(a => (a.itemId === 'rio' || a.itemId === 'lago') && Math.abs(a.x - c.x) <= 1 && Math.abs(a.y - c.y) <= 1)
+                && ((c.x === x && c.y === y)
+                    || worldData.cells.some(a => (a.itemId === 'rio' || a.itemId === 'lago') && Math.abs(a.x - c.x) <= 1 && Math.abs(a.y - c.y) <= 1)));
+            if (semAguaReservatorio) return false;
             // §45: fábrica/casa só vai para lote vizinho de estrada; e
             // mover a estrada não pode deixar sem estrada quem tinha.
             if (worldPrecisaEstradaItem(worldMover.itemId) && !worldTemEstradaPerto(x, y, depois)) return false;
@@ -6067,6 +6202,10 @@
             }
             const item = worldData.catalogo[worldMover.itemId] || {};
             if (item.precisaAgua) return `${nome} precisa ficar ao lado de um rio ou lago — os lotes acesos em verde são os que servem.`;
+            if (worldMover.itemId === 'reservatorio_agua') return `O Reservatório com Bomba precisa ficar ao lado de um rio ou lago (vale na diagonal) e de uma estrada — os lotes acesos em verde são os que servem.`;
+            if (worldMover.itemId === 'rio' || worldMover.itemId === 'lago') {
+                return `Não dá para mover ${nome} para cá: um Tanque de Peixes ou Reservatório ficaria longe da água. Escolha um lote aceso em verde.`;
+            }
             if (worldMover.itemId === 'rio' || worldMover.itemId === 'lago') {
                 return `Não dá para mover ${nome} para cá: um Tanque de Peixes ficaria longe da água. Escolha um lote aceso em verde.`;
             }
@@ -6379,7 +6518,9 @@
                     ? `<div class="world-shop-prod world-shop-consumo">${consumoTexto}</div>` : '';
                 let fonteLinha = '';
                 if (id === 'solar' || id === 'eolica') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Fonte de energia das fábricas — colha a energia a cada ciclo</div>`;
-                else if (id === 'rio' || id === 'lago') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Fonte de água para regar, animais e fábricas — colha a cada ciclo</div>`;
+                else if (id === 'rio') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">100 litros por lote • coleta manual 1 água/ciclo • vizinhos se fundem num rio/lago redondo • seca se zerar (recarregue pagando a taxa)</div>`;
+                else if (id === 'lago') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">150 litros por lote • coleta manual 1 água/ciclo • vizinhos se fundem num lago redondo • seca se zerar (recarregue pagando a taxa)</div>`;
+                else if (id === 'reservatorio_agua') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Ao lado do rio/lago: bombeia até 10 L/ciclo com 1 energia e guarda até 50 L — colete quando quiser</div>`;
                 else if (id === 'estrada') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Fábricas e casas precisam de uma estrada ao lado para serem construídas (vale na diagonal)</div>`;
                 // Economia fase 2: papel dos prédios novos na carta da loja.
                 let fase2Linha = '';
@@ -8303,7 +8444,8 @@
                         const spriteVisitaId = c.animal ? worldSpriteAnimalId(c.animal.especie, c.animal.sexo, c.animal.jovem) : c.itemId;
                         const spriteVisita = ehAguaVisita ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(spriteVisitaId, 52) : ''}</span>`;
                         const seloVisita = c.casa ? `<span class="world-casa-selo">${c.casa.total}/${c.casa.capacidade}</span>` : '';
-                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${seloVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                        const fusaoVisita = ehAguaVisita ? worldAguaFusaoHtml(c, porCelula) : '';
+                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? '<span class="world-shimmer"></span>' + worldOndasAgua() : ''}</span>${spriteVisita}${fusaoVisita}${seloVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
                     } else {
                         html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
                     }

@@ -2394,3 +2394,59 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld:fullscreen .world-card,
     #sec-solidworld.world-tela-cheia .world-card { padding: 10px 12px; }
 }
+
+/* --- Água com litros e fusão redonda (16/12/2026, §54) ---
+   Rios/lagos vizinhos se fundem num corpo só: cada lote desenha uma
+   elipse arredondada sobre o losango e pontes elípticas para os
+   vizinhos ortogonais, sem borda interna — quanto mais lotes, maior
+   e mais redondo o lago. Selo com os litros do lote e rótulo do
+   corpo (Rio/Lago + litros totais) no lote representante. */
+#sec-solidworld .world-agua-fusao {
+    position: absolute; left: 50%; top: 50%;
+    width: 76px; height: 38px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 42% 38%, #9de4ec 0%, #5db6d6 55%, #3d93bc 100%);
+    box-shadow: inset 0 0 0 2px rgba(52, 127, 154, .55);
+    pointer-events: none; z-index: 1;
+}
+#sec-solidworld .world-agua-fusao::after {
+    content: ""; position: absolute; inset: 7px 12px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 45% 40%, rgba(255,255,255,.5), rgba(255,255,255,0) 65%);
+}
+#sec-solidworld .world-agua-ponte {
+    position: absolute; left: 50%; top: 50%;
+    width: 58px; height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 45% 40%, #7cc8e2, #459ec2 75%);
+    pointer-events: none; z-index: 1;
+}
+/* Vizinhos isométricos: +x direita-baixo, +y esquerda-baixo,
+   -x esquerda-cima, -y direita-cima (centros a 36px/18px). */
+#sec-solidworld .world-agua-ponte-leste { transform: translate(calc(-50% + 18px), calc(-50% + 9px)) rotate(26.565deg); }
+#sec-solidworld .world-agua-ponte-sul { transform: translate(calc(-50% - 18px), calc(-50% + 9px)) rotate(-26.565deg); }
+#sec-solidworld .world-agua-ponte-oeste { transform: translate(calc(-50% - 18px), calc(-50% - 9px)) rotate(26.565deg); }
+#sec-solidworld .world-agua-ponte-norte { transform: translate(calc(-50% + 18px), calc(-50% - 9px)) rotate(-26.565deg); }
+#sec-solidworld .world-cell-water .world-water-waves { z-index: 2; }
+#sec-solidworld .world-agua-selo {
+    position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+    z-index: 4; pointer-events: none;
+    background: rgba(16, 27, 20, .88); color: #a8dcf9;
+    border: 1px solid #347f9a; border-radius: 9px;
+    font-size: 9px; font-weight: bold; line-height: 1.5;
+    padding: 0 5px; white-space: nowrap;
+}
+#sec-solidworld .world-agua-selo-baixo { color: #ffb86b; border-color: #c97b2d; }
+#sec-solidworld .world-agua-rotulo {
+    position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%);
+    z-index: 5; pointer-events: none;
+    background: rgba(16, 27, 20, .9); color: #d8f1ff;
+    border: 1px solid #347f9a; border-radius: 10px;
+    font-size: 10px; font-weight: bold; line-height: 1.6;
+    padding: 0 7px; white-space: nowrap;
+}
+#sec-solidworld .world-agua-linha { color: #a8dcf9; }
+#sec-solidworld .world-reservatorio-selo {
+    background: rgba(16, 27, 20, .88); color: #a8dcf9; border-color: #347f9a;
+}
