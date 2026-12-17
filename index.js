@@ -1605,6 +1605,71 @@ const WORLD_PRODUCT_RARITY = {
     cano_pvc: 'comum', vedacao_borracha: 'comum', motor_eletrico: 'incomum'
 };
 
+
+// Categoria comercial de cada item negociável (§57, 16/12/2026): é o
+// ATRIBUTO que decide qual NPC comerciante pede o item em atacado nas
+// encomendas — como nome/preço/raridade, faz parte da definição do
+// produto, NÃO é a lista de um NPC. As listas dos 11 NPCs são MONTADAS
+// na subida do servidor a partir daqui (ver seção das encomendas):
+// produto novo entra sozinho no NPC do ramo dele, sem editar lista de
+// NPC nem criar NPC novo (NPC novo só p/ ramo totalmente novo).
+// COMO ADICIONAR UM PRODUTO NOVO: declare a categoria dele aqui (uma
+// linha, no bloco do ramo) junto das outras definições do produto
+// (WORLD_PRODUTO_KEYS, nome, preço, raridade). Se esquecer de declarar,
+// ele NÃO fica de fora: a categoria é derivada do nome/fonte/receita
+// (racao_* -> rações, carne_* -> carnes, receita na Padaria -> padaria,
+// colheita de plantação -> feira etc.) e, sem pista nenhuma, cai na
+// categoria padrão 'mercado' (Seu Carlos). A ordem dentro de cada bloco
+// é a ordem do rodízio diário do NPC (§56) — item novo no fim do bloco
+// entra no fim do rodízio daquele comerciante.
+// Categorias: carnes, padaria, mercado, restaurante, marcenaria,
+// racoes, construcao, emporio, oficina, feira, reciclagem
+// (tabela categoria -> NPC na seção das encomendas, §57).
+const WORLD_PRODUTO_CATEGORIA_COMERCIAL = {
+    // Carnes e abate — José (Frigorífico do José)
+    carne_frango: 'carnes', carne_bovina: 'carnes', carne_suina: 'carnes', carne_peru: 'carnes',
+    carne_pato: 'carnes', carne_coelho: 'carnes', carne_cabra: 'carnes', carne_ovelha: 'carnes',
+    linguica: 'carnes', carne_seca: 'carnes', banha: 'carnes', penas: 'carnes',
+    ossos: 'carnes', couro: 'carnes', couro_macio: 'carnes',
+    // Padaria — Dona Maria (Padaria Pão Dourado)
+    pao: 'padaria', bolo: 'padaria', farinha: 'padaria', bolo_fuba: 'padaria',
+    pao_mel: 'padaria', torta_frutas: 'padaria', fuba: 'padaria', acucar: 'padaria',
+    fermento: 'padaria',
+    // Mercado e laticínios — Seu Carlos (Mercado Central) [categoria PADRÃO]
+    ovos: 'mercado', leite: 'mercado', queijo: 'mercado', manteiga: 'mercado',
+    doce_leite: 'mercado', sal: 'mercado', oleo_vegetal: 'mercado', sabao: 'mercado',
+    // Restaurante — Ana (Restaurante Sabor da Terra)
+    prato_feito: 'restaurante', peixada: 'restaurante', frango_assado: 'restaurante', assado_nobre: 'restaurante',
+    jantar_gourmet: 'restaurante', caldo_ossos: 'restaurante', peixe_fresco: 'restaurante', file_tilapia: 'restaurante',
+    alimentos: 'restaurante', agua: 'restaurante',
+    // Marcenaria — Pedro (Marcenaria Madeira Viva)
+    tabuas: 'marcenaria', moveis: 'marcenaria', mesa: 'marcenaria', cadeira: 'marcenaria',
+    cerca: 'marcenaria', caixote: 'marcenaria', moveis_luxo: 'marcenaria', madeira: 'marcenaria',
+    // Rações — Lúcia (Loja de Rações Bicho Feliz)
+    racao_galinha: 'racoes', racao_pato: 'racoes', racao_peru: 'racoes', racao_porco: 'racoes',
+    racao_coelho: 'racoes', racao_vaca: 'racoes', racao_cabra: 'racoes', racao_ovelha: 'racoes',
+    racao_cavalo: 'racoes', racao_peixe: 'racoes', racao_tilapia: 'racoes', racao_gato: 'racoes',
+    racao_cachorro: 'racoes', xarope_abelha: 'racoes', racao: 'racoes', feno: 'racoes',
+    // Construção e mineração — Roberto (Construtora Alicerce)
+    cimento: 'construcao', blocos_concreto: 'construcao', vidro: 'construcao', pregos: 'construcao',
+    brita_areia: 'construcao', argila: 'construcao', calcario: 'construcao', marmore: 'construcao',
+    pedra: 'construcao', cano_pvc: 'construcao', vedacao_borracha: 'construcao',
+    // Empório — Fernanda (Empório da Fazenda)
+    mel: 'emporio', geleia: 'emporio', suco: 'emporio', cera: 'emporio',
+    vela: 'emporio', la: 'emporio', almofada_penas: 'emporio', calcados_couro: 'emporio',
+    // Oficina e metal — Marcos (Oficina e Ferragens do Marcos)
+    aco: 'oficina', ferramentas: 'oficina', componentes: 'oficina', cobre: 'oficina',
+    aluminio: 'oficina', metal_nobre: 'oficina', quartzo: 'oficina', motor_eletrico: 'oficina',
+    metal: 'oficina', energia: 'oficina',
+    // Feira e colheita — Juliana (Feira Livre da Juliana)
+    milho: 'feira', trigo: 'feira', cana: 'feira', soja: 'feira',
+    capim: 'feira', cenoura: 'feira', farelo_soja: 'feira',
+    // Reciclagem — Rafael (Recicladora Verde)
+    residuo_organico: 'reciclagem', residuo_reciclavel: 'reciclagem', adubo_organico: 'reciclagem', biogas: 'reciclagem',
+    plastico_reciclado: 'reciclagem', papel_reciclado: 'reciclagem', sucata_metal: 'reciclagem', vidro_reciclado: 'reciclagem',
+    biocombustivel: 'reciclagem', papel_livros: 'reciclagem'
+};
+
 // =========================================================================
 // --- MERCADO ENTRE JOGADORES: preço sugerido por raridade (15/12/2026) ---
 // Preço sugerido = preço-base × multiplicador da raridade, arredondado
@@ -7234,8 +7299,13 @@ app.post('/api/world/vender-produto', checkAuthenticated, async (req, res) => {
 // aceitar, o jogador tem 3 dias para entregar do inventário.
 //
 // EQUILÍBRIO (números documentados):
-// - 11 NPCs cobrem TODOS os 112 itens negociáveis (106 produtos + 6
-//   recursos), cada um só pede itens do seu ramo (lista abaixo).
+// - 11 NPCs cobrem TODOS os itens negociáveis (112 hoje: 106 produtos
+//   + 6 recursos), cada um só pede itens do seu ramo. A lista de cada
+//   NPC NÃO é fixa (§57): é montada da categoria comercial do item
+//   (WORLD_PRODUTO_CATEGORIA_COMERCIAL) — produto novo com categoria
+//   conhecida entra sozinho no comerciante do ramo; sem categoria
+//   declarada, deriva do nome/fonte/receita e, sem pista, cai no
+//   padrão Seu Carlos (mercado). Nenhum negociável fica sem comerciante.
 // - Preço de atacado = preço da cidade (ou base de referência dos itens
 //   que a cidade não compra) + margem por raridade: Comum +25%,
 //   Incomum +30%, Raro +40% (margem-base do CEO, padrão 25%, + bônus de
@@ -7266,30 +7336,131 @@ app.post('/api/world/vender-produto', checkAuthenticated, async (req, res) => {
 //   transfere SC p/ o próprio CEO (pagamento registrado 0), mas a pool
 //   é consumida igual — o teto continua valendo p/ todo mundo.
 // =========================================================================
-const WORLD_NPCS_ENCOMENDA = [
-    { id: 'jose_frigorifico', nome: 'José', negocio: 'Frigorífico do José', ramo: 'Carnes e abate', sprite: 'npc_jose',
-      itens: ['carne_frango', 'carne_bovina', 'carne_suina', 'carne_peru', 'carne_pato', 'carne_coelho', 'carne_cabra', 'carne_ovelha', 'linguica', 'carne_seca', 'banha', 'penas', 'ossos', 'couro', 'couro_macio'] },
-    { id: 'maria_padaria', nome: 'Dona Maria', negocio: 'Padaria Pão Dourado', ramo: 'Pães, bolos e farinhas', sprite: 'npc_maria',
-      itens: ['pao', 'bolo', 'farinha', 'bolo_fuba', 'pao_mel', 'torta_frutas', 'fuba', 'acucar', 'fermento'] },
-    { id: 'carlos_mercado', nome: 'Seu Carlos', negocio: 'Mercado Central', ramo: 'Ovos, leite e mercearia', sprite: 'npc_carlos',
-      itens: ['ovos', 'leite', 'queijo', 'manteiga', 'doce_leite', 'sal', 'oleo_vegetal', 'sabao'] },
-    { id: 'ana_restaurante', nome: 'Ana', negocio: 'Restaurante Sabor da Terra', ramo: 'Pratos prontos e peixes', sprite: 'npc_ana',
-      itens: ['prato_feito', 'peixada', 'frango_assado', 'assado_nobre', 'jantar_gourmet', 'caldo_ossos', 'peixe_fresco', 'file_tilapia', 'alimentos', 'agua'] },
-    { id: 'pedro_marcenaria', nome: 'Pedro', negocio: 'Marcenaria Madeira Viva', ramo: 'Madeira e móveis', sprite: 'npc_pedro',
-      itens: ['tabuas', 'moveis', 'mesa', 'cadeira', 'cerca', 'caixote', 'moveis_luxo', 'madeira'] },
-    { id: 'lucia_racoes', nome: 'Lúcia', negocio: 'Loja de Rações Bicho Feliz', ramo: 'Rações de todos os animais', sprite: 'npc_lucia',
-      itens: ['racao_galinha', 'racao_pato', 'racao_peru', 'racao_porco', 'racao_coelho', 'racao_vaca', 'racao_cabra', 'racao_ovelha', 'racao_cavalo', 'racao_peixe', 'racao_tilapia', 'racao_gato', 'racao_cachorro', 'xarope_abelha', 'racao', 'feno'] },
-    { id: 'roberto_construtora', nome: 'Roberto', negocio: 'Construtora Alicerce', ramo: 'Construção e materiais', sprite: 'npc_roberto',
-      itens: ['cimento', 'blocos_concreto', 'vidro', 'pregos', 'brita_areia', 'argila', 'calcario', 'marmore', 'pedra', 'cano_pvc', 'vedacao_borracha'] },
-    { id: 'fernanda_emporio', nome: 'Fernanda', negocio: 'Empório da Fazenda', ramo: 'Mel, doces e artesanato', sprite: 'npc_fernanda',
-      itens: ['mel', 'geleia', 'suco', 'cera', 'vela', 'la', 'almofada_penas', 'calcados_couro'] },
-    { id: 'marcos_oficina', nome: 'Marcos', negocio: 'Oficina e Ferragens do Marcos', ramo: 'Metal, ferramentas e energia', sprite: 'npc_marcos',
-      itens: ['aco', 'ferramentas', 'componentes', 'cobre', 'aluminio', 'metal_nobre', 'quartzo', 'motor_eletrico', 'metal', 'energia'] },
-    { id: 'juliana_feira', nome: 'Juliana', negocio: 'Feira Livre da Juliana', ramo: 'Grãos e hortaliças', sprite: 'npc_juliana',
-      itens: ['milho', 'trigo', 'cana', 'soja', 'capim', 'cenoura', 'farelo_soja'] },
-    { id: 'rafael_reciclagem', nome: 'Rafael', negocio: 'Recicladora Verde', ramo: 'Reciclagem e adubo', sprite: 'npc_rafael',
-      itens: ['residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas', 'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado', 'biocombustivel', 'papel_livros'] }
+// --- §57: categoria comercial -> NPC (regra automática, 16/12/2026) ---
+// Pedido do Amaury: todo produto/item novo entra AUTOMATICAMENTE na
+// lista do NPC comerciante do ramo dele, sem criar NPC novo nem editar
+// lista na mão. NPC novo só se surgir um ramo totalmente novo (aí é só
+// acrescentar a categoria nesta tabela + o NPC abaixo).
+// TABELA categoria -> NPC:
+//   carnes      -> José     (Frigorífico do José)
+//   padaria     -> Dona Maria (Padaria Pão Dourado)
+//   mercado     -> Seu Carlos (Mercado Central)  [PADRÃO: sem categoria]
+//   restaurante -> Ana      (Restaurante Sabor da Terra)
+//   marcenaria  -> Pedro    (Marcenaria Madeira Viva)
+//   racoes      -> Lúcia    (Loja de Rações Bicho Feliz)
+//   construcao  -> Roberto  (Construtora Alicerce)
+//   emporio     -> Fernanda (Empório da Fazenda)
+//   oficina     -> Marcos   (Oficina e Ferragens do Marcos)
+//   feira       -> Juliana  (Feira Livre da Juliana)
+//   reciclagem  -> Rafael   (Recicladora Verde)
+// Classificação de um item (nesta ordem): 1) categoria declarada no
+// produto (WORLD_PRODUTO_CATEGORIA_COMERCIAL); 2) derivada do nome
+// (racao_*/xarope_* -> racoes, carne_* -> carnes, residuo_*/*_reciclado
+// -> reciclagem, pao_*/bolo_* -> padaria, moveis_* -> marcenaria);
+// 3) derivada da fonte (saída de abate -> carnes, colheita de plantação
+// -> feira); 4) derivada do prédio da receita (tabela abaixo; a
+// Fábrica genérica não decide ramo — produto novo dela deve declarar a
+// categoria); 5) padrão 'mercado' (Seu Carlos). Categoria declarada
+// desconhecida (erro de digitação) também cai no padrão: nenhum item
+// negociável fica sem comerciante.
+const WORLD_CATEGORIAS_COMERCIAIS = [
+    { id: 'carnes', nome: 'Carnes e abate', npcId: 'jose_frigorifico' },
+    { id: 'padaria', nome: 'Padaria', npcId: 'maria_padaria' },
+    { id: 'mercado', nome: 'Mercado e laticínios', npcId: 'carlos_mercado' },
+    { id: 'restaurante', nome: 'Restaurante', npcId: 'ana_restaurante' },
+    { id: 'marcenaria', nome: 'Marcenaria', npcId: 'pedro_marcenaria' },
+    { id: 'racoes', nome: 'Rações', npcId: 'lucia_racoes' },
+    { id: 'construcao', nome: 'Construção e mineração', npcId: 'roberto_construtora' },
+    { id: 'emporio', nome: 'Empório', npcId: 'fernanda_emporio' },
+    { id: 'oficina', nome: 'Oficina e metal', npcId: 'marcos_oficina' },
+    { id: 'feira', nome: 'Feira e colheita', npcId: 'juliana_feira' },
+    { id: 'reciclagem', nome: 'Reciclagem', npcId: 'rafael_reciclagem' }
 ];
+const WORLD_CATEGORIA_COMERCIAL_PADRAO = 'mercado'; // Seu Carlos
+const WORLD_PREDIO_CATEGORIA_COMERCIAL = {
+    padaria: 'padaria', frigorifico: 'carnes', queijaria: 'mercado',
+    serraria: 'marcenaria', marcenaria: 'marcenaria',
+    celeiro: 'racoes', fabrica_racoes: 'racoes', restaurante: 'restaurante',
+    mina_pedra: 'construcao', mina_metal: 'oficina', mina_profunda: 'oficina',
+    reciclagem: 'reciclagem', moinho: 'padaria'
+    // 'fabrica' (genérica) fora de propósito: não indica ramo.
+};
+// Os 11 comerciantes (§56). SEM lista de itens: 'itens' é montado logo
+// abaixo, da categoria de cada item negociável — não editar na mão.
+const WORLD_NPCS_ENCOMENDA = [
+    { id: 'jose_frigorifico', nome: 'José', negocio: 'Frigorífico do José', ramo: 'Carnes e abate', sprite: 'npc_jose', categoria: 'carnes' },
+    { id: 'maria_padaria', nome: 'Dona Maria', negocio: 'Padaria Pão Dourado', ramo: 'Pães, bolos e farinhas', sprite: 'npc_maria', categoria: 'padaria' },
+    { id: 'carlos_mercado', nome: 'Seu Carlos', negocio: 'Mercado Central', ramo: 'Ovos, leite e mercearia', sprite: 'npc_carlos', categoria: 'mercado' },
+    { id: 'ana_restaurante', nome: 'Ana', negocio: 'Restaurante Sabor da Terra', ramo: 'Pratos prontos e peixes', sprite: 'npc_ana', categoria: 'restaurante' },
+    { id: 'pedro_marcenaria', nome: 'Pedro', negocio: 'Marcenaria Madeira Viva', ramo: 'Madeira e móveis', sprite: 'npc_pedro', categoria: 'marcenaria' },
+    { id: 'lucia_racoes', nome: 'Lúcia', negocio: 'Loja de Rações Bicho Feliz', ramo: 'Rações de todos os animais', sprite: 'npc_lucia', categoria: 'racoes' },
+    { id: 'roberto_construtora', nome: 'Roberto', negocio: 'Construtora Alicerce', ramo: 'Construção e materiais', sprite: 'npc_roberto', categoria: 'construcao' },
+    { id: 'fernanda_emporio', nome: 'Fernanda', negocio: 'Empório da Fazenda', ramo: 'Mel, doces e artesanato', sprite: 'npc_fernanda', categoria: 'emporio' },
+    { id: 'marcos_oficina', nome: 'Marcos', negocio: 'Oficina e Ferragens do Marcos', ramo: 'Metal, ferramentas e energia', sprite: 'npc_marcos', categoria: 'oficina' },
+    { id: 'juliana_feira', nome: 'Juliana', negocio: 'Feira Livre da Juliana', ramo: 'Grãos e hortaliças', sprite: 'npc_juliana', categoria: 'feira' },
+    { id: 'rafael_reciclagem', nome: 'Rafael', negocio: 'Recicladora Verde', ramo: 'Reciclagem e adubo', sprite: 'npc_rafael', categoria: 'reciclagem' }
+];
+function worldCategoriaComercialValida(categoria) {
+    return WORLD_CATEGORIAS_COMERCIAIS.some(c => c.id === categoria);
+}
+// Derivação p/ item sem categoria declarada (produto futuro que
+// esqueceu a declaração): nome, fonte e prédio da receita.
+function worldCategoriaComercialDerivada(chave) {
+    if (/^racao(_|$)/.test(chave) || /^xarope_/.test(chave) || chave === 'feno') return 'racoes';
+    if (/^carne_/.test(chave)) return 'carnes';
+    if (/^residuo_/.test(chave) || /_reciclad[oa]$/.test(chave)) return 'reciclagem';
+    if (/^(pao|bolo)_/.test(chave)) return 'padaria';
+    if (/^moveis_/.test(chave)) return 'marcenaria';
+    for (const abate of Object.values(WORLD_ABATE)) {
+        if (abate.outputs && abate.outputs.produtos && abate.outputs.produtos[chave] !== undefined) return 'carnes';
+    }
+    for (const especie of Object.keys(WORLD_ESPECIES)) {
+        const item = WORLD_ITEMS[especie];
+        const prod = item && item.producaoRecurso;
+        if (prod && prod.inventario === 'produtos' && prod.chave === chave) return 'feira';
+    }
+    for (const receita of Object.values(WORLD_RECIPES)) {
+        const sai = receita.outputs && ((receita.outputs.produtos && receita.outputs.produtos[chave] !== undefined)
+            || (receita.outputs.recursos && receita.outputs.recursos[chave] !== undefined));
+        if (sai) return WORLD_PREDIO_CATEGORIA_COMERCIAL[receita.buildingItemId] || null;
+    }
+    return null;
+}
+// Categoria comercial de um item negociável: declarada > derivada >
+// padrão (mercado/Seu Carlos). Nunca devolve vazio.
+function worldCategoriaComercial(chave) {
+    const declarada = WORLD_PRODUTO_CATEGORIA_COMERCIAL[chave];
+    if (declarada && worldCategoriaComercialValida(declarada)) return declarada;
+    return worldCategoriaComercialDerivada(chave) || WORLD_CATEGORIA_COMERCIAL_PADRAO;
+}
+function worldNpcDaCategoriaComercial(categoria) {
+    const cat = WORLD_CATEGORIAS_COMERCIAIS.find(c => c.id === categoria)
+        || WORLD_CATEGORIAS_COMERCIAIS.find(c => c.id === WORLD_CATEGORIA_COMERCIAL_PADRAO);
+    return WORLD_NPCS_ENCOMENDA.find(n => n.id === cat.npcId) || null;
+}
+// Monta 'itens' de cada NPC varrendo TODOS os negociáveis
+// (WORLD_PRODUTO_KEYS + WORLD_RECURSO_KEYS) e agrupando pela categoria:
+// declarados primeiro, na ordem da declaração (ordem do rodízio §56,
+// comportamento de hoje intacto); item novo sem declaração entra no fim
+// da lista do comerciante dele, na ordem das chaves negociáveis.
+(function worldMontarItensEncomenda() {
+    const negociaveis = [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS];
+    const conjunto = new Set(negociaveis);
+    for (const npc of WORLD_NPCS_ENCOMENDA) npc.itens = [];
+    let declarados = 0, derivados = 0, padrao = 0;
+    for (const [chave, categoria] of Object.entries(WORLD_PRODUTO_CATEGORIA_COMERCIAL)) {
+        if (!conjunto.has(chave)) continue; // declarado mas não negociável: fora
+        worldNpcDaCategoriaComercial(categoria).itens.push(chave);
+        declarados += 1;
+    }
+    for (const chave of negociaveis) {
+        if (WORLD_PRODUTO_CATEGORIA_COMERCIAL[chave] !== undefined) continue;
+        const derivada = worldCategoriaComercialDerivada(chave);
+        if (derivada) derivados += 1; else padrao += 1;
+        worldNpcDaCategoriaComercial(derivada || WORLD_CATEGORIA_COMERCIAL_PADRAO).itens.push(chave);
+    }
+    console.log(`[SolidWorld] Encomendas: ${negociaveis.length} itens negociáveis em ${WORLD_CATEGORIAS_COMERCIAIS.length} categorias (${declarados} declarados, ${derivados} derivados, ${padrao} no padrão Seu Carlos).`);
+})();
 const WORLD_ENCOMENDA_PRAZO_DIAS = 3;        // dias p/ entregar após aceitar
 const WORLD_ENCOMENDA_JANELA_DIAS = 2;       // dias p/ alguém aceitar
 const WORLD_ENCOMENDA_MAX_ACEITAS = 3;       // por jogador, ao mesmo tempo
@@ -7434,7 +7605,13 @@ app.get('/api/world/encomendas', checkAuthenticated, async (req, res) => {
                 prazoDias: WORLD_ENCOMENDA_PRAZO_DIAS, janelaDias: WORLD_ENCOMENDA_JANELA_DIAS,
                 maxAceitas: WORLD_ENCOMENDA_MAX_ACEITAS, margemBasePct: cfg.margemBasePct
             },
-            npcs: WORLD_NPCS_ENCOMENDA.map(n => ({ id: n.id, nome: n.nome, negocio: n.negocio, ramo: n.ramo, sprite: n.sprite, itens: n.itens, pausado: pausados.includes(n.id) })),
+            npcs: WORLD_NPCS_ENCOMENDA.map(n => ({ id: n.id, nome: n.nome, negocio: n.negocio, ramo: n.ramo, sprite: n.sprite, categoria: n.categoria, itens: n.itens, pausado: pausados.includes(n.id) })),
+            // §57: tabela categoria -> comerciante (a lista de cada NPC
+            // é montada da categoria dos itens; produto novo entra só).
+            categorias: WORLD_CATEGORIAS_COMERCIAIS.map(c => {
+                const npc = WORLD_NPCS_ENCOMENDA.find(n => n.id === c.npcId) || {};
+                return { id: c.id, nome: c.nome, npcId: c.npcId, npcNome: npc.nome || '', negocio: npc.negocio || '', itens: npc.itens || [] };
+            }),
             disponiveis: disponiveis.map(o => worldEncomendaSerializar(o, inv)),
             minhas: minhas.map(o => worldEncomendaSerializar(o, inv)),
             entregues: entregues.map(o => worldEncomendaSerializar(o, inv))
@@ -7609,7 +7786,7 @@ app.get('/api/admin/world/encomendas', isAdmin, async (req, res) => {
             saldoCeoSC: admin ? admin.saldo : 0,
             regras: { prazoDias: WORLD_ENCOMENDA_PRAZO_DIAS, janelaDias: WORLD_ENCOMENDA_JANELA_DIAS, maxAceitas: WORLD_ENCOMENDA_MAX_ACEITAS },
             npcs: WORLD_NPCS_ENCOMENDA.map(n => ({
-                id: n.id, nome: n.nome, negocio: n.negocio, ramo: n.ramo,
+                id: n.id, nome: n.nome, negocio: n.negocio, ramo: n.ramo, categoria: n.categoria,
                 itens: n.itens.length, pausado: (cfg.npcsPausados || []).includes(n.id)
             })),
             encomendas: recentes.map(o => ({
