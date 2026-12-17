@@ -4108,7 +4108,7 @@
             else if (m.sexo === 'macho') selos.push('<span class="world-selo-sexo world-selo-macho">Macho</span>');
             if (m.jovem) selos.push('<span class="world-selo-sexo world-selo-jovem">Jovem</span>');
             if (m.anuncioMercadoId) selos.push('<span class="world-selo-sexo world-selo-mercado">No mercado</span>');
-            else if (m.sexo) selos.push('<span class="world-selo-sexo world-selo-adulto">Adulto</span>');
+            else if (m.sexo && !m.jovem) selos.push('<span class="world-selo-sexo world-selo-adulto">Adulto</span>');
             return selos.join(' ');
         }
         function worldTextoHoras(h) {
@@ -4149,8 +4149,8 @@
             const { nomeFemea, nomeMacho } = info;
             if (resumo.aguardandoVaga > 0) return `Um filhote já nasceu e está aguardando vaga nesta casa (${casa.total}/${casa.capacidade}) — libere uma vaga para ele entrar antes de reproduzir de novo. Nada se perde.`;
             const daEspecie = casa.moradores.filter(m => m.especie === especie);
-            if (resumo.motivo === 'sem_femea') return `Falta uma ${nomeFemea.toLowerCase()} nesta casa — compre uma em Detalhes (mesmo preço do ${nomeMacho.toLowerCase()}). Para reproduzir, precisa de um casal adulto na mesma casa.`;
-            if (resumo.motivo === 'sem_macho') return `Falta um ${nomeMacho.toLowerCase()} nesta casa para reproduzir — compre um em Detalhes (mesmo preço da ${nomeFemea.toLowerCase()}). Sem macho, a ${nomeFemea.toLowerCase()} continua produzindo normalmente.`;
+            if (resumo.motivo === 'sem_femea') return `Falta uma ${nomeFemea.toLowerCase()} nesta casa — compre uma no botão Comprar animal desta casa (mesmo preço do ${nomeMacho.toLowerCase()}). Para reproduzir, precisa de um casal adulto na mesma casa.`;
+            if (resumo.motivo === 'sem_macho') return `Falta um ${nomeMacho.toLowerCase()} nesta casa para reproduzir — compre um no botão Comprar animal desta casa (mesmo preço da ${nomeFemea.toLowerCase()}). Sem macho, a ${nomeFemea.toLowerCase()} continua produzindo normalmente.`;
             if (resumo.motivo === 'femea_ocupada') {
                 const g = daEspecie.find(m => m.gestacao);
                 if (g && g.gestacao.estado === 'aguardando_vaga') return `Um filhote já nasceu e está aguardando vaga nesta casa (${casa.total}/${casa.capacidade}) — libere uma vaga para ele entrar antes de reproduzir de novo. Nada se perde.`;
@@ -4218,6 +4218,63 @@
             return `<div class="world-gestacao"><span class="world-casa-morador-sprite">${worldSprite(sprite, 26)}</span><span><strong>${worldEsc(rotulo)}</strong> (faltam ${worldFormatarContagem(g.prontoEm - Date.now())})</span></div>`
                 + worldBarraProgresso(pct, `${g.tipo === 'chocagem' ? 'Chocagem' : 'Prenhez'}: ${Math.round(pct)}%`, 'world-xp-fill-verde')
                 + btnTransferir + btnVenderOvo;
+        }
+
+        // Comprar animal direto no BALÃO da casa (pedido do Amaury:
+        // "Coloque direto no botão da casa por favor" — a escolha
+        // fêmea/macho só nos Detalhes ele não achou). Mesma rota, mesmo
+        // preço e mesmas validações dos Detalhes (worldComprarAnimal);
+        // aqui só a apresentação compacta: desenho + nome + preço por
+        // sexo nas 8 espécies que reproduzem e botão único nas demais
+        // (gato, cachorro, cavalo, abelha, peixes). Estados claros:
+        // casa lotada, nível insuficiente e sem saldo (preço em
+        // vermelho) deixam o botão apagado com o motivo visível e
+        // mensagem ao tocar — nunca beco silencioso. Sem macho de uma
+        // espécie com fêmea na casa, aviso curto ao lado do botão do
+        // macho. Depois de comprar, worldComprarAnimal redesenha o
+        // balão no lugar (novo morador aparece, vaga diminui).
+        function worldBlocoComprarAnimalBalao(x, y, casa) {
+            if (!casa || !Array.isArray(casa.especies) || !casa.especies.length) return '';
+            const cheio = casa.total >= casa.capacidade;
+            const saldo = worldSaldoAtual();
+            const linhas = casa.especies.map(esp => {
+                const a = worldData.catalogo[esp] || {};
+                const preco = a.preco || 0;
+                const precoTxt = `${preco.toLocaleString('pt-BR')} SC`;
+                const semNivel = worldData.level < (a.nivelMin || 1);
+                const semSaldo = saldo < preco;
+                const motivo = worldData.suspenso ? 'Sua cidade está suspensa.'
+                    : (cheio ? `Casa lotada (${casa.total}/${casa.capacidade}) — libere uma vaga para comprar outro animal.`
+                    : (semNivel ? `Nível insuficiente — ${a.nome || esp} pede nível ${a.nivelMin || 1} e você está no nível ${worldData.level}.`
+                    : (semSaldo ? `Saldo insuficiente — custa ${precoTxt} e seu saldo é ${saldo.toLocaleString('pt-BR')} SC.` : null)));
+                const precoHtml = `<span class="world-comprar-balao-preco${semSaldo && !cheio && !semNivel ? ' world-preco-sem-saldo' : ''}">${precoTxt}</span>`;
+                const botao = (spriteId, nome, sexoTxt, classe, sexo) => {
+                    const rotulo = `${worldSprite(spriteId, 24)}<span class="world-comprar-balao-texto"><strong>${worldEsc(nome)}</strong><small>${sexoTxt ? `${sexoTxt} • ` : ''}${precoHtml}</small></span>`;
+                    return motivo
+                        ? `<button type="button" class="world-btn-action ${classe} world-btn-indisponivel" aria-disabled="true" onclick="worldMotivoIndisponivel('${worldEscMotivo(motivo)}')">${rotulo}</button>`
+                        : `<button type="button" class="world-btn-action ${classe}" onclick="worldComprarAnimal('${esp}', ${x}, ${y}${sexo ? `, '${sexo}'` : ''})">${rotulo}</button>`;
+                };
+                const infoRepro = worldReproInfo(esp);
+                if (!infoRepro) {
+                    return `<div class="world-comprar-balao-especie"><div class="world-comprar-balao-botoes">${botao(esp, a.nome || esp, '', 'world-btn-comprar-animal', null)}</div>${motivo ? `<span class="world-acao-motivo">${worldEsc(motivo)}</span>` : ''}</div>`;
+                }
+                const femeas = casa.moradores.filter(m => m.especie === esp && m.sexo === 'femea').length;
+                const machos = casa.moradores.filter(m => m.especie === esp && m.sexo === 'macho').length;
+                const faltaMacho = machos === 0 && femeas > 0
+                    ? `<p class="world-comprar-balao-falta-macho">${worldSprite(esp + '_macho', 18)} Falta um ${worldEsc(infoRepro.nomeMacho.toLowerCase())} nesta casa para reproduzir — toque no botão do macho para comprar (mesmo preço da ${worldEsc(infoRepro.nomeFemea.toLowerCase())}).</p>` : '';
+                return `<div class="world-comprar-balao-especie">
+                    <div class="world-comprar-balao-botoes">
+                        ${botao(esp, infoRepro.nomeFemea, 'fêmea', 'world-btn-sexo-femea', 'femea')}
+                        ${botao(esp + '_macho', infoRepro.nomeMacho, 'macho', 'world-btn-sexo-macho' + (faltaMacho ? ' world-btn-falta-macho' : ''), 'macho')}
+                    </div>
+                    ${faltaMacho}
+                    ${motivo ? `<span class="world-acao-motivo">${worldEsc(motivo)}</span>` : ''}
+                </div>`;
+            }).join('');
+            return `<div class="world-comprar-balao">
+                <p class="world-comprar-balao-titulo">Comprar animal <span>(${casa.total}/${casa.capacidade} moradores${cheio ? ' — casa lotada' : ` • ${casa.capacidade - casa.total} vaga(s)`})</span></p>
+                ${linhas}
+            </div>`;
         }
         // Bloco "Reprodução" da casa (balão e Detalhes): casal, tempo
         // real → jogo, custo com estoque, gestações e a ação Reproduzir
@@ -5050,8 +5107,9 @@
                 ${blocoReproCasa}
                 <div class="world-insp-btns">${botoesAnimais}</div>`;
                 // Balão: residentes em chips (nome + estado + a ração da
-                // espécie) e uma linha de estoque por ração da casa;
-                // alimentar individual e comprar animal ficam nos Detalhes.
+                // espécie), uma linha de estoque por ração da casa e a
+                // seção Comprar animal (fêmea/macho) direto no balão;
+                // alimentar individual continua nos Detalhes.
                 const chipsCasa = casa.moradores.map(m =>
                     `<span class="world-balao-chip">${worldSprite(worldSpriteAnimalId(m.especie, m.sexo, m.jovem), 20)} ${worldEsc(m.nome)} ${worldSelosAnimal(m)} ${m.jovem && !m.gestacao ? '' : (m.gestacao ? `<span class="world-selo-sexo world-selo-gestacao">${m.gestacao.estado === 'aguardando_vaga' ? 'Filhote aguardando vaga' : (m.gestacao.tipo === 'chocagem' ? 'Chocando' : 'Prenha')}</span>` : worldEstadoAnimalTexto(m.estado))}</span>`).join('');
                 const linhasComidaBalao = comidasCasaLista.map(cm =>
@@ -5069,7 +5127,8 @@
                 blocoCasaBalao = `<p><strong>Moradores:</strong> ${casa.total}/${casa.capacidade} • ${prontos.length} pronto(s) • Água: ${aguaQtd}</p>
                 ${linhasComidaBalao ? `<div class="world-balao-comidas">${linhasComidaBalao}</div>` : ''}
                 ${avisoLegadoCasa}
-                ${chipsCasa ? `<div class="world-balao-chips">${chipsCasa}</div>` : '<p>Casa vazia — toque em Detalhes para comprar um animal.</p>'}
+                ${chipsCasa ? `<div class="world-balao-chips">${chipsCasa}</div>` : '<p>Casa vazia — compre um animal logo abaixo para começar.</p>'}
+                ${worldBlocoComprarAnimalBalao(x, y, casa)}
                 ${worldLinhasOvosCasa(x, y, casa)}
                 ${blocoReproCasa}
                 ${botoesVenderBalao ? `<div class="world-balao-abate">${botoesVenderBalao}</div>` : ''}
@@ -6450,9 +6509,11 @@
                     worldMostrarSaldoInsuficiente(nomeCompra, animal.preco || 0);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível comprar o animal.', true);
+                    worldMostrarMsgInspetor(data.mensagem || 'Não foi possível comprar o animal.', false);
                 }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao comprar o animal.', true);
+                worldMostrarMsgInspetor('Erro de conexão ao comprar o animal.', false);
             }
         }
 

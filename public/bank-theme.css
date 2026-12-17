@@ -2278,3 +2278,50 @@ label { font-weight: 600; color: var(--bank-muted); }
 
 /* Chocadeira épica (§49): selo de ocupação roxo no lote. */
 #sec-solidworld .world-chocadeira-selo { background: #4c1d95; border-color: #a78bfa; color: #ede9fe; }
+
+/* Comprar animal direto no balão da casa (16/12/2026, pedido do
+   Amaury): seção compacta verde/dourada com fêmea/macho lado a lado
+   (desenho + nome + preço), botão único nas espécies sem reprodução,
+   preço em vermelho sem saldo, motivo laranja (lotada/nível/saldo) e
+   destaque dourado no botão do macho quando falta um na casa. Rola
+   dentro do balão (.world-balao-corpo), sem estourar a tela. */
+#sec-solidworld .world-comprar-balao {
+    margin: 8px 0; padding: 9px 10px; text-align: left;
+    background: rgba(212, 175, 55, .08);
+    border: 1px solid rgba(212, 175, 55, .5); border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-balao .world-comprar-balao-titulo {
+    margin: 0 0 7px; font-weight: bold; color: #e6bd58; font-size: .94em;
+}
+#sec-solidworld .world-comprar-balao-titulo span { color: #a9b7aa; font-weight: normal; font-size: .9em; }
+#sec-solidworld .world-comprar-balao-especie { margin: 0 0 8px; }
+#sec-solidworld .world-comprar-balao-especie:last-child { margin-bottom: 0; }
+#sec-solidworld .world-comprar-balao-botoes { display: flex; gap: 8px; }
+#sec-solidworld .world-comprar-balao-botoes .world-btn-action {
+    flex: 1 1 0; min-width: 0; min-height: 50px; padding: 6px 5px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+#sec-solidworld .world-comprar-balao-botoes .world-btn-action svg { flex: 0 0 auto; }
+#sec-solidworld .world-comprar-balao-botoes .world-btn-comprar-animal { background: #9a7629 !important; color: #fff !important; }
+#sec-solidworld .world-comprar-balao-botoes .world-btn-sexo-femea { background: #9a7629 !important; color: #fff !important; }
+#sec-solidworld .world-comprar-balao-botoes .world-btn-sexo-macho { background: #2f6f8f !important; color: #fff !important; }
+#sec-solidworld .world-comprar-balao-texto {
+    display: inline-flex; flex-direction: column; align-items: flex-start;
+    line-height: 1.25; min-width: 0; text-align: left;
+}
+#sec-solidworld .world-comprar-balao-texto strong { font-size: .92em; }
+#sec-solidworld .world-comprar-balao-texto small { font-size: .78em; opacity: .95; white-space: nowrap; }
+#sec-solidworld .world-preco-sem-saldo { color: #ff6b6b; font-weight: bold; }
+#sec-solidworld .world-comprar-balao .world-acao-motivo { display: block; margin-top: 4px; }
+#sec-solidworld .world-btn-falta-macho {
+    box-shadow: 0 0 0 2px #e6bd58, 0 0 12px rgba(230, 189, 88, .55);
+}
+#sec-solidworld .world-balao .world-comprar-balao-falta-macho {
+    display: flex; align-items: center; gap: 6px;
+    margin: 6px 0 0; padding: 6px 8px;
+    color: #ffd9ae; font-size: .86em; line-height: 1.4;
+    background: rgba(255, 159, 67, .14);
+    border: 1px solid #ff9f43; border-radius: 10px;
+}
+#sec-solidworld .world-comprar-balao-falta-macho svg { flex: 0 0 auto; }
