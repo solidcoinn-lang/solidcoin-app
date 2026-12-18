@@ -224,6 +224,51 @@
             '<g fill="#57b368"><ellipse cx="10" cy="29" rx="3.4" ry="2.2" transform="rotate(-30 10 29)"/><ellipse cx="22" cy="29" rx="3.4" ry="2.2" transform="rotate(30 22 29)"/><ellipse cx="26" cy="27" rx="3.6" ry="2.4" transform="rotate(-30 26 27)"/><ellipse cx="38" cy="27" rx="3.6" ry="2.4" transform="rotate(30 38 27)"/><ellipse cx="42" cy="29" rx="3.4" ry="2.2" transform="rotate(-30 42 29)"/><ellipse cx="54" cy="29" rx="3.4" ry="2.2" transform="rotate(30 54 29)"/></g>' +
             '<polygon points="16,40 11.5,53 20.5,53" fill="#e07830"/><polygon points="32,40 27,55 37,55" fill="#f08c3c"/><polygon points="48,40 43.5,53 52.5,53" fill="#e07830"/>' +
             '<path d="M13.5 46 h5 M29.5 47 h5 M45.5 46 h5" stroke="#c2570f" stroke-width="1.6" stroke-linecap="round"/>',
+        /* Plantas medicinais (§62, 17/12/2026): camomila = flores
+           brancas de centro amarelo; hortelã = folhas verde-azuladas;
+           erva-cidreira = folhas longas verde-claras; babosa = roseta
+           de folhas grossas pontudas; gengibre = folhas finas com o
+           rizoma bege aparecendo na terra. Mesmo desenho no mapa e no
+           inventário, como as demais plantações. */
+        camomila:
+            SHADOW +
+            '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 50 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<path d="M18 46 Q16 34 14 27 M32 46 Q32 32 32 22 M46 46 Q48 34 50 27 M25 46 Q24 37 22 32 M39 46 Q40 37 42 32" stroke="#3f9e4d" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+            '<g><circle cx="14" cy="24" r="5.4" fill="#ffffff"/><circle cx="32" cy="19" r="6.2" fill="#ffffff"/><circle cx="50" cy="24" r="5.4" fill="#ffffff"/><circle cx="22" cy="30" r="4.4" fill="#fdf6e3"/><circle cx="42" cy="30" r="4.4" fill="#fdf6e3"/></g>' +
+            '<g fill="#f3c623"><circle cx="14" cy="24" r="2.4"/><circle cx="32" cy="19" r="2.8"/><circle cx="50" cy="24" r="2.4"/><circle cx="22" cy="30" r="2"/><circle cx="42" cy="30" r="2"/></g>',
+        hortela:
+            SHADOW +
+            '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 50 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<path d="M20 46 Q19 34 20 25 M32 46 Q32 32 32 20 M44 46 Q45 34 44 25" stroke="#1f7a5c" stroke-width="2.8" fill="none" stroke-linecap="round"/>' +
+            '<g fill="#2fae7d"><ellipse cx="14" cy="30" rx="7" ry="4.4" transform="rotate(-28 14 30)"/><ellipse cx="26" cy="27" rx="7" ry="4.4" transform="rotate(24 26 27)"/><ellipse cx="38" cy="27" rx="7" ry="4.4" transform="rotate(-24 38 27)"/><ellipse cx="50" cy="30" rx="7" ry="4.4" transform="rotate(28 50 30)"/></g>' +
+            '<g fill="#4ade80"><ellipse cx="25" cy="18" rx="6.4" ry="4" transform="rotate(-22 25 18)"/><ellipse cx="39" cy="18" rx="6.4" ry="4" transform="rotate(22 39 18)"/><ellipse cx="32" cy="13" rx="6.6" ry="4.2"/></g>' +
+            '<path d="M14 30 l8 -3 M44 33 l8 -4 M27 15 l9 -2" stroke="#166b4d" stroke-width="1.4" stroke-linecap="round"/>',
+        erva_cidreira:
+            SHADOW +
+            '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 50 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<path d="M18 46 Q14 30 8 20 M26 46 Q24 28 20 15 M32 46 Q32 26 32 12 M38 46 Q40 28 44 15 M46 46 Q50 30 56 20" stroke="#57b368" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<g fill="#a7e08a"><ellipse cx="10" cy="22" rx="7.4" ry="3.8" transform="rotate(-38 10 22)"/><ellipse cx="21" cy="17" rx="7.6" ry="3.8" transform="rotate(-24 21 17)"/><ellipse cx="32" cy="13" rx="7.8" ry="4"/><ellipse cx="43" cy="17" rx="7.6" ry="3.8" transform="rotate(24 43 17)"/><ellipse cx="54" cy="22" rx="7.4" ry="3.8" transform="rotate(38 54 22)"/></g>' +
+            '<g fill="#d9f2c0"><ellipse cx="20" cy="30" rx="6.4" ry="3.4" transform="rotate(-26 20 30)"/><ellipse cx="44" cy="30" rx="6.4" ry="3.4" transform="rotate(26 44 30)"/></g>',
+        babosa:
+            SHADOW +
+            '<rect x="8" y="47" width="48" height="8" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 51 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<path d="M32 48 Q28 30 32 12 Q36 30 32 48 Z" fill="#2f9e63"/>' +
+            '<path d="M30 48 Q20 34 14 20 Q26 26 31 44 Z" fill="#3cb371"/>' +
+            '<path d="M34 48 Q44 34 50 20 Q38 26 33 44 Z" fill="#27875a"/>' +
+            '<path d="M29 48 Q16 42 8 34 Q20 34 29 44 Z" fill="#4ade80"/>' +
+            '<path d="M35 48 Q48 42 56 34 Q44 34 35 44 Z" fill="#34a853"/>' +
+            '<path d="M32 44 V18 M24 40 Q19 31 16 24 M40 40 Q45 31 48 24" stroke="#c8ecd0" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.8"/>',
+        gengibre:
+            SHADOW +
+            '<rect x="8" y="44" width="48" height="11" rx="3" fill="#6b4423"/>' +
+            '<path d="M10 49 h44" stroke="#4a2c14" stroke-width="1.5" opacity="0.6"/>' +
+            '<path d="M22 44 Q18 28 12 18 M30 44 Q29 26 26 13 M38 44 Q39 26 42 13 M46 44 Q50 28 54 18" stroke="#3f9e4d" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<g fill="#57b368"><ellipse cx="13" cy="19" rx="7" ry="3.4" transform="rotate(-34 13 19)"/><ellipse cx="26" cy="14" rx="7.2" ry="3.4" transform="rotate(-14 26 14)"/><ellipse cx="42" cy="14" rx="7.2" ry="3.4" transform="rotate(14 42 14)"/><ellipse cx="53" cy="19" rx="7" ry="3.4" transform="rotate(34 53 19)"/></g>' +
+            '<g fill="#e8c07a" stroke="#b98d4f" stroke-width="1.3"><ellipse cx="24" cy="48" rx="7" ry="4.6"/><ellipse cx="34" cy="50" rx="8" ry="5"/><ellipse cx="44" cy="48" rx="6.4" ry="4.2"/><circle cx="29" cy="45" r="3.4"/><circle cx="40" cy="45.4" r="3"/></g>',
         horta:
             SHADOW +
             '<rect x="8" y="40" width="48" height="15" rx="4" fill="#6b4423"/>' +
@@ -740,6 +785,34 @@
             '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
             '<rect x="16" y="42" width="8" height="6" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/><rect x="41" y="42" width="8" height="6" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/>' +
             '<rect x="16" y="50" width="7" height="5" fill="#c98d4e"/><circle cx="19" cy="48" r="2.5" fill="#e03131"/><circle cx="45" cy="48" r="2.5" fill="#f3c623"/>',
+
+        /* Saúde (§62): Laboratório Farmacêutico (prédio branco/verde com
+           frasco no letreiro) e Farmácia (loja de toldo verde/branco com
+           cruz dourada e potes na vitrine). */
+        laboratorio_farmaceutico:
+            SHADOW +
+            '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#eef6f0"/>' +
+            '<polygon points="32,20 52,32 52,54 32,54" fill="#cfe3d4"/>' +
+            '<polygon points="6,32 32,16 58,32 32,48" fill="#1f7a5c"/>' +
+            '<polygon points="32,16 58,32 32,48" fill="#166b4d"/>' +
+            '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+            '<rect x="15" y="40" width="8" height="8" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/><rect x="41" y="40" width="8" height="8" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/>' +
+            '<circle cx="32" cy="13" r="8.4" fill="#ffffff" stroke="#d4af37" stroke-width="1.8"/>' +
+            '<path d="M29.5 8 h5 M30.5 8 v4.4 L27 19 a1.8 1.8 0 0 0 1.6 2.6 h6.8 A1.8 1.8 0 0 0 37 19 L33.5 12.4 V8" fill="#d8f3dc" stroke="#1f7a5c" stroke-width="1.5" stroke-linejoin="round"/>' +
+            '<path d="M28.6 17.4 h6.8" stroke="#4ade80" stroke-width="2.6"/>',
+        farmacia:
+            SHADOW +
+            '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#f4fbf2"/>' +
+            '<polygon points="32,20 52,32 52,54 32,54" fill="#dcefd6"/>' +
+            '<polygon points="6,32 32,16 58,32 32,48" fill="#2f7a3d"/>' +
+            '<polygon points="32,16 58,32 32,48" fill="#256b34"/>' +
+            '<rect x="12" y="32" width="40" height="7" fill="#fff"/>' +
+            '<path d="M12 32 h8 l-2 7 h-6 Z M28 32 h8 l-2 7 h-6 Z M44 32 h8 l-2 7 h-6 Z" fill="#2f7a3d"/>' +
+            '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+            '<rect x="15" y="42" width="9" height="9" fill="#dff3e4" stroke="#8a5a2b" stroke-width="1"/><rect x="40" y="42" width="9" height="9" fill="#dff3e4" stroke="#8a5a2b" stroke-width="1"/>' +
+            '<rect x="17" y="45" width="2.6" height="5" fill="#c98d4e"/><rect x="20.6" y="44" width="2.6" height="6" fill="#57b368"/><rect x="42" y="45" width="2.6" height="5" fill="#d4af37"/><rect x="45.6" y="44" width="2.6" height="6" fill="#2b7fb8"/>' +
+            '<circle cx="32" cy="13" r="8.4" fill="#ffffff" stroke="#d4af37" stroke-width="1.8"/>' +
+            '<rect x="30" y="7.6" width="4" height="10.8" fill="#22a35a"/><rect x="26.6" y="11" width="10.8" height="4" fill="#22a35a"/>',
 
         /* ------------- NOVOS ITENS DA EXPANSÃO (SPEC §2/§3) ------------- */
         trigo:
@@ -1724,7 +1797,44 @@
             '<path d="M19 52 h24 M22 48 v4 M40 48 v4" stroke="#5b6472" stroke-width="3.4" stroke-linecap="round"/>' +
             '<path d="M31 30 l-4 7 h5 l-3 7" fill="none" stroke="#f3c623" stroke-width="2.6" stroke-linejoin="round"/>',
 
-        /* ------------------------- OUTROS ITENS ------------------------- */
+        /* ------------------------- OUTROS ITENS ------------------------- */        /* Remédios (§62): chá na xícara com vapor e flor de camomila,
+           xarope em garrafa âmbar com folha no rótulo, pomada em pote
+           com folha de babosa, comprimidos em cartela com folha. */
+        cha_medicinal:
+            SHADOW +
+            '<path d="M24 22 q-3 -5 0 -9 M32 22 q-3 -5 0 -9 M40 22 q-3 -5 0 -9" fill="none" stroke="#a8dcf9" stroke-width="2.4" stroke-linecap="round"/>' +
+            '<path d="M14 28 h34 l-3.4 16 a5 5 0 0 1 -4.9 4 H22.3 a5 5 0 0 1 -4.9 -4 Z" fill="#ffffff" stroke="#b98d4f" stroke-width="1.8"/>' +
+            '<ellipse cx="31" cy="28" rx="17" ry="3.6" fill="#e8b45a"/>' +
+            '<path d="M48 32 q10 1 8 8 q-1.8 6.4 -10 5.4" fill="none" stroke="#b98d4f" stroke-width="3.4" stroke-linecap="round"/>' +
+            '<rect x="14" y="36" width="34" height="5" fill="#2f7a3d"/>' +
+            '<circle cx="31" cy="38.5" r="3.6" fill="#ffffff"/><circle cx="31" cy="38.5" r="1.7" fill="#f3c623"/>' +
+            '<ellipse cx="31" cy="55" rx="19" ry="3.4" fill="#d4af37"/>',
+        xarope_medicinal:
+            SHADOW +
+            '<rect x="27" y="8" width="10" height="7" rx="2" fill="#2f7a3d"/>' +
+            '<path d="M28 15 h8 v6 q7 3 7 11 v16 a5 5 0 0 1 -5 5 H26 a5 5 0 0 1 -5 -5 V32 q0 -8 7 -11 Z" fill="#b45a12"/>' +
+            '<path d="M28 15 h8 v6 q7 3 7 11 v16 a5 5 0 0 1 -5 5 H32 Z" fill="#8a430c" opacity="0.55"/>' +
+            '<rect x="24" y="33" width="16" height="14" rx="2" fill="#fdf6e3" stroke="#d4af37" stroke-width="1.4"/>' +
+            '<path d="M32 44 Q30 37 36 34 Q37 41 33 44.6 Q32.4 44.8 32 44 Z" fill="#2f9e63"/>' +
+            '<path d="M32 44 Q33.6 40 35.6 35.4" fill="none" stroke="#166b4d" stroke-width="1.2"/>' +
+            '<rect x="26" y="24" width="3.4" height="22" rx="1.7" fill="#ffffff" opacity="0.35"/>',
+        pomada_babosa:
+            SHADOW +
+            '<rect x="16" y="24" width="32" height="8" rx="3" fill="#1f7a5c"/>' +
+            '<rect x="16" y="24" width="32" height="3" rx="1.5" fill="#2fae7d"/>' +
+            '<path d="M18 32 h28 v15 a6 6 0 0 1 -6 6 H24 a6 6 0 0 1 -6 -6 Z" fill="#eaf7ee" stroke="#9fc7a8" stroke-width="1.6"/>' +
+            '<path d="M32 50 Q29 40 32 34 Q35 40 32 50 Z" fill="#2f9e63"/>' +
+            '<path d="M31 50 Q25 44 22 38 Q28 40 31 47 Z" fill="#4ade80"/>' +
+            '<path d="M33 50 Q39 44 42 38 Q36 40 33 47 Z" fill="#27875a"/>' +
+            '<rect x="20" y="35" width="3.4" height="13" rx="1.7" fill="#ffffff" opacity="0.7"/>',
+        comprimido_natural:
+            SHADOW +
+            '<rect x="13" y="16" width="38" height="34" rx="5" fill="#cfe3d4" stroke="#8fb89a" stroke-width="1.8" transform="rotate(-6 32 33)"/>' +
+            '<g fill="#ffffff" stroke="#b9cdbd" stroke-width="1.4"><circle cx="23" cy="26" r="5.4"/><circle cx="36" cy="24" r="5.4"/><circle cx="24" cy="39" r="5.4"/><circle cx="37" cy="37" r="5.4"/></g>' +
+            '<g stroke="#9fc7a8" stroke-width="1.6"><path d="M19 26 h8 M32 24 h8 M20 39 h8 M33 37 h8"/></g>' +
+            '<path d="M44 46 Q42 36 52 32 Q53 43 46 47 Q44.8 47.4 44 46 Z" fill="#2f9e63"/>' +
+            '<path d="M45 45 Q48 39 51 34" fill="none" stroke="#166b4d" stroke-width="1.4"/>',
+
         solar:
             SHADOW +
             '<path d="M24 52 v-8 M40 52 v-8" stroke="#5d3617" stroke-width="3" stroke-linecap="round"/>' +
@@ -1760,6 +1870,22 @@
             sementePacote('#f08c3c',
                 '<polygon points="32,34 28.6,42 35.4,42" fill="#fff"/>' +
                 '<path d="M32 34 l-3 -3.4 M32 34 l0 -4.4 M32 34 l3 -3.4" stroke="#3f9e4d" stroke-width="1.8" stroke-linecap="round"/>'),
+        /* Sementes medicinais (§62): faixa da cor da espécie + detalhe. */
+        semente_camomila:
+            sementePacote('#f7ead0',
+                '<circle cx="32" cy="37" r="4.6" fill="#ffffff"/><circle cx="32" cy="37" r="2.1" fill="#f3c623"/>'),
+        semente_hortela:
+            sementePacote('#1f7a5c',
+                '<ellipse cx="27" cy="37" rx="4.6" ry="2.8" fill="#a7f3d0" transform="rotate(-24 27 37)"/><ellipse cx="37" cy="37" rx="4.6" ry="2.8" fill="#d1fae5" transform="rotate(24 37 37)"/>'),
+        semente_erva_cidreira:
+            sementePacote('#a7e08a',
+                '<ellipse cx="32" cy="37" rx="6" ry="3" fill="#f4fbd8"/><path d="M27 37 h10" stroke="#57b368" stroke-width="1.4"/>'),
+        semente_babosa:
+            sementePacote('#2f9e63',
+                '<path d="M32 42 Q29.6 35 32 31 Q34.4 35 32 42 Z" fill="#eaffea"/><path d="M30.6 42 Q26 38 24 34 Q29 35.4 30.8 40 Z" fill="#c8ecd0"/><path d="M33.4 42 Q38 38 40 34 Q35 35.4 33.2 40 Z" fill="#c8ecd0"/>'),
+        semente_gengibre:
+            sementePacote('#d9a84e',
+                '<ellipse cx="28" cy="38" rx="4.4" ry="3.2" fill="#fff3d6"/><ellipse cx="36" cy="36.4" rx="4.8" ry="3.4" fill="#ffe9bd"/><circle cx="32" cy="33.6" r="2.2" fill="#fff3d6"/>'),
         semente_trigo:
             sementePacote('#d4a017',
                 '<g fill="#fff3c4"><ellipse cx="32" cy="33" rx="2.6" ry="4"/><ellipse cx="25" cy="37" rx="2.4" ry="3.6" transform="rotate(-25 25 37)"/><ellipse cx="39" cy="37" rx="2.4" ry="3.6" transform="rotate(25 39 37)"/></g>'),
@@ -2189,6 +2315,12 @@
     WORLD_SPRITES.npc_rafael = npcComSinal(npcPessoa('#15803d', '#f2c89b',
         '<path d="M23 18 Q22 9 32 9 Q42 9 41 18 Q38 11 32 11 Q26 11 23 18" fill="#4b5563"/>'),
         '<path d="M42 30 Q52 20 54 8 Q42 10 40 22 Q40 28 42 30 Z" fill="#4ade80" stroke="#2f7a3d" stroke-width="1.4"/><path d="M42 30 Q47 20 53 10" fill="none" stroke="#2f7a3d" stroke-width="1.4"/>');
+    /* §62: Dra. Paula, da Farmácia Vida Verde — jaleco branco, cabelo
+       castanho longo e a cruz verde da saúde no peito. */
+    WORLD_SPRITES.npc_paula = npcComSinal(npcPessoa('#ffffff', '#c98d5f',
+        '<path d="M23 16 Q24 7 32 7 Q40 7 41 16 L41 26 L38 26 Q39 13 32 12 Q25 13 26 26 L23 26 Z" fill="#4a2c14"/>'),
+        '<rect x="30.6" y="31" width="2.8" height="8" fill="#22a35a"/><rect x="28" y="33.6" width="8" height="2.8" fill="#22a35a"/>' +
+        '<path d="M25 28 L32 36 L39 28" fill="none" stroke="#c8d6cc" stroke-width="1.6"/>');
     /* Ícone da aba Encomendas: prancheta de pedido com moeda dourada. */
     WORLD_SPRITES.aba_encomendas =
         '<rect x="16" y="12" width="30" height="42" rx="4" fill="#fdf6e3" stroke="#b98d4f" stroke-width="2.4"/>' +

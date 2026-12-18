@@ -150,6 +150,18 @@ const WorldInventorySchema = new mongoose.Schema({
         cano_pvc: { type: Number, default: 0 },
         vedacao_borracha: { type: Number, default: 0 },
         motor_eletrico: { type: Number, default: 0 },
+        // Plantas medicinais e remédios (§62, 17/12/2026): 5 ervas da
+        // colheita final + 4 remédios do Laboratório Farmacêutico.
+        // Inventários existentes ganham os campos com 0.
+        camomila: { type: Number, default: 0 },
+        hortela: { type: Number, default: 0 },
+        erva_cidreira: { type: Number, default: 0 },
+        babosa: { type: Number, default: 0 },
+        gengibre: { type: Number, default: 0 },
+        cha_medicinal: { type: Number, default: 0 },
+        xarope_medicinal: { type: Number, default: 0 },
+        pomada_babosa: { type: Number, default: 0 },
+        comprimido_natural: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
         moveis_luxo: { type: Number, default: 0 },
@@ -176,7 +188,13 @@ const WorldInventorySchema = new mongoose.Schema({
         semente_laranjeira: { type: Number, default: 0 },
         semente_coqueiro: { type: Number, default: 0 },
         semente_abacateiro: { type: Number, default: 0 },
-        semente_cerejeira: { type: Number, default: 0 }
+        semente_cerejeira: { type: Number, default: 0 },
+        // Sementes medicinais (§62).
+        semente_camomila: { type: Number, default: 0 },
+        semente_hortela: { type: Number, default: 0 },
+        semente_erva_cidreira: { type: Number, default: 0 },
+        semente_babosa: { type: Number, default: 0 },
+        semente_gengibre: { type: Number, default: 0 }
     },
     updatedAt: { type: Date, default: Date.now }
 });

@@ -2595,3 +2595,51 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld .world-alianca-membro-acoes { flex-direction: row; flex-wrap: wrap; }
     #sec-solidworld .world-alianca-topo { padding: 12px; }
 }
+
+/* ==========================================================================
+   SOLIDWORLD — Plantas medicinais, remédios, farmácia e hospital (§62)
+   Chão verde por espécie/estágio das medicinais (mesma paleta §41),
+   selo do estoque de remédios e bloco de abastecer no balão/Detalhes.
+   Verde/dourado do jogo; sem rolagem horizontal no mobile.
+   ========================================================================== */
+#sec-solidworld .world-chao-planta-camomila-0 { --c1: #b3ac68; --c2: #83804a; --borda: #636233; }
+#sec-solidworld .world-chao-planta-camomila-1 { --c1: #b9e29a; --c2: #7ab85e; --borda: #578a42; }
+#sec-solidworld .world-chao-planta-camomila-2 { --c1: #c4e8a2; --c2: #84c065; --borda: #5e9448; --acento: #ffffff; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-camomila-3 { --c1: #cdeeaa; --c2: #8cc86a; --borda: #649c4c; --acento: #ffffff; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-hortela-0 { --c1: #a8a868; --c2: #78784a; --borda: #585a33; }
+#sec-solidworld .world-chao-planta-hortela-1 { --c1: #8fe0b8; --c2: #3fae7d; --borda: #2a7d5a; }
+#sec-solidworld .world-chao-planta-hortela-2 { --c1: #9ae8c0; --c2: #45b585; --borda: #30855f; }
+#sec-solidworld .world-chao-planta-hortela-3 { --c1: #a4eec6; --c2: #4bbc8a; --borda: #358c64; }
+#sec-solidworld .world-chao-planta-erva_cidreira-0 { --c1: #b0aa6c; --c2: #807e48; --borda: #606033; }
+#sec-solidworld .world-chao-planta-erva_cidreira-1 { --c1: #c9ec9b; --c2: #8fce62; --borda: #649c42; }
+#sec-solidworld .world-chao-planta-erva_cidreira-2 { --c1: #d1ef9e; --c2: #96d166; --borda: #6aa046; }
+#sec-solidworld .world-chao-planta-erva_cidreira-3 { --c1: #d8f2a0; --c2: #9ed96a; --borda: #70a84a; }
+#sec-solidworld .world-chao-planta-babosa-0 { --c1: #a4a470; --c2: #74744e; --borda: #56563a; }
+#sec-solidworld .world-chao-planta-babosa-1 { --c1: #93d8a8; --c2: #4da868; --borda: #377a4a; }
+#sec-solidworld .world-chao-planta-babosa-2 { --c1: #9ce0ae; --c2: #53b06d; --borda: #3c824f; }
+#sec-solidworld .world-chao-planta-babosa-3 { --c1: #a4e6b4; --c2: #58b873; --borda: #418a55; }
+#sec-solidworld .world-chao-planta-gengibre-0 { --c1: #b5a468; --c2: #857a44; --borda: #655c30; }
+#sec-solidworld .world-chao-planta-gengibre-1 { --c1: #b5e39a; --c2: #74b95e; --borda: #518a42; }
+#sec-solidworld .world-chao-planta-gengibre-2 { --c1: #bde89c; --c2: #7ac162; --borda: #578f46; }
+#sec-solidworld .world-chao-planta-gengibre-3 { --c1: #c4ec9e; --c2: #80c866; --borda: #5c964a; }
+#sec-solidworld .world-remedios-selo {
+    background: rgba(16, 27, 20, .92); color: #b9f0c9; border-color: #2f9e63;
+}
+#sec-solidworld .world-remedios-selo-vazio { color: #ffb86b; border-color: #c97b2d; }
+#sec-solidworld .world-remedios-linha { color: #cdeeda; }
+#sec-solidworld .world-remedios-aviso {
+    color: #ffb86b; font-weight: bold;
+    background: rgba(201, 123, 45, .14);
+    border: 1px solid rgba(201, 123, 45, .55);
+    border-radius: 10px; padding: 7px 9px; line-height: 1.5;
+}
+#sec-solidworld .world-remedio-item {
+    border: 1px solid rgba(212, 175, 55, .35);
+    background: rgba(212, 175, 55, .07);
+    border-radius: 10px; padding: 7px 9px; margin: 6px 0;
+    overflow-wrap: anywhere;
+}
+#sec-solidworld .world-remedio-item p { margin: 2px 0; }
+#sec-solidworld .world-remedio-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+#sec-solidworld .world-remedio-botoes .world-acao-linha { flex: 1 1 120px; margin: 0; }
+#sec-solidworld .world-remedio-botoes .world-btn-action { width: 100%; }

@@ -138,7 +138,17 @@ const WorldCellSchema = new mongoose.Schema({
     // remover/mover a construção devolve a estrada pura ao lote).
     // Células existentes ganham false — nada muda para ninguém.
     estradaEmbaixo: { type: Boolean, default: false },
-    ultimoBombeamento: { type: Date, default: null }
+    ultimoBombeamento: { type: Date, default: null },
+    // Saúde (§62, 17/12/2026): estoque de remédios da Farmácia/Hospital
+    // (só nessas células; capacidade 50/30 validada no servidor) e a
+    // data do último consumo diário pelos moradores. Células existentes
+    // ganham lista vazia/null — hospital antigo segue contando como
+    // serviço de Saúde, só não ganha o bônus até ser abastecido.
+    estoqueRemedios: [{
+        produto: { type: String, required: true }, // chave de WORLD_REMEDIOS (index.js)
+        quantidade: { type: Number, default: 0 }
+    }],
+    ultimoConsumoRemedios: { type: Date, default: null }
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({
@@ -165,6 +175,9 @@ const WorldProfileSchema = new mongoose.Schema({
     // rotina diária de NPCs rodou (chegada de 1 NPC/casa + contagem de
     // insatisfação), no primeiro acesso do dia a /api/world/status.
     ultimoProcessoNpc: { type: Date, default: null },
+    // Saúde (§62): data do último dia em que a rotina de remédios rodou
+    // (farmácia vende / hospital consome, 1x/dia no primeiro /status).
+    ultimoProcessoRemedios: { type: Date, default: null },
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });

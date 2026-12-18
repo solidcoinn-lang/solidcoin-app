@@ -2967,6 +2967,8 @@
         let worldBonusAguaAvisado = false; // bônus diário de água já avisado nesta sessão
         let worldIntervaloCrescimento = null;
         const WORLD_PLANTAS = ['arvore', 'pinheiro', 'palmeira', 'milho', 'horta', 'pomar', 'cana_acucar', 'soja', 'capim', 'cenoura',
+            // Plantas medicinais (§62).
+            'camomila', 'hortela', 'erva_cidreira', 'babosa', 'gengibre',
             // Ampliação 10/12/2026: árvores novas.
             'eucalipto', 'limoeiro', 'mangueira', 'bananeira', 'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira'];
         // Categorias da loja de cartas (reforma das cartas, 10/12/2026).
@@ -2997,7 +2999,10 @@
             // metais nobres) na categoria Produção da loja.
             'frigorifico', 'mina_profunda',
             // Chocadeira épica (16/12/2026, §49): 100 ovos de galinha.
-            'chocadeira'];
+            'chocadeira',
+            // Saúde (§62): laboratório fabrica os remédios (Produção);
+            // a farmácia é loja (Construções, como mercado/hospital).
+            'laboratorio_farmaceutico'];
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
         // Ração própria por animal (15/12/2026, Fase B): agrupamento de
         // exibição do inventário, da venda à cidade e do select de
@@ -3021,6 +3026,8 @@
             { id: 'ingredientes', nome: 'Ingredientes e colheitas', chaves: ['milho', 'trigo', 'soja', 'farelo_soja', 'capim', 'cenoura', 'cana', 'acucar', 'sal', 'fermento', 'farinha', 'ovos', 'leite', 'alimentos', 'fuba', 'oleo_vegetal', 'manteiga', 'peixe_fresco', 'file_tilapia', 'banha', 'pregos', 'aco'] },
             // Economia fase 2 (15/12/2026, Fase B): carnes e subprodutos
             // do abate, reciclagem e mineração em camadas.
+            // Saúde (§62): ervas medicinais + remédios juntos.
+            { id: 'saude', nome: 'Plantas medicinais e remédios', chaves: ['camomila', 'hortela', 'erva_cidreira', 'babosa', 'gengibre', 'cha_medicinal', 'xarope_medicinal', 'pomada_babosa', 'comprimido_natural'] },
             { id: 'carnes', nome: 'Carnes e subprodutos', chaves: ['carne_frango', 'carne_pato', 'carne_peru', 'carne_coelho', 'carne_suina', 'carne_cabra', 'carne_ovelha', 'carne_bovina', 'penas', 'ossos', 'couro', 'couro_macio'] },
             { id: 'reciclagem', nome: 'Reciclagem e adubo', chaves: ['residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas', 'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado', 'cano_pvc', 'vedacao_borracha', 'motor_eletrico'] },
             { id: 'mineracao', nome: 'Mineração', chaves: ['brita_areia', 'argila', 'calcario', 'quartzo', 'marmore', 'cobre', 'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto'] },
@@ -3308,7 +3315,9 @@
             erro:      [[55, 0, 0.16, 0.3, 'sawtooth'], [52, 0.14, 0.24, 0.3, 'sawtooth']],
             nivel:     [[72, 0, 0.18, 0.5, 'triangle'], [76, 0.12, 0.18, 0.5, 'triangle'], [79, 0.24, 0.18, 0.5, 'triangle'], [84, 0.36, 0.3, 0.5, 'triangle'], [88, 0.52, 0.42, 0.45, 'sine']],
             nascimento:[[79, 0, 0.12, 0.45, 'sine', 84], [84, 0.12, 0.12, 0.45, 'sine', 88], [79, 0.26, 0.12, 0.4, 'sine', 84], [88, 0.38, 0.3, 0.45, 'sine']],
-            alianca:   [[67, 0, 0.16, 0.5, 'triangle'], [72, 0.09, 0.16, 0.5, 'triangle'], [76, 0.18, 0.16, 0.5, 'triangle'], [79, 0.27, 0.3, 0.5, 'sine']]
+            alianca:   [[67, 0, 0.16, 0.5, 'triangle'], [72, 0.09, 0.16, 0.5, 'triangle'], [76, 0.18, 0.16, 0.5, 'triangle'], [79, 0.27, 0.3, 0.5, 'sine']],
+            // §62: abastecer farmácia/hospital — sininho calmo de cuidado.
+            remedio:   [[76, 0, 0.16, 0.4, 'sine'], [81, 0.12, 0.16, 0.4, 'sine'], [84, 0.24, 0.26, 0.4, 'sine']]
         };
 
         function worldSom(nome) {
@@ -3519,6 +3528,15 @@
                     const jaTem = atual && atual.textContent ? atual.textContent + ' ' : '';
                     worldMostrarMsg(jaTem + avisoNpc);
                 }
+                // §62: avisos da rotina diária de remédios (farmácia
+                // vendeu / hospital consumiu / sem remédios).
+                if (worldData.remediosAvisos && worldData.remediosAvisos.length) {
+                    const avisoRem = worldData.remediosAvisos.join(' ');
+                    const atualRem = document.getElementById('world-msg');
+                    const jaTemRem = atualRem && atualRem.textContent ? atualRem.textContent + ' ' : '';
+                    worldMostrarMsg(jaTemRem + avisoRem, /sem remédios|sem saldo/.test(avisoRem));
+                    if (/compraram|consumiu/.test(avisoRem)) worldSom('vender');
+                }
                 // §46: filhote aguardando vaga avisa ao abrir o jogo
                 // (o nascimento com vaga já entrou no /status).
                 const aguardando = (worldData.cells || []).filter(c => c.casa && c.casa.reproducao && c.casa.reproducao.aguardandoVaga > 0);
@@ -3717,7 +3735,8 @@
                 pousada: true, reciclagem: false, eolica: false,
                 centro_comunitario: false, banco: false, shopping: false,
                 serraria: true, marcenaria: true, mina_pedra: false,
-                mina_metal: false, torre_solidcoin: false
+                mina_metal: false, torre_solidcoin: false,
+                laboratorio_farmaceutico: false, farmacia: false
             };
             return (itemId in fumaca) ? { fumaca: fumaca[itemId] } : null;
         }
@@ -4125,11 +4144,15 @@
         // e quais são campo (sulcos) vs árvore (copa); o resto das
         // espécies é árvore. Espécie nova sem paleta cai no verde da
         // árvore até ganhar a sua.
-        const WORLD_CHAO_CAMPO = ['milho', 'trigo', 'cana_acucar', 'soja', 'capim', 'cenoura', 'horta'];
+        const WORLD_CHAO_CAMPO = ['milho', 'trigo', 'cana_acucar', 'soja', 'capim', 'cenoura', 'horta',
+            // Plantas medicinais (§62): campo verde por espécie/estágio.
+            'camomila', 'hortela', 'erva_cidreira', 'babosa', 'gengibre'];
         const WORLD_CHAO_ESPECIES = WORLD_CHAO_CAMPO.concat(['arvore', 'pinheiro', 'palmeira', 'pomar',
             'eucalipto', 'limoeiro', 'mangueira', 'bananeira', 'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira']);
         const WORLD_CHAO_ACENTO = ['cenoura', 'horta', 'pomar', 'limoeiro', 'mangueira', 'bananeira',
-            'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira'];
+            'laranjeira', 'coqueiro', 'abacateiro', 'cerejeira',
+            // §62: camomila florida ganha pontinhos brancos no lote.
+            'camomila'];
         function worldChaoClasse(itemId, x, y, estagio) {
             const livre = 'world-chao-terra ' + (((x + y) % 2 === 0) ? 'world-chao-livre-a' : 'world-chao-livre-b');
             if (!itemId) return livre;
@@ -4162,6 +4185,7 @@
                 .replace(/^Centro Comercial$/, 'Comercial')
                 .replace(/^Torre SolidCoin$/, 'Torre S.Coin')
                 .replace(/^Fábrica de Rações$/, 'Fáb. Rações')
+                .replace(/^Laboratório Farmacêutico$/, 'Laboratório')
                 .replace(/ Pequena$/, ' Pq').replace(/ Pequeno$/, ' Pq')
                 .replace(/ Média$/, ' Md').replace(/ Médio$/, ' Md')
                 .replace(/ Grande$/, ' Gd');
@@ -4210,6 +4234,9 @@
                 else if (c.chocadeira) selo = { texto: c.chocadeira.ocupacaoEspacos + '/' + c.chocadeira.capacidadeEspacos, classe: 'world-casa-selo world-chocadeira-selo' };
                 else if (c.residencia && c.residencia.total > 0) selo = { texto: c.residencia.total + ' mor.', classe: 'world-casa-selo' };
                 if (c.reservatorio) selo = { texto: c.reservatorio.guardado + '/' + c.reservatorio.capacidade + 'L', classe: 'world-casa-selo world-reservatorio-selo' };
+                // §62: selo do estoque de remédios (farmácia/hospital);
+                // vazio fica laranja, como o selo de água baixa.
+                if (c.remedios) selo = { texto: c.remedios.total + '/' + c.remedios.capacidade, classe: 'world-casa-selo world-remedios-selo' + (c.remedios.total <= 0 ? ' world-remedios-selo-vazio' : '') };
                 if (!selo) return;
                 const centro = centroFn(c.x, c.y);
                 html += '<span class="' + selo.classe + '" style="left:' + centro.x.toFixed(1) + 'px;top:' + (centro.y - 27).toFixed(1) + 'px">' + worldEsc(selo.texto) + '</span>';
@@ -4286,6 +4313,73 @@
                 : 'Sem rio nem lago ao lado — mova o reservatório para um lote vizinho da água (vale na diagonal) para a bomba puxar.';
             return `<p class="world-agua-linha">${worldIconesBotaoHtml(['reservatorio_agua'])} Guardado: <strong>${r.guardado}/${r.capacidade} litros</strong>. A bomba puxa até <strong>${r.bombaLitros} L por ciclo</strong> com <strong>${r.bombaEnergia} energia</strong> (você tem ${worldQtdEnergia()} energia). ${fonte} Colete a água guardada quando quiser.</p>`
                 + worldBarraProgresso(pct, `Reservatório: ${r.guardado}/${r.capacidade} litros`, 'world-xp-fill-azul');
+        }
+        // Bloco da Farmácia/Hospital (§62, balão e Detalhes): estoque de
+        // remédios, demanda dos moradores, preço de varejo e botões de
+        // abastecer/retirar do inventário. Regras e números vêm do
+        // servidor (c.remedios) — o front só exibe e chama a rota.
+        function worldBlocoRemedios(x, y, c) {
+            const r = c.remedios;
+            if (!r) return '';
+            const ehFarmacia = r.tipo === 'farmacia';
+            const nomePredio = ehFarmacia ? 'Farmácia' : 'Hospital';
+            const pct = r.capacidade ? r.total / r.capacidade * 100 : 0;
+            const avisoVazio = r.total <= 0
+                ? `<p class="world-remedios-aviso">${nomePredio} sem remédios — abasteça ${ehFarmacia ? 'a farmácia' : 'o hospital'} com remédios do seu inventário (produza no Laboratório Farmacêutico a partir das plantas medicinais).</p>`
+                : '';
+            const regra = ehFarmacia
+                ? `Os moradores compram até <strong>${r.demandaMaxDia} remédios por dia</strong> aqui (1 por morador; hoje: <strong>${r.demandaDia}</strong> com ${r.moradores} ${r.moradores === 1 ? 'morador' : 'moradores'}), ao <strong>preço de varejo</strong> (cidade + 25%), com teto de <strong>${r.tetoFarmaciaDiaSC} SC/dia</strong> — a venda acontece 1x/dia ao abrir o jogo e o SC sai da tesouraria. Farmácia abastecida conta como serviço de <strong>Saúde</strong> e dá <strong>+10% no aluguel</strong>.`
+                : `O hospital consome até <strong>${r.demandaMaxDia} remédios por dia</strong> atendendo os moradores (hoje: <strong>${r.demandaDia}</strong> com ${r.moradores} ${r.moradores === 1 ? 'morador' : 'moradores'}), 1x/dia ao abrir o jogo. Hospital abastecido dá <strong>+10% no aluguel</strong> dos moradores.`;
+            const noEstoque = {};
+            (r.itens || []).forEach(e => { noEstoque[e.produto] = e.quantidade; });
+            const linhas = (r.remedios || []).map(rem => {
+                const temInv = worldQtdInventario('produtos', rem.produto);
+                const temEstoque = noEstoque[rem.produto] || 0;
+                const qtd5 = Math.min(5, temInv, r.livre);
+                const precoTxt = ehFarmacia
+                    ? `varejo <strong>${rem.precoVarejoSC} SC</strong> (cidade ${rem.precoCidadeSC} SC)`
+                    : `cidade <strong>${rem.precoCidadeSC} SC</strong>`;
+                const btn1 = (temInv >= 1 && r.livre >= 1)
+                    ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([rem.produto])} Abastecer 1`, fundo: '#1f7a5c', pequeno: true, disponivel: true, onclick: `worldEstoqueRemedios(${x}, ${y}, '${rem.produto}', 1, 'abastecer')` })
+                    : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([rem.produto])} Abastecer 1`, fundo: '#1f7a5c', pequeno: true, disponivel: false, motivo: r.livre < 1 ? `O estoque está cheio (${r.total}/${r.capacidade}) — os moradores consomem 1x/dia, ou retire remédios para o inventário.` : `Você não tem ${rem.nome} no inventário — produza no Laboratório Farmacêutico (plantas medicinais) ou compre no mercado entre jogadores.` });
+                const btn5 = qtd5 >= 2
+                    ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([rem.produto])} Abastecer ${qtd5}`, fundo: '#2f7a3d', pequeno: true, disponivel: true, onclick: `worldEstoqueRemedios(${x}, ${y}, '${rem.produto}', ${qtd5}, 'abastecer')` })
+                    : '';
+                const btnRetirar = temEstoque >= 1
+                    ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml([rem.produto])} Retirar 1`, fundo: '#2a3345', pequeno: true, disponivel: true, onclick: `worldEstoqueRemedios(${x}, ${y}, '${rem.produto}', 1, 'retirar')` })
+                    : '';
+                return `<div class="world-remedio-item"><p><span class="world-receita-sprite">${worldSprite(rem.produto, 26)}</span> <strong>${worldEsc(rem.nome)}</strong> — no estoque: <strong>${temEstoque}</strong> • no seu inventário: <strong>${temInv}</strong> • ${precoTxt}</p><div class="world-remedio-botoes">${btn1}${btn5}${btnRetirar}</div></div>`;
+            }).join('');
+            return `<p class="world-remedios-linha">${worldIconesBotaoHtml([c.itemId])} Estoque de remédios: <strong>${r.total}/${r.capacidade}</strong>. ${regra}</p>`
+                + worldBarraProgresso(pct, `Estoque de remédios: ${r.total}/${r.capacidade}`, 'world-xp-fill-verde')
+                + avisoVazio + linhas;
+        }
+        async function worldEstoqueRemedios(x, y, produto, quantidade, acao) {
+            try {
+                const res = await fetch('/api/world/remedios/estoque', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ x, y, produto, quantidade, acao })
+                });
+                const data = await res.json();
+                if (!data.sucesso) {
+                    const msg = data.mensagem || 'Não deu para mexer no estoque agora.';
+                    worldMostrarMsgInspetor(msg, false);
+                    worldMostrarMsg(msg, true);
+                    return;
+                }
+                worldData = data.mundo;
+                if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                worldSelectedCell = { x, y };
+                worldDesenharTudo();
+                worldAbrirInspetor(x, y);
+                const icones = [{ chave: produto, rotulo: `${acao === 'abastecer' ? '+' : '-'}${quantidade} ${worldNomeProduto(produto)}` }];
+                worldMostrarMsgInspetor(data.mensagem, true, icones);
+                worldMostrarMsg(data.mensagem, false, false, icones);
+                worldSom('remedio');
+            } catch (e) {
+                worldMostrarMsgInspetor('Erro de conexão.', false);
+                worldMostrarMsg('Erro de conexão.', true);
+            }
         }
         async function worldAcaoAgua(rota, x, y, som) {
             try {
@@ -6019,6 +6113,8 @@
 
             // ---------- Chocadeira épica (§49) ----------
             const blocoChocadeira = c.chocadeira ? worldBlocoChocadeira(x, y, c) : '';
+            // ---------- Farmácia/Hospital: estoque de remédios (§62) ----------
+            const blocoRemedios = c.remedios ? worldBlocoRemedios(x, y, c) : '';
             if (c.chocadeira && c.chocadeira.ovos.some(o => o.estado === 'pronto')) {
                 const chaveNascChoc = `chocadeira,${x},${y}`;
                 if (!worldNascimentoTentado.has(chaveNascChoc)) {
@@ -6028,7 +6124,7 @@
             }
 
             // ---------- Nada para fazer (serviço/decoração) ----------
-            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio;
+            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoRemedios;
             if (!temAcao) {
                 acoes.push('<p style="text-align:center;">Nada para fazer aqui agora — este item é serviço e decoração da sua cidade. Ele ajuda os moradores a ficarem felizes.</p>');
             }
@@ -6045,6 +6141,12 @@
                         ? `${worldIconesBotaoHtml(['agua'])} <strong>${worldEsc(c.agua.corpoNome)}</strong> com <strong>${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros</strong> — coleta manual de <strong>1 água por ciclo</strong> por lote; reservatório com bomba ao lado coleta mais.`
                         : (c.reservatorio
                         ? `${worldIconesBotaoHtml(['reservatorio_agua'])} Bombeia água do rio/lago ao lado e guarda até <strong>${c.reservatorio.capacidade} litros</strong> — colete quando quiser.`
+                        : (c.itemId === 'farmacia'
+                        ? `Loja de remédios da cidade: abasteça com remédios do Laboratório Farmacêutico e os <strong>moradores compram até 5 por dia</strong> ao preço de varejo. Abastecida, conta como serviço de <strong>Saúde</strong> e dá <strong>+10% no aluguel</strong>.`
+                        : (c.itemId === 'hospital'
+                        ? `Hospital da cidade (serviço de <strong>Saúde</strong>): abasteça com remédios do Laboratório Farmacêutico — ele <strong>consome até 3 por dia</strong> atendendo os moradores e, abastecido, dá <strong>+10% no aluguel</strong>.`
+                        : (c.itemId === 'laboratorio_farmaceutico'
+                        ? `Fábrica de remédios: transforma <strong>plantas medicinais</strong> (camomila, hortelã, erva-cidreira, babosa e gengibre) em chá, xarope, pomada e comprimido — para abastecer a <strong>Farmácia</strong> e o <strong>Hospital</strong>.`
                         : (c.itemId === 'frigorifico'
                         ? `Abate de animais <strong>adultos</strong> (1 ciclo de 24h na casa): toque na casa do animal e em <strong>Abater</strong> — a carne e os subprodutos são coletados aqui depois do processamento. Também fabrica Linguiça e Carne Seca.`
                         : (c.itemId === 'mina_profunda'
@@ -6053,7 +6155,7 @@
                         ? `${worldIconesBotaoHtml(['moeda'])} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h${c.itemId === 'reciclagem' ? ' — e transforma resíduos coletados na cidade em adubo, biogás e reciclados (receitas abaixo)' : ''}`
                         : (receitasAqui.length
                             ? `Prédio de produção — escolha uma receita abaixo para produzir.`
-                            : 'Não produz SC — é moradia e decoração da sua cidade.')))))))));
+                            : 'Não produz SC — é moradia e decoração da sua cidade.'))))))))))));
             const prodRec = (c.producaoRecurso && !c.agua)
                 ? (worldEhPlantaSemente(c)
                     ? `<p>${worldIconesBotaoHtml([c.producaoRecurso.chave])} Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
@@ -6102,6 +6204,7 @@
                 // Resumo compacto por tipo; o resto (listas, cadeia, origem
                 // dos insumos, comprar animal, remover) fica nos Detalhes.
                 const resumoBalao = casa ? blocoCasaBalao
+                    : (c.remedios ? `<p>${prod}</p>${blocoRemedios}`
                     : (c.agua ? `${blocoAgua}`
                     : (c.reservatorio ? `${blocoReservatorio}`
                     : (c.chocadeira ? `<p>${prod}</p>${blocoChocadeira}`
@@ -6112,7 +6215,7 @@
                     // o papel no balão, acima das receitas/coleta.
                     : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
                         ? `<p>${prod}</p>${prodRec}`
-                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))))))));
+                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`)))))))));
                 const resumoBalaoFinal = resumoBalao + blocoConsumoPredio + blocoSemEstrada;
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
@@ -6122,7 +6225,7 @@
                     </div>
                     <div class="world-balao-corpo">
                         ${resumoBalaoFinal}
-                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio) ? '' : `<p>${status}</p>`}
+                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio || c.remedios) ? '' : `<p>${status}</p>`}
                         <div class="world-o-que-fazer">
                             <h5>O QUE FAZER AQUI</h5>
                             <div id="world-balao-msg" class="world-insp-msg" role="alert"></div>
@@ -6149,6 +6252,7 @@
                 ${blocoCasa}
                 ${blocoAgua}
                 ${blocoReservatorio}
+                ${blocoRemedios}
                 ${blocoChocadeira}
                 ${blocoAnimal}
                 ${blocoMoradores}
@@ -6790,6 +6894,10 @@
                 else if (id === 'mina_profunda') fase2Linha = `<div class="world-shop-prod" style="color:#a8dcf9;">Camada profunda: quartzo por ciclo + mármore e metais nobres</div>`;
                 else if (id === 'chocadeira') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épica: choca até 100 ovos de galinha (50 de pata, 25 de perua) • consome 2 energia + 1 água por ovo • a fêmea descansa metade</div>`;
                 else if (id === 'reciclagem') fase2Linha = `<div class="world-shop-prod" style="color:#a7d7a0;">Transforma resíduos coletados em adubo, biogás e reciclados</div>`;
+                // Saúde (§62): papel da farmácia, do laboratório e do hospital.
+                else if (id === 'farmacia') fase2Linha = `<div class="world-shop-prod" style="color:#b9f0c9;">Moradores compram até 5 remédios/dia do seu estoque (varejo) • abastecida conta como Saúde e dá +10% no aluguel</div>`;
+                else if (id === 'laboratorio_farmaceutico') fase2Linha = `<div class="world-shop-prod" style="color:#b9f0c9;">Plantas medicinais viram remédios para a Farmácia e o Hospital</div>`;
+                else if (id === 'hospital') fase2Linha = `<div class="world-shop-prod" style="color:#b9f0c9;">Serviço de Saúde • consome até 3 remédios/dia do estoque atendendo os moradores • abastecido dá +10% no aluguel</div>`;
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
                     <span class="world-shop-name">${item.nome}</span>
@@ -7382,6 +7490,11 @@
             // Materiais do reservatório (16/12/2026, §55).
             cano_pvc: 'Cano de PVC', vedacao_borracha: 'Vedação de Borracha',
             motor_eletrico: 'Motor Elétrico',
+            // Plantas medicinais e remédios (§62) — mesmos nomes do servidor.
+            camomila: 'Camomila', hortela: 'Hortelã', erva_cidreira: 'Erva-Cidreira',
+            babosa: 'Babosa (Aloe Vera)', gengibre: 'Gengibre',
+            cha_medicinal: 'Chá Medicinal', xarope_medicinal: 'Xarope Medicinal',
+            pomada_babosa: 'Pomada de Babosa', comprimido_natural: 'Comprimido Natural',
             semente_milho: 'Semente de Milho', semente_cana_acucar: 'Semente de Cana-de-Açúcar',
             semente_soja: 'Semente de Soja', semente_capim: 'Semente de Capim', semente_cenoura: 'Semente de Cenoura',
             semente_trigo: 'Semente de Trigo',
@@ -7392,7 +7505,11 @@
             semente_eucalipto: 'Semente de Eucalipto', semente_limoeiro: 'Semente de Limoeiro',
             semente_mangueira: 'Semente de Mangueira', semente_bananeira: 'Semente de Bananeira',
             semente_laranjeira: 'Semente de Laranjeira', semente_coqueiro: 'Semente de Coqueiro',
-            semente_abacateiro: 'Semente de Abacateiro', semente_cerejeira: 'Semente de Cerejeira'
+            semente_abacateiro: 'Semente de Abacateiro', semente_cerejeira: 'Semente de Cerejeira',
+            // Sementes medicinais (§62).
+            semente_camomila: 'Semente de Camomila', semente_hortela: 'Semente de Hortelã',
+            semente_erva_cidreira: 'Semente de Erva-Cidreira', semente_babosa: 'Semente de Babosa',
+            semente_gengibre: 'Semente de Gengibre'
         };
         const WORLD_RARIDADE_FALLBACK = {
             comum: { nome: 'Comum', cor: '#9ca3af' }, incomum: { nome: 'Incomum', cor: '#22c55e' },
@@ -7605,7 +7722,7 @@
                 : '';
             el.innerHTML = `<h4>Moradores da cidade</h4>
                 <p><strong>${m.total}</strong> ${m.total === 1 ? 'morador' : 'moradores'} em <strong>${m.casas}</strong> ${m.casas === 1 ? 'residência' : 'residências'} • Aluguel hoje: <strong>${coletado} SC coletados</strong> + <strong>${m.aluguelDiaAColetar} SC a coletar</strong> (teto ${m.tetoAluguelSC} SC/dia)</p>
-                <p>Satisfação: <strong>${pct}% (${humorGeral})</strong> — o aluguel paga <strong>${Math.round((m.multiplicador || 1) * 100)}%</strong> do valor base • ${worldEsc(servicosTxt)}</p>
+                <p>Satisfação: <strong>${pct}% (${humorGeral})</strong> — o aluguel paga <strong>${Math.round((m.multiplicador || 1) * 100)}%</strong> do valor base${m.bonusSaude ? ` (inclui <strong>+${Math.round(m.bonusSaude * 100)}% de saúde</strong>: farmácia/hospital abastecidos)` : ''} • ${worldEsc(servicosTxt)}</p>
                 <p>${worldEsc(faltandoTxt)}</p>
                 ${avisoAnimais}`;
         }
