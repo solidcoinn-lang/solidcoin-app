@@ -824,6 +824,16 @@
                     <button onclick="worldAdmCriarEvento()" class="btn-admin" style="background:#22c55e;color:#000;">Criar evento</button>
                 </div>
 
+                <h3 style="color: #22c55e; margin-top: 25px;">Alianças e missões mensais</h3>
+                <p style="color:#aaa;font-size:.85em;">Os jogadores criam alianças por <strong>10.000 SC</strong> (o valor cai na sua tesouraria), convidam até 50 membros e se ajudam: regar plantas, alimentar e dar água aos animais e cumprir encomendas uns dos outros. Aqui você cria a <strong>missão do mês</strong>: objetivo somado dos membros, meta, período e a <strong>recompensa em SC da aliança vencedora</strong> — paga da sua tesouraria ao encerrar (automático no fim do período ou pelo botão), dividida igualmente entre os membros, uma única vez. Sem saldo da tesouraria, o pagamento bloqueia sem pagar ninguém.</p>
+                <h4 style="color: #ffd32a;">Alianças formadas</h4>
+                <div id="world-adm-aliancas-lista" class="world-adm-grid"><p style="color:#aaa;">Carregando alianças...</p></div>
+                <h4 style="color: #ffd32a;">Missões mensais de alianças</h4>
+                <div id="world-adm-aliancas-missoes"><p style="color:#aaa;">Carregando missões de alianças...</p></div>
+                <h4 style="color: #ffd32a;">Nova missão mensal</h4>
+                <div id="world-adm-alianca-nova-form"></div>
+                <button onclick="worldAdmCriarAliancaMissao()" class="btn-admin" style="background:#22c55e;color:#000;">Criar missão mensal</button>
+
                 <h3 style="color: #22c55e; margin-top: 25px;">Configurar drops de SolidCoin</h3>
                 <p style="color:#aaa;font-size:.85em;">Tabela de valores por tipo de atividade. O pagamento em si sempre passa pela tesouraria, com verificação de saldo.</p>
                 <div class="world-adm-form">
@@ -868,6 +878,7 @@
     </div>
 
     <!-- 1º CARREGA O SCRIPT COM A LÓGICA DE APROVAÇÕES -->
+    <script src="world-sprites.js"></script>
     <script src="admin-scripts.js"></script>
 
     <!-- 2º SCRIPT COM AS FUNÇÕES DE POOL LIQUIDEZ, RANKING, COMPRA SC PIX, MINT NFT PIX E GESTÃO -->
@@ -934,9 +945,158 @@
             await Promise.all([
                 worldAdmCarregarTesouraria(), worldAdmCarregarRelatorio(),
                 worldAdmCarregarJogadores(), worldAdmCarregarRecompensas(1),
-                worldAdmCarregarMissoes(), worldAdmCarregarEncomendas()
+                worldAdmCarregarMissoes(), worldAdmCarregarEncomendas(), worldAdmCarregarAliancas()
             ]);
         }
+
+        // --- Missões mensais de alianças (§60): o CEO cria/edita/ativa/
+        // desativa e encerra; a vencedora (maior progresso somado dos
+        // membros) recebe a recompensa da tesouraria, dividida
+        // igualmente entre os membros (resto p/ o dono), paga 1x só.
+        let worldAdmAliancaMissoes = [];
+        function worldAdmAliancaBrasao(logoId, tamanho) {
+            return (typeof worldSprite === 'function') ? worldSprite('alianca_' + (logoId || 'folha_dourada'), tamanho || 36) : '';
+        }
+        function worldAdmAliancaDataInput(d) {
+            if (!d) return '';
+            const data = new Date(d);
+            const p = n => String(n).padStart(2, '0');
+            return `${data.getFullYear()}-${p(data.getMonth() + 1)}-${p(data.getDate())}`;
+        }
+        async function worldAdmCarregarAliancas() {
+            const el = document.getElementById('world-adm-aliancas-missoes');
+            const elAliancas = document.getElementById('world-adm-aliancas-lista');
+            if (!el) return;
+            try {
+                const res = await fetch('/api/admin/world/aliancas/missoes');
+                const data = await res.json();
+                if (!data.sucesso) {
+                    el.innerHTML = '<p style="color:#ff6b6b;">' + worldAdmEsc(data.mensagem || 'Erro ao carregar as missões de alianças.') + '</p>';
+                    return;
+                }
+                worldAdmAliancaMissoes = data.missoes || [];
+                if (elAliancas) {
+                    elAliancas.innerHTML = (data.aliancas || []).length
+                        ? data.aliancas.map(a => `<div class="world-adm-card" style="display:flex;align-items:center;gap:10px;text-align:left;">${worldAdmAliancaBrasao(a.logoId, 42)}<span><strong>${worldAdmEsc(a.nome)}</strong><br>${a.totalMembros}/${a.limiteMembros} membros</span></div>`).join('')
+                        : '<p style="color:#aaa;">Nenhuma aliança criada ainda (criar custa ' + worldAdmNum((data.regras || {}).custoCriarSC || 10000) + ' SC, pagos à sua tesouraria).</p>';
+                }
+                worldAdmDesenharAliancaMissoes();
+            } catch (e) {
+                el.innerHTML = '<p style="color:#ff6b6b;">Erro de conexão ao carregar as missões de alianças.</p>';
+            }
+        }
+        function worldAdmDesenharAliancaMissoes() {
+            const el = document.getElementById('world-adm-aliancas-missoes');
+            if (!el) return;
+            el.innerHTML = worldAdmAliancaMissoes.length ? worldAdmAliancaMissoes.map(m => {
+                const statusNome = m.status === 'paga' ? 'Encerrada e paga'
+                    : m.status === 'encerrada' ? 'Encerrada (pagamento pendente)'
+                    : m.status === 'pagando' ? 'Pagando...' : (m.ativa ? 'Ativa' : 'Desativada');
+                const ranking = (m.ranking || []).map(r =>
+                    `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;">${worldAdmAliancaBrasao(r.logoId, 28)}<span style="flex:1;min-width:0;"><strong>${r.posicao}º ${worldAdmEsc(r.nome)}</strong> <span style="color:#aaa;">(${r.membros} membros)</span></span><strong>${worldAdmNum(r.progresso)}</strong></div>`).join('');
+                const pagamentos = (m.pagamentos || []).length
+                    ? `<p class="world-adm-missao-meta">Divisão da recompensa: ${m.pagamentos.map(p => `${worldAdmEsc(p.nome)} (${worldAdmEsc(p.cargo)}): ${worldAdmNum(p.valor)} SC${p.pago ? ' pago' : ' pendente'}`).join(' • ')}</p>` : '';
+                return `<div class="world-adm-missao-card${m.ativa && m.status === 'ativa' ? '' : ' world-adm-inativa'}">
+                    <div class="world-adm-missao-topo">
+                        <strong>${worldAdmEsc(m.titulo)}</strong>
+                        <span class="world-adm-badge">${worldAdmEsc(m.objetivoNome)}</span>
+                        <span class="world-adm-badge ${m.status === 'ativa' && m.ativa ? 'world-adm-badge-ativa' : 'world-adm-badge-inativa'}">${statusNome}</span>
+                    </div>
+                    <p>${worldAdmEsc(m.descricao || '')}</p>
+                    <p class="world-adm-missao-meta">Meta: <strong>${worldAdmNum(m.meta)}</strong> • Período: <strong>${worldAdmData(m.inicioEm)} a ${worldAdmData(m.fimEm)}</strong> • Recompensa da vencedora: <strong>${worldAdmNum(m.recompensaSC)} SC</strong>${m.vencedoraNome ? ` • Vencedora: <strong>${worldAdmEsc(m.vencedoraNome)}</strong>` : ''}</p>
+                    ${m.erroPagamento ? `<p style="color:#ff9f43;">${worldAdmEsc(m.erroPagamento)}</p>` : ''}
+                    ${ranking ? `<div style="margin:8px 0;">${ranking}</div>` : '<p style="color:#aaa;">Nenhuma aliança no ranking ainda.</p>'}
+                    ${pagamentos}
+                    <div class="world-adm-missao-acoes">
+                        <button onclick="worldAdmAlternarEditarAliancaMissao('${worldAdmEsc(m.id)}')" class="btn-admin" style="background:#333;color:#fcff52;border:1px solid #fcff52;">Editar</button>
+                        ${m.status === 'ativa' ? `<button onclick="worldAdmAlternarAtivaAliancaMissao('${worldAdmEsc(m.id)}', ${m.ativa ? 'false' : 'true'})" class="btn-admin" style="background:${m.ativa ? '#7f1d1d' : '#22c55e'};color:${m.ativa ? '#fff' : '#000'};">${m.ativa ? 'Desativar' : 'Reativar'}</button>` : ''}
+                        ${m.status !== 'paga' ? `<button onclick="worldAdmEncerrarAliancaMissao('${worldAdmEsc(m.id)}', '${worldAdmEsc(m.titulo)}', ${m.recompensaSC})" class="btn-admin" style="background:#d4af37;color:#000;">Encerrar e pagar vencedora</button>` : ''}
+                    </div>
+                    <div id="world-adm-editar-alianca-missao-${worldAdmEsc(m.id)}" style="display:none;"></div>
+                </div>`;
+            }).join('') : '<p style="color:#aaa;">Nenhuma missão mensal de alianças criada ainda. Crie a primeira abaixo.</p>';
+        }
+        function worldAdmLerAliancaMissao(prefixo) {
+            const v = id => (document.getElementById(prefixo + id) || {}).value;
+            const inicio = v('inicio'), fim = v('fim');
+            return {
+                titulo: v('titulo'), descricao: v('desc'), objetivoTipo: v('objetivo'),
+                meta: parseInt(v('meta'), 10), recompensaSC: parseInt(v('recompensa'), 10),
+                inicioEm: inicio ? new Date(inicio + 'T00:00:00-03:00').toISOString() : '',
+                fimEm: fim ? new Date(fim + 'T23:59:59-03:00').toISOString() : '',
+                ativa: v('ativa') === 'sim'
+            };
+        }
+        function worldAdmAliancaMissaoFormHtml(prefixo, m) {
+            m = m || {};
+            const sel = (valor, opcao) => valor === opcao ? ' selected' : '';
+            return `<div class="world-adm-form world-adm-editar-form">
+                <label>Título <input type="text" id="${prefixo}titulo" class="input-admin" value="${worldAdmEsc(m.titulo || '')}" placeholder="Ex: Mês da Colheita Unida"></label>
+                <label>Descrição <input type="text" id="${prefixo}desc" class="input-admin" value="${worldAdmEsc(m.descricao || '')}" placeholder="Ex: A aliança que mais entregar encomendas vence!"></label>
+                <label>Objetivo da aliança
+                    <select id="${prefixo}objetivo" class="input-admin">
+                        <option value="encomendas"${sel(m.objetivoTipo, 'encomendas')}>Encomendas entregues pelos membros</option>
+                        <option value="colheitas"${sel(m.objetivoTipo, 'colheitas')}>Colheitas feitas pelos membros</option>
+                        <option value="ajudas"${sel(m.objetivoTipo, 'ajudas')}>Ajudas entre membros</option>
+                    </select>
+                </label>
+                <label>Meta <input type="number" id="${prefixo}meta" class="input-admin" min="1" step="1" value="${m.meta || ''}" placeholder="Ex: 50"></label>
+                <label>Recompensa da aliança vencedora (SC) <input type="number" id="${prefixo}recompensa" class="input-admin" min="1" step="1" value="${m.recompensaSC || ''}" placeholder="Ex: 5000"></label>
+                <label>Início do mês <input type="date" id="${prefixo}inicio" class="input-admin" value="${worldAdmAliancaDataInput(m.inicioEm)}"></label>
+                <label>Fim do mês <input type="date" id="${prefixo}fim" class="input-admin" value="${worldAdmAliancaDataInput(m.fimEm)}"></label>
+                <label>Ativa
+                    <select id="${prefixo}ativa" class="input-admin">
+                        <option value="sim"${m.ativa === false ? '' : ' selected'}>Sim — aparece aos jogadores</option>
+                        <option value="nao"${m.ativa === false ? ' selected' : ''}>Não — fica escondida/pausada</option>
+                    </select>
+                </label>
+            </div>`;
+        }
+        function worldAdmAlternarEditarAliancaMissao(id) {
+            const caixa = document.getElementById('world-adm-editar-alianca-missao-' + id);
+            const m = worldAdmAliancaMissoes.find(x => String(x.id) === String(id));
+            if (!caixa || !m) return;
+            if (caixa.style.display !== 'none') { caixa.style.display = 'none'; caixa.innerHTML = ''; return; }
+            caixa.innerHTML = worldAdmAliancaMissaoFormHtml(`world-adm-alianca-editar-${id}-`, m) +
+                `<button onclick="worldAdmSalvarAliancaMissao('${worldAdmEsc(id)}')" class="btn-admin" style="background:#22c55e;color:#000;">Salvar missão</button>` +
+                (m.status !== 'ativa' ? '<p style="color:#ff9f43;font-size:.85em;">Missão encerrada/paga: só título e descrição podem mudar — editar nunca paga de novo.</p>' : '');
+            caixa.style.display = 'block';
+        }
+        async function worldAdmAliancaMissaoPost(rota, body) {
+            try {
+                const res = await fetch(rota, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body || {})
+                });
+                const data = await res.json();
+                worldAdmMsg(data.mensagem || (data.sucesso ? 'Pronto!' : 'Não foi possível concluir.'), !data.sucesso);
+                await worldAdmCarregarAliancas();
+                if (data.sucesso) worldAdmCarregarTesouraria();
+                return data;
+            } catch (e) {
+                worldAdmMsg('Erro de conexão.', true);
+                return null;
+            }
+        }
+        async function worldAdmCriarAliancaMissao() {
+            const body = worldAdmLerAliancaMissao('world-adm-alianca-nova-');
+            await worldAdmAliancaMissaoPost('/api/admin/world/aliancas/missoes', body);
+        }
+        async function worldAdmSalvarAliancaMissao(id) {
+            const m = worldAdmAliancaMissoes.find(x => String(x.id) === String(id));
+            let body = worldAdmLerAliancaMissao(`world-adm-alianca-editar-${id}-`);
+            if (m && m.status !== 'ativa') body = { titulo: body.titulo, descricao: body.descricao };
+            await worldAdmAliancaMissaoPost(`/api/admin/world/aliancas/missoes/${id}/editar`, body);
+        }
+        async function worldAdmAlternarAtivaAliancaMissao(id, ativa) {
+            await worldAdmAliancaMissaoPost(`/api/admin/world/aliancas/missoes/${id}/editar`, { ativa });
+        }
+        async function worldAdmEncerrarAliancaMissao(id, titulo, recompensaSC) {
+            if (!confirm(`Encerrar a missão "${titulo}" e pagar ${worldAdmNum(recompensaSC)} SC da sua tesouraria à aliança vencedora?\n\n• Vence a aliança com maior progresso (empate: a mais antiga)\n• A recompensa é dividida igualmente entre os membros (resto para o dono)\n• Pagamento único: encerrar de novo não paga 2x\n• Sem saldo da tesouraria, bloqueia sem pagar ninguém`)) return;
+            await worldAdmAliancaMissaoPost(`/api/admin/world/aliancas/missoes/${id}/encerrar`, {});
+        }
+        // Formulario de nova missao mensal (montado uma vez).
+        (function () { const el = document.getElementById('world-adm-alianca-nova-form'); if (el) el.innerHTML = worldAdmAliancaMissaoFormHtml('world-adm-alianca-nova-', {}); })();
 
         async function worldAdmCarregarTesouraria() {
             const el = document.getElementById('world-adm-tesouraria');

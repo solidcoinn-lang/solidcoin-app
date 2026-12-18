@@ -2197,6 +2197,76 @@
         '<circle cx="44" cy="46" r="11" fill="#f3c623" stroke="#a8842a" stroke-width="2.4"/>' +
         '<text x="44" y="51" font-size="13" font-weight="bold" fill="#7a5c00" text-anchor="middle" font-family="sans-serif">S</text>';
 
+
+    /* Logos de aliança (§60, 17/12/2026): brasões próprios tema do
+       jogo p/ o dono escolher na galeria — escudo verde-escuro com
+       borda dourada e o desenho do tema no centro. Sem emoji. */
+    function brasaoAlianca(centro) {
+        return '<path d="M32 4 L54 11 V30 Q54 50 32 60 Q10 50 10 30 V11 Z" fill="#0d2b18" stroke="#d4af37" stroke-width="3" stroke-linejoin="round"/>' +
+            '<path d="M32 9 L49 14.5 V30 Q49 46 32 54.5 Q15 46 15 30 V14.5 Z" fill="#14532d" stroke="#f3c623" stroke-width="1.2"/>' +
+            centro;
+    }
+    WORLD_SPRITES.aba_alianca = brasaoAlianca(
+        '<path d="M24 42 Q24 28 36 22 Q38 36 27 43 Q25 43 24 42 Z" fill="#f3c623"/>' +
+        '<path d="M25 41 Q30 33 35 24" fill="none" stroke="#a8842a" stroke-width="1.8" stroke-linecap="round"/>');
+    WORLD_SPRITES.alianca_folha_dourada = brasaoAlianca(
+        '<path d="M22 44 Q21 26 40 18 Q43 38 27 46 Q23 47 22 44 Z" fill="#f3c623" stroke="#a8842a" stroke-width="1.4"/>' +
+        '<path d="M24 43 Q31 33 38 21" fill="none" stroke="#a8842a" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M24 43 Q21 48 18 50" fill="none" stroke="#d4af37" stroke-width="2.4" stroke-linecap="round"/>');
+    WORLD_SPRITES.alianca_escudo = brasaoAlianca(
+        '<path d="M32 16 L44 20 V31 Q44 42 32 48 Q20 42 20 31 V20 Z" fill="#d4af37" stroke="#a8842a" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M32 21 L39 23.5 V31 Q39 38.5 32 42.5 Q25 38.5 25 31 V23.5 Z" fill="#14532d"/>' +
+        '<path d="M32 25 L33.6 29.4 L38 29.6 L34.6 32.4 L35.8 36.8 L32 34.2 L28.2 36.8 L29.4 32.4 L26 29.6 L30.4 29.4 Z" fill="#f3c623"/>');
+    WORLD_SPRITES.alianca_arvore = brasaoAlianca(
+        '<rect x="29.5" y="34" width="5" height="13" rx="2" fill="#8a5a2b"/>' +
+        '<circle cx="32" cy="25" r="11" fill="#22c55e"/><circle cx="23" cy="31" r="7.5" fill="#16a34a"/><circle cx="41" cy="31" r="7.5" fill="#4ade80"/>' +
+        '<circle cx="27" cy="23" r="2.2" fill="#f3c623"/><circle cx="37" cy="28" r="2.2" fill="#f3c623"/><circle cx="32" cy="33" r="2.2" fill="#f3c623"/>');
+    WORLD_SPRITES.alianca_rio = brasaoAlianca(
+        '<path d="M18 24 Q25 18 32 24 T46 24" fill="none" stroke="#6ec1f5" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M18 34 Q25 28 32 34 T46 34" fill="none" stroke="#2b7fb8" stroke-width="4" stroke-linecap="round"/>' +
+        '<path d="M18 44 Q25 38 32 44 T46 44" fill="none" stroke="#a8dcf9" stroke-width="4" stroke-linecap="round"/>');
+    WORLD_SPRITES.alianca_sol = brasaoAlianca(
+        '<g stroke="#f3c623" stroke-width="3.4" stroke-linecap="round"><line x1="32" y1="13" x2="32" y2="19"/><line x1="32" y1="45" x2="32" y2="51"/><line x1="13" y1="32" x2="19" y2="32"/><line x1="45" y1="32" x2="51" y2="32"/><line x1="19" y1="19" x2="23" y2="23"/><line x1="41" y1="41" x2="45" y2="45"/><line x1="45" y1="19" x2="41" y2="23"/><line x1="23" y1="41" x2="19" y2="45"/></g>' +
+        '<circle cx="32" cy="32" r="10" fill="#f3c623" stroke="#d4af37" stroke-width="2"/>' +
+        '<circle cx="28.5" cy="30" r="1.6" fill="#7a5c00"/><circle cx="35.5" cy="30" r="1.6" fill="#7a5c00"/>' +
+        '<path d="M27 35 Q32 39 37 35" fill="none" stroke="#7a5c00" stroke-width="2" stroke-linecap="round"/>');
+    WORLD_SPRITES.alianca_galinha = brasaoAlianca(
+        '<ellipse cx="31" cy="36" rx="12" ry="9.5" fill="#fdf6e3"/>' +
+        '<circle cx="41" cy="27" r="6" fill="#fdf6e3"/>' +
+        '<circle cx="38" cy="20.5" r="3" fill="#e03131"/><circle cx="42.5" cy="20" r="3.2" fill="#e03131"/>' +
+        '<path d="M46.5 27 L52 29 L46.5 31.5 Z" fill="#f39c12"/>' +
+        '<circle cx="42.5" cy="26.5" r="1.5" fill="#222"/>' +
+        '<path d="M20 32 Q14 26 15 19 Q22 22 24 29 Z" fill="#e8c07a"/>' +
+        '<path d="M27 45 v4 M35 45 v4" stroke="#f39c12" stroke-width="2.4" stroke-linecap="round"/>');
+    WORLD_SPRITES.alianca_vaca = brasaoAlianca(
+        '<path d="M19 22 Q14 16 17 13 Q22 15 24 20 M45 22 Q50 16 47 13 Q42 15 40 20" fill="none" stroke="#e8c07a" stroke-width="3.4" stroke-linecap="round"/>' +
+        '<rect x="19" y="19" width="26" height="26" rx="9" fill="#fdf6e3"/>' +
+        '<path d="M19 28 Q26 24 29 30 Q25 36 19 34 Z" fill="#374151"/>' +
+        '<ellipse cx="32" cy="39" rx="8.5" ry="6" fill="#f9a8d4"/>' +
+        '<circle cx="28.5" cy="39" r="1.7" fill="#9d3a5f"/><circle cx="35.5" cy="39" r="1.7" fill="#9d3a5f"/>' +
+        '<circle cx="26" cy="28" r="2" fill="#222"/><circle cx="38" cy="28" r="2" fill="#222"/>');
+    WORLD_SPRITES.alianca_cidade = brasaoAlianca(
+        '<rect x="17" y="30" width="9" height="17" fill="#cdd9e5"/><rect x="27.5" y="20" width="9" height="27" fill="#9fb2c8"/><rect x="38" y="26" width="8" height="21" fill="#2e4a6b"/>' +
+        '<g fill="#f3c623"><rect x="20" y="34" width="3" height="3"/><rect x="30.5" y="25" width="3" height="3"/><rect x="30.5" y="31" width="3" height="3"/><rect x="40.5" y="31" width="3" height="3"/></g>' +
+        '<rect x="15" y="47" width="34" height="3.4" rx="1.7" fill="#22c55e"/>');
+    WORLD_SPRITES.alianca_trigo = brasaoAlianca(
+        '<path d="M32 50 V26" stroke="#c98a1b" stroke-width="3" stroke-linecap="round"/>' +
+        '<g fill="#f3c623"><ellipse cx="32" cy="19" rx="4.6" ry="8"/><ellipse cx="23" cy="26" rx="4" ry="7" transform="rotate(-30 23 26)"/><ellipse cx="41" cy="26" rx="4" ry="7" transform="rotate(30 41 26)"/><ellipse cx="23" cy="38" rx="4" ry="7" transform="rotate(-30 23 38)"/><ellipse cx="41" cy="38" rx="4" ry="7" transform="rotate(30 41 38)"/></g>');
+    WORLD_SPRITES.alianca_moeda = brasaoAlianca(
+        '<circle cx="32" cy="32" r="15" fill="#f3c623" stroke="#a8842a" stroke-width="2.6"/>' +
+        '<circle cx="32" cy="32" r="11.5" fill="none" stroke="#d4af37" stroke-width="1.6"/>' +
+        '<path d="M27 39 Q26 28 36 23 Q38 34 30 40 Q28 40.6 27 39 Z" fill="#14532d"/>' +
+        '<path d="M28 38 Q31 32 35 25" fill="none" stroke="#f3c623" stroke-width="1.6" stroke-linecap="round"/>');
+    WORLD_SPRITES.alianca_montanha = brasaoAlianca(
+        '<path d="M14 47 L28 22 L36 34 L41 27 L50 47 Z" fill="#5b7a99" stroke="#3d5a76" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M28 22 L32.5 29 L28 31.5 L24 28.5 Z" fill="#fdf6e3"/>' +
+        '<circle cx="44" cy="19" r="4.6" fill="#f3c623"/>');
+    WORLD_SPRITES.alianca_ponte = brasaoAlianca(
+        '<path d="M15 42 Q32 26 49 42" fill="none" stroke="#d9b380" stroke-width="4.4" stroke-linecap="round"/>' +
+        '<path d="M15 36 Q32 21 49 36" fill="none" stroke="#8a5a2b" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<g stroke="#8a5a2b" stroke-width="2.4" stroke-linecap="round"><line x1="21" y1="33" x2="21" y2="40"/><line x1="32" y1="29" x2="32" y2="36"/><line x1="43" y1="33" x2="43" y2="40"/></g>' +
+        '<path d="M17 49 Q24 45 32 49 T47 49" fill="none" stroke="#6ec1f5" stroke-width="3.2" stroke-linecap="round"/>');
+
     function worldSprite(id, tamanho, estilo) {
         var inner = WORLD_SPRITES[id];
         if (!inner) {

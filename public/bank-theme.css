@@ -2499,3 +2499,99 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld .world-encomenda-acoes .world-btn-action { width: 100%; }
     #sec-solidworld .world-encomendas-comerciantes { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
 }
+
+/* ==========================================================================
+   SOLIDWORLD — Alianças completas (17/12/2026, §60)
+   Aba própria verde-escuro/dourado: brasão, membros com cargo, convites,
+   ajuda recente, encomendas dos aliados e missão mensal com ranking.
+   ========================================================================== */
+#sec-solidworld .world-alianca-topo {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: linear-gradient(145deg, rgba(20,83,45,.55), rgba(13,43,24,.75));
+    border: 1px solid rgba(212,175,55,.55); border-radius: 16px;
+    padding: 14px 16px; margin-bottom: 12px;
+}
+#sec-solidworld .world-alianca-brasao { flex: 0 0 auto; line-height: 0; }
+#sec-solidworld .world-alianca-topo-texto { flex: 1 1 200px; min-width: 0; }
+#sec-solidworld .world-alianca-topo-texto h3 { margin: 0 0 4px; color: #ffe98a; overflow-wrap: anywhere; }
+#sec-solidworld .world-alianca-topo-texto p { margin: 2px 0; color: #d7e8d7; font-size: .92em; line-height: 1.45; }
+#sec-solidworld .world-alianca-cargo {
+    display: inline-block; padding: 1px 9px; border-radius: 999px;
+    font-size: .78em; font-weight: bold; vertical-align: middle;
+    background: rgba(212,175,55,.18); color: #ffe98a; border: 1px solid rgba(212,175,55,.55);
+}
+#sec-solidworld .world-alianca-cargo-oficial { background: rgba(74,222,128,.16); color: #a7f3c9; border-color: rgba(74,222,128,.5); }
+#sec-solidworld .world-alianca-cargo-membro { background: rgba(255,255,255,.08); color: #cfe3cf; border-color: rgba(255,255,255,.25); }
+#sec-solidworld .world-alianca-grade {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+}
+#sec-solidworld .world-alianca-membro {
+    display: flex; align-items: center; gap: 10px; min-width: 0;
+    background: rgba(212,175,55,.07); border: 1px solid rgba(212,175,55,.32);
+    border-radius: 12px; padding: 10px 12px; line-height: 1.4;
+}
+#sec-solidworld .world-alianca-membro-corpo { flex: 1 1 auto; min-width: 130px; overflow-wrap: anywhere; }
+#sec-solidworld .world-alianca-membro-acoes { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+#sec-solidworld .world-alianca-logos {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px; margin: 8px 0 12px;
+}
+#sec-solidworld .world-alianca-logo-opcao {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.16);
+    border-radius: 12px; padding: 8px 4px; cursor: pointer; color: #e8f3e8;
+    font-size: .72em; line-height: 1.25; text-align: center;
+}
+#sec-solidworld .world-alianca-logo-opcao:hover { border-color: rgba(212,175,55,.7); }
+#sec-solidworld .world-alianca-logo-sel {
+    border-color: #d4af37; background: rgba(212,175,55,.16);
+    box-shadow: 0 0 0 2px rgba(212,175,55,.35);
+}
+#sec-solidworld .world-alianca-form {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px;
+}
+#sec-solidworld .world-alianca-form label { display: flex; flex-direction: column; gap: 4px; font-size: .88em; color: #d7e8d7; flex: 1 1 180px; min-width: 0; }
+#sec-solidworld .world-alianca-busca-resultado {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; line-height: 1.4;
+}
+#sec-solidworld .world-alianca-ajuda-linha {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.09); line-height: 1.45;
+}
+#sec-solidworld .world-alianca-ajuda-linha svg { flex: 0 0 auto; margin-top: 2px; }
+#sec-solidworld .world-alianca-missao {
+    background: linear-gradient(145deg, rgba(212,175,55,.14), rgba(20,83,45,.35));
+    border: 1px solid rgba(212,175,55,.55); border-radius: 16px;
+    padding: 14px 16px; margin-bottom: 12px;
+}
+#sec-solidworld .world-alianca-missao h4 { margin: 0 0 6px; color: #ffe98a; }
+#sec-solidworld .world-alianca-ranking-linha {
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px;
+    border-radius: 10px; line-height: 1.4; min-width: 0;
+}
+#sec-solidworld .world-alianca-ranking-minha { background: rgba(74,222,128,.14); border: 1px solid rgba(74,222,128,.45); }
+#sec-solidworld .world-alianca-ranking-linha .world-alianca-ranking-nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#sec-solidworld .world-alianca-selo {
+    display: inline-flex; align-items: center; gap: 5px; vertical-align: middle;
+    background: rgba(20,83,45,.55); border: 1px solid rgba(212,175,55,.5);
+    border-radius: 999px; padding: 1px 9px 1px 3px; font-size: .82em; color: #ffe98a;
+    max-width: 100%; overflow-wrap: anywhere;
+}
+#sec-solidworld .world-alianca-ajudar-cidade {
+    background: rgba(74,222,128,.10); border: 1px solid rgba(74,222,128,.4);
+    border-radius: 14px; padding: 12px 14px; margin: 10px 0;
+}
+#sec-solidworld .world-alianca-ajudar-cidade h4 { margin: 0 0 6px; color: #a7f3c9; }
+#sec-solidworld .world-alianca-ajudar-item {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.09); line-height: 1.4;
+}
+#sec-solidworld .world-alianca-ajudar-item:last-child { border-bottom: none; }
+@media (max-width: 640px) {
+    #sec-solidworld .world-alianca-grade { grid-template-columns: 1fr; }
+    #sec-solidworld .world-alianca-membro-acoes { flex-direction: row; flex-wrap: wrap; }
+    #sec-solidworld .world-alianca-topo { padding: 12px; }
+}

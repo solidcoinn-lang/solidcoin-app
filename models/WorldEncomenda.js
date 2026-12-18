@@ -36,6 +36,17 @@ const WorldEncomendaSchema = new mongoose.Schema({
     processandoEm: { type: Date, default: null },
     expiracoes: { type: Number, default: 0 },           // vezes que voltou p/ lista
     pagamentoSC: { type: Number, default: 0 },
+    // §60: ajuda de aliado — unidades já entregues por membros da
+    // aliança do dono (do inventário DELES). A entrega do dono debita
+    // só o restante (quantidade - entregueQuantidade); o pagamento
+    // integral continua indo ao dono da encomenda via pool/tesouraria.
+    // Encomendas existentes nascem com 0 — nada muda.
+    entregueQuantidade: { type: Number, default: 0 },
+    contribuicoes: [{
+        userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+        quantidade: { type: Number, required: true },
+        criadoEm: { type: Date, default: Date.now }
+    }],
     criadoEm: { type: Date, default: Date.now }
 });
 
