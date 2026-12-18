@@ -8193,17 +8193,37 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
         if (!alvo) return res.status(404).json({ sucesso: false, mensagem: 'Usuário não encontrado.' });
         const world = await WorldProfile.findOne({ userId: alvoId });
         if (!world) return res.status(404).json({ sucesso: false, mensagem: 'Este usuário ainda não tem uma cidade.' });
-        // SOMENTE LEITURA: nunca devolve saldo e nenhuma ação é permitida aqui.
-        // §60: informa a aliança do dono e se quem visita é aliado dele
-        // (a ajuda em si vai pela rota /aliancas/ajudar, validada lá).
+        // Nunca devolve saldo/e-mail. §61: qualquer visitante pode AJUDAR
+        // (regar/alimentar/dar água/encomendas) — a ajuda em si vai pelas
+        // rotas /aliancas/ajudar*, validadas lá; colher/vender/mover/
+        // remover nada alheio continua proibido.
         const aliancaAlvo = await WorldAlliance.findOne({ membros: alvoId }).select('nome logoId membros').lean();
         const souAliado = !!(aliancaAlvo && (aliancaAlvo.membros || []).map(String).includes(String(req.session.user.id))
             && String(req.session.user.id) !== alvoId);
+        const podeAjudar = String(req.session.user.id) !== alvoId && !world.suspenso;
+        let encomendasAceitas = [];
+        let ajudasRecentesRecebidas = [];
+        let ajudasHojeVisita = 0;
+        if (podeAjudar) {
+            await worldEncomendasExpirar(new Date());
+            const ordens = await WorldEncomenda.find({ jogadorId: alvoId, status: 'aceita' })
+                .sort({ prazoEntregaEm: 1 }).lean();
+            const invVisita = serializarInventario(await obterInventarioMundo(req.session.user.id));
+            encomendasAceitas = ordens.map(o => ({ ...worldEncomendaSerializar(o, invVisita), donoId: alvoId, donoNome: alvo.nome || 'Construtor' }));
+            const ajudasDocs = await WorldAllianceHelp.find({ ajudadoId: alvoId }).sort({ criadoEm: -1 }).limit(10).lean();
+            ajudasRecentesRecebidas = await worldAjudasSerializar(ajudasDocs, req.session.user.id);
+            ajudasHojeVisita = await worldAliancaAjudasHoje(req.session.user.id);
+        }
         const agora = Date.now();
         res.json({ sucesso: true, cidade: {
             userId: alvo._id, nome: alvo.nome || 'Construtor', level: world.level, xp: world.xp, xpTotal: world.xpTotal,
             alianca: aliancaAlvo ? { nome: aliancaAlvo.nome, logoId: aliancaAlvo.logoId || 'folha_dourada', totalMembros: (aliancaAlvo.membros || []).length } : null,
             souAliado,
+            podeAjudar,
+            encomendasAceitas,
+            ajudasRecentesRecebidas,
+            ajudasHoje: ajudasHojeVisita,
+            ajudasRestantesHoje: Math.max(0, WORLD_ALIANCA_AJUDAS_DIA - ajudasHojeVisita),
             grade: worldTamanhoGrade(world.level), totalHarvestedSC: world.totalHarvestedSC,
             desbloqueios: world.desbloqueios || [],
             cells: world.cells.map(c => {
@@ -8532,18 +8552,46 @@ async function worldAliancaMissaoAtual() {
     }
     return missao;
 }
+// §61: alianca = aliança COMUM dos dois (null quando não são aliados).
+// Ajuda fora de aliança registra igual e conta no limite diário, mas
+// NÃO soma pontos na aliança nem progresso da missão mensal (que conta
+// por aliancaId) — pontos/missão só entre membros.
 async function worldAliancaRegistrarAjuda(alianca, ajudanteId, ajudadoId, tipo, detalhe, quantidade, pontos) {
     const ajuda = await new WorldAllianceHelp({
-        aliancaId: alianca._id, ajudanteId, ajudadoId, tipo, detalhe,
+        aliancaId: alianca ? alianca._id : null, entreAliados: !!alianca,
+        ajudanteId, ajudadoId, tipo, detalhe,
         quantidade, pontos, diaBahia: worldDiaBahiaStr(new Date())
     }).save();
-    await WorldAlliance.updateOne(
-        { _id: alianca._id, 'membrosDetalhe.userId': ajudanteId },
-        { $inc: { 'membrosDetalhe.$.pontosAjuda': pontos }, $set: { atualizadoEm: new Date() } });
+    if (alianca) {
+        await WorldAlliance.updateOne(
+            { _id: alianca._id, 'membrosDetalhe.userId': ajudanteId },
+            { $inc: { 'membrosDetalhe.$.pontosAjuda': pontos }, $set: { atualizadoEm: new Date() } });
+    }
     return ajuda;
+}
+// Aliança comum entre dois jogadores (null se não forem aliados).
+async function worldAliancaComum(userIdA, userIdB) {
+    const minha = await worldAliancaDoUsuario(userIdA);
+    return (minha && worldAliancaCargo(minha, userIdB)) ? minha : null;
 }
 async function worldAliancaAjudasHoje(userId) {
     return WorldAllianceHelp.countDocuments({ ajudanteId: userId, diaBahia: worldDiaBahiaStr(new Date()) });
+}
+
+// Serializa registros de ajuda com nomes (nunca e-mail/saldo).
+async function worldAjudasSerializar(ajudas, userId) {
+    const ids = [...new Set(ajudas.flatMap(h => [String(h.ajudanteId), String(h.ajudadoId)]))];
+    const nomes = {};
+    for (const u of await User.find({ _id: { $in: ids } }).select('nome').lean()) nomes[String(u._id)] = u.nome;
+    return ajudas.map(h => ({
+        id: String(h._id), tipo: h.tipo, detalhe: h.detalhe, quantidade: h.quantidade, pontos: h.pontos,
+        entreAliados: h.entreAliados !== false,
+        ajudanteNome: nomes[String(h.ajudanteId)] || 'Construtor',
+        ajudadoNome: nomes[String(h.ajudadoId)] || 'Construtor',
+        souAjudante: String(h.ajudanteId) === String(userId),
+        souAjudado: String(h.ajudadoId) === String(userId),
+        criadoEm: h.criadoEm
+    }));
 }
 
 app.get('/api/world/aliancas', checkAuthenticated, async (req, res) => {
@@ -8570,19 +8618,15 @@ app.get('/api/world/aliancas', checkAuthenticated, async (req, res) => {
         }
         let ajudasRecentes = [];
         let encomendasAliados = [];
+        // §61: ajuda de/para visitantes fora da aliança, visível p/ quem
+        // recebe mesmo sem ter aliança.
+        const ajudasVisitantesDocs = await WorldAllianceHelp.find({
+            entreAliados: false, $or: [{ ajudanteId: userId }, { ajudadoId: userId }]
+        }).sort({ criadoEm: -1 }).limit(20).lean();
+        const ajudasVisitantes = await worldAjudasSerializar(ajudasVisitantesDocs, userId);
         if (minha) {
             const ajudas = await WorldAllianceHelp.find({ aliancaId: minha._id }).sort({ criadoEm: -1 }).limit(20).lean();
-            const idsAjuda = [...new Set(ajudas.flatMap(h => [String(h.ajudanteId), String(h.ajudadoId)]))];
-            const nomesAjuda = {};
-            for (const u of await User.find({ _id: { $in: idsAjuda } }).select('nome').lean()) nomesAjuda[String(u._id)] = u.nome;
-            ajudasRecentes = ajudas.map(h => ({
-                id: String(h._id), tipo: h.tipo, detalhe: h.detalhe, quantidade: h.quantidade, pontos: h.pontos,
-                ajudanteNome: nomesAjuda[String(h.ajudanteId)] || 'Construtor',
-                ajudadoNome: nomesAjuda[String(h.ajudadoId)] || 'Construtor',
-                souAjudante: String(h.ajudanteId) === String(userId),
-                souAjudado: String(h.ajudadoId) === String(userId),
-                criadoEm: h.criadoEm
-            }));
+            ajudasRecentes = await worldAjudasSerializar(ajudas, userId);
             await worldEncomendasExpirar(new Date());
             const aliadosIds = (minha.membros || []).map(String).filter(id => id !== String(userId));
             if (aliadosIds.length) {
@@ -8617,6 +8661,7 @@ app.get('/api/world/aliancas', checkAuthenticated, async (req, res) => {
             convitesRecebidos,
             aliancas: todas.map(worldAliancaResumo),
             ajudasRecentes,
+            ajudasVisitantes,
             ajudasHoje, ajudasRestantesHoje: Math.max(0, WORLD_ALIANCA_AJUDAS_DIA - ajudasHoje),
             encomendasAliados,
             missaoMes
@@ -8895,7 +8940,7 @@ app.post('/api/world/aliancas/cargo', checkAuthenticated, async (req, res) => {
     }
 });
 
-// Ajuda na cidade do aliado: regar | alimentar | dar-agua.
+// Ajuda na cidade visitada (§61: aliado ou não): regar | alimentar | dar-agua.
 // Custo do ajudante; ajudante nunca colhe/vende/move/remove nada.
 app.post('/api/world/aliancas/ajudar', checkAuthenticated, worldTravaUsuario, async (req, res) => {
     try {
@@ -8907,13 +8952,12 @@ app.post('/api/world/aliancas/ajudar', checkAuthenticated, worldTravaUsuario, as
         const todos = req.body.todos === true;
         const moradorIdx = (req.body.moradorIdx !== undefined && req.body.moradorIdx !== null) ? parseInt(req.body.moradorIdx, 10) : null;
         if (!['regar', 'alimentar', 'dar-agua'].includes(tipo)) return res.status(400).json({ sucesso: false, mensagem: 'Tipo de ajuda inválido (use regar, alimentar ou dar-agua).' });
-        if (!mongoose.Types.ObjectId.isValid(alvoId)) return res.status(400).json({ sucesso: false, mensagem: 'Aliado inválido.' });
-        if (alvoId === String(ajudanteId)) return res.status(400).json({ sucesso: false, mensagem: 'Para cuidar da sua própria cidade, use os botões dela. A ajuda é para os aliados!' });
+        if (!mongoose.Types.ObjectId.isValid(alvoId)) return res.status(400).json({ sucesso: false, mensagem: 'Jogador inválido.' });
+        if (alvoId === String(ajudanteId)) return res.status(400).json({ sucesso: false, mensagem: 'Para cuidar da sua própria cidade, use os botões dela. A ajuda é para os outros jogadores!' });
         if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
-        const minha = await worldAliancaDoUsuario(ajudanteId);
-        if (!minha || !worldAliancaCargo(minha, alvoId)) {
-            return res.status(403).json({ sucesso: false, mensagem: 'Só membros da mesma aliança podem se ajudar. Este jogador não é seu aliado.' });
-        }
+        // §61: qualquer visitante pode ajudar, aliado ou não. A aliança
+        // comum (se houver) só decide pontos/missão mensal.
+        const minha = await worldAliancaComum(ajudanteId, alvoId);
         const ajudasHoje = await worldAliancaAjudasHoje(ajudanteId);
         if (ajudasHoje >= WORLD_ALIANCA_AJUDAS_DIA) {
             return res.status(400).json({ sucesso: false, mensagem: `Você já fez ${WORLD_ALIANCA_AJUDAS_DIA} ajudas hoje (limite diário). Volte amanhã para ajudar de novo!` });
@@ -8921,12 +8965,12 @@ app.post('/api/world/aliancas/ajudar', checkAuthenticated, worldTravaUsuario, as
         const meuMundo = await obterPerfilMundo(ajudanteId);
         if (meuMundo.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
         const mundoAlvo = await WorldProfile.findOne({ userId: alvoId });
-        if (!mundoAlvo) return res.status(400).json({ sucesso: false, mensagem: 'Este aliado ainda não tem uma cidade.' });
-        if (mundoAlvo.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'A cidade deste aliado está suspensa no SolidWorld.' });
+        if (!mundoAlvo) return res.status(400).json({ sucesso: false, mensagem: 'Este jogador ainda não tem uma cidade.' });
+        if (mundoAlvo.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'A cidade deste jogador está suspensa no SolidWorld.' });
         const alvoUser = await User.findById(alvoId).select('nome').lean();
-        const nomeAlvo = alvoUser ? alvoUser.nome : 'seu aliado';
+        const nomeAlvo = alvoUser ? alvoUser.nome : 'este jogador';
         const celula = mundoAlvo.cells.find(c => c.x === x && c.y === y);
-        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote da cidade do aliado.' });
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote da cidade visitada.' });
         const agora = Date.now();
         let needs = [];
         let detalhe = '';
@@ -9051,16 +9095,16 @@ app.post('/api/world/aliancas/ajudar', checkAuthenticated, worldTravaUsuario, as
         res.json({
             sucesso: true,
             mensagem: `${detalhe}. +${pontos} ponto(s) de ajuda! (custo saiu do seu inventário)`,
-            pontos, ajudasHoje: ajudasHoje + 1,
+            pontos, entreAliados: !!minha, ajudasHoje: ajudasHoje + 1,
             ajudasRestantesHoje: Math.max(0, WORLD_ALIANCA_AJUDAS_DIA - ajudasHoje - 1),
             inventario: invApos, consumidos: needs
         });
     } catch (e) {
-        res.status(500).json({ sucesso: false, mensagem: 'Erro ao ajudar o aliado.' });
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao ajudar este jogador.' });
     }
 });
 
-// Ajudar encomenda aceita do aliado com itens do PRÓPRIO inventário
+// Ajudar encomenda aceita de outro jogador (§61) com itens do PRÓPRIO inventário
 // (parcial ou total). Completou: pagamento integral ao DONO via
 // pool/tesouraria (§56); ajudante ganha pontos, nenhum SC criado.
 app.post('/api/world/aliancas/ajudar-encomenda', checkAuthenticated, worldTravaUsuario, async (req, res) => {
@@ -9074,12 +9118,10 @@ app.post('/api/world/aliancas/ajudar-encomenda', checkAuthenticated, worldTravaU
         const ordem = await WorldEncomenda.findById(encomendaId).lean();
         if (!ordem || ordem.status !== 'aceita') return res.status(400).json({ sucesso: false, mensagem: 'Esta encomenda não está aceita no momento.' });
         if (String(ordem.jogadorId) === String(ajudanteId)) {
-            return res.status(400).json({ sucesso: false, mensagem: 'Esta encomenda é sua — entregue na aba Encomendas. A ajuda é para as encomendas dos aliados!' });
+            return res.status(400).json({ sucesso: false, mensagem: 'Esta encomenda é sua — entregue na aba Encomendas. A ajuda é para as encomendas dos outros jogadores!' });
         }
-        const minha = await worldAliancaDoUsuario(ajudanteId);
-        if (!minha || !worldAliancaCargo(minha, ordem.jogadorId)) {
-            return res.status(403).json({ sucesso: false, mensagem: 'Só membros da mesma aliança podem ajudar nas encomendas. O dono desta encomenda não é seu aliado.' });
-        }
+        // §61: qualquer visitante pode ajudar na encomenda, aliado ou não.
+        const minha = await worldAliancaComum(ajudanteId, ordem.jogadorId);
         const ajudasHoje = await worldAliancaAjudasHoje(ajudanteId);
         if (ajudasHoje >= WORLD_ALIANCA_AJUDAS_DIA) {
             return res.status(400).json({ sucesso: false, mensagem: `Você já fez ${WORLD_ALIANCA_AJUDAS_DIA} ajudas hoje (limite diário). Volte amanhã para ajudar de novo!` });
@@ -9116,7 +9158,7 @@ app.post('/api/world/aliancas/ajudar-encomenda', checkAuthenticated, worldTravaU
             return res.status(400).json({ sucesso: false, mensagem: 'A encomenda mudou enquanto você ajudava (completou ou venceu o prazo). Seus itens foram devolvidos.' });
         }
         const dono = await User.findById(ordem.jogadorId).select('nome').lean();
-        const nomeDono = dono ? dono.nome : 'seu aliado';
+        const nomeDono = dono ? dono.nome : 'este jogador';
         const npc = worldNpcEncomenda(ordem.npcId) || {};
         const completa = atualizada.entregueQuantidade >= atualizada.quantidade;
         let pagamento = null;
@@ -9135,7 +9177,7 @@ app.post('/api/world/aliancas/ajudar-encomenda', checkAuthenticated, worldTravaU
                     if (!consumiu) throw new Error('pool');
                     poolConsumida = true;
                     const pagto = await distribuirRecompensaMundo(ordem.jogadorId, ordem.totalSC,
-                        `Encomenda SolidWorld — ${npc.nome || ordem.npcId} (${npc.negocio || ''}): ${ordem.quantidade}x ${worldNomeProdutoServidor(ordem.produto)} (com ajuda da aliança)`);
+                        `Encomenda SolidWorld — ${npc.nome || ordem.npcId} (${npc.negocio || ''}): ${ordem.quantidade}x ${worldNomeProdutoServidor(ordem.produto)} (com ajuda de outro jogador)`);
                     if (!pagto.ok) throw new Error(pagto.erro);
                     await WorldEncomenda.updateOne({ _id: ordem._id, status: 'processando' },
                         { $set: { status: 'entregue', entregueEm: new Date(), processandoEm: null, pagamentoSC: ordem.totalSC } });
@@ -9163,13 +9205,13 @@ app.post('/api/world/aliancas/ajudar-encomenda', checkAuthenticated, worldTravaU
             sucesso: true, mensagem, completa,
             entregueQuantidade: atualizada.entregueQuantidade,
             restante: Math.max(0, atualizada.quantidade - atualizada.entregueQuantidade),
-            pagamento, pontos: quantidade,
+            pagamento, pontos: quantidade, entreAliados: !!minha,
             ajudasHoje: ajudasHoje + 1,
             ajudasRestantesHoje: Math.max(0, WORLD_ALIANCA_AJUDAS_DIA - ajudasHoje - 1),
             inventario: invApos
         });
     } catch (e) {
-        res.status(500).json({ sucesso: false, mensagem: 'Erro ao ajudar na encomenda do aliado.' });
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao ajudar nesta encomenda.' });
     }
 });
 

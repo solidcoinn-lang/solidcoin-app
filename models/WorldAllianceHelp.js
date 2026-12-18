@@ -1,5 +1,6 @@
 // models/WorldAllianceHelp.js
-// SolidWorld — registro de ajuda entre membros da mesma aliança (§60).
+// SolidWorld — registro de ajuda entre jogadores (§60 alianças;
+// §61 qualquer visitante pode ajudar, mesmo sem aliança).
 // Cada ajuda (regar/alimentar/dar água/encomenda) grava quem ajudou,
 // quem recebeu, o quê, quantos pontos valeu e o dia (America/Bahia,
 // p/ o limite diário anti-abuso). Quem recebe vê este registro na aba
@@ -7,7 +8,8 @@
 const mongoose = require('mongoose');
 
 const WorldAllianceHelpSchema = new mongoose.Schema({
-    aliancaId: { type: mongoose.Schema.Types.ObjectId, ref: 'WorldAlliance', required: true, index: true },
+    aliancaId: { type: mongoose.Schema.Types.ObjectId, ref: 'WorldAlliance', default: null, index: true }, // null = ajuda fora de aliança (§61)
+    entreAliados: { type: Boolean, default: true }, // §61: só entre aliados conta p/ pontos da aliança/missão mensal
     ajudanteId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     ajudadoId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     tipo: { type: String, enum: ['regar', 'alimentar', 'dar-agua', 'encomenda'], required: true },

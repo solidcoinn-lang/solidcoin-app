@@ -8868,7 +8868,7 @@
             if (!worldAliancas) { el.innerHTML = '<p style="color:#aaa;text-align:center;">Carregando alianças...</p>'; return; }
             const d = worldAliancas;
             const regras = d.regras || {};
-            let html = `<p class="world-panel-sub">Junte-se aos amigos e ajudem-se de todos os modos: <strong>regar as plantas</strong>, <strong>alimentar e dar água aos animais</strong> e <strong>cumprir as encomendas</strong> uns dos outros. A ajuda usa a água, a ração e os itens de quem ajuda — e rende pontos de ajuda. Limite de <strong>${regras.ajudasPorDia} ajudas por dia</strong> (você fez ${d.ajudasHoje || 0} hoje, restam ${d.ajudasRestantesHoje}).</p>`;
+            let html = `<p class="world-panel-sub">Junte-se aos amigos e ajudem-se de todos os modos — e você também pode ajudar <strong>qualquer jogador</strong> ao visitar a cidade dele, mesmo sem aliança: <strong>regar as plantas</strong>, <strong>alimentar e dar água aos animais</strong> e <strong>cumprir as encomendas</strong> uns dos outros. A ajuda usa a água, a ração e os itens de quem ajuda — e rende pontos de ajuda. Limite de <strong>${regras.ajudasPorDia} ajudas por dia</strong> (você fez ${d.ajudasHoje || 0} hoje, restam ${d.ajudasRestantesHoje}).</p>`;
             // Convites recebidos
             if ((d.convitesRecebidos || []).length) {
                 html += `<h4 class="world-panel-subtitulo">Convites para você</h4>` + d.convitesRecebidos.map(c =>
@@ -8973,6 +8973,17 @@
                     html += '<p style="color:#aaa;">Nenhuma ajuda ainda — visite a cidade de um aliado e seja o primeiro a ajudar!</p>';
                 }
             }
+            // §61: ajuda de/para visitantes fora da aliança
+            html += `<h4 class="world-panel-subtitulo">Ajuda de visitantes (fora da aliança)</h4>`;
+            if ((d.ajudasVisitantes || []).length) {
+                const iconeAjudaV = { regar: 'agua', alimentar: 'racao_galinha', 'dar-agua': 'agua', encomenda: 'aba_encomendas' };
+                html += d.ajudasVisitantes.map(h =>
+                    `<div class="world-alianca-ajuda-linha">${worldSprite(iconeAjudaV[h.tipo] || 'aba_alianca', 26)}
+                        <span><strong>${worldEsc(h.ajudanteNome)}</strong>${h.souAjudante ? ' (você)' : ''} ajudou <strong>${worldEsc(h.ajudadoNome)}</strong>${h.souAjudado ? ' (você)' : ''}: ${worldEsc(h.detalhe)}<br>
+                        <span style="color:#aaa;font-size:.82em;">${new Date(h.criadoEm).toLocaleString('pt-BR')}</span></span></div>`).join('');
+            } else {
+                html += '<p style="color:#aaa;">Nenhuma ajuda de visitante ainda — visite a cidade de qualquer jogador nos Rankings e ajude regando, alimentando ou nas encomendas dele!</p>';
+            }
             // Todas as alianças + missão (para quem ainda não tem aliança)
             if (!d.minha) html += worldAliancaMissaoHtml();
             html += `<h4 class="world-panel-subtitulo">Alianças da comunidade</h4>`;
@@ -9066,23 +9077,25 @@
         async function worldConvidarAlianca(userId, nome) {
             await worldAliancaPost('/api/world/aliancas/convidar', { userId }, 'abrir');
         }
-        async function worldAjudarEncomendaAliado(encomendaId) {
+        async function worldAjudarEncomendaAliado(encomendaId, alvoUserId, alvoNome) {
             if (worldBloqueado()) return;
             const input = document.getElementById(`world-alianca-enc-qtd-${encomendaId}`);
             const quantidade = input ? parseInt(input.value, 10) : 1;
             if (!Number.isInteger(quantidade) || quantidade <= 0) { worldMostrarMsg('Quantidade inválida.', true); return; }
-            if (!confirm(`Ajudar com ${quantidade} unidade(s) do SEU inventário nesta encomenda do aliado?\n\n• Os itens saem do seu inventário\n• O pagamento em SC vai para o dono da encomenda\n• Você ganha ${quantidade} ponto(s) de ajuda`)) return;
-            await worldAliancaPost('/api/world/aliancas/ajudar-encomenda', { encomendaId, quantidade }, 'vender');
+            if (!confirm(`Ajudar com ${quantidade} unidade(s) do SEU inventário nesta encomenda?\n\n• Os itens saem do seu inventário\n• O pagamento em SC vai para o dono da encomenda\n• Você ganha ${quantidade} ponto(s) de ajuda`)) return;
+            const data = await worldAliancaPost('/api/world/aliancas/ajudar-encomenda', { encomendaId, quantidade }, 'vender');
+            if (data && data.sucesso && alvoUserId) worldVisitarCidade(alvoUserId, alvoNome);
         }
         function worldVisitarAliado(userId, nome) {
             worldTrocarAba('rankings');
             worldVisitarCidade(userId, nome);
         }
-        // Painel de ajuda na visita à cidade do aliado (§60): lista o que
-        // precisa de ajuda (plantas p/ regar, animais com fome/sede) com
-        // botões que chamam /aliancas/ajudar. Nunca colhe/vende/move.
+        // Painel de ajuda na visita (§60 aliado; §61 qualquer jogador):
+        // lista o que precisa de ajuda (plantas p/ regar, animais com
+        // fome/sede, encomendas aceitas) com botões que chamam
+        // /aliancas/ajudar*. Nunca colhe/vende/move/remove nada alheio.
         function worldAliancaAjudaCidadeHtml(cidade) {
-            if (!cidade.souAliado) return '';
+            if (!cidade.podeAjudar) return '';
             const itens = [];
             (cidade.cells || []).forEach(c => {
                 if (c.plantio && c.plantio.precisaRegaHoje) {
@@ -9105,10 +9118,27 @@
                     }
                 }
             });
+            const encomendas = (cidade.encomendasAceitas || []).map(o => {
+                const restante = o.restanteQuantidade !== undefined ? o.restanteQuantidade : o.quantidade;
+                return `<div class="world-alianca-ajudar-item">${worldSprite(o.produto, 36)}
+                    <span style="flex:1 1 auto;min-width:0;"><strong>Encomenda:</strong> ${worldEsc(o.npcNome)} (${worldEsc(o.negocio)}) quer <strong>${o.quantidade}x ${worldEsc(o.produtoNome)}</strong> por ${o.totalSC} SC p/ ${worldEsc(cidade.nome)} • já entregue ${o.entregueQuantidade || 0}, faltam <strong>${restante}</strong> • no seu inventário: <strong>${o.temNoInventario}</strong> • prazo ${o.diasRestantes} dia(s)</span>
+                    <span class="world-encomenda-acoes">
+                        <input id="world-alianca-enc-qtd-${worldEsc(o.id)}" type="number" min="1" max="${restante}" value="${Math.min(restante, Math.max(1, o.temNoInventario))}" class="world-input world-input-qtd" aria-label="Quantidade para ajudar na encomenda">
+                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#22c55e;color:#000;" onclick="worldAjudarEncomendaAliado('${worldEsc(o.id)}', '${worldEsc(cidade.userId)}', '${worldEsc(cidade.nome)}')">${worldIconesBotaoHtml([o.produto])} Ajudar com itens meus</button>
+                    </span></div>`;
+            }).join('');
+            const recentes = (cidade.ajudasRecentesRecebidas || []).length
+                ? `<p class="world-panel-sub" style="text-align:left;margin:10px 0 4px;"><strong>Quem já ajudou ${worldEsc(cidade.nome)}:</strong></p>` +
+                    cidade.ajudasRecentesRecebidas.map(h => `<div class="world-alianca-ajuda-linha">${worldSprite({ regar: 'agua', alimentar: 'racao_galinha', 'dar-agua': 'agua', encomenda: 'aba_encomendas' }[h.tipo] || 'aba_alianca', 24)}<span><strong>${worldEsc(h.ajudanteNome)}</strong>${h.souAjudante ? ' (você)' : ''}: ${worldEsc(h.detalhe)} <span style="color:#aaa;font-size:.82em;">${new Date(h.criadoEm).toLocaleString('pt-BR')}</span></span></div>`).join('')
+                : '';
+            const semAjuda = !itens.length && !encomendas;
             return `<div class="world-alianca-ajudar-cidade">
-                <h4>${worldIconesBotaoHtml(['aba_alianca'], 20)} Ajudar ${worldEsc(cidade.nome)} (seu aliado)</h4>
-                <p class="world-panel-sub" style="text-align:left;">A ajuda usa a sua água e a sua ração, rende pontos de ajuda e fica registrada para ${worldEsc(cidade.nome)} ver. Você nunca colhe, vende ou move nada da cidade dele.</p>
-                ${itens.length ? itens.join('') : '<p style="color:#a7f3c9;margin:0;">Nada precisando de ajuda agora: plantas regadas e animais alimentados e com água neste ciclo.</p>'}
+                <h4>${worldIconesBotaoHtml(['aba_alianca'], 20)} Ajudar ${worldEsc(cidade.nome)}${cidade.souAliado ? ' (seu aliado)' : ''}</h4>
+                <p class="world-panel-sub" style="text-align:left;">Você pode ajudar ${cidade.souAliado ? 'seu aliado' : 'este jogador, mesmo sem aliança'}: a ajuda usa a sua água, a sua ração e os seus itens, rende pontos de ajuda e fica registrada para ${worldEsc(cidade.nome)} ver. Ajudas hoje: <strong>${cidade.ajudasHoje || 0}/20</strong> (restam ${cidade.ajudasRestantesHoje}). Você nunca colhe, vende ou move nada da cidade dele.</p>
+                ${itens.join('')}
+                ${encomendas ? `<p class="world-panel-sub" style="text-align:left;margin:10px 0 4px;"><strong>Encomendas aceitas de ${worldEsc(cidade.nome)}:</strong></p>${encomendas}` : ''}
+                ${semAjuda ? '<p style="color:#a7f3c9;margin:0;">Nada precisando de ajuda agora: plantas regadas, animais alimentados e com água neste ciclo e nenhuma encomenda aceita.</p>' : ''}
+                ${recentes}
             </div>`;
         }
         async function worldAjudarAliadoCidade(alvoUserId, nome, tipo, x, y) {
@@ -9138,8 +9168,9 @@
                 ? `<div style="overflow-x:auto;"><table class="crush-ranking-table"><thead><tr>${cfg.titulo.map(t => `<th>${t}</th>`).join('')}<th>Visitar</th></tr></thead><tbody>${lista.map(r => `<tr>${cfg.linha(r)}<td>${r.userId ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#2a3345;color:#fff;" onclick="worldVisitarCidade('${worldEsc(r.userId)}', '${worldEsc(r.nome)}')">Visitar</button>` : '<span style="color:#888;font-size:.8em;" title="O ranking do servidor não devolve o id do jogador (ver NOTES §17).">—</span>'}</td></tr>`).join('')}</tbody></table></div>`
                 : '<p style="color:#aaa;text-align:center;">Nenhum jogador neste ranking ainda.</p>';
         }
-        // Visita somente leitura (GET /api/world/visitar/:userId): nunca
-        // devolve saldo e não permite nenhuma ação na cidade visitada.
+        // Visita (GET /api/world/visitar/:userId): nunca devolve saldo;
+        // §61 qualquer visitante pode ajudar (painel acima do mapa),
+        // sem colher/vender/mover/remover nada da cidade visitada.
         async function worldVisitarCidade(userId, nome) {
             const el = document.getElementById('world-visita');
             if (!el) return;
@@ -9154,7 +9185,7 @@
                 const selos = (c.desbloqueios || []).map(s => `<span class="world-selo">${s === 'padaria_comunitaria' ? 'Padaria Comunitária' : worldEsc(s)}</span>`).join(' ');
                 el.innerHTML = `
                     <h4 class="world-panel-subtitulo">Visitando a cidade de ${worldEsc(nome || c.nome || 'Construtor')} ${c.alianca ? worldAliancaSeloHtml(c.alianca, 22) : ''}</h4>
-                    <p class="world-panel-sub">${c.souAliado ? 'Seu aliado — você pode ajudar abaixo (regar, alimentar e dar água), sem colher, vender ou mover nada.' : 'Somente leitura — sem saldo e sem botões de ação.'} Nível ${c.level} • XP total ${(c.xpTotal || 0).toLocaleString('pt-BR')} • Grade ${c.grade} × ${c.grade} • SC colhido ${c.totalHarvestedSC || 0} ${selos ? '• ' + selos : ''}</p>
+                    <p class="world-panel-sub">${c.podeAjudar ? (c.souAliado ? 'Seu aliado — você pode ajudar abaixo (regar, alimentar, dar água e encomendas), sem colher, vender ou mover nada.' : 'Você pode ajudar este jogador abaixo (regar, alimentar, dar água e encomendas), mesmo sem aliança — sem colher, vender ou mover nada.') : 'Sua cidade — cuide dela na aba Cidade.'} Nível ${c.level} • XP total ${(c.xpTotal || 0).toLocaleString('pt-BR')} • Grade ${c.grade} × ${c.grade} • SC colhido ${c.totalHarvestedSC || 0} ${selos ? '• ' + selos : ''}</p>
                     ${worldAliancaAjudaCidadeHtml(c)}
                     <div id="world-visita-mapa" class="world-visita-mapa"></div>
                     <button type="button" class="world-btn-action" style="background:#2a3345;color:#fff;" onclick="worldFecharVisita()">Fechar visita</button>`;
