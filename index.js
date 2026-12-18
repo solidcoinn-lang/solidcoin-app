@@ -859,6 +859,10 @@ function worldServicosNpc(world) {
     // (pizzaria/sorveteria = Comida, floricultura = Lazer) e cada tipo
     // de loja abastecida dá +5% no aluguel (teto +20%).
     const lojas = worldResumoLojas(world);
+    // §64: épicos com função — Banco com cofre >= 1.000 SC e Centro
+    // Comercial abastecido dão +10% cada no aluguel.
+    const bonusEpicos = ((world.bancoCofreSC || 0) >= WORLD_BANCO_BONUS_MIN_SC && itens.has('banco') ? 0.1 : 0)
+        + (lojas.abastecidasPorTipo.shopping > 0 ? 0.1 : 0);
     const categorias = WORLD_SERVICOS_NPC.map(cat => ({
         id: cat.id,
         nome: cat.nome,
@@ -867,7 +871,7 @@ function worldServicosNpc(world) {
             : cat.id === 'comida'
                 ? (itens.has('mercado') || itens.has('restaurante') || lojas.abastecidasPorTipo.pizzaria > 0 || lojas.abastecidasPorTipo.sorveteria > 0)
                 : cat.id === 'lazer'
-                    ? (itens.has('parque') || itens.has('centro_comunitario') || lojas.abastecidasPorTipo.floricultura > 0)
+                    ? (itens.has('parque') || itens.has('centro_comunitario') || lojas.abastecidasPorTipo.floricultura > 0 || lojas.abastecidasPorTipo.shopping > 0)
                     : cat.itens.some(id => itens.has(id)),
         falta: cat.falta
     }));
@@ -882,7 +886,8 @@ function worldServicosNpc(world) {
         // serviços + os dois bônus; o teto diário de aluguel continua).
         bonusSaude: saude.bonusSaude,
         bonusLojas: lojas.bonusLojas,
-        multiplicador: 0.5 + satisfacao + saude.bonusSaude + lojas.bonusLojas,
+        bonusEpicos,
+        multiplicador: 0.5 + satisfacao + saude.bonusSaude + lojas.bonusLojas + bonusEpicos,
         saude,
         lojas,
         faltando: categorias.filter(c => !c.presente),
@@ -1255,9 +1260,44 @@ const WORLD_LOJAS = {
     floricultura: { nome: 'Floricultura', produtos: ['buque_flores', 'flores'], capacidade: 40, demandaDia: 4,
         textoVazio: 'A Floricultura está sem flores — plante flores, monte buquês aqui e abasteça para os moradores comprarem.' },
     pet_shop:     { nome: 'Pet Shop', produtos: ['racao_gato', 'racao_cachorro'], capacidade: 40, demandaDia: 4,
-        textoVazio: 'O Pet Shop está sem ração — abasteça com Ração de Gato e Ração de Cachorro da Fábrica de Rações para os moradores comprarem.' }
+        textoVazio: 'O Pet Shop está sem ração — abasteça com Ração de Gato e Ração de Cachorro da Fábrica de Rações para os moradores comprarem.' },
+    // §64: Centro Comercial épico vira shopping de verdade — vitrine
+    // de tudo o que a cidade produz, volume e varejo maiores que loja
+    // comum e teto diário PRÓPRIO (não divide o das lojas §63).
+    shopping:     { nome: 'Centro Comercial', capacidade: 100, demandaDia: 10, margem: 1.4, tetoProprioDiaSC: 150,
+        produtos: ['roupa', 'pizza', 'sorvete', 'buque_flores', 'bolo', 'queijo', 'pao', 'geleia', 'suco', 'cha_medicinal', 'comprimido_natural', 'mesa', 'cadeira', 'vela', 'calcados_couro', 'almofada_penas', 'moveis'],
+        textoVazio: 'O Centro Comercial está sem vitrine — abasteça com produtos da sua cidade (roupas, pizzas, bolos, móveis...) para os moradores comprarem no shopping.' }
 };
 const WORLD_LOJAS_TETO_DIA_SC = 100; // teto compartilhado das lojas §63/dia/jogador
+// §64 BANCO ÉPICO: cofre com juros. Jogador deposita SC do saldo
+// (guardado no perfil, fora do saldo — saque devolve o mesmo SC, nada
+// criado), rende 1%/dia sobre o guardado, teto de juros 50 SC/dia e
+// acúmulo máximo de 500 SC entre coletas; juros pagos da tesouraria
+// via distribuirRecompensaMundo (bloqueia sem saldo, sem perder o
+// acúmulo). Cofre >= 1.000 SC: +10% no aluguel (moradores usam o
+// banco). Sem empréstimo: dívida de jogador viraria calote/impressora.
+const WORLD_BANCO_COFRE_CAP_SC = 10000;
+const WORLD_BANCO_JUROS_DIA_PCT = 0.01;
+const WORLD_BANCO_JUROS_TETO_DIA_SC = 50;
+const WORLD_BANCO_JUROS_ACUMULO_CAP_SC = 500;
+const WORLD_BANCO_BONUS_MIN_SC = 1000;
+function worldBancoInfo(world, agoraMs) {
+    const cofre = Math.max(0, Math.floor(world.bancoCofreSC || 0));
+    const jurosDia = Math.min(WORLD_BANCO_JUROS_TETO_DIA_SC, Math.floor(cofre * WORLD_BANCO_JUROS_DIA_PCT));
+    const ultimo = world.ultimoJurosBanco ? new Date(world.ultimoJurosBanco).getTime() : null;
+    const dias = (ultimo && cofre > 0) ? Math.max(0, Math.floor(((agoraMs || Date.now()) - ultimo) / 86400000)) : 0;
+    return {
+        cofreSC: cofre, capacidadeSC: WORLD_BANCO_COFRE_CAP_SC,
+        livreSC: Math.max(0, WORLD_BANCO_COFRE_CAP_SC - cofre),
+        jurosPctDia: WORLD_BANCO_JUROS_DIA_PCT * 100,
+        jurosDiaSC: jurosDia, jurosTetoDiaSC: WORLD_BANCO_JUROS_TETO_DIA_SC,
+        diasAcumulados: dias,
+        jurosAcumuladosSC: Math.min(WORLD_BANCO_JUROS_ACUMULO_CAP_SC, dias * jurosDia),
+        bonusAluguel: cofre >= WORLD_BANCO_BONUS_MIN_SC ? 0.1 : 0,
+        bonusMinSC: WORLD_BANCO_BONUS_MIN_SC,
+        temBanco: (world.cells || []).some(c => c.itemId === 'banco')
+    };
+}
 // Destino de cada produto de loja (texto da cadeia no servidor).
 const WORLD_PRODUTO_LOJA_DESTINO = {
     roupa: 'Abastecer a Loja de Roupas (moradores compram até 4/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas da Fernanda (Empório)',
@@ -1266,9 +1306,10 @@ const WORLD_PRODUTO_LOJA_DESTINO = {
     sorvete: 'Abastecer o freezer da Sorveteria (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado e nas encomendas da Ana (Restaurante)',
     buque_flores: 'Abastecer a Floricultura (moradores compram até 4/dia ao varejo) — ou vender na cidade, no mercado e nas encomendas da Fernanda (Empório)'
 };
-function worldPrecoVarejoLoja(produto) {
+function worldPrecoVarejoLoja(produto, cfg) {
     const cidade = WORLD_PRODUCT_PRICES[produto];
-    return cidade ? Math.max(cidade + 1, Math.round(cidade * 1.25)) : null;
+    const margem = (cfg && cfg.margem) || 1.25;
+    return cidade ? Math.max(cidade + 1, Math.round(cidade * margem)) : null;
 }
 function worldEstoqueLojaCelula(c) {
     const cfg = WORLD_LOJAS[c && c.itemId];
@@ -1280,7 +1321,7 @@ function worldEstoqueLojaCelula(c) {
             nome: worldNomeProdutoServidor(e.produto),
             quantidade: e.quantidade,
             precoCidadeSC: WORLD_PRODUCT_PRICES[e.produto] || null,
-            precoVarejoSC: worldPrecoVarejoLoja(e.produto)
+            precoVarejoSC: worldPrecoVarejoLoja(e.produto, cfg)
         }));
     return { itens, total: itens.reduce((soma, e) => soma + e.quantidade, 0) };
 }
@@ -1293,7 +1334,7 @@ function worldResumoLojas(world) {
         lojas++;
         if (worldEstoqueLojaCelula(c).total > 0) { abastecidas++; abastecidasPorTipo[c.itemId]++; }
     }
-    const tiposAbastecidos = Object.values(abastecidasPorTipo).filter(n => n > 0).length;
+    const tiposAbastecidos = Object.entries(abastecidasPorTipo).filter(([tipo, n]) => tipo !== 'shopping' && n > 0).length; // §64: shopping tem bônus próprio
     return {
         lojas, abastecidas, abastecidasPorTipo,
         bonusLojas: Math.min(0.2, tiposAbastecidos * 0.05)
@@ -1316,14 +1357,16 @@ function worldLojaInfoCelula(c, world) {
         moradores,
         demandaDia: Math.min(cfg.demandaDia, moradores),
         demandaMaxDia: cfg.demandaDia,
-        tetoLojasDiaSC: WORLD_LOJAS_TETO_DIA_SC,
+        tetoLojasDiaSC: cfg.tetoProprioDiaSC || WORLD_LOJAS_TETO_DIA_SC,
+        tetoProprio: !!cfg.tetoProprioDiaSC,
+        margemPct: Math.round((((cfg.margem) || 1.25) - 1) * 100),
         textoVazio: cfg.textoVazio,
         ultimoConsumoEm: c.ultimoConsumoLoja ? new Date(c.ultimoConsumoLoja).getTime() : null,
         produtos: cfg.produtos.map(produto => ({
             produto,
             nome: worldNomeProdutoServidor(produto),
             precoCidadeSC: WORLD_PRODUCT_PRICES[produto] || null,
-            precoVarejoSC: worldPrecoVarejoLoja(produto)
+            precoVarejoSC: worldPrecoVarejoLoja(produto, cfg)
         }))
     };
 }
@@ -1343,13 +1386,20 @@ async function worldProcessarLojasDiario(world, userId) {
     if (moradores <= 0) return avisos;
     const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
     let vendidoHojeSC = await worldLojasHojeSC(userId, inicioDia);
+    // §64: Centro Comercial tem teto próprio (contador separado).
+    const aggShop = await Transaction.aggregate([
+        { $match: { userId, tipo: 'Recompensa SolidWorld', descricao: /^Centro Comercial SolidWorld/, valor: { $gt: 0 }, data: { $gte: inicioDia } } },
+        { $group: { _id: null, total: { $sum: '$valor' } } }
+    ]);
+    let vendidoShoppingHojeSC = (aggShop[0] && aggShop[0].total) || 0;
     for (const c of world.cells) {
         const cfg = WORLD_LOJAS[c.itemId];
         if (!cfg) continue;
         const estoque = worldEstoqueLojaCelula(c);
         if (estoque.total <= 0) { avisos.push(cfg.textoVazio); continue; }
         const demanda = Math.min(cfg.demandaDia, moradores);
-        const tetoRestante = WORLD_LOJAS_TETO_DIA_SC - vendidoHojeSC;
+        const tetoRestante = (cfg.tetoProprioDiaSC || WORLD_LOJAS_TETO_DIA_SC)
+            - (cfg.tetoProprioDiaSC ? vendidoShoppingHojeSC : vendidoHojeSC);
         if (tetoRestante <= 0) continue; // teto compartilhado já atingido
         // Plano de venda (ordem do estoque), só o que cabe no teto.
         const plano = [];
@@ -1357,7 +1407,7 @@ async function worldProcessarLojasDiario(world, userId) {
         for (const e of (c.estoqueLoja || [])) {
             if (restantes <= 0) break;
             if (!cfg.produtos.includes(e.produto) || !(e.quantidade > 0)) continue;
-            const preco = worldPrecoVarejoLoja(e.produto) || 0;
+            const preco = worldPrecoVarejoLoja(e.produto, cfg) || 0;
             if (preco <= 0) continue;
             const qtd = Math.min(e.quantidade, restantes, Math.floor(valorRestante / preco));
             if (qtd <= 0) continue;
@@ -1368,7 +1418,9 @@ async function worldProcessarLojasDiario(world, userId) {
         if (!plano.length || totalSC <= 0) continue;
         // Paga ANTES de consumir: sem saldo, estoque intacto e aviso.
         const pagto = await distribuirRecompensaMundo(userId, totalSC,
-            `Loja SolidWorld — venda na ${cfg.nome} aos moradores (${c.x},${c.y})`);
+            cfg.tetoProprioDiaSC
+                ? `Centro Comercial SolidWorld — venda no shopping aos moradores (${c.x},${c.y})`
+                : `Loja SolidWorld — venda na ${cfg.nome} aos moradores (${c.x},${c.y})`);
         if (!pagto.ok) {
             avisos.push(`Os moradores quiseram comprar na ${cfg.nome}, mas a tesouraria está sem saldo — nada foi vendido hoje.`);
             continue;
@@ -1377,7 +1429,7 @@ async function worldProcessarLojasDiario(world, userId) {
         c.estoqueLoja = (c.estoqueLoja || []).filter(e => e && e.quantidade > 0);
         c.ultimoConsumoLoja = new Date();
         if (typeof c.markModified === 'function') c.markModified('estoqueLoja');
-        if (!pagto.semTransferencia) vendidoHojeSC += totalSC;
+        if (!pagto.semTransferencia) { if (cfg.tetoProprioDiaSC) vendidoShoppingHojeSC += totalSC; else vendidoHojeSC += totalSC; }
         const unidades = plano.reduce((soma, cons) => soma + cons.quantidade, 0);
         const texto = plano.map(cons => `${cons.quantidade} ${worldNomeProdutoServidor(cons.produto)}`).join(' + ');
         avisos.push(`Os moradores compraram ${unidades} ${unidades === 1 ? 'item' : 'itens'} na ${cfg.nome} (${texto}) por ${totalSC} SC!`);
@@ -5383,8 +5435,11 @@ function serializarMundo(world, saldo) {
         lojas: {
             tetoDiaSC: WORLD_LOJAS_TETO_DIA_SC,
             resumo: servicosNpc.lojas,
-            bonusLojas: servicosNpc.bonusLojas || 0
+            bonusLojas: servicosNpc.bonusLojas || 0,
+            bonusEpicos: servicosNpc.bonusEpicos || 0
         },
+        // §64: Banco épico — cofre/juros (fonte única; front só exibe).
+        banco: worldBancoInfo(world, agora),
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
             const plantio = worldCalcularPlantio(c, agora);
@@ -5440,7 +5495,8 @@ function serializarMundo(world, saldo) {
             const reservatorio = worldReservatorioInfo(c, world.cells, agora);
             const remedios = worldSaudeInfoCelula(c, world); // §62: farmácia/hospital
             const loja = worldLojaInfoCelula(c, world); // §63: lojas da vida real
-            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, remedios, loja, residuo: worldResiduoInfo(c, agora) };
+            const banco = c.itemId === 'banco' ? worldBancoInfo(world, agora) : null; // §64
+            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, remedios, loja, banco, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -6607,6 +6663,78 @@ app.post('/api/world/reservatorio/coletar', checkAuthenticated, worldTravaColhei
     }
 });
 
+
+// §64: Banco épico — cofre com juros. { acao: 'depositar'|'sacar'|
+// 'coletar_juros', valor } — depósito sai do saldo p/ o cofre do
+// perfil (escrita condicional dos dois lados, com volta atrás se o
+// segundo lado falhar); saque devolve o mesmo SC ao saldo; juros
+// (1%/dia, teto 50/dia, acúmulo 500) pagos da tesouraria via
+// distribuirRecompensaMundo — sem saldo, acúmulo fica guardado.
+app.post('/api/world/banco', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const acao = String(req.body.acao || '');
+        const valor = parseInt(req.body.valor, 10);
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        if (!world.cells.some(c => c.itemId === 'banco')) return res.status(400).json({ sucesso: false, mensagem: 'Construa um Banco (épico, nível 10) para usar o cofre com juros.' });
+        const responder = async (mensagem, extra = {}) => {
+            const user = await User.findById(req.session.user.id);
+            const mundoAtual = await WorldProfile.findOne({ userId: req.session.user.id });
+            const dados = serializarMundo(mundoAtual, user ? user.saldo : 0);
+            dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+            dados.npcsAvisos = []; dados.remediosAvisos = []; dados.lojasAvisos = [];
+            res.json({ sucesso: true, mensagem, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, ...extra });
+        };
+        if (acao === 'depositar' || acao === 'sacar') {
+            if (!Number.isInteger(valor) || valor < 1) return res.status(400).json({ sucesso: false, mensagem: 'Informe um valor de 1 SC em diante.' });
+            if (acao === 'depositar') {
+                const cofreAntes = Math.floor(world.bancoCofreSC || 0);
+                if (cofreAntes + valor > WORLD_BANCO_COFRE_CAP_SC) return res.status(400).json({ sucesso: false, mensagem: `O cofre guarda até ${WORLD_BANCO_COFRE_CAP_SC} SC (agora tem ${cofreAntes}) — cabem só mais ${WORLD_BANCO_COFRE_CAP_SC - cofreAntes} SC. Nada foi debitado.` });
+                const debitou = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: valor } }, { $inc: { saldo: -valor } });
+                if (!debitou.modifiedCount) {
+                    const user = await User.findById(req.session.user.id);
+                    return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente: você tem ${user ? user.saldo : 0} SC e tentou guardar ${valor} SC no cofre. Nada foi debitado.` });
+                }
+                const creditou = await WorldProfile.updateOne(
+                    { userId: req.session.user.id, bancoCofreSC: { $lte: WORLD_BANCO_COFRE_CAP_SC - valor } },
+                    { $inc: { bancoCofreSC: valor }, $set: { updatedAt: new Date() } });
+                if (!creditou.modifiedCount) {
+                    await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: valor } }); // volta atrás
+                    return res.status(400).json({ sucesso: false, mensagem: 'O cofre encheu nesse instante — depósito desfeito, nada foi debitado.' });
+                }
+                // Primeiro depósito arma o relógio dos juros.
+                await WorldProfile.updateOne({ userId: req.session.user.id, ultimoJurosBanco: null }, { $set: { ultimoJurosBanco: new Date() } });
+                await new Transaction({ userId: req.session.user.id, tipo: 'Banco SolidWorld', descricao: 'Depósito no cofre do Banco SolidWorld', valor: -valor }).save();
+                const info = worldBancoInfo(await WorldProfile.findOne({ userId: req.session.user.id }).lean(), Date.now());
+                return responder(`Guardado! ${valor} SC no cofre do Banco (total: ${info.cofreSC}/${info.capacidadeSC} SC). Rende ${info.jurosDiaSC} SC de juros por dia — saque quando quiser.`, { banco: info });
+            }
+            const retirou = await WorldProfile.updateOne(
+                { userId: req.session.user.id, bancoCofreSC: { $gte: valor } },
+                { $inc: { bancoCofreSC: -valor }, $set: { updatedAt: new Date() } });
+            if (!retirou.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `O cofre tem só ${Math.floor(world.bancoCofreSC || 0)} SC para sacar. Nada foi movimentado.` });
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: valor } });
+            await new Transaction({ userId: req.session.user.id, tipo: 'Banco SolidWorld', descricao: 'Saque do cofre do Banco SolidWorld', valor }).save();
+            const info = worldBancoInfo(await WorldProfile.findOne({ userId: req.session.user.id }).lean(), Date.now());
+            return responder(`Saque feito: ${valor} SC do cofre voltaram para o seu saldo (cofre: ${info.cofreSC}/${info.capacidadeSC} SC).`, { banco: info });
+        }
+        if (acao === 'coletar_juros') {
+            const info = worldBancoInfo(world, Date.now());
+            if (info.jurosAcumuladosSC < 1) return res.status(400).json({ sucesso: false, mensagem: info.cofreSC > 0
+                ? `Ainda sem juros para coletar: o cofre rende ${info.jurosDiaSC} SC por dia inteiro guardado (1% ao dia, teto ${info.jurosTetoDiaSC} SC/dia).`
+                : 'O cofre está vazio — deposite SC no Banco para render juros de 1% ao dia.' });
+            const pagto = await distribuirRecompensaMundo(req.session.user.id, info.jurosAcumuladosSC,
+                `Banco SolidWorld — juros do cofre (${info.diasAcumulados} ${info.diasAcumulados === 1 ? 'dia' : 'dias'} × ${info.jurosDiaSC} SC)`);
+            if (!pagto.ok) return res.status(400).json({ sucesso: false, mensagem: 'A tesouraria está sem saldo para pagar os juros agora — o acúmulo continua guardado no cofre, tente depois.' });
+            const novoUltimo = new Date(new Date(world.ultimoJurosBanco).getTime() + info.diasAcumulados * 86400000);
+            await WorldProfile.updateOne({ userId: req.session.user.id }, { $set: { ultimoJurosBanco: novoUltimo, updatedAt: new Date() } });
+            return responder(`Juros coletados: +${info.jurosAcumuladosSC} SC da tesouraria (${info.diasAcumulados} ${info.diasAcumulados === 1 ? 'dia' : 'dias'} de cofre)!`, { jurosSC: info.jurosAcumuladosSC });
+        }
+        return res.status(400).json({ sucesso: false, mensagem: 'Ação inválida (depositar, sacar ou coletar_juros).' });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao usar o Banco.' });
+    }
+});
+
 // §63: abastecer/retirar do estoque das lojas da vida real.
 // { x, y, produto, quantidade, acao: 'abastecer' | 'retirar' } — o
 // produto sai/volta do inventário do jogador; nada é criado.
@@ -6622,7 +6750,7 @@ app.post('/api/world/lojas/estoque', checkAuthenticated, worldTravaColheita, asy
         const celula = world.cells.find(c => c.x === x && c.y === y);
         if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
         const cfg = WORLD_LOJAS[celula.itemId];
-        if (!cfg) return res.status(400).json({ sucesso: false, mensagem: 'Só as lojas da cidade têm estoque de balcão (Loja de Roupas, Pizzaria, Sorveteria, Floricultura e Pet Shop).' });
+        if (!cfg) return res.status(400).json({ sucesso: false, mensagem: 'Só as lojas da cidade têm estoque de balcão (Loja de Roupas, Pizzaria, Sorveteria, Floricultura, Pet Shop e Centro Comercial).' });
         if (!cfg.produtos.includes(produto)) return res.status(400).json({ sucesso: false, mensagem: `A ${cfg.nome} só vende ${cfg.produtos.map(k => worldNomeProdutoServidor(k)).join(', ')}.` });
         if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > cfg.capacidade) {
             return res.status(400).json({ sucesso: false, mensagem: `Quantidade inválida: informe de 1 a ${cfg.capacidade} unidades.` });

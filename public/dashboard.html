@@ -4373,6 +4373,60 @@
                 worldMostrarMsg('Erro de conexão.', true);
             }
         }
+
+        // §64: Banco épico — cofre com juros (balão e Detalhes).
+        async function worldBancoAcao(acao, valor) {
+            try {
+                const res = await fetch('/api/world/banco', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ acao, valor })
+                });
+                const data = await res.json();
+                if (!data.sucesso) {
+                    const msg = data.mensagem || 'Não deu para usar o Banco agora.';
+                    worldMostrarMsgInspetor(msg, false); worldMostrarMsg(msg, true); worldSom('erro');
+                    return;
+                }
+                worldData = data.mundo;
+                if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                const cel = worldSelectedCell;
+                worldDesenharTudo();
+                if (cel) worldAbrirInspetor(cel.x, cel.y);
+                const icones = [{ chave: 'moeda', rotulo: acao === 'coletar_juros' ? `+${data.jurosSC || 0} SC de juros` : `${valor} SC` }];
+                worldMostrarMsgInspetor(data.mensagem, true, icones);
+                worldMostrarMsg(data.mensagem, false, false, icones);
+                worldSom('vender');
+            } catch (e) {
+                worldMostrarMsgInspetor('Erro de conexão.', false);
+                worldMostrarMsg('Erro de conexão.', true);
+            }
+        }
+        function worldBlocoBanco(x, y, c) {
+            const b = c.banco;
+            if (!b) return '';
+            const saldo = (worldData && worldData.saldo) || 0;
+            const pct = b.capacidadeSC ? b.cofreSC / b.capacidadeSC * 100 : 0;
+            const btn = (rotulo, acao, valor, fundo, disponivel, motivo) => worldBotaoAcao({
+                rotulo: `${worldIconesBotaoHtml(['moeda'])} ${rotulo}`, fundo, pequeno: true, disponivel,
+                motivo, onclick: disponivel ? `worldBancoAcao('${acao}', ${valor})` : undefined
+            });
+            const botoes =
+                btn('Guardar 100 SC', 'depositar', 100, '#1f7a5c', saldo >= 100 && b.livreSC >= 100,
+                    saldo < 100 ? `Você tem ${saldo} SC de saldo — junte 100 SC para o primeiro depósito.` : 'Cofre cheio.') +
+                btn('Guardar 1.000 SC', 'depositar', 1000, '#2f7a3d', saldo >= 1000 && b.livreSC >= 1000,
+                    saldo < 1000 ? `Você tem ${saldo} SC de saldo — faltam ${1000 - saldo} SC para guardar 1.000.` : 'Não cabem mais 1.000 SC no cofre.') +
+                btn('Sacar 100 SC', 'sacar', 100, '#2a3345', b.cofreSC >= 100, `O cofre tem só ${b.cofreSC} SC.`) +
+                (b.cofreSC > 0 ? btn(`Sacar tudo (${b.cofreSC} SC)`, 'sacar', b.cofreSC, '#2a3345', true) : '') +
+                btn(b.jurosAcumuladosSC > 0 ? `Coletar juros (+${b.jurosAcumuladosSC} SC)` : 'Coletar juros',
+                    'coletar_juros', 0, '#9a7629', b.jurosAcumuladosSC > 0,
+                    b.cofreSC > 0 ? `Os juros caem 1x por dia inteiro guardado: ${b.jurosDiaSC} SC/dia. Volte amanhã para coletar.` : 'Deposite SC no cofre para render juros.');
+            return `<div class="world-remedios-bloco">
+                <div class="world-acao-titulo">${worldSprite('banco', 22)} COFRE DO BANCO — ${b.cofreSC}/${b.capacidadeSC} SC</div>
+                <p style="margin:4px 0 8px;">Guarde SC do seu saldo no cofre e ganhe <strong>juros de ${b.jurosPctDia}% ao dia</strong> (hoje: <strong>${b.jurosDiaSC} SC/dia</strong>, teto ${b.jurosTetoDiaSC} SC/dia), pagos da tesouraria ao coletar. Saque quando quiser, sem taxa. Com <strong>${b.bonusMinSC} SC ou mais</strong> guardados, os moradores usam o banco e o <strong>aluguel sobe +10%</strong>${b.bonusAluguel ? ' — <strong>bônus ativo!</strong>' : ''}. Seu saldo: <strong>${saldo} SC</strong>.</p>
+                ${worldBarraProgresso(pct, `Cofre: ${b.cofreSC}/${b.capacidadeSC} SC`, 'world-xp-fill-verde')}
+                <div class="world-remedio-botoes">${botoes}</div>
+            </div>`;
+        }
         function worldBlocoLoja(x, y, c) {
             const r = c.loja;
             if (!r) return '';
@@ -4403,7 +4457,7 @@
                 : '';
             return `<div class="world-remedios-bloco">
                 <div class="world-acao-titulo">${worldSprite((r.itens[0] && r.itens[0].produto) || r.produtos[0].produto, 22)} ESTOQUE DA LOJA — ${r.total}/${r.capacidade}</div>
-                <p style="margin:4px 0 8px;">Os moradores compram até <strong>${r.demandaMaxDia} itens por dia</strong> aqui (1 por morador; hoje: <strong>${r.demandaDia}</strong> com ${r.moradores} ${r.moradores === 1 ? 'morador' : 'moradores'}), ao <strong>preço de varejo</strong> (cidade + 25%), com teto de <strong>${r.tetoLojasDiaSC} SC/dia</strong> para todas as lojas juntas — a venda acontece 1x/dia ao abrir o jogo e o SC sai da tesouraria. Cada tipo de loja abastecida dá <strong>+5% no aluguel</strong> (teto +20%).</p>
+                <p style="margin:4px 0 8px;">Os moradores compram até <strong>${r.demandaMaxDia} itens por dia</strong> aqui (1 por morador; hoje: <strong>${r.demandaDia}</strong> com ${r.moradores} ${r.moradores === 1 ? 'morador' : 'moradores'}), ao <strong>preço de varejo</strong> (cidade + ${r.margemPct || 25}%), com teto de <strong>${r.tetoLojasDiaSC} SC/dia</strong>${r.tetoProprio ? ' só do Centro Comercial' : ' para todas as lojas juntas'} — a venda acontece 1x/dia ao abrir o jogo e o SC sai da tesouraria. ${r.tetoProprio ? 'Shopping abastecido conta como <strong>Lazer</strong> e dá <strong>+10% no aluguel</strong>.' : 'Cada tipo de loja abastecida dá <strong>+5% no aluguel</strong> (teto +20%).'}</p>
                 ${aviso}${linhas}
             </div>`;
         }
@@ -6206,6 +6260,7 @@
             const blocoRemedios = c.remedios ? worldBlocoRemedios(x, y, c) : '';
             // ---------- Lojas da vida real: estoque (§63) ----------
             const blocoLoja = c.loja ? worldBlocoLoja(x, y, c) : '';
+            const blocoBanco = c.banco ? worldBlocoBanco(x, y, c) : '';
             if (c.chocadeira && c.chocadeira.ovos.some(o => o.estado === 'pronto')) {
                 const chaveNascChoc = `chocadeira,${x},${y}`;
                 if (!worldNascimentoTentado.has(chaveNascChoc)) {
@@ -6215,7 +6270,7 @@
             }
 
             // ---------- Nada para fazer (serviço/decoração) ----------
-            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoRemedios || blocoLoja;
+            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoRemedios || blocoLoja || blocoBanco;
             if (!temAcao) {
                 acoes.push('<p style="text-align:center;">Nada para fazer aqui agora — este item é serviço e decoração da sua cidade. Ele ajuda os moradores a ficarem felizes.</p>');
             }
@@ -6248,6 +6303,10 @@
                         ? `Floricultura da cidade: monte <strong>buquês</strong> com as flores plantadas e abasteça — os <strong>moradores compram até 4 por dia</strong> ao varejo. Abastecida, conta como <strong>Lazer</strong> e dá <strong>+5% no aluguel</strong>.`
                         : (c.itemId === 'pet_shop'
                         ? `Pet Shop da cidade: abasteça com <strong>Ração de Gato e Ração de Cachorro</strong> da Fábrica de Rações e os <strong>moradores compram até 4 por dia</strong> ao preço de varejo. Abastecido, dá <strong>+5% no aluguel</strong>.`
+                        : (c.itemId === 'banco'
+                        ? `Banco <strong>épico</strong> da cidade: além de produzir <strong>+20 SC por ciclo</strong> e ser o serviço de <strong>Dinheiro</strong> dos moradores, tem <strong>cofre com juros de 1% ao dia</strong> sobre o SC guardado (teto 50 SC/dia) — e cofre com 1.000 SC ou mais dá <strong>+10% no aluguel</strong>.`
+                        : (c.itemId === 'shopping'
+                        ? `Centro Comercial <strong>épico</strong>: além de produzir <strong>+27 SC por ciclo</strong>, é o <strong>shopping da cidade</strong> — abasteça a vitrine com produtos variados e os <strong>moradores compram até 10 itens por dia</strong> ao varejo (cidade + 40%), com teto próprio de 150 SC/dia. Abastecido, conta como <strong>Lazer</strong> e dá <strong>+10% no aluguel</strong>.`
                         : (c.itemId === 'laboratorio_farmaceutico'
                         ? `Fábrica de remédios: transforma <strong>plantas medicinais</strong> (camomila, hortelã, erva-cidreira, babosa e gengibre) em chá, xarope, pomada e comprimido — para abastecer a <strong>Farmácia</strong> e o <strong>Hospital</strong>.`
                         : (c.itemId === 'frigorifico'
@@ -6258,7 +6317,7 @@
                         ? `${worldIconesBotaoHtml(['moeda'])} Produz <strong>+${item.producao} SC</strong> a cada ${worldData.cicloHoras || 24}h${c.itemId === 'reciclagem' ? ' — e transforma resíduos coletados na cidade em adubo, biogás e reciclados (receitas abaixo)' : ''}`
                         : (receitasAqui.length
                             ? `Prédio de produção — escolha uma receita abaixo para produzir.`
-                            : 'Não produz SC — é moradia e decoração da sua cidade.'))))))))))))))))));
+                            : 'Não produz SC — é moradia e decoração da sua cidade.'))))))))))))))))))));
             const prodRec = (c.producaoRecurso && !c.agua)
                 ? (worldEhPlantaSemente(c)
                     ? `<p>${worldIconesBotaoHtml([c.producaoRecurso.chave])} Na colheita final também rende <strong>+${c.producaoRecurso.quantidade} ${worldNomeProduto(c.producaoRecurso.chave)}</strong> e <strong>+1 ${worldNomeSementeItem(c.itemId)}</strong> (vão para o inventário; a semente serve para plantar de novo sem comprar).</p>`
@@ -6308,6 +6367,7 @@
                 // dos insumos, comprar animal, remover) fica nos Detalhes.
                 const resumoBalao = casa ? blocoCasaBalao
                     : (c.remedios ? `<p>${prod}</p>${blocoRemedios}`
+                    : (c.banco ? `<p>${prod}</p>${blocoBanco}`
                     : (c.loja ? `<p>${prod}</p>${blocoLoja}`
                     : (c.agua ? `${blocoAgua}`
                     : (c.reservatorio ? `${blocoReservatorio}`
@@ -6319,7 +6379,7 @@
                     // o papel no balão, acima das receitas/coleta.
                     : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
                         ? `<p>${prod}</p>${prodRec}`
-                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))))))))));
+                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`)))))))))));
                 const resumoBalaoFinal = resumoBalao + blocoConsumoPredio + blocoSemEstrada;
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
@@ -6329,7 +6389,7 @@
                     </div>
                     <div class="world-balao-corpo">
                         ${resumoBalaoFinal}
-                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio || c.remedios || c.loja) ? '' : `<p>${status}</p>`}
+                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio || c.remedios || c.loja || c.banco) ? '' : `<p>${status}</p>`}
                         <div class="world-o-que-fazer">
                             <h5>O QUE FAZER AQUI</h5>
                             <div id="world-balao-msg" class="world-insp-msg" role="alert"></div>
@@ -7009,6 +7069,8 @@
                 else if (id === 'sorveteria') fase2Linha = `<div class="world-shop-prod" style="color:#f5b8d0;">Fabrica sorvete e vende no freezer: moradores compram até 5/dia • conta como Comida • +5% no aluguel</div>`;
                 else if (id === 'floricultura') fase2Linha = `<div class="world-shop-prod" style="color:#b9f0c9;">Buquês das flores plantadas: moradores compram até 4/dia • conta como Lazer • +5% no aluguel</div>`;
                 else if (id === 'pet_shop') fase2Linha = `<div class="world-shop-prod" style="color:#f6cf8f;">Ração de gato/cachorro para os moradores: até 4/dia do seu estoque • +5% no aluguel</div>`;
+                else if (id === 'banco') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épico: cofre com juros de 1%/dia sobre o SC guardado (teto 50 SC/dia) • cofre com 1.000+ SC dá +10% no aluguel • serviço de Dinheiro</div>`;
+                else if (id === 'shopping') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épico: shopping da cidade — moradores compram até 10 itens/dia da vitrine (varejo cidade +40%, teto próprio 150 SC/dia) • abastecido conta como Lazer e dá +10% no aluguel</div>`;
                 else if (id === 'hospital') fase2Linha = `<div class="world-shop-prod" style="color:#b9f0c9;">Serviço de Saúde • consome até 3 remédios/dia do estoque atendendo os moradores • abastecido dá +10% no aluguel</div>`;
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
