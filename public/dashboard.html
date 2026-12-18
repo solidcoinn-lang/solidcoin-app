@@ -4048,6 +4048,58 @@
                 + '</svg>';
         }
 
+        // Estrada-asfalto COMPLETA (§59, pedido do Amaury em 17/12/2026
+        // com print do losango cinza pequeno + linha tracejada): o
+        // asfalto preenche o losango inteiro do lote, como a água (§58),
+        // SEM linha tracejada atravessada. Textura sutil de asfalto
+        // (pontinhos determinísticos por lote) e meio-fio claro só nas
+        // arestas EXPOSTAS (vizinho que não é estrada): estrada vizinha
+        // (pura ou com construção em cima) funde sem costura — rua
+        // contínua. Construção sobre a estrada desenha o mesmo asfalto
+        // como piso, com o prédio por cima.
+        function worldEhEstradaCelula(c) {
+            return !!c && (c.itemId === 'estrada' || !!c.estradaEmbaixo);
+        }
+        function worldEstradaDesenhoSvg(c, cells) {
+            const porPos = {};
+            (cells || []).forEach(cc => { porPos[cc.x + ',' + cc.y] = cc; });
+            const viz = {
+                norte: worldEhEstradaCelula(porPos[c.x + ',' + (c.y - 1)]),
+                leste: worldEhEstradaCelula(porPos[(c.x + 1) + ',' + c.y]),
+                sul: worldEhEstradaCelula(porPos[c.x + ',' + (c.y + 1)]),
+                oeste: worldEhEstradaCelula(porPos[(c.x - 1) + ',' + c.y])
+            };
+            const ordem = ['norte', 'leste', 'sul', 'oeste'];
+            const expostas = ordem.filter(e => !viz[e]);
+            const cantos = [[36, 0], [72, 18], [36, 36], [0, 18]];
+            let meioFio = '';
+            ordem.forEach((aresta, i) => {
+                if (viz[aresta]) return;
+                const a = cantos[i], b = cantos[(i + 1) % 4];
+                meioFio += ' M' + a[0] + ' ' + a[1] + ' L' + b[0] + ' ' + b[1];
+            });
+            // Pontinhos do asfalto: pseudo-aleatório determinístico do
+            // lote (mesmo desenho a cada redesenho), dentro do losango.
+            let semente = (c.x * 73856093) ^ (c.y * 19349663);
+            const rnd = () => { semente = (semente * 1103515245 + 12345) & 0x7fffffff; return semente / 0x7fffffff; };
+            let pontos = '';
+            for (let i = 0; i < 26; i++) {
+                const px = 6 + rnd() * 60;
+                const limiteY = 18 - Math.abs(px - 36) / 2;
+                const py = 18 + (rnd() * 2 - 1) * Math.max(1, limiteY - 2.5);
+                pontos += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="' + (0.5 + rnd() * 0.7).toFixed(2) + '" fill="' + (rnd() > 0.5 ? '#5b616b' : '#2c3036') + '" opacity="0.55"/>';
+            }
+            const idGrad = 'world-asfalto-grad-' + c.x + '-' + c.y;
+            return '<svg class="world-estrada-desenho" data-expostas="' + expostas.join(' ') + '" viewBox="0 0 72 36" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+                + '<defs><linearGradient id="' + idGrad + '" x1="0" y1="0" x2="1" y2="1">'
+                + '<stop offset="0" stop-color="#4d525b"/><stop offset="1" stop-color="#33373e"/></linearGradient></defs>'
+                + '<polygon points="36,0 72,18 36,36 0,18" fill="url(#' + idGrad + ')"/>'
+                + pontos
+                + '<ellipse cx="30" cy="12" rx="20" ry="5.5" fill="#ffffff" opacity="0.07"/>'
+                + (meioFio ? '<path d="' + meioFio + '" fill="none" stroke="#ddd6c2" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>' : '')
+                + '</svg>';
+        }
+
         // Chão do lote (visual do protótipo aprovado por Amaury em
         // 15/12/2026 + terra/plantações do mesmo dia): losango com
         // gradiente e borda por tipo de item — construção areia, água
@@ -4074,7 +4126,8 @@
             const livre = 'world-chao-terra ' + (((x + y) % 2 === 0) ? 'world-chao-livre-a' : 'world-chao-livre-b');
             if (!itemId) return livre;
             if (itemId === 'rio' || itemId === 'lago') return 'world-chao-agua';
-            if (itemId === 'estrada' || itemId === 'ponte') return 'world-chao-estrada';
+            if (itemId === 'estrada') return 'world-chao-asfalto';
+            if (itemId === 'ponte') return 'world-chao-estrada';
             if (itemId === 'solar') return 'world-chao-solar';
             const cat = worldCategoriaItem(itemId);
             if (cat === 'plantas') {
@@ -4331,10 +4384,20 @@
                         // listras do campo.
                         let extraClasse = '';
                         if (agua) { extraClasse = ' world-cell-water'; }
-                        if (c.itemId === 'estrada') { extraClasse = ' world-iso-road'; }
+                        // §59: asfalto completo (estrada pura ou piso da
+                        // construção em cima), sem sprite/tracejado.
+                        const asfalto = worldEhEstradaCelula(c);
+                        if (asfalto) { extraClasse = ' world-iso-road'; }
+                        // Construindo/movendo fábrica-loja-casa: lote de
+                        // estrada pura acende em verde (pode ir em cima).
+                        const estradaDestino = c.itemId === 'estrada' && (
+                            (worldMover && worldMoverDestinoValido(x, y))
+                            || (!worldMover && worldSelectedItem && worldPodeSobreEstradaItem(worldSelectedItem)));
 
                         let inner = '';
-                        if (agua) {
+                        if (c.itemId === 'estrada') {
+                            inner = '';
+                        } else if (agua) {
                             // Rio/lago: a água É o próprio losango do lote
                             // (fundo azul + brilho + ondas dentro do
                             // .world-iso-ground, recortado pelo clip-path).
@@ -4361,9 +4424,11 @@
                         // Modo mover: a origem pulsa dourada com a etiqueta
                         // "Movendo"; os outros lotes ocupados ficam apagados.
                         const ehOrigemMover = !!(worldMover && worldMover.x === x && worldMover.y === y);
-                        const classeMover = ehOrigemMover ? ' world-mover-origem' : (worldMover ? ' world-mover-apagado' : '');
+                        const classeMover = ehOrigemMover ? ' world-mover-origem'
+                            : (estradaDestino ? ' world-mover-valido world-construir-valido'
+                            : (worldMover ? ' world-mover-apagado' : ''));
                         const etiquetaMover = ehOrigemMover ? '<span class="world-mover-etiqueta">Movendo</span>' : '';
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.agua ? ` — ${c.agua.corpoNome}, ${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros` : ''}${c.reservatorio ? ` — ${c.reservatorio.guardado}/${c.reservatorio.capacidade} litros guardados` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, est)}">${agua ? worldAguaDesenhoSvg(c, 'cidade') : ''}</span>${inner}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.itemId === 'estrada' ? ' — lote de asfalto: fábricas, lojas e casas podem ser construídas em cima' : (c.estradaEmbaixo ? ' — em cima do asfalto da estrada' : '')}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.agua ? ` — ${c.agua.corpoNome}, ${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros` : ''}${c.reservatorio ? ` — ${c.reservatorio.guardado}/${c.reservatorio.capacidade} litros guardados` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${asfalto ? 'world-chao-asfalto' : worldChaoClasse(c.itemId, x, y, est)}">${agua ? worldAguaDesenhoSvg(c, 'cidade') : (asfalto ? worldEstradaDesenhoSvg(c, worldData.cells) : '')}</span>${inner}${estradaDestino ? '<span class="world-mover-alvo" aria-hidden="true"></span>' : ''}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         // Modo mover: lote livre válido acende em verde com
                         // alvo no centro; livre inválido (ex.: tanque longe
@@ -4461,8 +4526,13 @@
         // Estrada num dos 8 lotes vizinhos (vale na diagonal) — espelho
         // visual da regra do servidor, só para acender/apagar lotes.
         function worldTemEstradaPerto(x, y, cells) {
-            return (cells || (worldData && worldData.cells) || []).some(c => c.itemId === 'estrada'
+            return (cells || (worldData && worldData.cells) || []).some(c => worldEhEstradaCelula(c)
                 && Math.abs(c.x - x) <= 1 && Math.abs(c.y - y) <= 1 && !(c.x === x && c.y === y));
+        }
+        // §59: quem pode construir/mover para cima do asfalto (servidor).
+        function worldPodeSobreEstradaItem(itemId) {
+            return !!(worldData && Array.isArray(worldData.podeSobreEstrada)
+                && worldData.podeSobreEstrada.includes(itemId));
         }
         function worldQtdEnergia() {
             const inv = (worldData && worldData.inventario) || worldInventario;
@@ -6300,10 +6370,22 @@
             if (!worldMover || !worldData) return false;
             if (x === worldMover.x && y === worldMover.y) return false;
             if (worldLoteBloqueado(x, y)) return false;
-            if (worldData.cells.some(c => c.x === x && c.y === y)) return false;
-            const depois = worldData.cells.map(c => (c.x === worldMover.x && c.y === worldMover.y)
-                ? { x, y, itemId: c.itemId }
-                : { x: c.x, y: c.y, itemId: c.itemId });
+            const ocupanteMover = worldData.cells.find(c => c.x === x && c.y === y);
+            // §59: destino pode ser estrada pura (vai em cima do asfalto).
+            const destinoEstrada = !!(ocupanteMover && ocupanteMover.itemId === 'estrada'
+                && worldPodeSobreEstradaItem(worldMover.itemId));
+            if (ocupanteMover && !destinoEstrada) return false;
+            const depois = [];
+            worldData.cells.forEach(c => {
+                if (c.x === worldMover.x && c.y === worldMover.y) {
+                    depois.push({ x, y, itemId: c.itemId, estradaEmbaixo: destinoEstrada });
+                    if (c.estradaEmbaixo) depois.push({ x: c.x, y: c.y, itemId: 'estrada', estradaEmbaixo: false });
+                } else if (destinoEstrada && c === ocupanteMover) {
+                    // vira o piso da construção movida
+                } else {
+                    depois.push({ x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo });
+                }
+            });
             const aguas = new Set(depois.filter(c => c.itemId === 'rio' || c.itemId === 'lago').map(c => `${c.x},${c.y}`));
             if (depois.some(c => ((worldData.catalogo[c.itemId] || {}).precisaAgua)
                 && ![[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]].some(([vx, vy]) => aguas.has(`${vx},${vy}`)))) {
@@ -6318,7 +6400,7 @@
             if (semAguaReservatorio) return false;
             // §45: fábrica/casa só vai para lote vizinho de estrada; e
             // mover a estrada não pode deixar sem estrada quem tinha.
-            if (worldPrecisaEstradaItem(worldMover.itemId) && !worldTemEstradaPerto(x, y, depois)) return false;
+            if (worldPrecisaEstradaItem(worldMover.itemId) && !destinoEstrada && !worldTemEstradaPerto(x, y, depois)) return false;
             if (worldMover.itemId === 'estrada') {
                 const dependente = depois.some(c => !(c.x === x && c.y === y)
                     && worldPrecisaEstradaItem(c.itemId)
@@ -6344,6 +6426,7 @@
             }
             const ocupante = worldData.cells.find(c => c.x === x && c.y === y);
             if (ocupante) {
+                if (ocupante.itemId === 'estrada') return `${nome} não vai em cima do asfalto da estrada — só fábricas, lojas e casas podem ficar sobre a estrada. Escolha um lote livre aceso em verde.`;
                 const nomeOcupante = (worldData.catalogo[ocupante.itemId] || {}).nome || ocupante.itemId;
                 return `Este lote já está ocupado por ${nomeOcupante}. Escolha um lote livre aceso em verde.`;
             }
@@ -6373,7 +6456,7 @@
             const texto = document.getElementById('world-mover-texto');
             if (texto) texto.textContent = worldMover.enviando
                 ? `Movendo ${worldMover.nome}...`
-                : `Toque num lote livre aceso em verde para mover ${worldMover.nome} (grátis)${worldPrecisaEstradaItem(worldMover.itemId) ? ' — precisa ficar ao lado de uma estrada' : ''}.`;
+                : `Toque num lote livre aceso em verde${worldPodeSobreEstradaItem(worldMover.itemId) ? ' ou numa estrada acesa (vai em cima do asfalto)' : ''} para mover ${worldMover.nome} (grátis)${worldPrecisaEstradaItem(worldMover.itemId) ? ' — precisa ficar ao lado de uma estrada ou em cima dela' : ''}.`;
             const msg = document.getElementById('world-mover-msg');
             if (msg) msg.textContent = msgErro || '';
             const cancelar = document.getElementById('world-mover-cancelar');
@@ -6683,7 +6766,7 @@
                 // produção (prédios) e papel das fontes de energia/água
                 // e da própria estrada — tabelas do servidor.
                 const estradaLinha = worldPrecisaEstradaItem(id)
-                    ? `<div class="world-shop-prod world-shop-estrada"><span class="world-shop-comida-sprite">${worldSprite('estrada', 18)}</span> Precisa de estrada ao lado</div>` : '';
+                    ? `<div class="world-shop-prod world-shop-estrada"><span class="world-shop-comida-sprite">${worldSprite('estrada', 18)}</span> Precisa de estrada ao lado — ou construa em cima do asfalto</div>` : '';
                 const consumoTexto = worldTextoConsumoPredio(id);
                 const consumoLinha = consumoTexto
                     ? `<div class="world-shop-prod world-shop-consumo">${consumoTexto}</div>` : '';
@@ -6692,7 +6775,7 @@
                 else if (id === 'rio') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">100 litros por lote • coleta manual 1 água/ciclo • vizinhos se fundem num rio/lago redondo • seca se zerar (recarregue pagando a taxa)</div>`;
                 else if (id === 'lago') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">150 litros por lote • coleta manual 1 água/ciclo • vizinhos se fundem num lago redondo • seca se zerar (recarregue pagando a taxa)</div>`;
                 else if (id === 'reservatorio_agua') fonteLinha = `<div class="world-shop-prod" style="color:#7fd4ff;">Ao lado do rio/lago e de uma estrada: bombeia até 10 L/ciclo com 1 energia e guarda até 50 L — colete quando quiser</div>`;
-                else if (id === 'estrada') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Fábricas e casas precisam de uma estrada ao lado para serem construídas (vale na diagonal)</div>`;
+                else if (id === 'estrada') fonteLinha = `<div class="world-shop-prod" style="color:#f3c623;">Asfalto completo: fábricas, lojas e casas podem ser construídas ao lado (vale na diagonal) ou em cima da estrada</div>`;
                 // Economia fase 2: papel dos prédios novos na carta da loja.
                 let fase2Linha = '';
                 if (id === 'frigorifico') fase2Linha = `<div class="world-shop-prod" style="color:#f2b8b5;">Abate de animais adultos → carnes e subprodutos (toque na casa do animal)</div>`;
@@ -6926,7 +7009,25 @@
                 worldMostrarBalaoAviso(x, y, 'cadeado', 'Lote bloqueado', aviso);
                 return;
             }
-            if (ocupado) {
+            if (ocupado && ocupado.itemId === 'estrada' && worldSelectedSeed) {
+                const aviso = 'Plantação não vai em cima do asfalto da estrada — plante num lote de terra livre. A semente continua no seu inventário.';
+                worldMostrarMsg(aviso, true);
+                worldMostrarBalaoAviso(x, y, 'estrada', 'Asfalto da estrada', aviso);
+                return;
+            }
+            if (ocupado && ocupado.itemId === 'estrada' && worldSelectedItem
+                && !worldPodeSobreEstradaItem(worldSelectedItem)) {
+                const nomeSel = (worldData.catalogo[worldSelectedItem] || {}).nome || worldSelectedItem;
+                const aviso = `${nomeSel} não vai em cima do asfalto da estrada — só fábricas, lojas e casas podem ser construídas sobre a estrada. Escolha um lote livre. Nada foi debitado.`;
+                worldMostrarMsg(aviso, true);
+                worldMostrarBalaoAviso(x, y, 'estrada', 'Asfalto da estrada', aviso);
+                return;
+            }
+            // §59: estrada pura + carta de fábrica/loja/casa = construir
+            // EM CIMA do asfalto (cai no fluxo de compra abaixo).
+            const construirSobreEstrada = !!(ocupado && ocupado.itemId === 'estrada'
+                && worldSelectedItem && worldPodeSobreEstradaItem(worldSelectedItem));
+            if (ocupado && !construirSobreEstrada) {
                 // Com o regador na mão, tocar numa planta rega em vez de abrir o painel.
                 if (worldRegadorAtivo) { worldRegarCelula(x, y); return; }
                 worldSelectedCell = { x, y };
@@ -6963,7 +7064,7 @@
             // NO LOCAL (balão no lote), sem enviar e sem debitar; a carta
             // continua selecionada para tocar num lote verde ou construir
             // a Estrada primeiro. O servidor valida de novo ao construir.
-            if (worldPrecisaEstradaItem(worldSelectedItem) && !worldTemEstradaPerto(x, y)) {
+            if (worldPrecisaEstradaItem(worldSelectedItem) && !construirSobreEstrada && !worldTemEstradaPerto(x, y)) {
                 const aviso = `Precisa de uma estrada ao lado para construir ${item.nome} aqui — construa uma Estrada primeiro (25 SC, nível 1, em qualquer lote livre; vale na diagonal) ou toque num lote aceso em verde. Nada foi debitado.`;
                 worldMostrarMsg(aviso, true);
                 worldMostrarBalaoAviso(x, y, 'estrada', 'Precisa de estrada ao lado', aviso);
@@ -8762,9 +8863,10 @@
                         // a água é o losango do lote (fundo azul + ondas
                         // dentro do .world-iso-ground), sem sprite flutuante.
                         const ehAguaVisita = (c.itemId === 'rio' || c.itemId === 'lago');
+                        const asfaltoVisita = worldEhEstradaCelula(c);
                         const spriteVisitaId = c.animal ? worldSpriteAnimalId(c.animal.especie, c.animal.sexo, c.animal.jovem) : c.itemId;
-                        const spriteVisita = ehAguaVisita ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(spriteVisitaId, 52) : ''}</span>`;
-                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? worldAguaDesenhoSvg(c, 'visita') : ''}</span>${spriteVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                        const spriteVisita = (ehAguaVisita || c.itemId === 'estrada') ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(spriteVisitaId, 52) : ''}</span>`;
+                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${asfaltoVisita ? 'world-chao-asfalto' : worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? worldAguaDesenhoSvg(c, 'visita') : (asfaltoVisita ? worldEstradaDesenhoSvg(c, cidade.cells) : '')}</span>${spriteVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
                     } else {
                         html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
                     }

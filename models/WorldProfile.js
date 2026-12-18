@@ -131,6 +131,13 @@ const WorldCellSchema = new mongoose.Schema({
     // bombeia 1x por ciclo (ultimoBombeamento).
     aguaLitros: { type: Number, default: null },
     reservatorioLitros: { type: Number, default: 0 },
+    // Estrada-asfalto construível (17/12/2026, §59, pedido do Amaury):
+    // fábrica/loja/casa pode ser construída EM CIMA do lote da estrada —
+    // a célula vira a construção e estradaEmbaixo=true guarda que o
+    // asfalto continua como piso (conta como estrada p/ os vizinhos;
+    // remover/mover a construção devolve a estrada pura ao lote).
+    // Células existentes ganham false — nada muda para ninguém.
+    estradaEmbaixo: { type: Boolean, default: false },
     ultimoBombeamento: { type: Date, default: null }
 }, { _id: false });
 

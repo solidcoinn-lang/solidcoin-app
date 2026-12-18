@@ -1497,8 +1497,23 @@ function worldPrecisaEstrada(itemId) {
     return !!(item && item.casaAnimal && item.casaAnimal !== 'tanque_peixes');
 }
 function worldTemEstradaPerto(cells, x, y) {
-    return (cells || []).some(c => c.itemId === 'estrada' &&
+    return (cells || []).some(c => worldEhEstrada(c) &&
         Math.abs(c.x - x) <= 1 && Math.abs(c.y - y) <= 1 && !(c.x === x && c.y === y));
+}
+// §59 (17/12/2026, pedido do Amaury): o lote da estrada é asfalto
+// COMPLETO e construível — fábrica/loja/casa pode ir EM CIMA dele, a
+// estrada vira o piso da construção (estradaEmbaixo na célula), conta
+// como estrada para os vizinhos e volta a ser estrada pura quando a
+// construção sai (remover/mover). A regra "estrada em lote vizinho"
+// (§45) continua para lote de terra; no lote de estrada, a própria
+// estrada satisfaz a regra. Plantação, animal, rio/lago, parque/ponte,
+// solar/eólica e o Tanque de Peixes (água manda) NÃO vão sobre o asfalto.
+function worldEhEstrada(c) {
+    return !!c && (c.itemId === 'estrada' || !!c.estradaEmbaixo);
+}
+const WORLD_LOJAS_SOBRE_ESTRADA = ['mercado', 'shopping', 'banco', 'escola', 'hospital', 'centro_comunitario', 'torre_solidcoin'];
+function worldPodeSobreEstrada(itemId) {
+    return worldPrecisaEstrada(itemId) || WORLD_LOJAS_SOBRE_ESTRADA.includes(itemId);
 }
 function worldMensagemEstrada(nomeItem) {
     return `${nomeItem} precisa de uma estrada por perto para ser construído: escolha um lote vizinho de uma estrada (vale na diagonal). Construa uma Estrada antes (25 SC, nível 1, em qualquer lote livre).`;
@@ -4796,6 +4811,8 @@ function serializarMundo(world, saldo) {
         consumoPredios: WORLD_CONSUMO_PREDIO,
         consumoAbate: WORLD_CONSUMO_ABATE,
         precisaEstrada: Object.keys(WORLD_ITEMS).filter(id => worldPrecisaEstrada(id)),
+        // §59: quem pode construir em cima do asfalto — fonte única.
+        podeSobreEstrada: Object.keys(WORLD_ITEMS).filter(id => worldPodeSobreEstrada(id)),
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
             const plantio = worldCalcularPlantio(c, agora);
@@ -4849,7 +4866,7 @@ function serializarMundo(world, saldo) {
             const chocadeira = worldChocadeiraInfo(c, world, agora);
             const aguaInfo = worldAguaInfo(c, world.cells);
             const reservatorio = worldReservatorioInfo(c, world.cells, agora);
-            return { x: c.x, y: c.y, itemId: c.itemId, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, residuo: worldResiduoInfo(c, agora) };
+            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -5152,7 +5169,17 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
         const grade = worldTamanhoGrade(world.level);
         if (x < 0 || y < 0 || x >= grade || y >= grade) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
-        if (world.cells.some(c => c.x === x && c.y === y)) return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
+        const ocupanteCompra = world.cells.find(c => c.x === x && c.y === y);
+        // §59: lote de estrada pura aceita fábrica/loja/casa em cima do
+        // asfalto (a estrada vira o piso). Qualquer outro ocupante, ou
+        // item que não vai sobre asfalto, recusa sem debitar.
+        const sobreEstrada = !!(ocupanteCompra && ocupanteCompra.itemId === 'estrada' && worldPodeSobreEstrada(itemId));
+        if (ocupanteCompra && !sobreEstrada) {
+            if (ocupanteCompra.itemId === 'estrada') {
+                return res.status(400).json({ sucesso: false, codigo: 'sobre_estrada', mensagem: `${item.nome} não vai em cima do asfalto da estrada — só fábricas, lojas e casas podem ser construídas sobre a estrada. Escolha um lote livre.` });
+            }
+            return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
+        }
         if (world.level < item.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Este item requer nível ${item.nivelMin}. Você está no nível ${world.level}.` });
         // Plantas e árvores nascem de semente (reforma das cartas): a compra
         // direta foi substituída pela semente na loja — mesmo preço, e o
@@ -5188,7 +5215,7 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         // §45: fabrica/casa so constroi com estrada num lote vizinho
         // (8 vizinhos, diagonal vale). Estrada em si e isentos: qualquer
         // lote livre liberado. Validado ANTES do debito — recusa sem custo.
-        if (worldPrecisaEstrada(itemId) && !worldTemEstradaPerto(world.cells, x, y)) {
+        if (worldPrecisaEstrada(itemId) && !sobreEstrada && !worldTemEstradaPerto(world.cells, x, y)) {
             return res.status(400).json({ sucesso: false, codigo: 'precisa_estrada', mensagem: worldMensagemEstrada(item.nome) });
         }
         // §55: construção FABRICADA com materiais (Reservatório com
@@ -5228,6 +5255,12 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         try {
             const agora = new Date();
             const novaCelula = { x, y, itemId, placedAt: agora, lastCollected: agora };
+            // §59: construindo sobre o asfalto, a célula da estrada sai
+            // e a construção nasce com estradaEmbaixo (piso de asfalto).
+            if (sobreEstrada) {
+                novaCelula.estradaEmbaixo = true;
+                world.cells = world.cells.filter(c => !(c.x === x && c.y === y));
+            }
             // Casa de animais: nasce com a lista de moradores vazia — os
             // animais são comprados depois, dentro da casa.
             if (item.casaAnimal) novaCelula.moradores = [];
@@ -5274,7 +5307,7 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         const msgNivel = subiu > 0 ? ` 🎉 Você subiu para o nível ${dados.level}!` : '';
         res.json({
             sucesso: true,
-            mensagem: `${item.emoji} ${item.nome} construído! +${item.xp} XP.${msgMateriais}${msgNivel}`,
+            mensagem: `${item.emoji} ${item.nome} construído${sobreEstrada ? ' em cima do asfalto da estrada' : ''}! +${item.xp} XP.${msgMateriais}${msgNivel}`,
             subiuNivel: subiu > 0 ? dados.level : 0,
             mundo: dados,
             inventario: dados.inventario,
@@ -6037,7 +6070,14 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         // NPCs moradores (Parte 2): remover uma residência dispensa os
         // moradores junto (sem reembolso) — a mensagem avisa quantos saem.
         const nNpcs = (world.cells[idx].npcs || []).length;
-        world.cells.splice(idx, 1);
+        // §59: construção sobre o asfalto sai, a estrada FICA no lote.
+        const estradaFica = !!(world.cells[idx].estradaEmbaixo && world.cells[idx].itemId !== 'estrada');
+        if (estradaFica) {
+            const agoraRemover = new Date();
+            world.cells[idx] = { x, y, itemId: 'estrada', placedAt: agoraRemover, lastCollected: agoraRemover };
+        } else {
+            world.cells.splice(idx, 1);
+        }
         world.updatedAt = new Date();
         await world.save();
         const user = await User.findById(req.session.user.id);
@@ -6047,7 +6087,7 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         const avisoNpcs = nNpcs > 0 ? ` ${nNpcs} ${nNpcs === 1 ? 'morador foi dispensado' : 'moradores foram dispensados'} junto.` : '';
         const dadosRemover = serializarMundo(world, user ? user.saldo : 0);
         dadosRemover.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
-        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores}${avisoGestacoes}${avisoOvos}${avisoNpcs} O lote está livre (sem reembolso).`, mundo: dadosRemover, inventario: dadosRemover.inventario });
+        res.json({ sucesso: true, mensagem: `${item ? item.emoji + ' ' + item.nome : 'Item'} removido.${avisoMoradores}${avisoGestacoes}${avisoOvos}${avisoNpcs} ${estradaFica ? 'A estrada continua no lote (sem reembolso).' : 'O lote está livre (sem reembolso).'}`, mundo: dadosRemover, inventario: dadosRemover.inventario });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao remover o item.' });
     }
@@ -6123,15 +6163,29 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
                 { nivelDesbloqueio });
         }
         const ocupante = world.cells.find(c => c.x === destinoX && c.y === destinoY);
-        if (ocupante) {
+        // §59: destino pode ser lote de estrada pura (construção vai em
+        // cima do asfalto) e origem sobre estrada deixa a estrada lá.
+        const destinoEstrada = !!(ocupante && ocupante.itemId === 'estrada' && worldPodeSobreEstrada(celula.itemId));
+        if (ocupante && !destinoEstrada) {
             const nomeOcupante = (WORLD_ITEMS[ocupante.itemId] || {}).nome || ocupante.itemId;
+            if (ocupante.itemId === 'estrada') {
+                return erro(400, 'sobre_estrada', `${nomeItem} não vai em cima do asfalto da estrada — só fábricas, lojas e casas podem ficar sobre a estrada. Escolha um lote livre aceso em verde.`);
+            }
             return erro(400, 'destino_ocupado', `Este lote já está ocupado por ${nomeOcupante}. Escolha um lote livre.`);
         }
         // Vizinhança de água DEPOIS da mudança (cobre o tanque movido e
         // o rio/lago movido para longe de um tanque que dependia dele).
-        const depois = world.cells.map(c => (c === celula)
-            ? { x: destinoX, y: destinoY, itemId: c.itemId }
-            : { x: c.x, y: c.y, itemId: c.itemId });
+        const depois = [];
+        world.cells.forEach(c => {
+            if (c === celula) {
+                depois.push({ x: destinoX, y: destinoY, itemId: c.itemId, estradaEmbaixo: destinoEstrada });
+                if (c.estradaEmbaixo) depois.push({ x: origemX, y: origemY, itemId: 'estrada', estradaEmbaixo: false });
+            } else if (destinoEstrada && c === ocupante) {
+                // a estrada do destino vira o piso (estradaEmbaixo acima)
+            } else {
+                depois.push({ x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo });
+            }
+        });
         const aguas = new Set(depois.filter(c => c.itemId === 'rio' || c.itemId === 'lago').map(c => `${c.x},${c.y}`));
         const semAgua = depois.find(c => (WORLD_ITEMS[c.itemId] || {}).precisaAgua &&
             ![[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]].some(([vx, vy]) => aguas.has(`${vx},${vy}`)));
@@ -6162,9 +6216,9 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
         // §45: destino do mover cumpre a regra da estrada (fabrica/casa
         // so vai para lote vizinho de estrada — inclusive construcao
         // antiga que estava sem estrada: mover e a chance de regularizar).
-        if (worldPrecisaEstrada(celula.itemId) && !worldTemEstradaPerto(depois, destinoX, destinoY)) {
+        if (worldPrecisaEstrada(celula.itemId) && !destinoEstrada && !worldTemEstradaPerto(depois, destinoX, destinoY)) {
             return erro(400, 'precisa_estrada',
-                `${nomeItem} precisa de uma estrada por perto: escolha um lote vizinho de uma estrada (vale na diagonal) ou construa uma Estrada antes (25 SC, nível 1).`);
+                `${nomeItem} precisa de uma estrada por perto: escolha um lote vizinho de uma estrada (vale na diagonal), um lote de estrada para ficar em cima do asfalto, ou construa uma Estrada antes (25 SC, nível 1).`);
         }
         // §45: mover a estrada nao pode deixar sem estrada uma fabrica/
         // casa que TINHA estrada (quem ja estava sem, cidade antiga, nao
@@ -6185,14 +6239,47 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
         // mesmo item e o destino continuar livre. Só x/y mudam — todo o
         // estado da célula (moradores, NPCs, plantio, ciclos) fica.
         const agora = new Date();
-        const moveu = await WorldProfile.updateOne(
-            {
+        // §59: mover envolvendo asfalto (destino estrada pura e/ou
+        // origem com estrada embaixo) troca as células num update
+        // CONDICIONAL com pipeline — origem continua a mesma e destino
+        // continua estrada/livre, senão nada se move (mesma garantia
+        // atômica do mover comum). A construção leva TODO o estado; a
+        // estrada que fica nasce pura na origem.
+        const envolveEstrada = destinoEstrada || !!celula.estradaEmbaixo;
+        let moveu;
+        if (envolveEstrada) {
+            const celulaMovida = celula.toObject ? celula.toObject() : { ...celula };
+            celulaMovida.x = destinoX; celulaMovida.y = destinoY;
+            celulaMovida.estradaEmbaixo = destinoEstrada;
+            const estradaOrigem = { x: origemX, y: origemY, itemId: 'estrada', placedAt: agora, lastCollected: agora, estradaEmbaixo: false, moradores: [], npcs: [] };
+            const filtro = {
                 userId: req.session.user.id,
-                cells: { $elemMatch: { x: origemX, y: origemY, itemId: celula.itemId } },
-                $nor: [{ cells: { $elemMatch: { x: destinoX, y: destinoY } } }]
-            },
-            { $set: { 'cells.$.x': destinoX, 'cells.$.y': destinoY, updatedAt: agora } }
-        );
+                cells: { $elemMatch: { x: origemX, y: origemY, itemId: celula.itemId } }
+            };
+            if (destinoEstrada) {
+                filtro.$and = [{ cells: { $elemMatch: { x: destinoX, y: destinoY, itemId: 'estrada' } } }];
+            } else {
+                filtro.$nor = [{ cells: { $elemMatch: { x: destinoX, y: destinoY } } }];
+            }
+            moveu = await WorldProfile.updateOne(filtro, [
+                { $set: { cells: { $concatArrays: [
+                    { $filter: { input: '$cells', as: 'c', cond: { $and: [
+                        { $not: [{ $and: [{ $eq: ['$$c.x', origemX] }, { $eq: ['$$c.y', origemY] }] }] },
+                        { $not: [{ $and: [{ $eq: ['$$c.x', destinoX] }, { $eq: ['$$c.y', destinoY] }] }] }
+                    ] } } },
+                    celula.estradaEmbaixo ? [celulaMovida, estradaOrigem] : [celulaMovida]
+                ] }, updatedAt: agora } }
+            ]);
+        } else {
+            moveu = await WorldProfile.updateOne(
+                {
+                    userId: req.session.user.id,
+                    cells: { $elemMatch: { x: origemX, y: origemY, itemId: celula.itemId } },
+                    $nor: [{ cells: { $elemMatch: { x: destinoX, y: destinoY } } }]
+                },
+                { $set: { 'cells.$.x': destinoX, 'cells.$.y': destinoY, updatedAt: agora } }
+            );
+        }
         if (!moveu.modifiedCount) {
             // Corrida: algo mudou entre a leitura e a escrita. Relê para
             // dizer o motivo certo, sem ter movido nada.
@@ -6212,6 +6299,13 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
                 { $set: { buildingCellId: `${destinoX},${destinoY}` } }
             );
         } catch (eProd) {
+            if (envolveEstrada) {
+                await WorldProfile.updateOne(
+                    { userId: req.session.user.id },
+                    { $set: { cells: world.cells.map(c => (c.toObject ? c.toObject() : c)), updatedAt: new Date() } }
+                ).catch(() => {});
+                return erro(500, 'erro_interno', 'Erro ao mover. Nada foi alterado — tente de novo.');
+            }
             await WorldProfile.updateOne(
                 {
                     userId: req.session.user.id,
@@ -6319,7 +6413,12 @@ app.post('/api/world/plantar', checkAuthenticated, async (req, res) => {
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
         const grade = worldTamanhoGrade(world.level);
         if (x < 0 || y < 0 || x >= grade || y >= grade) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
-        if (world.cells.some(c => c.x === x && c.y === y)) return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
+        const ocupantePlantio = world.cells.find(c => c.x === x && c.y === y);
+        if (ocupantePlantio) {
+            // §59: plantação não nasce no asfalto.
+            if (worldEhEstrada(ocupantePlantio)) return res.status(400).json({ sucesso: false, codigo: 'sobre_estrada', mensagem: 'Plantação não vai em cima do asfalto da estrada — plante num lote de terra livre. A semente continua no seu inventário.' });
+            return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
+        }
         if (world.level < info.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Esta planta requer nível ${info.nivelMin}. Você está no nível ${world.level}.` });
 
         const consumiu = await inventarioDebitarCondicional(req.session.user.id, [{ inventario: 'produtos', chave: sementeId, quantidade: 1 }]);
@@ -8056,7 +8155,7 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
                 const casa = worldCasaInfo(c, agora);
                 // plantio (estágio) só para a visita desenhar o lote plantado
                 // com o mesmo verde da cidade (terra/verdes, 15/12/2026).
-                return { x: c.x, y: c.y, itemId: c.itemId, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora) };
+                return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora) };
             })
         } });
     } catch (e) {
