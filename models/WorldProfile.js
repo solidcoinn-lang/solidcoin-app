@@ -148,7 +148,16 @@ const WorldCellSchema = new mongoose.Schema({
         produto: { type: String, required: true }, // chave de WORLD_REMEDIOS (index.js)
         quantidade: { type: Number, default: 0 }
     }],
-    ultimoConsumoRemedios: { type: Date, default: null }
+    ultimoConsumoRemedios: { type: Date, default: null },
+    // Lojas da vida real (§63, 17/12/2026): estoque da Loja de Roupas/
+    // Pizzaria/Sorveteria/Floricultura/Pet Shop (só nessas células;
+    // capacidade validada no servidor) e a data da última venda diária
+    // aos moradores. Células existentes ganham lista vazia/null.
+    estoqueLoja: [{
+        produto: { type: String, required: true }, // chave de WORLD_LOJAS (index.js)
+        quantidade: { type: Number, default: 0 }
+    }],
+    ultimoConsumoLoja: { type: Date, default: null }
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({
@@ -178,6 +187,9 @@ const WorldProfileSchema = new mongoose.Schema({
     // Saúde (§62): data do último dia em que a rotina de remédios rodou
     // (farmácia vende / hospital consome, 1x/dia no primeiro /status).
     ultimoProcessoRemedios: { type: Date, default: null },
+    // Lojas (§63): data do último dia em que a rotina das lojas rodou
+    // (moradores compram, 1x/dia no primeiro /status).
+    ultimoProcessoLojas: { type: Date, default: null },
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });

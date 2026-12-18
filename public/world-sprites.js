@@ -2399,6 +2399,145 @@
         '<g stroke="#8a5a2b" stroke-width="2.4" stroke-linecap="round"><line x1="21" y1="33" x2="21" y2="40"/><line x1="32" y1="29" x2="32" y2="36"/><line x1="43" y1="33" x2="43" y2="40"/></g>' +
         '<path d="M17 49 Q24 45 32 49 T47 49" fill="none" stroke="#6ec1f5" stroke-width="3.2" stroke-linecap="round"/>');
 
+    /* Vida real (§63): algodão/tomate/flores, tecido/roupa/pizza/
+       sorvete/buquê e as 6 construções novas — desenhos próprios. */
+    WORLD_SPRITES.algodao = SHADOW +
+        '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+        '<path d="M18 46 Q17 34 15 27 M32 46 Q32 32 32 22 M46 46 Q47 34 49 27" stroke="#3f7d3a" stroke-width="2.8" fill="none" stroke-linecap="round"/>' +
+        '<g fill="#4c9a4c"><ellipse cx="21" cy="36" rx="6.4" ry="4" transform="rotate(-26 21 36)"/><ellipse cx="43" cy="36" rx="6.4" ry="4" transform="rotate(26 43 36)"/><ellipse cx="32" cy="30" rx="6.8" ry="4.2"/></g>' +
+        '<g fill="#ffffff" stroke="#d8d8d8" stroke-width="1"><circle cx="15" cy="23" r="5.6"/><circle cx="32" cy="17" r="6.6"/><circle cx="49" cy="23" r="5.6"/></g>' +
+        '<g fill="#f4f4f4"><circle cx="12" cy="20" r="3"/><circle cx="29" cy="13.6" r="3.4"/><circle cx="46" cy="20" r="3"/></g>';
+    WORLD_SPRITES.tomate = SHADOW +
+        '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+        '<path d="M16 46 V20 M32 46 V14 M48 46 V20" stroke="#8a5a2b" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M16 30 Q24 24 32 30 Q40 24 48 30 M16 38 Q24 33 32 38 Q40 33 48 38" stroke="#3f9e4d" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+        '<g fill="#57b368"><ellipse cx="22" cy="22" rx="6.4" ry="3.8" transform="rotate(-24 22 22)"/><ellipse cx="42" cy="22" rx="6.4" ry="3.8" transform="rotate(24 42 22)"/><ellipse cx="32" cy="16" rx="6.8" ry="4"/></g>' +
+        '<g fill="#e03131" stroke="#b02020" stroke-width="1.2"><circle cx="20" cy="34" r="5.4"/><circle cx="32" cy="40" r="6"/><circle cx="44" cy="34" r="5.4"/><circle cx="26" cy="27" r="4.4"/><circle cx="39" cy="27" r="4.4"/></g>' +
+        '<g fill="#ffb3b3"><circle cx="18" cy="32" r="1.6"/><circle cx="30" cy="38" r="1.8"/><circle cx="42" cy="32" r="1.6"/></g>';
+    WORLD_SPRITES.flores = SHADOW +
+        '<rect x="8" y="46" width="48" height="9" rx="3" fill="#6b4423"/>' +
+        '<path d="M16 46 Q15 36 14 29 M26 46 Q26 34 26 24 M38 46 Q38 34 38 24 M48 46 Q49 36 50 29" stroke="#3f9e4d" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+        '<g><circle cx="14" cy="25" r="5.6" fill="#f28bb4"/><circle cx="26" cy="19" r="6.4" fill="#e03131"/><circle cx="38" cy="19" r="6.4" fill="#f3c623"/><circle cx="50" cy="25" r="5.6" fill="#a855f7"/><circle cx="32" cy="29" r="5" fill="#ff8a5c"/></g>' +
+        '<g fill="#fff7d6"><circle cx="14" cy="25" r="2"/><circle cx="26" cy="19" r="2.3"/><circle cx="38" cy="19" r="2.3"/><circle cx="50" cy="25" r="2"/><circle cx="32" cy="29" r="1.8"/></g>';
+    WORLD_SPRITES.tecido = SHADOW +
+        '<rect x="14" y="18" width="36" height="34" rx="3" fill="#7fb3d9"/>' +
+        '<path d="M14 26 h36 M14 34 h36 M14 42 h36" stroke="#5b8db8" stroke-width="2.4"/>' +
+        '<path d="M22 18 v34 M32 18 v34 M42 18 v34" stroke="#a8cdea" stroke-width="2.4"/>' +
+        '<rect x="14" y="18" width="36" height="34" rx="3" fill="none" stroke="#3d6b8f" stroke-width="1.8"/>' +
+        '<path d="M14 52 q4 4 9 0 q4 4 9 0 q4 4 9 0 q4 4 9 0" fill="none" stroke="#3d6b8f" stroke-width="1.8"/>';
+    WORLD_SPRITES.roupa = SHADOW +
+        '<path d="M24 14 L14 20 L19 30 L23 27 V52 a2 2 0 0 0 2 2 h14 a2 2 0 0 0 2 -2 V27 L45 30 L50 20 L40 14 Q32 20 24 14 Z" fill="#2f9e63" stroke="#1f7a4d" stroke-width="1.8" stroke-linejoin="round"/>' +
+        '<path d="M24 14 Q32 20 40 14 Q36 22 32 22 Q28 22 24 14 Z" fill="#1f7a4d"/>' +
+        '<path d="M23 44 h18" stroke="#d4af37" stroke-width="3"/>' +
+        '<circle cx="32" cy="33" r="4.6" fill="#f3c623" stroke="#a8842a" stroke-width="1.4"/>' +
+        '<path d="M29.4 35.4 Q29 30 33.6 28 Q34.4 33 31 35.8 Z" fill="#14532d"/>';
+    WORLD_SPRITES.pizza = SHADOW +
+        '<circle cx="32" cy="34" r="21" fill="#e8b45a" stroke="#c98a1b" stroke-width="2"/>' +
+        '<circle cx="32" cy="34" r="17" fill="#f6d47c"/>' +
+        '<g fill="#e03131"><circle cx="24" cy="27" r="4"/><circle cx="39" cy="25" r="4"/><circle cx="32" cy="38" r="4.4"/><circle cx="22" cy="41" r="3.6"/><circle cx="43" cy="40" r="3.6"/></g>' +
+        '<g fill="#3f9e4d"><ellipse cx="31" cy="28" rx="3.4" ry="2"/><ellipse cx="40" cy="33" rx="3.4" ry="2" transform="rotate(30 40 33)"/><ellipse cx="25" cy="36" rx="3.4" ry="2" transform="rotate(-30 25 36)"/></g>' +
+        '<path d="M32 17 V51 M15 34 H49" stroke="#e8b45a" stroke-width="1.6" opacity="0.7"/>';
+    WORLD_SPRITES.sorvete = SHADOW +
+        '<polygon points="22,32 42,32 32,56" fill="#d9a84e" stroke="#b98d4f" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M25 38 l9 6 M39 38 l-9 6 M28 45 l6 4 M36 45 l-6 4" stroke="#b98d4f" stroke-width="1.4"/>' +
+        '<circle cx="32" cy="24" r="12" fill="#f9a8d4"/>' +
+        '<circle cx="23" cy="30" r="7.4" fill="#fbcfe8"/><circle cx="41" cy="30" r="7.4" fill="#f472b6"/>' +
+        '<circle cx="32" cy="11" r="4" fill="#e03131"/><path d="M32 8 Q35 4 38 5" stroke="#3f7d3a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="27" cy="20" r="2.4" fill="#fff" opacity="0.75"/>';
+    WORLD_SPRITES.buque_flores = SHADOW +
+        '<polygon points="20,30 44,30 34,56 30,56" fill="#f3e2c7" stroke="#c9a86a" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M20 30 L32 44 L44 30" fill="none" stroke="#c9a86a" stroke-width="1.6"/>' +
+        '<rect x="28" y="42" width="8" height="5" rx="2" fill="#e03131"/>' +
+        '<g><circle cx="21" cy="24" r="6" fill="#f28bb4"/><circle cx="32" cy="17" r="7" fill="#e03131"/><circle cx="43" cy="24" r="6" fill="#f3c623"/><circle cx="26" cy="28" r="5" fill="#a855f7"/><circle cx="38" cy="28" r="5" fill="#ff8a5c"/></g>' +
+        '<g fill="#fff7d6"><circle cx="21" cy="24" r="2.1"/><circle cx="32" cy="17" r="2.5"/><circle cx="43" cy="24" r="2.1"/></g>' +
+        '<g fill="#57b368"><ellipse cx="16" cy="31" rx="5" ry="2.8" transform="rotate(-30 16 31)"/><ellipse cx="48" cy="31" rx="5" ry="2.8" transform="rotate(30 48 31)"/></g>';
+    WORLD_SPRITES.fabrica_textil = SHADOW +
+        '<polygon points="10,34 32,22 54,34 54,54 10,54" fill="#e8eef4"/>' +
+        '<polygon points="32,22 54,34 54,54 32,54" fill="#c9d6e2"/>' +
+        '<polygon points="6,34 32,18 58,34 32,50" fill="#5b8db8"/>' +
+        '<polygon points="32,18 58,34 32,50" fill="#3d6b8f"/>' +
+        '<rect x="42" y="10" width="7" height="16" fill="#9fb2c8"/><rect x="40" y="8" width="11" height="4" rx="1.6" fill="#5b7a99"/>' +
+        '<circle cx="45.5" cy="5" r="3" fill="#e8eef4" opacity="0.9"/>' +
+        '<rect x="27" y="42" width="10" height="12" rx="1" fill="#6b4423"/>' +
+        '<rect x="14" y="40" width="10" height="8" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<circle cx="19" cy="44" r="3" fill="#ffffff" stroke="#d8d8d8"/>' +
+        '<rect x="40" y="40" width="10" height="8" fill="#bfe3f5" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<path d="M42 46 h6 M42 43.4 h6" stroke="#7fb3d9" stroke-width="1.8"/>';
+    WORLD_SPRITES.loja_roupas = SHADOW +
+        '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#fdf2f8"/>' +
+        '<polygon points="32,20 52,32 52,54 32,54" fill="#f5d9e8"/>' +
+        '<polygon points="6,32 32,16 58,32 32,48" fill="#c2457e"/>' +
+        '<polygon points="32,16 58,32 32,48" fill="#9c3365"/>' +
+        '<rect x="12" y="32" width="40" height="7" fill="#fff"/>' +
+        '<path d="M12 32 h8 l-2 7 h-6 Z M28 32 h8 l-2 7 h-6 Z M44 32 h8 l-2 7 h-6 Z" fill="#c2457e"/>' +
+        '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+        '<rect x="14" y="41" width="11" height="11" fill="#dff3e4" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<path d="M19.5 43 l-3 2.4 1.4 2.6 1.1 -.8 v4 h2 v-4 l1.1 .8 1.4 -2.6 Z" fill="#2f9e63"/>' +
+        '<rect x="39" y="41" width="11" height="11" fill="#dff3e4" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<path d="M44.5 43 l-3 2.4 1.4 2.6 1.1 -.8 v4 h2 v-4 l1.1 .8 1.4 -2.6 Z" fill="#f3c623"/>' +
+        '<circle cx="32" cy="13" r="8" fill="#ffffff" stroke="#d4af37" stroke-width="1.8"/>' +
+        '<path d="M32 8.6 l-4.6 3.6 1.8 3.2 1.3 -1 v5 h3 v-5 l1.3 1 1.8 -3.2 Z" fill="#c2457e"/>';
+    WORLD_SPRITES.pizzaria = SHADOW +
+        '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#fdf0e0"/>' +
+        '<polygon points="32,20 52,32 52,54 32,54" fill="#f2d9b8"/>' +
+        '<polygon points="6,32 32,16 58,32 32,48" fill="#b3402e"/>' +
+        '<polygon points="32,16 58,32 32,48" fill="#8e2f24"/>' +
+        '<rect x="12" y="32" width="40" height="7" fill="#fff"/>' +
+        '<path d="M12 32 h8 l-2 7 h-6 Z M28 32 h8 l-2 7 h-6 Z M44 32 h8 l-2 7 h-6 Z" fill="#b3402e"/>' +
+        '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+        '<rect x="15" y="42" width="9" height="9" fill="#ffe9c9" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<rect x="40" y="42" width="9" height="9" fill="#ffe9c9" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<circle cx="32" cy="12" r="8.6" fill="#e8b45a" stroke="#c98a1b" stroke-width="1.8"/>' +
+        '<circle cx="32" cy="12" r="6.4" fill="#f6d47c"/>' +
+        '<g fill="#e03131"><circle cx="29" cy="10" r="1.9"/><circle cx="35.4" cy="11" r="1.9"/><circle cx="32" cy="15" r="1.9"/></g>';
+    WORLD_SPRITES.sorveteria = SHADOW +
+        '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#fdf2f8"/>' +
+        '<polygon points="32,20 52,32 52,54 32,54" fill="#f5d9e8"/>' +
+        '<polygon points="6,32 32,16 58,32 32,48" fill="#7fb3d9"/>' +
+        '<polygon points="32,16 58,32 32,48" fill="#5b8db8"/>' +
+        '<rect x="12" y="32" width="40" height="7" fill="#fff"/>' +
+        '<path d="M12 32 h8 l-2 7 h-6 Z M28 32 h8 l-2 7 h-6 Z M44 32 h8 l-2 7 h-6 Z" fill="#7fb3d9"/>' +
+        '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+        '<rect x="14" y="41" width="11" height="11" fill="#e3f2fd" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<polygon points="17,47 22,47 19.5,52" fill="#d9a84e"/><circle cx="19.5" cy="45" r="3" fill="#f9a8d4"/>' +
+        '<rect x="39" y="41" width="11" height="11" fill="#e3f2fd" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<polygon points="42,47 47,47 44.5,52" fill="#d9a84e"/><circle cx="44.5" cy="45" r="3" fill="#a7e08a"/>' +
+        '<polygon points="27,14 37,14 32,24" fill="#d9a84e" stroke="#b98d4f" stroke-width="1.2"/>' +
+        '<circle cx="32" cy="10" r="6" fill="#f9a8d4"/><circle cx="32" cy="4.6" r="2.2" fill="#e03131"/>';
+    WORLD_SPRITES.floricultura = SHADOW +
+        '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#f4fbf2"/>' +
+        '<polygon points="32,20 52,32 52,54 32,54" fill="#dcefd6"/>' +
+        '<polygon points="6,32 32,16 58,32 32,48" fill="#3f9e4d"/>' +
+        '<polygon points="32,16 58,32 32,48" fill="#2f7a3d"/>' +
+        '<rect x="12" y="32" width="40" height="7" fill="#fff"/>' +
+        '<path d="M12 32 h8 l-2 7 h-6 Z M28 32 h8 l-2 7 h-6 Z M44 32 h8 l-2 7 h-6 Z" fill="#3f9e4d"/>' +
+        '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+        '<g><circle cx="18" cy="46" r="3.4" fill="#e03131"/><circle cx="23" cy="48" r="3" fill="#f3c623"/><circle cx="41" cy="48" r="3" fill="#f28bb4"/><circle cx="46" cy="46" r="3.4" fill="#a855f7"/></g>' +
+        '<path d="M15 52 h11 M38 52 h11" stroke="#8a5a2b" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="12" r="7.6" fill="#f28bb4" stroke="#d4af37" stroke-width="1.8"/>' +
+        '<circle cx="32" cy="12" r="3" fill="#fff7d6"/>' +
+        '<g fill="#57b368"><ellipse cx="24" cy="17" rx="4.4" ry="2.6" transform="rotate(-30 24 17)"/><ellipse cx="40" cy="17" rx="4.4" ry="2.6" transform="rotate(30 40 17)"/></g>';
+    WORLD_SPRITES.pet_shop = SHADOW +
+        '<polygon points="12,32 32,20 52,32 52,54 12,54" fill="#fff7e8"/>' +
+        '<polygon points="32,20 52,32 52,54 32,54" fill="#f2e2c4"/>' +
+        '<polygon points="6,32 32,16 58,32 32,48" fill="#e08a2e"/>' +
+        '<polygon points="32,16 58,32 32,48" fill="#b96f1e"/>' +
+        '<rect x="12" y="32" width="40" height="7" fill="#fff"/>' +
+        '<path d="M12 32 h8 l-2 7 h-6 Z M28 32 h8 l-2 7 h-6 Z M44 32 h8 l-2 7 h-6 Z" fill="#e08a2e"/>' +
+        '<rect x="28" y="42" width="9" height="12" rx="1" fill="#6b4423"/>' +
+        '<rect x="14" y="41" width="11" height="11" fill="#dff3e4" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<circle cx="19.5" cy="47" r="3.4" fill="#f0a35e"/><path d="M16.6 44.4 l-1 -3 3 1.6 M22.4 44.4 l1 -3 -3 1.6" fill="#f0a35e"/>' +
+        '<rect x="39" y="41" width="11" height="11" fill="#dff3e4" stroke="#8a5a2b" stroke-width="1"/>' +
+        '<circle cx="44.5" cy="47" r="3.4" fill="#c98d5f"/><ellipse cx="41.2" cy="45" rx="1.7" ry="3" fill="#8a5a2b"/><ellipse cx="47.8" cy="45" rx="1.7" ry="3" fill="#8a5a2b"/>' +
+        '<circle cx="32" cy="12" r="8" fill="#ffffff" stroke="#d4af37" stroke-width="1.8"/>' +
+        '<g fill="#e08a2e"><ellipse cx="32" cy="14.6" rx="3.6" ry="2.8"/><circle cx="26.6" cy="10.4" r="1.9"/><circle cx="30" cy="8.4" r="1.9"/><circle cx="34" cy="8.4" r="1.9"/><circle cx="37.4" cy="10.4" r="1.9"/></g>';
+    WORLD_SPRITES.semente_algodao = sementePacote('#e8eef4',
+        '<circle cx="32" cy="37" r="4.8" fill="#ffffff" stroke="#d8d8d8"/><circle cx="28" cy="34" r="2.8" fill="#ffffff"/>');
+    WORLD_SPRITES.semente_tomate = sementePacote('#e03131',
+        '<circle cx="32" cy="38" r="4.8" fill="#ffffff"/><path d="M32 33.4 q1 -2.4 3.4 -3" stroke="#3f9e4d" stroke-width="1.8" fill="none" stroke-linecap="round"/>');
+    WORLD_SPRITES.semente_flores = sementePacote('#f28bb4',
+        '<circle cx="32" cy="37" r="4.8" fill="#ffffff"/><circle cx="32" cy="37" r="2.1" fill="#f3c623"/>');
+
     function worldSprite(id, tamanho, estilo) {
         var inner = WORLD_SPRITES[id];
         if (!inner) {

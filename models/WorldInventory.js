@@ -162,6 +162,17 @@ const WorldInventorySchema = new mongoose.Schema({
         xarope_medicinal: { type: Number, default: 0 },
         pomada_babosa: { type: Number, default: 0 },
         comprimido_natural: { type: Number, default: 0 },
+        // Vida real (§63): algodão/tomate/flores da colheita + tecido/
+        // roupa/pizza/sorvete/buquê das cadeias novas. Inventários
+        // existentes ganham os campos com 0.
+        algodao: { type: Number, default: 0 },
+        tomate: { type: Number, default: 0 },
+        flores: { type: Number, default: 0 },
+        tecido: { type: Number, default: 0 },
+        roupa: { type: Number, default: 0 },
+        pizza: { type: Number, default: 0 },
+        sorvete: { type: Number, default: 0 },
+        buque_flores: { type: Number, default: 0 },
         // Produto especial (raridade Raro). Sem receita na v1 da expansão:
         // reservado para eventos e recompensas especiais do CEO.
         moveis_luxo: { type: Number, default: 0 },
@@ -194,7 +205,11 @@ const WorldInventorySchema = new mongoose.Schema({
         semente_hortela: { type: Number, default: 0 },
         semente_erva_cidreira: { type: Number, default: 0 },
         semente_babosa: { type: Number, default: 0 },
-        semente_gengibre: { type: Number, default: 0 }
+        semente_gengibre: { type: Number, default: 0 },
+        // Sementes da vida real (§63).
+        semente_algodao: { type: Number, default: 0 },
+        semente_tomate: { type: Number, default: 0 },
+        semente_flores: { type: Number, default: 0 }
     },
     updatedAt: { type: Date, default: Date.now }
 });

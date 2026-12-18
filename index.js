@@ -235,6 +235,12 @@ const WORLD_ITEMS = {
     erva_cidreira:  { nome: 'Plantação de Erva-Cidreira', emoji: '', preco: 70, nivelMin: 2, xp: 14, producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'erva_cidreira', quantidade: 4 } },
     babosa:         { nome: 'Plantação de Babosa', emoji: '', preco: 90, nivelMin: 3, xp: 18, producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'babosa', quantidade: 3 } },
     gengibre:       { nome: 'Plantação de Gengibre', emoji: '', preco: 100, nivelMin: 3, xp: 20, producao: 3, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'gengibre', quantidade: 3 } },
+    // Vida real (§63, 17/12/2026): algodão (fibra p/ a Fábrica Têxtil),
+    // tomate (molho da pizza) e flores (buquê da Floricultura) — sementes
+    // na mesma escala das medicinais (nível 2/3, antes das lojas nv4-6).
+    algodao:        { nome: 'Plantação de Algodão', emoji: '', preco: 90, nivelMin: 3, xp: 18, producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'produtos', chave: 'algodao', quantidade: 4 } },
+    tomate:         { nome: 'Plantação de Tomate', emoji: '', preco: 80, nivelMin: 3, xp: 16, producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'tomate', quantidade: 4 } },
+    flores:         { nome: 'Plantação de Flores', emoji: '', preco: 70, nivelMin: 2, xp: 14, producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'produtos', chave: 'flores', quantidade: 4 } },
     palmeira:     { nome: 'Palmeira',           emoji: '🌴', preco: 80,   nivelMin: 4,  xp: 20,   producao: 2, precisaAgua: false, raridade: 'incomum', producaoRecurso: { inventario: 'recursos', chave: 'madeira', quantidade: 2 } },
     horta:        { nome: 'Horta',              emoji: '🥕', preco: 90,   nivelMin: 2,  xp: 18,   producao: 2, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'alimentos', quantidade: 3 } },
     rio:          { nome: 'Rio',                emoji: '💧', preco: 100,  nivelMin: 2,  xp: 20,   producao: 0, precisaAgua: false, raridade: 'comum', producaoRecurso: { inventario: 'recursos', chave: 'agua', quantidade: 1 } }, // §54: coleta manual 1/ciclo; estoque 100 L por lote
@@ -340,6 +346,18 @@ const WORLD_ITEMS = {
     // dois produz SC por ciclo: o ganho vem da venda dos remédios.
     laboratorio_farmaceutico: { nome: 'Laboratório Farmacêutico', emoji: '', preco: 1000, nivelMin: 5, xp: 200, producao: 0, precisaAgua: false, raridade: 'incomum' },
     farmacia:     { nome: 'Farmácia',           emoji: '', preco: 800,  nivelMin: 5,  xp: 160,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    // Vida real (§63): lojas e fábricas que faltavam na cidade, com
+    // cadeia completa (plantio -> fábrica -> loja consumida pelos
+    // moradores, como a Farmácia §62). Fábrica Têxtil (algodão+lã ->
+    // tecido -> roupa) e Pizzaria/Sorveteria/Floricultura fabricam E
+    // vendem no balcão; Loja de Roupas e Pet Shop são lojas de estoque.
+    // Nenhuma produz SC por ciclo: o ganho vem da venda aos moradores.
+    fabrica_textil: { nome: 'Fábrica Têxtil',   emoji: '', preco: 1200, nivelMin: 6,  xp: 240,  producao: 0, precisaAgua: false, raridade: 'raro' },
+    loja_roupas:  { nome: 'Loja de Roupas',     emoji: '', preco: 900,  nivelMin: 6,  xp: 180,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    pizzaria:     { nome: 'Pizzaria',           emoji: '', preco: 1200, nivelMin: 6,  xp: 240,  producao: 0, precisaAgua: false, raridade: 'raro' },
+    sorveteria:   { nome: 'Sorveteria',         emoji: '', preco: 900,  nivelMin: 5,  xp: 180,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    floricultura: { nome: 'Floricultura',       emoji: '', preco: 700,  nivelMin: 4,  xp: 140,  producao: 0, precisaAgua: false, raridade: 'incomum' },
+    pet_shop:     { nome: 'Pet Shop',           emoji: '', preco: 800,  nivelMin: 5,  xp: 160,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     fabrica:      { nome: 'Fábrica',            emoji: '🏭', preco: 2200, nivelMin: 8,  xp: 440,  producao: 15, precisaAgua: false, raridade: 'raro' },
     mansao:       { nome: 'Mansão',             emoji: '🏰', preco: 2500, nivelMin: 8,  xp: 500,  producao: 0, precisaAgua: false, raridade: 'lendario' },
     banco:        { nome: 'Banco',              emoji: '🏦', preco: 3000, nivelMin: 10, xp: 600,  producao: 20, precisaAgua: false, raridade: 'epico' },
@@ -601,6 +619,9 @@ const WORLD_PRODUTO_NOMES = {
     camomila: 'Camomila', hortela: 'Hortelã', erva_cidreira: 'Erva-Cidreira',
     babosa: 'Babosa (Aloe Vera)', gengibre: 'Gengibre',
     cha_medicinal: 'Chá Medicinal', xarope_medicinal: 'Xarope Medicinal',
+    // Vida real (§63).
+    algodao: 'Algodão', tomate: 'Tomate', flores: 'Flores', tecido: 'Tecido',
+    roupa: 'Roupa', pizza: 'Pizza', sorvete: 'Sorvete', buque_flores: 'Buquê de Flores',
     pomada_babosa: 'Pomada de Babosa', comprimido_natural: 'Comprimido Natural'
 };
 function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
@@ -805,7 +826,7 @@ const WORLD_RESIDENCIAS = {
 // 5 categorias de serviço. `falta` é o texto que o NPC usa para dizer o
 // que ele quer ("quer um hospital por perto").
 const WORLD_SERVICOS_NPC = [
-    { id: 'comida',   nome: 'Comida',   itens: ['mercado', 'restaurante'],        falta: 'um mercado ou restaurante' },
+    { id: 'comida',   nome: 'Comida',   itens: ['mercado', 'restaurante', 'pizzaria', 'sorveteria'], falta: 'um mercado, restaurante, pizzaria ou sorveteria abastecida' },
     // §62: Saúde = hospital OU farmácia ABASTECIDA (farmácia vazia não
     // atende ninguém). Hospital/farmácia com remédios em estoque dão
     // bônus de satisfação no multiplicador do aluguel (ver
@@ -814,7 +835,7 @@ const WORLD_SERVICOS_NPC = [
     // só não ganha o bônus até ser abastecido.
     { id: 'saude',    nome: 'Saúde',    itens: ['hospital', 'farmacia'],         falta: 'um hospital ou uma farmácia abastecida' },
     { id: 'educacao', nome: 'Educação', itens: ['escola'],                        falta: 'uma escola' },
-    { id: 'lazer',    nome: 'Lazer',    itens: ['parque', 'centro_comunitario'],  falta: 'um parque ou centro comunitário' },
+    { id: 'lazer',    nome: 'Lazer',    itens: ['parque', 'centro_comunitario', 'floricultura'], falta: 'um parque, centro comunitário ou floricultura abastecida' },
     { id: 'dinheiro', nome: 'Dinheiro', itens: ['banco'],                         falta: 'um banco' }
 ];
 // Nomes brasileiros variados para os NPCs (sem repetir na mesma casa).
@@ -834,12 +855,20 @@ function worldServicosNpc(world) {
     const itens = new Set((world.cells || []).map(c => c.itemId));
     // §62: estoque de remédios da cidade (farmácia/hospital abastecidos).
     const saude = worldResumoSaude(world);
+    // §63: lojas da vida real abastecidas contam no serviço delas
+    // (pizzaria/sorveteria = Comida, floricultura = Lazer) e cada tipo
+    // de loja abastecida dá +5% no aluguel (teto +20%).
+    const lojas = worldResumoLojas(world);
     const categorias = WORLD_SERVICOS_NPC.map(cat => ({
         id: cat.id,
         nome: cat.nome,
         presente: cat.id === 'saude'
             ? (itens.has('hospital') || saude.farmaciasAbastecidas > 0)
-            : cat.itens.some(id => itens.has(id)),
+            : cat.id === 'comida'
+                ? (itens.has('mercado') || itens.has('restaurante') || lojas.abastecidasPorTipo.pizzaria > 0 || lojas.abastecidasPorTipo.sorveteria > 0)
+                : cat.id === 'lazer'
+                    ? (itens.has('parque') || itens.has('centro_comunitario') || lojas.abastecidasPorTipo.floricultura > 0)
+                    : cat.itens.some(id => itens.has(id)),
         falta: cat.falta
     }));
     const presentes = categorias.filter(c => c.presente).length;
@@ -852,8 +881,10 @@ function worldServicosNpc(world) {
         // hospital abastecido (teto do multiplicador: 1,7 com os 5
         // serviços + os dois bônus; o teto diário de aluguel continua).
         bonusSaude: saude.bonusSaude,
-        multiplicador: 0.5 + satisfacao + saude.bonusSaude,
+        bonusLojas: lojas.bonusLojas,
+        multiplicador: 0.5 + satisfacao + saude.bonusSaude + lojas.bonusLojas,
         saude,
+        lojas,
         faltando: categorias.filter(c => !c.presente),
         temServico: presentes > 0
     };
@@ -978,6 +1009,7 @@ function worldResumoMoradores(world, servicos, agoraMs) {
         casas,
         satisfacao: servicos.satisfacao,
         bonusSaude: servicos.bonusSaude || 0,
+        bonusLojas: servicos.bonusLojas || 0,
         saude: servicos.saude || null,
         multiplicador: servicos.multiplicador,
         categorias: servicos.categorias,
@@ -1189,6 +1221,170 @@ async function worldProcessarRemediosDiario(world, userId) {
     return avisos;
 }
 
+
+// =========================================================================
+// --- LOJAS DA VIDA REAL (17/12/2026, §63) ---
+// Pedido do Amaury: itens, lojas e fábricas que ainda não têm e usamos
+// na vida real. Cadeias novas fechadas (plantio -> fábrica -> loja):
+//   algodão + lã -> tecido -> roupa ......... Loja de Roupas
+//   farinha+queijo+tomate+óleo -> pizza ..... Pizzaria (fabrica e vende)
+//   leite+açúcar+frutas -> sorvete .......... Sorveteria (fabrica e vende)
+//   flores + papel reciclado -> buquê ....... Floricultura (fabrica e vende)
+//   ração de gato/cachorro (já existiam) .... Pet Shop
+// Mesmo desenho da Farmácia (§62), generalizado: cada loja tem ESTOQUE
+// na célula (estoqueLoja), abastecido/retirado pelo jogador do
+// inventário (POST /api/world/lojas/estoque). Moradores compram 1x/dia
+// (primeiro /status, marcação atômica ultimoProcessoLojas) até a
+// demanda da loja (1 por morador), ao varejo = cidade + 25%, pago da
+// tesouraria via distribuirRecompensaMundo ANTES de consumir, com TETO
+// COMPARTILHADO de 100 SC/dia por jogador para TODAS as lojas §63
+// juntas (contador "Loja SolidWorld" — como farmácia/aluguel, nenhum
+// SC criado do nada; sem saldo/teto/moradores, nada é consumido).
+// Satisfação: pizzaria/sorveteria abastecidas contam Comida e
+// floricultura abastecida conta Lazer; cada TIPO de loja abastecida
+// dá +5% no multiplicador do aluguel (teto +20%; teto diário de
+// aluguel intacto). Remover a loja devolve o estoque; mover leva junto.
+// =========================================================================
+const WORLD_LOJAS = {
+    loja_roupas:  { nome: 'Loja de Roupas', produtos: ['roupa', 'tecido', 'calcados_couro'], capacidade: 40, demandaDia: 4,
+        textoVazio: 'A Loja de Roupas está sem estoque — abasteça com roupas da Fábrica Têxtil para os moradores comprarem.' },
+    pizzaria:     { nome: 'Pizzaria', produtos: ['pizza'], capacidade: 30, demandaDia: 5,
+        textoVazio: 'A Pizzaria está sem pizzas no balcão — produza pizzas aqui (farinha, queijo, tomate e óleo) e abasteça o balcão para os moradores comprarem.' },
+    sorveteria:   { nome: 'Sorveteria', produtos: ['sorvete'], capacidade: 40, demandaDia: 5,
+        textoVazio: 'A Sorveteria está sem sorvete no freezer — produza sorvete aqui (leite, açúcar e frutas) e abasteça para os moradores comprarem.' },
+    floricultura: { nome: 'Floricultura', produtos: ['buque_flores', 'flores'], capacidade: 40, demandaDia: 4,
+        textoVazio: 'A Floricultura está sem flores — plante flores, monte buquês aqui e abasteça para os moradores comprarem.' },
+    pet_shop:     { nome: 'Pet Shop', produtos: ['racao_gato', 'racao_cachorro'], capacidade: 40, demandaDia: 4,
+        textoVazio: 'O Pet Shop está sem ração — abasteça com Ração de Gato e Ração de Cachorro da Fábrica de Rações para os moradores comprarem.' }
+};
+const WORLD_LOJAS_TETO_DIA_SC = 100; // teto compartilhado das lojas §63/dia/jogador
+// Destino de cada produto de loja (texto da cadeia no servidor).
+const WORLD_PRODUTO_LOJA_DESTINO = {
+    roupa: 'Abastecer a Loja de Roupas (moradores compram até 4/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas da Fernanda (Empório)',
+    tecido: 'Virar Roupa na Fábrica Têxtil ou abastecer a Loja de Roupas — ou vender na cidade, no mercado e nas encomendas da Fernanda (Empório)',
+    pizza: 'Abastecer o balcão da Pizzaria (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado e nas encomendas da Ana (Restaurante)',
+    sorvete: 'Abastecer o freezer da Sorveteria (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado e nas encomendas da Ana (Restaurante)',
+    buque_flores: 'Abastecer a Floricultura (moradores compram até 4/dia ao varejo) — ou vender na cidade, no mercado e nas encomendas da Fernanda (Empório)'
+};
+function worldPrecoVarejoLoja(produto) {
+    const cidade = WORLD_PRODUCT_PRICES[produto];
+    return cidade ? Math.max(cidade + 1, Math.round(cidade * 1.25)) : null;
+}
+function worldEstoqueLojaCelula(c) {
+    const cfg = WORLD_LOJAS[c && c.itemId];
+    if (!cfg) return { itens: [], total: 0 };
+    const itens = ((c && c.estoqueLoja) || [])
+        .filter(e => e && cfg.produtos.includes(e.produto) && (e.quantidade || 0) > 0)
+        .map(e => ({
+            produto: e.produto,
+            nome: worldNomeProdutoServidor(e.produto),
+            quantidade: e.quantidade,
+            precoCidadeSC: WORLD_PRODUCT_PRICES[e.produto] || null,
+            precoVarejoSC: worldPrecoVarejoLoja(e.produto)
+        }));
+    return { itens, total: itens.reduce((soma, e) => soma + e.quantidade, 0) };
+}
+function worldResumoLojas(world) {
+    const abastecidasPorTipo = {};
+    let lojas = 0, abastecidas = 0;
+    for (const tipo of Object.keys(WORLD_LOJAS)) abastecidasPorTipo[tipo] = 0;
+    for (const c of (world && world.cells) || []) {
+        if (!WORLD_LOJAS[c.itemId]) continue;
+        lojas++;
+        if (worldEstoqueLojaCelula(c).total > 0) { abastecidas++; abastecidasPorTipo[c.itemId]++; }
+    }
+    const tiposAbastecidos = Object.values(abastecidasPorTipo).filter(n => n > 0).length;
+    return {
+        lojas, abastecidas, abastecidasPorTipo,
+        bonusLojas: Math.min(0.2, tiposAbastecidos * 0.05)
+    };
+}
+// Resumo de UMA loja p/ o balão; null nas demais células.
+function worldLojaInfoCelula(c, world) {
+    const cfg = WORLD_LOJAS[c.itemId];
+    if (!cfg) return null;
+    const estoque = worldEstoqueLojaCelula(c);
+    const moradores = worldTotalMoradoresNpc(world);
+    return {
+        tipo: c.itemId,
+        nome: cfg.nome,
+        capacidade: cfg.capacidade,
+        total: estoque.total,
+        livre: Math.max(0, cfg.capacidade - estoque.total),
+        itens: estoque.itens,
+        abastecido: estoque.total > 0,
+        moradores,
+        demandaDia: Math.min(cfg.demandaDia, moradores),
+        demandaMaxDia: cfg.demandaDia,
+        tetoLojasDiaSC: WORLD_LOJAS_TETO_DIA_SC,
+        textoVazio: cfg.textoVazio,
+        ultimoConsumoEm: c.ultimoConsumoLoja ? new Date(c.ultimoConsumoLoja).getTime() : null,
+        produtos: cfg.produtos.map(produto => ({
+            produto,
+            nome: worldNomeProdutoServidor(produto),
+            precoCidadeSC: WORLD_PRODUCT_PRICES[produto] || null,
+            precoVarejoSC: worldPrecoVarejoLoja(produto)
+        }))
+    };
+}
+// Vendas das lojas §63 já pagas hoje (teto compartilhado).
+async function worldLojasHojeSC(userId, inicioDia) {
+    const agg = await Transaction.aggregate([
+        { $match: { userId, tipo: 'Recompensa SolidWorld', descricao: /^Loja SolidWorld/, valor: { $gt: 0 }, data: { $gte: inicioDia } } },
+        { $group: { _id: null, total: { $sum: '$valor' } } }
+    ]);
+    return (agg[0] && agg[0].total) || 0;
+}
+// Rotina diária das lojas (1x/dia no /status, depois dos NPCs/remédios).
+// Muta as células do perfil (o chamador salva) e devolve os avisos.
+async function worldProcessarLojasDiario(world, userId) {
+    const avisos = [];
+    const moradores = worldTotalMoradoresNpc(world);
+    if (moradores <= 0) return avisos;
+    const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+    let vendidoHojeSC = await worldLojasHojeSC(userId, inicioDia);
+    for (const c of world.cells) {
+        const cfg = WORLD_LOJAS[c.itemId];
+        if (!cfg) continue;
+        const estoque = worldEstoqueLojaCelula(c);
+        if (estoque.total <= 0) { avisos.push(cfg.textoVazio); continue; }
+        const demanda = Math.min(cfg.demandaDia, moradores);
+        const tetoRestante = WORLD_LOJAS_TETO_DIA_SC - vendidoHojeSC;
+        if (tetoRestante <= 0) continue; // teto compartilhado já atingido
+        // Plano de venda (ordem do estoque), só o que cabe no teto.
+        const plano = [];
+        let restantes = demanda, valorRestante = tetoRestante;
+        for (const e of (c.estoqueLoja || [])) {
+            if (restantes <= 0) break;
+            if (!cfg.produtos.includes(e.produto) || !(e.quantidade > 0)) continue;
+            const preco = worldPrecoVarejoLoja(e.produto) || 0;
+            if (preco <= 0) continue;
+            const qtd = Math.min(e.quantidade, restantes, Math.floor(valorRestante / preco));
+            if (qtd <= 0) continue;
+            plano.push({ produto: e.produto, quantidade: qtd, valorSC: qtd * preco, _ref: e });
+            restantes -= qtd; valorRestante -= qtd * preco;
+        }
+        const totalSC = plano.reduce((soma, cons) => soma + cons.valorSC, 0);
+        if (!plano.length || totalSC <= 0) continue;
+        // Paga ANTES de consumir: sem saldo, estoque intacto e aviso.
+        const pagto = await distribuirRecompensaMundo(userId, totalSC,
+            `Loja SolidWorld — venda na ${cfg.nome} aos moradores (${c.x},${c.y})`);
+        if (!pagto.ok) {
+            avisos.push(`Os moradores quiseram comprar na ${cfg.nome}, mas a tesouraria está sem saldo — nada foi vendido hoje.`);
+            continue;
+        }
+        for (const cons of plano) cons._ref.quantidade -= cons.quantidade;
+        c.estoqueLoja = (c.estoqueLoja || []).filter(e => e && e.quantidade > 0);
+        c.ultimoConsumoLoja = new Date();
+        if (typeof c.markModified === 'function') c.markModified('estoqueLoja');
+        if (!pagto.semTransferencia) vendidoHojeSC += totalSC;
+        const unidades = plano.reduce((soma, cons) => soma + cons.quantidade, 0);
+        const texto = plano.map(cons => `${cons.quantidade} ${worldNomeProdutoServidor(cons.produto)}`).join(' + ');
+        avisos.push(`Os moradores compraram ${unidades} ${unidades === 1 ? 'item' : 'itens'} na ${cfg.nome} (${texto}) por ${totalSC} SC!`);
+    }
+    return avisos;
+}
+
 // =========================================================================
 // --- EXPANSÃO SOLIDCOIN WORLD (back-end): raridade, recursos, receitas,
 // === mercado da cidade, tesouraria, missões e eventos ===
@@ -1254,7 +1450,9 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
     // vendáveis na cidade e negociáveis no mercado. Migração só de
     // acréscimos: inventários antigos ganham as chaves com 0.
     'camomila', 'hortela', 'erva_cidreira', 'babosa', 'gengibre',
-    'cha_medicinal', 'xarope_medicinal', 'pomada_babosa', 'comprimido_natural'];
+    'cha_medicinal', 'xarope_medicinal', 'pomada_babosa', 'comprimido_natural',
+    // Vida real (§63): 3 colheitas novas + 5 produtos das cadeias novas.
+    'algodao', 'tomate', 'flores', 'tecido', 'roupa', 'pizza', 'sorvete', 'buque_flores'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -1284,6 +1482,9 @@ const WORLD_ESPECIES = {
     camomila: { dias: 2, regas: 2 }, hortela: { dias: 2, regas: 2 },
     erva_cidreira: { dias: 3, regas: 3 }, babosa: { dias: 4, regas: 3 },
     gengibre: { dias: 4, regas: 3 },
+    // Vida real (§63): flores colhem rápido; tomate 3/3; algodão (fibra
+    // do capulho maduro) demora mais, 4 dias/3 regas.
+    flores: { dias: 2, regas: 2 }, tomate: { dias: 3, regas: 3 }, algodao: { dias: 4, regas: 3 },
     trigo:    { dias: 2, regas: 2 },
     horta:    { dias: 3, regas: 3 },
     arvore:   { dias: 5, regas: 3 },
@@ -1307,6 +1508,7 @@ const WORLD_AGUA_BONUS_DIARIO = 5;
 const WORLD_SEMENTE_NOMES = {
     milho: 'Milho', cana_acucar: 'Cana-de-Açúcar', soja: 'Soja', capim: 'Capim', cenoura: 'Cenoura',
     camomila: 'Camomila', hortela: 'Hortelã', erva_cidreira: 'Erva-Cidreira', babosa: 'Babosa', gengibre: 'Gengibre',
+    algodao: 'Algodão', tomate: 'Tomate', flores: 'Flores',
     trigo: 'Trigo', horta: 'Horta', arvore: 'Árvore',
     pinheiro: 'Pinheiro', palmeira: 'Palmeira', pomar: 'Pomar',
     // Ampliação 10/12/2026.
@@ -1662,7 +1864,24 @@ const WORLD_RECIPES = {
         inputs: { produtos: { babosa: 2, cera: 1, oleo_vegetal: 1 } }, custoSC: 8, duracaoMin: 120, outputs: { produtos: { pomada_babosa: 2 } } },
     // Comprimido: hortelã + camomila prensadas com açúcar (excipiente).
     comprimido_natural: { id: 'comprimido_natural', nome: 'Comprimido Natural', buildingItemId: 'laboratorio_farmaceutico', buildingNome: 'Laboratório Farmacêutico',
-        inputs: { produtos: { hortela: 2, camomila: 1, acucar: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { comprimido_natural: 3 } } }
+        inputs: { produtos: { hortela: 2, camomila: 1, acucar: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { comprimido_natural: 3 } } },
+    // --- Vida real (§63): cadeias novas, ingredientes reais com fonte ---
+    // Tecido: fibra de algodão fiada/tecido com lã (mistura real).
+    tecido: { id: 'tecido', nome: 'Tecido', buildingItemId: 'fabrica_textil', buildingNome: 'Fábrica Têxtil',
+        inputs: { produtos: { algodao: 3, la: 1 } }, custoSC: 10, duracaoMin: 120, outputs: { produtos: { tecido: 2 } } },
+    // Roupa: tecido cortado/costurado; o plástico reciclado entra como
+    // botões/zíper/etiqueta (aviamentos reais).
+    roupa: { id: 'roupa', nome: 'Roupa', buildingItemId: 'fabrica_textil', buildingNome: 'Fábrica Têxtil',
+        inputs: { produtos: { tecido: 2, plastico_reciclado: 1 } }, custoSC: 15, duracaoMin: 180, outputs: { produtos: { roupa: 2 } } },
+    // Pizza: massa de farinha, molho de tomate, queijo e um fio de óleo.
+    pizza: { id: 'pizza', nome: 'Pizza', buildingItemId: 'pizzaria', buildingNome: 'Pizzaria',
+        inputs: { produtos: { farinha: 2, queijo: 1, tomate: 2, oleo_vegetal: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { pizza: 2 } } },
+    // Sorvete: leite + açúcar + frutas (alimentos da horta/pomar).
+    sorvete: { id: 'sorvete', nome: 'Sorvete', buildingItemId: 'sorveteria', buildingNome: 'Sorveteria',
+        inputs: { recursos: { alimentos: 2 }, produtos: { leite: 2, acucar: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { sorvete: 3 } } },
+    // Buquê: flores amarradas com papel reciclado (embalagem real).
+    buque_flores: { id: 'buque_flores', nome: 'Buquê de Flores', buildingItemId: 'floricultura', buildingNome: 'Floricultura',
+        inputs: { produtos: { flores: 3, papel_reciclado: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { buque_flores: 2 } } }
 };
 
 // =========================================================================
@@ -1714,7 +1933,13 @@ const WORLD_CONSUMO_PREDIO = {
     mina_profunda:  { energia: 2, agua: 1 },
     fabrica:        { energia: 2, agua: 1 },
     // §62: laboratório esteriliza e roda equipamentos (energia+água).
-    laboratorio_farmaceutico: { energia: 2, agua: 1 }
+    laboratorio_farmaceutico: { energia: 2, agua: 1 },
+    // §63: tear/costura e freezer consomem energia; forno da pizza e
+    // refrigeração/água das flores, energia+água.
+    fabrica_textil: { energia: 2, agua: 1 },
+    pizzaria: { energia: 1, agua: 1 },
+    sorveteria: { energia: 2, agua: 1 },
+    floricultura: { energia: 1, agua: 1 }
 };
 const WORLD_CONSUMO_ABATE = { energia: 1, agua: 1 };
 function worldConsumoReceita(receita) {
@@ -1767,6 +1992,10 @@ function worldPrecisaEstrada(itemId) {
     // (ao lado, ou em cima do asfalto como as demais lojas §59). O
     // laboratório já entra pela lista de fábricas (consome energia/água).
     if (itemId === 'farmacia') return true;
+    // §63: lojas de rua novas também precisam de estrada (clientes
+    // chegam pela rua; em cima do asfalto vale, §59). Pizzaria/
+    // sorveteria/floricultura/fábrica têxtil já entram como fábrica.
+    if (itemId === 'loja_roupas' || itemId === 'pet_shop') return true;
     if (WORLD_RESIDENCIAS[itemId]) return true;
     const item = WORLD_ITEMS[itemId];
     return !!(item && item.casaAnimal && item.casaAnimal !== 'tanque_peixes');
@@ -1786,7 +2015,7 @@ function worldTemEstradaPerto(cells, x, y) {
 function worldEhEstrada(c) {
     return !!c && (c.itemId === 'estrada' || !!c.estradaEmbaixo);
 }
-const WORLD_LOJAS_SOBRE_ESTRADA = ['mercado', 'shopping', 'banco', 'escola', 'hospital', 'centro_comunitario', 'torre_solidcoin', 'farmacia']; // §62: farmácia também vai em cima do asfalto
+const WORLD_LOJAS_SOBRE_ESTRADA = ['mercado', 'shopping', 'banco', 'escola', 'hospital', 'centro_comunitario', 'torre_solidcoin', 'farmacia', 'loja_roupas', 'pet_shop']; // §62/§63: lojas de rua também vão em cima do asfalto
 function worldPodeSobreEstrada(itemId) {
     return worldPrecisaEstrada(itemId) || WORLD_LOJAS_SOBRE_ESTRADA.includes(itemId);
 }
@@ -1844,7 +2073,12 @@ const WORLD_PRODUCT_PRICES = {
     // prêmio medicinal pequeno; remédios = insumos + custo SC + consumo
     // do laboratório + margem pequena vendendo à cidade (contas §62).
     camomila: 6, hortela: 6, erva_cidreira: 6, babosa: 9, gengibre: 10,
-    cha_medicinal: 18, xarope_medicinal: 34, pomada_babosa: 40, comprimido_natural: 22
+    cha_medicinal: 18, xarope_medicinal: 34, pomada_babosa: 40, comprimido_natural: 22,
+    // §63: colheitas na escala das demais (cenoura 5, camomila 6) com
+    // prêmio da fibra/flor; produtos = insumos + custo + consumo do
+    // prédio + margem pequena vendendo à cidade (contas §63).
+    algodao: 8, tomate: 7, flores: 8, tecido: 30, roupa: 70, pizza: 55,
+    sorvete: 20, buque_flores: 26
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
@@ -1903,7 +2137,11 @@ const WORLD_PRODUCT_RARITY = {
     camomila: 'comum', hortela: 'comum', erva_cidreira: 'comum',
     babosa: 'incomum', gengibre: 'incomum',
     cha_medicinal: 'comum', xarope_medicinal: 'incomum',
-    pomada_babosa: 'incomum', comprimido_natural: 'incomum'
+    pomada_babosa: 'incomum', comprimido_natural: 'incomum',
+    // §63: colheitas Comum; tecido/roupa/pizza/sorvete Incomum (cadeia
+    // mais longa); buquê Comum (montagem simples).
+    algodao: 'comum', tomate: 'comum', flores: 'comum', tecido: 'incomum',
+    roupa: 'incomum', pizza: 'incomum', sorvete: 'incomum', buque_flores: 'comum'
 };
 
 
@@ -1976,7 +2214,14 @@ const WORLD_PRODUTO_CATEGORIA_COMERCIAL = {
     camomila: 'saude', hortela: 'saude', erva_cidreira: 'saude',
     babosa: 'saude', gengibre: 'saude',
     cha_medicinal: 'saude', xarope_medicinal: 'saude',
-    pomada_babosa: 'saude', comprimido_natural: 'saude'
+    pomada_babosa: 'saude', comprimido_natural: 'saude',
+    // Vida real (§63): sem ramo novo — algodão/tecido/roupa/buquê vão
+    // p/ o Empório da Fernanda (artesanato/vestuário), tomate/flores
+    // p/ a Feira da Juliana (colheita) e pizza/sorvete p/ a Ana
+    // (Restaurante). Entram sozinhos nas encomendas (§57).
+    algodao: 'emporio', tecido: 'emporio', roupa: 'emporio', buque_flores: 'emporio',
+    tomate: 'feira', flores: 'feira',
+    pizza: 'restaurante', sorvete: 'restaurante'
 };
 
 // =========================================================================
@@ -3152,7 +3397,9 @@ function worldCadeias() {
                     // §62: remédio pronto tem destino na cidade.
                     ...(WORLD_REMEDIOS.includes(chave)
                         ? ['Abastecer a Farmácia (moradores compram até 5/dia) ou o Hospital (consome até 3/dia atendendo os moradores) — ou vender na cidade, no mercado entre jogadores e nas encomendas da Dra. Paula']
-                        : [])
+                        : []),
+                    // §63: produto de loja tem destino no balcão.
+                    ...(WORLD_PRODUTO_LOJA_DESTINO[chave] ? [WORLD_PRODUTO_LOJA_DESTINO[chave]] : [])
                 ]
             };
             continue;
@@ -5131,6 +5378,13 @@ function serializarMundo(world, saldo) {
             resumo: servicosNpc.saude,
             bonusSaude: servicosNpc.bonusSaude || 0
         },
+        // §63: lojas da vida real — teto compartilhado e resumo
+        // (fonte única; o front só exibe/monta o abastecimento).
+        lojas: {
+            tetoDiaSC: WORLD_LOJAS_TETO_DIA_SC,
+            resumo: servicosNpc.lojas,
+            bonusLojas: servicosNpc.bonusLojas || 0
+        },
         cells: world.cells.map(c => {
             const item = WORLD_ITEMS[c.itemId] || {};
             const plantio = worldCalcularPlantio(c, agora);
@@ -5185,7 +5439,8 @@ function serializarMundo(world, saldo) {
             const aguaInfo = worldAguaInfo(c, world.cells);
             const reservatorio = worldReservatorioInfo(c, world.cells, agora);
             const remedios = worldSaudeInfoCelula(c, world); // §62: farmácia/hospital
-            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, remedios, residuo: worldResiduoInfo(c, agora) };
+            const loja = worldLojaInfoCelula(c, world); // §63: lojas da vida real
+            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, remedios, loja, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -5409,8 +5664,27 @@ app.get('/api/world/status', checkAuthenticated, async (req, res) => {
                 }
             }
         } catch (eRem) { /* rotina de remédios é opcional; não bloqueia o status */ }
+        // §63: lojas 1x/dia, depois dos remédios. Mesma marcação
+        // condicional/atômica; o aviso vai no status p/ o front mostrar.
+        let lojasAvisos = [];
+        try {
+            const marcouLoja = await WorldProfile.updateOne(
+                { userId: req.session.user.id, $or: [{ ultimoProcessoLojas: null }, { ultimoProcessoLojas: { $lt: inicioDia } }] },
+                { $set: { ultimoProcessoLojas: new Date() } }
+            );
+            if (marcouLoja.modifiedCount > 0) {
+                world.ultimoProcessoLojas = new Date();
+                lojasAvisos = await worldProcessarLojasDiario(world, req.session.user.id);
+                if (lojasAvisos.length) {
+                    world.updatedAt = new Date();
+                    await world.save();
+                }
+            }
+        } catch (eLoja) { /* rotina das lojas é opcional; não bloqueia o status */ }
         const dados = serializarMundo(world, user ? user.saldo : 0);
         dados.remediosAvisos = remediosAvisos;
+        dados.lojasAvisos = lojasAvisos;
+        dados.lojasHojeSC = await worldLojasHojeSC(world.userId, inicioDia);
         dados.farmaciaHojeSC = await worldFarmaciaHojeSC(world.userId, inicioDia);
         dados.colhidoHojeSC = (colhidoHoje[0] && colhidoHoje[0].total) || 0;
         // Aluguel já coletado hoje (teto diário de aluguel, contador
@@ -6333,6 +6607,75 @@ app.post('/api/world/reservatorio/coletar', checkAuthenticated, worldTravaColhei
     }
 });
 
+// §63: abastecer/retirar do estoque das lojas da vida real.
+// { x, y, produto, quantidade, acao: 'abastecer' | 'retirar' } — o
+// produto sai/volta do inventário do jogador; nada é criado.
+app.post('/api/world/lojas/estoque', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        const produto = String(req.body.produto || '');
+        const quantidade = parseInt(req.body.quantidade, 10);
+        const acao = String(req.body.acao || 'abastecer');
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula) return res.status(400).json({ sucesso: false, mensagem: 'Não há nada neste lote.' });
+        const cfg = WORLD_LOJAS[celula.itemId];
+        if (!cfg) return res.status(400).json({ sucesso: false, mensagem: 'Só as lojas da cidade têm estoque de balcão (Loja de Roupas, Pizzaria, Sorveteria, Floricultura e Pet Shop).' });
+        if (!cfg.produtos.includes(produto)) return res.status(400).json({ sucesso: false, mensagem: `A ${cfg.nome} só vende ${cfg.produtos.map(k => worldNomeProdutoServidor(k)).join(', ')}.` });
+        if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > cfg.capacidade) {
+            return res.status(400).json({ sucesso: false, mensagem: `Quantidade inválida: informe de 1 a ${cfg.capacidade} unidades.` });
+        }
+        if (!['abastecer', 'retirar'].includes(acao)) return res.status(400).json({ sucesso: false, mensagem: 'Ação inválida (abastecer ou retirar).' });
+        if (!Array.isArray(celula.estoqueLoja)) celula.estoqueLoja = [];
+        const estoqueAtual = worldEstoqueLojaCelula(celula);
+        const nomeProduto = worldNomeProdutoServidor(produto);
+        if (acao === 'abastecer') {
+            if (estoqueAtual.total + quantidade > cfg.capacidade) {
+                return res.status(400).json({ sucesso: false, mensagem: `O estoque da ${cfg.nome} está quase cheio (${estoqueAtual.total}/${cfg.capacidade}) — cabem só mais ${cfg.capacidade - estoqueAtual.total}. Nada foi debitado.` });
+            }
+            const debitou = await inventarioDebitarCondicional(req.session.user.id,
+                [{ inventario: 'produtos', chave: produto, quantidade }]);
+            if (!debitou) {
+                const inv = await obterInventarioMundo(req.session.user.id);
+                const tem = (inv.produtos && inv.produtos[produto]) || 0;
+                return res.status(400).json({ sucesso: false, mensagem: `Você tem só ${tem} ${nomeProduto} no inventário — produza na cadeia dele ou compre no mercado entre jogadores. Nada foi debitado.` });
+            }
+            const linha = celula.estoqueLoja.find(e => e.produto === produto);
+            if (linha) linha.quantidade += quantidade;
+            else celula.estoqueLoja.push({ produto, quantidade });
+        } else {
+            const linha = celula.estoqueLoja.find(e => e.produto === produto);
+            if (!linha || linha.quantidade < quantidade) {
+                return res.status(400).json({ sucesso: false, mensagem: `O estoque tem só ${(linha && linha.quantidade) || 0} ${nomeProduto} para retirar.` });
+            }
+            linha.quantidade -= quantidade;
+            celula.estoqueLoja = celula.estoqueLoja.filter(e => e.quantidade > 0);
+        }
+        if (typeof celula.markModified === 'function') celula.markModified('estoqueLoja');
+        world.updatedAt = new Date();
+        await world.save();
+        if (acao === 'retirar') {
+            await inventarioCreditar(req.session.user.id,
+                [{ inventario: 'produtos', chave: produto, quantidade }]);
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        dados.npcsAvisos = [];
+        dados.remediosAvisos = [];
+        dados.lojasAvisos = [];
+        const totalAgora = worldEstoqueLojaCelula(celula).total;
+        const mensagem = acao === 'abastecer'
+            ? `${cfg.nome} abastecida com ${quantidade} ${nomeProduto} (estoque: ${totalAgora}/${cfg.capacidade}). Os moradores compram até ${cfg.demandaDia} itens por dia aqui, ao preço de varejo.`
+            : `Você retirou ${quantidade} ${nomeProduto} do estoque da ${cfg.nome} (restam ${totalAgora}/${cfg.capacidade}) — voltou para o seu inventário.`;
+        res.json({ sucesso: true, mensagem, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0 });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao mexer no estoque da loja.' });
+    }
+});
+
 // Coletar o aluguel de UMA residência (NPCs moradores, Parte 2,
 // 10/12/2026). 1x/dia por casa. Valor = nº de NPCs × aluguel da casa ×
 // multiplicador de satisfação (arredondado para baixo), limitado pelo
@@ -6400,6 +6743,7 @@ app.post('/api/world/remedios/estoque', checkAuthenticated, worldTravaColheita, 
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         dados.npcsAvisos = [];
         dados.remediosAvisos = [];
+        dados.lojasAvisos = [];
         const totalAgora = worldEstoqueRemediosCelula(celula).total;
         const mensagem = acao === 'abastecer'
             ? `${item.nome || celula.itemId} abastecid${celula.itemId === 'farmacia' ? 'a' : 'o'} com ${quantidade} ${nomeRemedio} (estoque: ${totalAgora}/${capacidade}). ${celula.itemId === 'farmacia' ? 'Os moradores compram até 5 remédios por dia, ao preço de varejo.' : 'O hospital consome até 3 remédios por dia atendendo os moradores.'}`
@@ -6501,6 +6845,8 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         // §62: remover farmácia/hospital devolve os remédios do estoque
         // ao inventário (ninguém perde remédio ao remover o prédio).
         const estoqueDevolver = worldEstoqueRemediosCelula(world.cells[idx]).itens;
+        // §63: remover loja devolve o estoque ao inventário.
+        const estoqueLojaDevolver = worldEstoqueLojaCelula(world.cells[idx]).itens;
         // §59: construção sobre o asfalto sai, a estrada FICA no lote.
         const estradaFica = !!(world.cells[idx].estradaEmbaixo && world.cells[idx].itemId !== 'estrada');
         if (estradaFica) {
@@ -6515,9 +6861,15 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
             await inventarioCreditar(req.session.user.id,
                 estoqueDevolver.map(e => ({ inventario: 'produtos', chave: e.produto, quantidade: e.quantidade })));
         }
+        if (estoqueLojaDevolver.length) {
+            await inventarioCreditar(req.session.user.id,
+                estoqueLojaDevolver.map(e => ({ inventario: 'produtos', chave: e.produto, quantidade: e.quantidade })));
+        }
         const user = await User.findById(req.session.user.id);
-        const avisoEstoque = estoqueDevolver.length
-            ? ` Os remédios do estoque (${estoqueDevolver.map(e => `${e.quantidade} ${e.nome}`).join(' + ')}) voltaram para o seu inventário.` : '';
+        const avisoEstoque = (estoqueDevolver.length
+            ? ` Os remédios do estoque (${estoqueDevolver.map(e => `${e.quantidade} ${e.nome}`).join(' + ')}) voltaram para o seu inventário.` : '')
+            + (estoqueLojaDevolver.length
+            ? ` O estoque da loja (${estoqueLojaDevolver.map(e => `${e.quantidade} ${e.nome}`).join(' + ')}) voltou para o seu inventário.` : '');
         const avisoMoradores = nMoradores > 0 ? ` ${nMoradores} ${nMoradores === 1 ? 'animal morava' : 'animais moravam'} na casa e foram removidos junto.` : '';
         const avisoGestacoes = nGestacoes > 0 ? ` ${nGestacoes} ${nGestacoes === 1 ? 'gestação/chocagem foi removida' : 'gestações/chocagens foram removidas'} junto, sem reembolso.` : '';
         const avisoOvos = nOvosChocando > 0 ? ` ${nOvosChocando} ${nOvosChocando === 1 ? 'ovo fecundado chocando foi removido' : 'ovos fecundados chocando foram removidos'} junto, sem reembolso.` : '';
@@ -7920,7 +8272,8 @@ const WORLD_PREDIO_CATEGORIA_COMERCIAL = {
     serraria: 'marcenaria', marcenaria: 'marcenaria',
     celeiro: 'racoes', fabrica_racoes: 'racoes', restaurante: 'restaurante',
     mina_pedra: 'construcao', mina_metal: 'oficina', mina_profunda: 'oficina',
-    reciclagem: 'reciclagem', moinho: 'padaria', laboratorio_farmaceutico: 'saude'
+    reciclagem: 'reciclagem', moinho: 'padaria', laboratorio_farmaceutico: 'saude',
+    fabrica_textil: 'emporio', floricultura: 'emporio', pizzaria: 'restaurante', sorveteria: 'restaurante'
     // 'fabrica' (genérica) fora de propósito: não indica ramo.
 };
 // Os 11 comerciantes (§56). SEM lista de itens: 'itens' é montado logo
@@ -8652,7 +9005,7 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
                 const casa = worldCasaInfo(c, agora);
                 // plantio (estágio) só para a visita desenhar o lote plantado
                 // com o mesmo verde da cidade (terra/verdes, 15/12/2026).
-                return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora), remedios: worldSaudeInfoCelula(c, world) };
+                return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora), remedios: worldSaudeInfoCelula(c, world), loja: worldLojaInfoCelula(c, world) };
             })
         } });
     } catch (e) {

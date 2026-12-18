@@ -2643,3 +2643,18 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-remedio-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
 #sec-solidworld .world-remedio-botoes .world-acao-linha { flex: 1 1 120px; margin: 0; }
 #sec-solidworld .world-remedio-botoes .world-btn-action { width: 100%; }
+
+/* Vida real (§63): chão das plantações novas (algodão/tomate/flores)
+   por estágio — mesmo padrão das medicinais (§62). */
+#sec-solidworld .world-chao-planta-algodao-0 { --c1: #b0aa70; --c2: #7e7a4c; --borda: #5e5a36; }
+#sec-solidworld .world-chao-planta-algodao-1 { --c1: #a8dba0; --c2: #63a85e; --borda: #47804a; }
+#sec-solidworld .world-chao-planta-algodao-2 { --c1: #b4e2a8; --c2: #6db065; --borda: #4f884f; --acento: #ffffff; --ponto: 2px; }
+#sec-solidworld .world-chao-planta-algodao-3 { --c1: #c0eab2; --c2: #77ba6e; --borda: #579054; --acento: #ffffff; --ponto: 2.9px; }
+#sec-solidworld .world-chao-planta-tomate-0 { --c1: #aca86a; --c2: #7a7848; --borda: #5a5834; }
+#sec-solidworld .world-chao-planta-tomate-1 { --c1: #9ad68e; --c2: #55a354; --borda: #3d7d42; }
+#sec-solidworld .world-chao-planta-tomate-2 { --c1: #a6de98; --c2: #5fab5c; --borda: #458546; --acento: #e03131; --ponto: 1.9px; }
+#sec-solidworld .world-chao-planta-tomate-3 { --c1: #b2e6a2; --c2: #67b464; --borda: #4b8d4b; --acento: #e03131; --ponto: 2.7px; }
+#sec-solidworld .world-chao-planta-flores-0 { --c1: #b3ac68; --c2: #83804a; --borda: #636233; }
+#sec-solidworld .world-chao-planta-flores-1 { --c1: #b9e29a; --c2: #7ab85e; --borda: #578a42; }
+#sec-solidworld .world-chao-planta-flores-2 { --c1: #c4e8a2; --c2: #84c065; --borda: #5e9448; --acento: #f28bb4; --ponto: 2px; }
+#sec-solidworld .world-chao-planta-flores-3 { --c1: #cdeeaa; --c2: #8cc86a; --borda: #649c4c; --acento: #f28bb4; --ponto: 2.9px; }
