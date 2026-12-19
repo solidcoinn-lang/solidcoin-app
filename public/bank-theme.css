@@ -445,9 +445,9 @@ label { font-weight: 600; color: var(--bank-muted); }
 .world-smoke i:nth-child(3) { animation-delay: 2s; }
 
 /* Energia solar brilhando + fruto do pomar aparecendo */
-.world-glint { position: absolute; top: 1px; right: 3px; animation: worldGlint 2.6s ease-in-out infinite; pointer-events: none; }
+.world-glint { position: absolute; top: -11px; right: 3px; animation: worldGlint 2.6s ease-in-out infinite; pointer-events: none; }
 .world-glint svg, .world-fruit svg { display: block; }
-.world-fruit { position: absolute; bottom: 0; left: 2px; animation: worldSway 3.4s ease-in-out infinite alternate; pointer-events: none; }
+.world-fruit { position: absolute; bottom: 8px; left: 4px; animation: worldSway 3.4s ease-in-out infinite alternate; pointer-events: none; }
 
 /* Plantas crescendo em estágios (broto → crescendo → quase pronto → pronto).
    A escala vive no .world-emoji-grow (invólucro) para não brigar com a
@@ -627,17 +627,47 @@ label { font-weight: 600; color: var(--bank-muted); }
    na cidade isométrica só o losango (.world-iso-ground) pode ter água. */
 #world-grid .world-iso-tile.world-cell-water { background: transparent !important; overflow: visible; }
 .world-iso-tile.world-cell-ready .world-iso-ground { filter: drop-shadow(0 0 5px rgba(243, 198, 35, .9)); }
-.world-iso-tile .world-ready-badge { position: absolute; top: -2px; right: 2px; z-index: 3; animation: worldReadyPulse 1.4s ease-in-out infinite; pointer-events: none; }
+.world-iso-tile .world-ready-badge { position: absolute; top: -14px; right: 2px; z-index: 3; animation: worldReadyPulse 1.4s ease-in-out infinite; pointer-events: none; }
 .world-iso-tile .world-ready-badge svg { display: block; }
 
 /* --- Desenho do lote (centro do losango) e crescimento --- */
 .world-iso-grow { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-/* O desenho do lote: o <span> posiciona (centro do losango, base no chão)
-   e o <svg> dentro dele recebe a animação de "idle" (balanço, pastar...),
+/* O desenho do lote CENTRALIZADO no losango (§65, pedido do Amaury:
+   "quero que as construções fiquem centralizadas no campo" — Casa
+   Simples, Moinho, Galinheiro e Farmácia apareciam deslocados,
+   encostados na borda de baixo). Antes o sprite ancorava na base do
+   RETÂNGULO do lote (bottom: 0/1px): como a base/sombra do desenho
+   fica em y≈57 do viewBox 64×64, ela caía ~12px abaixo do centro do
+   losango, no vértice inferior. Agora o <span> ancora no centro do
+   lote (left/top 50%) e sobe 57/64 da própria altura: o centro da
+   sombra/base do desenho coincide com o centro do losango, em
+   qualquer tamanho de sprite (56 prédio, 52 demais, 40 plantio novo)
+   e nos dois tamanhos de lote (72×36 cidade, 64×32 visita). O
+   crescimento (.world-grow-*) escala o invólucro em volta do centro
+   do lote, então a base continua no centro em todos os estágios.
+   O <svg> dentro recebe a animação de "idle" (balanço, pastar...),
    sem brigar com o translate do invólucro. */
-.world-iso-sprite { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); display: block; pointer-events: none; }
+.world-iso-sprite { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -89.0625%); display: block; pointer-events: none; }
 .world-iso-sprite svg { display: block; will-change: transform; }
-.world-iso-sprite-bld { bottom: 0; }
+/* Exceções de âncora (§65): desenhos cuja base não é a sombra em
+   y=57 — peixe/tilápia nadam com o corpo (cy=34) no centro da água,
+   a abelha voa um pouco acima do centro (base y=49), a ponte centra
+   o tabuleiro/água (y=43) e salina/parque são chão: o losango/
+   elipse deles coincide com o centro do lote (y=46,5 / y=50).
+   Fábrica, Fábrica de Rações, Banco, Centro Comercial e Prédio têm
+   sombra em cy=58 e a Torre SolidCoin em cy=59. */
+.world-iso-tile[data-item="peixe"] .world-iso-sprite,
+.world-iso-tile[data-item="tilapia"] .world-iso-sprite { transform: translate(-50%, -53.125%); }
+.world-iso-tile[data-item="abelha"] .world-iso-sprite { transform: translate(-50%, -76.5625%); }
+.world-iso-tile[data-item="ponte"] .world-iso-sprite { transform: translate(-50%, -67.1875%); }
+.world-iso-tile[data-item="salina"] .world-iso-sprite { transform: translate(-50%, -72.65625%); }
+.world-iso-tile[data-item="parque"] .world-iso-sprite { transform: translate(-50%, -78.125%); }
+.world-iso-tile[data-item="fabrica"] .world-iso-sprite,
+.world-iso-tile[data-item="fabrica_racoes"] .world-iso-sprite,
+.world-iso-tile[data-item="banco"] .world-iso-sprite,
+.world-iso-tile[data-item="shopping"] .world-iso-sprite,
+.world-iso-tile[data-item="predio"] .world-iso-sprite { transform: translate(-50%, -90.625%); }
+.world-iso-tile[data-item="torre_solidcoin"] .world-iso-sprite { transform: translate(-50%, -92.1875%); }
 .world-iso-sprite-bld .world-smoke { top: 0; right: 4px; }
 .world-iso-tile.world-grow-0 .world-iso-grow { transform: scale(.55); }
 .world-iso-tile.world-grow-1 .world-iso-grow { transform: scale(.75); animation: worldGrowPulse 2.8s ease-in-out infinite; }
@@ -1024,7 +1054,7 @@ label { font-weight: 600; color: var(--bank-muted); }
 /* NPC parado no lote da casa: desenho pequeno no canto, com balanço
    leve de "idle" (sem andar pelo mapa) e balão "!" quando há necessidade. */
 .world-npc-lote {
-    position: absolute; bottom: 2px; right: 2px; z-index: 4; pointer-events: none;
+    position: absolute; bottom: 10px; right: 6px; z-index: 4; pointer-events: none;
     animation: worldNpcBob 2.8s ease-in-out infinite;
 }
 .world-npc-lote svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
@@ -1033,7 +1063,7 @@ label { font-weight: 600; color: var(--bank-muted); }
     50% { transform: translateY(-2px); }
 }
 .world-npc-balao-mini {
-    position: absolute; top: -4px; right: 16px; z-index: 5; pointer-events: none;
+    position: absolute; top: -12px; right: 20px; z-index: 5; pointer-events: none;
     background: #d4af37; color: #000; border-radius: 50%;
     width: 15px; height: 15px; line-height: 15px; text-align: center;
     font-size: 11px; font-weight: bold;
@@ -1042,7 +1072,7 @@ label { font-weight: 600; color: var(--bank-muted); }
 
 /* --- Gota de água: a planta precisa de rega hoje --- */
 .world-plantio-gota {
-    position: absolute; top: -8px; right: 0; z-index: 4;
+    position: absolute; top: -20px; right: 0; z-index: 4;
     pointer-events: none;
     animation: worldGotaPulse 1.6s ease-in-out infinite;
     filter: drop-shadow(0 0 4px rgba(127, 212, 255, .9));
@@ -1055,7 +1085,7 @@ label { font-weight: 600; color: var(--bank-muted); }
 
 /* --- Animação de rega: gotas caindo sobre o lote --- */
 .world-regando {
-    position: absolute; left: 0; right: 0; top: -16px; height: 44px;
+    position: absolute; left: 0; right: 0; top: -22px; height: 44px;
     pointer-events: none; z-index: 6;
 }
 .world-regando i {
@@ -1299,12 +1329,13 @@ label { font-weight: 600; color: var(--bank-muted); }
 /* Rótulo ACIMA do desenho (construções/casas). Na base do losango os
    lotes da frente (z-index maior) cortavam a etiqueta e o selo de
    capacidade do vizinho cobria o nome (print do Amaury, 15/12/2026).
-   Acima do desenho (sprite de 52–56px ancorado na base do lote de
-   36px) nada da frente alcança: o vizinho da frente começa 18px
-   abaixo e o topo do desenho dele fica abaixo da etiqueta. Nome
+   Acima do desenho (sprite de 52–56px com a base no centro do lote
+   de 36px, §65 — a etiqueta subiu 12px junto) nada da frente
+   alcança: o vizinho da frente começa 18px abaixo e o topo do
+   desenho dele fica abaixo da etiqueta. Nome
    abreviado em worldNomeCurtoLote para caber sem invadir a fileira. */
 #sec-solidworld .world-iso-rotulo {
-    position: absolute; bottom: 57px; left: 50%; transform: translateX(-50%);
+    position: absolute; bottom: 69px; left: 50%; transform: translateX(-50%);
     z-index: 6; pointer-events: none; white-space: nowrap;
     max-width: 104px; overflow: hidden; text-overflow: ellipsis;
     background: rgba(16, 27, 20, .88); color: #f4f3e9;
@@ -1900,7 +1931,7 @@ label { font-weight: 600; color: var(--bank-muted); }
     50% { filter: drop-shadow(0 0 11px rgba(243, 198, 35, 1)) brightness(1.35); }
 }
 #sec-solidworld .world-mover-etiqueta {
-    position: absolute; bottom: 76px; left: 50%; z-index: 7;
+    position: absolute; bottom: 88px; left: 50%; z-index: 7;
     transform: translateX(-50%) scale(min(1.7, calc(1 / var(--world-zoom, 1))));
     transform-origin: 50% 100%;
     pointer-events: none; white-space: nowrap;
@@ -2255,7 +2286,7 @@ label { font-weight: 600; color: var(--bank-muted); }
 /* Mini-desenhos no lote da casa: macho/filhote/ovo no canto inferior
    esquerdo, sem cobrir o selo de moradores (centro) nem o nome. */
 #sec-solidworld .world-casa-mini {
-    position: absolute; bottom: 0; left: 0; z-index: 4;
+    position: absolute; bottom: 8px; left: 4px; z-index: 4;
     display: inline-flex; align-items: flex-end; pointer-events: none;
 }
 #sec-solidworld .world-casa-mini svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); }

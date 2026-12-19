@@ -3726,7 +3726,7 @@
         // =================================================================
         const WORLD_ISO_W = 72;    // largura do losango do lote (px)
         const WORLD_ISO_H = 36;    // altura do losango do lote (px)
-        const WORLD_ISO_TOPO = 78; // respiro no topo do mundo p/ prédios altos
+        const WORLD_ISO_TOPO = 90; // respiro no topo do mundo p/ prédios altos (§65: +12, desenho centralizado sobe junto com rótulo/etiqueta)
         const WORLD_GRADE_MAXIMA = 12; // campo VISUAL do mapa: sempre 12×12
         // Campo VISUAL do mapa: sempre mostra até 12×12. Além da grade do
         // nível do jogador, os lotes aparecem BLOQUEADOS (cadeado + nível
@@ -4264,7 +4264,7 @@
                 if (c.loja) selo = { texto: c.loja.total + '/' + c.loja.capacidade, classe: 'world-casa-selo world-remedios-selo' + (c.loja.total <= 0 ? ' world-remedios-selo-vazio' : '') };
                 if (!selo) return;
                 const centro = centroFn(c.x, c.y);
-                html += '<span class="' + selo.classe + '" style="left:' + centro.x.toFixed(1) + 'px;top:' + (centro.y - 27).toFixed(1) + 'px">' + worldEsc(selo.texto) + '</span>';
+                html += '<span class="' + selo.classe + '" style="left:' + centro.x.toFixed(1) + 'px;top:' + (centro.y - 39).toFixed(1) + 'px">' + worldEsc(selo.texto) + '</span>';
             });
             const aguas = (cells || []).filter(c => c.itemId === 'rio' || c.itemId === 'lago');
             const porPos = {};
