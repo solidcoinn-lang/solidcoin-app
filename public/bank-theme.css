@@ -162,6 +162,13 @@ label { font-weight: 600; color: var(--bank-muted); }
 #extrato-tabela th, #extrato-tabela td,
 #saques-tabela th, #saques-tabela td { padding: 10px 8px; font-size: .92em; }
 #extrato-tabela th, #saques-tabela th { background-color: var(--bank-surface-2); }
+/* Extrato cabe no celular sem rolar de lado (coluna do comprovante PDF). */
+@media (max-width: 600px) {
+    #extrato-tabela { min-width: 0; }
+    #extrato-tabela th, #extrato-tabela td { padding: 8px 5px; font-size: .8em; word-break: break-word; }
+    #extrato-tabela th { white-space: nowrap; letter-spacing: 0; font-size: .72em; }
+    #extrato-tabela td:nth-child(3) { white-space: nowrap; }
+}
 
 /* --- Tabelas em geral (admin) --------------------------------------------- */
 .section-card { overflow-x: auto; }

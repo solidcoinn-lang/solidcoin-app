@@ -466,10 +466,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const dataFormatada = new Date(t.data).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
                 const valorFormatado = t.valor > 0 ? `+${t.valor.toFixed(2)}` : t.valor.toFixed(2);
                 const classeValor = t.valor > 0 ? 'valor-entrada' : 'valor-saida';
-                tr.innerHTML = `<td>${dataFormatada}</td><td>${t.descricao}</td><td class="${classeValor}">${valorFormatado}</td>`;
+                const descricaoSegura = String(t.descricao || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                tr.innerHTML = `<td>${dataFormatada}</td><td>${descricaoSegura}</td><td class="${classeValor}">${valorFormatado}</td><td><a href="/api/transacoes/${t._id}/comprovante.pdf" target="_blank" rel="noopener" download title="Comprovante" style="display:inline-block;padding:6px 10px;border:1px solid #d4af37;border-radius:8px;color:#d4af37;font-size:0.82em;font-weight:bold;text-decoration:none;white-space:nowrap;">Comprovante</a></td>`;
                 extratoListaEl.appendChild(tr);
             });
-        } else { extratoListaEl.innerHTML = '<tr><td colspan="3" style="text-align:center;">Nenhuma transação encontrada.</td></tr>'; }
+        } else { extratoListaEl.innerHTML = '<tr><td colspan="4" style="text-align:center;">Nenhuma transação encontrada.</td></tr>'; }
     };
     
     const carregarHistoricoSaques = async () => {

@@ -1310,8 +1310,8 @@
                         <p>Produções recentes: ${(j.producoes || []).map(p => `${worldAdmEsc(p.receitaId)} [${worldAdmEsc(p.buildingCellId)}] — ${worldAdmEsc(p.status)}`).join('; ') || 'nenhuma'}</p>
                         <p>Anúncios: ${(j.anuncios || []).map(a => `${worldAdmEsc(a.produto)} ${a.quantidade}× ${a.precoUnitarioSC} SC (${worldAdmEsc(a.status)})`).join('; ') || 'nenhum'}</p>
                         <p>Últimas transações:</p>
-                        <div class="world-adm-tabela-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th></tr></thead><tbody>
-                        ${(j.transacoes || []).map(t => `<tr><td>${worldAdmData(t.data)}</td><td>${worldAdmEsc(t.tipo)}</td><td>${worldAdmEsc(t.descricao || '')}</td><td>${worldAdmNum(t.valor)} SC</td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#aaa;">Sem transações.</td></tr>'}
+                        <div class="world-adm-tabela-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Valor</th><th>Comprovante</th></tr></thead><tbody>
+                        ${(j.transacoes || []).map(t => `<tr><td>${worldAdmData(t.data)}</td><td>${worldAdmEsc(t.tipo)}</td><td>${worldAdmEsc(t.descricao || '')}</td><td>${worldAdmNum(t.valor)} SC</td><td><a href="/api/transacoes/${t._id}/comprovante.pdf" target="_blank" rel="noopener" download style="color:#d4af37;font-weight:bold;white-space:nowrap;">Comprovante</a></td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#aaa;">Sem transações.</td></tr>'}
                         </tbody></table></div>
                         <p style="margin-top:10px;"><button onclick="document.getElementById('world-adm-suspender-id').value='${worldAdmEsc(j.userId)}';document.getElementById('world-adm-suspender-id').scrollIntoView({behavior:'smooth',block:'center'});" class="btn-admin" style="background:#333;color:#fff;">Usar este ID para suspender/liberar</button></p>
                     </div>`;

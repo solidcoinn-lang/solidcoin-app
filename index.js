@@ -12775,6 +12775,280 @@ app.get('/api/extrato', checkAuthenticated, async (req, res) => {
         res.json({ sucesso: true, transacoes });
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: 'Erro extrato.' }); }
 });
+// =========================================================================
+// --- COMPROVANTE PDF 58mm DE TODA TRANSAÇÃO (18/12/2026) ---
+// Pedido do Amaury: "toda transação da plataforma tenha um comprovante pdf
+// em 58mm com a logo SolidCoin Centralizado". PDF gerado no servidor, sem
+// biblioteca nova: escritor PDF mínimo (fontes Helvetica/Courier padrão do
+// PDF) + decodificador PNG próprio para embutir a logo oficial
+// (public/images/solidcoin-logo.png, fundo transparente composto em branco).
+// Página bobina térmica: 58mm de largura (164,41pt), altura pelo conteúdo.
+// Segurança: só o dono da transação (ou o admin/CEO, que já vê as transações
+// no painel) gera o comprovante; valores vêm do registro real.
+// =========================================================================
+const zlibComprovante = require('zlib');
+let logoComprovanteCache = null;
+
+function decodificarPngLogo() {
+    if (logoComprovanteCache) return logoComprovanteCache;
+    try {
+        const buf = fs.readFileSync(path.join(__dirname, 'public', 'images', 'solidcoin-logo.png'));
+        let pos = 8, largura = 0, altura = 0, bits = 8, tipoCor = 6, entrelacado = 0;
+        const idats = []; let paleta = null, trns = null;
+        while (pos + 8 <= buf.length) {
+            const tam = buf.readUInt32BE(pos), tipo = buf.toString('ascii', pos + 4, pos + 8);
+            const dados = buf.subarray(pos + 8, pos + 8 + tam);
+            if (tipo === 'IHDR') { largura = dados.readUInt32BE(0); altura = dados.readUInt32BE(4); bits = dados[8]; tipoCor = dados[9]; entrelacado = dados[12]; }
+            else if (tipo === 'IDAT') idats.push(dados);
+            else if (tipo === 'PLTE') paleta = dados;
+            else if (tipo === 'tRNS') trns = dados;
+            else if (tipo === 'IEND') break;
+            pos += 12 + tam;
+        }
+        if (!largura || bits !== 8 || entrelacado !== 0) return null;
+        const canais = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[tipoCor];
+        if (!canais) return null;
+        const bruto = zlibComprovante.inflateSync(Buffer.concat(idats));
+        const passo = largura * canais;
+        const pixels = Buffer.alloc(passo * altura);
+        for (let y = 0; y < altura; y++) {
+            const filtro = bruto[y * (passo + 1)];
+            const linha = bruto.subarray(y * (passo + 1) + 1, (y + 1) * (passo + 1));
+            const saida = pixels.subarray(y * passo, (y + 1) * passo);
+            const anterior = y > 0 ? pixels.subarray((y - 1) * passo, y * passo) : null;
+            for (let x = 0; x < passo; x++) {
+                const a = x >= canais ? saida[x - canais] : 0;
+                const b = anterior ? anterior[x] : 0;
+                const c = (x >= canais && anterior) ? anterior[x - canais] : 0;
+                let v = linha[x];
+                if (filtro === 1) v = (v + a) & 255;
+                else if (filtro === 2) v = (v + b) & 255;
+                else if (filtro === 3) v = (v + ((a + b) >> 1)) & 255;
+                else if (filtro === 4) {
+                    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+                    v = (v + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+                }
+                saida[x] = v;
+            }
+        }
+        const rgba = (x, y) => {
+            const i = (y * largura + x) * canais;
+            if (tipoCor === 6) return [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]];
+            if (tipoCor === 2) return [pixels[i], pixels[i + 1], pixels[i + 2], 255];
+            if (tipoCor === 4) return [pixels[i], pixels[i], pixels[i], pixels[i + 1]];
+            if (tipoCor === 3 && paleta) { const j = pixels[i] * 3; return [paleta[j], paleta[j + 1], paleta[j + 2], trns && pixels[i] < trns.length ? trns[pixels[i]] : 255]; }
+            return [pixels[i], pixels[i], pixels[i], 255];
+        };
+        // Recorta as bordas transparentes para a logo ficar grande e centrada.
+        let x0 = largura, y0 = altura, x1 = -1, y1 = -1;
+        for (let y = 0; y < altura; y++) for (let x = 0; x < largura; x++) {
+            if (rgba(x, y)[3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 < 0) { x0 = 0; y0 = 0; x1 = largura - 1; y1 = altura - 1; }
+        const recW = x1 - x0 + 1, recH = y1 - y0 + 1;
+        const alvoW = Math.min(220, recW), alvoH = Math.max(1, Math.round(recH * alvoW / recW));
+        const rgb = Buffer.alloc(alvoW * alvoH * 3);
+        for (let y = 0; y < alvoH; y++) for (let x = 0; x < alvoW; x++) {
+            // Média da caixa de origem, composta sobre branco (papel térmico).
+            const sx0 = x0 + Math.floor(x * recW / alvoW), sx1 = Math.max(sx0 + 1, x0 + Math.floor((x + 1) * recW / alvoW));
+            const sy0 = y0 + Math.floor(y * recH / alvoH), sy1 = Math.max(sy0 + 1, y0 + Math.floor((y + 1) * recH / alvoH));
+            let r = 0, g = 0, b = 0, n = 0;
+            for (let sy = sy0; sy < sy1; sy++) for (let sx = sx0; sx < sx1; sx++) {
+                const [pr, pg, pb, pa] = rgba(sx, sy), alfa = pa / 255;
+                r += pr * alfa + 255 * (1 - alfa); g += pg * alfa + 255 * (1 - alfa); b += pb * alfa + 255 * (1 - alfa); n++;
+            }
+            const o = (y * alvoW + x) * 3;
+            rgb[o] = Math.round(r / n); rgb[o + 1] = Math.round(g / n); rgb[o + 2] = Math.round(b / n);
+        }
+        logoComprovanteCache = { largura: alvoW, altura: alvoH, rgb: zlibComprovante.deflateSync(rgb, { level: 9 }) };
+        return logoComprovanteCache;
+    } catch (e) { return null; }
+}
+
+function textoPdfComprovante(s) {
+    return String(s == null ? '' : s)
+        .replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+        .replace(/…/g, '...').replace(/•/g, '-').replace(/＋/g, '+').replace(/－/g, '-')
+        .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+        .replace(/\s+/g, ' ').trim();
+}
+function larguraTextoComprovante(s, tamanho, negrito) {
+    let w = 0;
+    for (const ch of s) {
+        let f = 0.5;
+        if (ch === ' ') f = 0.278;
+        else if ("iljI.,:;'|!".includes(ch)) f = 0.278;
+        else if ('ftr()[]-/'.includes(ch)) f = 0.333;
+        else if ('mwMW'.includes(ch)) f = 0.889;
+        else if (ch >= '0' && ch <= '9') f = 0.556;
+        else if (ch >= 'A' && ch <= 'Z') f = 0.667;
+        else if ('+$%'.includes(ch)) f = 0.7;
+        else if (ch === '@') f = 0.975;
+        w += f * tamanho * (negrito ? 1.04 : 1);
+    }
+    return w;
+}
+function quebrarTextoComprovante(s, tamanho, larguraMax, negrito) {
+    const palavras = textoPdfComprovante(s).split(' ').filter(Boolean);
+    const linhas = []; let atual = '';
+    for (const palavra of palavras) {
+        let p = palavra;
+        while (larguraTextoComprovante(p, tamanho, negrito) > larguraMax && p.length > 1) {
+            let corte = p.length - 1;
+            while (corte > 1 && larguraTextoComprovante(p.slice(0, corte), tamanho, negrito) > larguraMax) corte--;
+            if (atual) { linhas.push(atual); atual = ''; }
+            linhas.push(p.slice(0, corte)); p = p.slice(corte);
+        }
+        const tentativa = atual ? atual + ' ' + p : p;
+        if (larguraTextoComprovante(tentativa, tamanho, negrito) <= larguraMax || !atual) atual = tentativa;
+        else { linhas.push(atual); atual = p; }
+    }
+    if (atual) linhas.push(atual);
+    return linhas.length ? linhas : [''];
+}
+function mascararEmailComprovante(email) {
+    const m = String(email || '').match(/^([^@]{1,2})[^@]*(@.+)$/);
+    return m ? m[1] + '***' + m[2] : '';
+}
+function fmtSCComprovante(v) {
+    return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function gerarPdfComprovante({ transacao, usuario, saldoAntes, saldoDepois }) {
+    const LARGURA = 58 / 25.4 * 72; // 58mm = 164,41pt (bobina térmica)
+    const MARGEM = 12, CONTEUDO = LARGURA - MARGEM * 2;
+    const logo = decodificarPngLogo();
+    const ops = []; // {y (do topo), desenhar(yPdf)} — altura calculada no fim
+    let y = 10;
+    const centro = (texto, tamanho, fonte, cor, alturaLinha) => {
+        for (const linha of quebrarTextoComprovante(texto, tamanho, CONTEUDO, fonte === 'F2')) {
+            const yy = y; y += alturaLinha;
+            ops.push(H => `${cor} BT /${fonte} ${tamanho} Tf ${(LARGURA / 2 - larguraTextoComprovante(linha, tamanho, fonte === 'F2') / 2).toFixed(2)} ${(H - yy - tamanho).toFixed(2)} Td (${linha.replace(/([()\\])/g, '\\$1')}) Tj ET`);
+        }
+    };
+    const esquerda = (texto, tamanho, fonte, cor, alturaLinha) => {
+        for (const linha of quebrarTextoComprovante(texto, tamanho, CONTEUDO, fonte === 'F2')) {
+            const yy = y; y += alturaLinha;
+            ops.push(H => `${cor} BT /${fonte} ${tamanho} Tf ${MARGEM} ${(H - yy - tamanho).toFixed(2)} Td (${linha.replace(/([()\\])/g, '\\$1')}) Tj ET`);
+        }
+    };
+    const linhaDivisoria = (cor, tracejada) => {
+        const yy = y; y += 8;
+        ops.push(H => `${cor} 0.8 w ${tracejada ? '[3 3] 0 d' : '[] 0 d'} ${MARGEM} ${(H - yy - 4).toFixed(2)} m ${(LARGURA - MARGEM).toFixed(2)} ${(H - yy - 4).toFixed(2)} l S [] 0 d`);
+    };
+    const campo = (rotulo, valor) => {
+        esquerda(rotulo.toUpperCase(), 6.8, 'F2', '0.45 0.45 0.45 rg', 8.5);
+        esquerda(valor, 9, 'F1', '0.08 0.08 0.08 rg', 11.5);
+        y += 3;
+    };
+
+    // Logo oficial CENTRALIZADA no topo.
+    if (logo) {
+        const logoW = 78, logoH = logoW * logo.altura / logo.largura, yy = y;
+        y += logoH + 4;
+        ops.push(H => `q ${logoW} 0 0 ${logoH.toFixed(2)} ${((LARGURA - logoW) / 2).toFixed(2)} ${(H - yy - logoH).toFixed(2)} cm /Im1 Do Q`);
+    }
+    centro('SOLIDCOIN', 14, 'F2', '0.05 0.16 0.10 rg', 16);
+    centro('Pagamentos e doações simplificados', 7.5, 'F1', '0.4 0.4 0.4 rg', 10);
+    linhaDivisoria('0.85 0.66 0.20 RG', false); // dourado
+    centro('COMPROVANTE DE TRANSAÇÃO', 8.5, 'F2', '0.08 0.08 0.08 rg', 12);
+    const entrada = Number(transacao.valor) >= 0;
+    centro(entrada ? 'ENTRADA' : 'SAÍDA', 8, 'F2', entrada ? '0.10 0.45 0.22 rg' : '0.72 0.16 0.12 rg', 11);
+    y += 2;
+    centro((entrada ? '+' : '-') + fmtSCComprovante(Math.abs(transacao.valor)) + ' SC', 16, 'F2', entrada ? '0.10 0.45 0.22 rg' : '0.72 0.16 0.12 rg', 19);
+    linhaDivisoria('0.75 0.75 0.75 RG', true);
+
+    campo('Tipo da transação', transacao.tipo || '-');
+    const dataTx = new Date(transacao.data);
+    campo('Data e hora (Brasília)', dataTx.toLocaleString('pt-BR', { timeZone: 'America/Bahia', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    campo('Usuário', (usuario && usuario.nome) || '-');
+    const emailMascarado = mascararEmailComprovante(usuario && usuario.email);
+    if (emailMascarado) campo('E-mail', emailMascarado);
+    campo('Descrição', String(transacao.descricao || '-').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, e => mascararEmailComprovante(e)));
+    const descricao = String(transacao.descricao || '');
+    const contraparte = descricao.match(/^(?:Para|De|Comprador|Vendedor)[:\s]+(.+)$/i);
+    if (contraparte) campo('Contraparte', mascararEmailComprovante(contraparte[1].trim()) || contraparte[1].trim());
+    const emReais = descricao.match(/R\$\s*[\d.]+,\d{2}|R\$\s*[\d.]+/);
+    if (emReais) campo('Valor em reais (na descrição)', emReais[0].replace(/\s+/, ' '));
+    if (saldoAntes != null && saldoDepois != null) {
+        campo('Saldo antes', fmtSCComprovante(saldoAntes) + ' SC');
+        campo('Saldo depois', fmtSCComprovante(saldoDepois) + ' SC');
+    }
+    esquerda('CÓDIGO DA TRANSAÇÃO', 6.8, 'F2', '0.45 0.45 0.45 rg', 8.5);
+    for (const parte of String(transacao._id).match(/.{1,26}/g) || []) {
+        const yy = y; y += 10;
+        ops.push(H => `0.08 0.08 0.08 rg BT /F3 7.5 Tf ${MARGEM} ${(H - yy - 7.5).toFixed(2)} Td (${parte}) Tj ET`);
+    }
+    linhaDivisoria('0.85 0.66 0.20 RG', false);
+    centro('solidcoincommunity.com', 8.5, 'F2', '0.05 0.16 0.10 rg', 11);
+    centro('Guarde este comprovante.', 7.5, 'F1', '0.4 0.4 0.4 rg', 10);
+    centro('Emitido em ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Bahia', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), 7, 'F1', '0.4 0.4 0.4 rg', 9);
+    y += 8;
+    linhaDivisoria('0.6 0.6 0.6 RG', true); // linha de corte da bobina
+
+    const ALTURA = Math.ceil(y + 6);
+    const conteudo = Buffer.from('1 1 1 rg 0 0 ' + LARGURA.toFixed(2) + ' ' + ALTURA + ' re f\n' + ops.map(op => op(ALTURA)).join('\n'), 'latin1');
+    const objetos = [
+        Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
+        Buffer.from('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
+        Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${LARGURA.toFixed(2)} ${ALTURA}] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> ${logo ? '/XObject << /Im1 8 0 R >>' : ''} >> /Contents 4 0 R >>`),
+        Buffer.concat([Buffer.from(`<< /Length ${conteudo.length} >>\nstream\n`), conteudo, Buffer.from('\nendstream')]),
+        Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),
+        Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'),
+        Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>')
+    ];
+    if (logo) objetos.push(Buffer.concat([
+        Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${logo.largura} /Height ${logo.altura} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.rgb.length} >>\nstream\n`),
+        logo.rgb, Buffer.from('\nendstream')
+    ]));
+    const partes = [Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'latin1')];
+    const deslocamentos = []; let tamanho = partes[0].length;
+    objetos.forEach((corpo, i) => {
+        deslocamentos.push(tamanho);
+        const objeto = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), corpo, Buffer.from('\nendobj\n')]);
+        partes.push(objeto); tamanho += objeto.length;
+    });
+    const inicioXref = tamanho;
+    let xref = `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
+    for (const d of deslocamentos) xref += String(d).padStart(10, '0') + ' 00000 n \n';
+    xref += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R /Info << /Title (Comprovante SolidCoin ${transacao._id}) /Producer (SolidCoin) >> >>\nstartxref\n${inicioXref}\n%%EOF`;
+    partes.push(Buffer.from(xref, 'latin1'));
+    return Buffer.concat(partes);
+}
+
+app.get('/api/transacoes/:id/comprovante.pdf', checkAuthenticated, async (req, res) => {
+    try {
+        if (!/^[a-f\d]{24}$/i.test(req.params.id)) return res.status(404).json({ sucesso: false, mensagem: 'Transação não encontrada.' });
+        const transacao = await Transaction.findById(req.params.id);
+        if (!transacao) return res.status(404).json({ sucesso: false, mensagem: 'Transação não encontrada.' });
+        const dono = String(transacao.userId) === String(req.session.user.id);
+        const admin = req.session.user.email === ADMIN_EMAIL;
+        if (!dono && !admin) return res.status(403).json({ sucesso: false, mensagem: 'Você só pode gerar comprovante das suas próprias transações.' });
+        const usuario = await User.findById(transacao.userId).select('nome email saldo');
+        // Saldo antes/depois derivado do extrato real: saldo atual menos a
+        // soma das transações posteriores a esta (o registro não guarda os
+        // saldos). Sem usuário, os campos são omitidos.
+        let saldoAntes = null, saldoDepois = null;
+        if (usuario) {
+            const posteriores = await Transaction.find({
+                userId: transacao.userId,
+                $or: [{ data: { $gt: transacao.data } }, { data: transacao.data, _id: { $gt: transacao._id } }]
+            }).select('valor');
+            const soma = posteriores.reduce((s, t) => s + (Number(t.valor) || 0), 0);
+            saldoDepois = Math.round((Number(usuario.saldo || 0) - soma) * 100) / 100;
+            saldoAntes = Math.round((saldoDepois - Number(transacao.valor || 0)) * 100) / 100;
+        }
+        const pdf = gerarPdfComprovante({ transacao, usuario, saldoAntes, saldoDepois });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename="comprovante-solidcoin-${String(transacao._id).slice(-8)}.pdf"`);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.send(pdf);
+    } catch (error) {
+        console.error('Erro ao gerar comprovante PDF:', error);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao gerar o comprovante.' });
+    }
+});
+
 
 // =========================================================================
 // --- SOLIDBOT: CONHECIMENTO DO SOLIDCOIN WORLD (18/12/2026) ---
