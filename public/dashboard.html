@@ -1079,7 +1079,7 @@
                         <button type="button" class="world-zoom-btn world-zoom-centro" id="world-zoom-centro" onclick="worldCentralizarCamera()" title="Centralizar o mapa (100%)" aria-label="Centralizar o mapa">⟳</button>
                     </div>
                 </div>
-                <p class="world-hint">Escolha uma carta na loja e toque num lote livre para construir ou plantar • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • No balão, "Mover de lugar" reorganiza a cidade de graça: toque num lote livre aceso em verde • Arraste para passear pela cidade • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
+                <p class="world-hint">Toque num lote livre e escolha Plantar ou Construir • ou escolha uma carta na loja e toque num lote livre • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • No balão, "Mover de lugar" reorganiza a cidade de graça: toque num lote livre aceso em verde • Arraste para passear pela cidade • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -1094,6 +1094,12 @@
                 <div id="world-moradores-resumo" class="world-moradores-resumo"></div>
 
                 <h3 class="world-shop-title"><span class="world-icon" data-world-sprite="carrinho" data-world-sprite-size="22"></span> Loja do Mundo <span id="world-shop-selected" class="world-shop-selected"></span></h3>
+                <!-- §68: barra do lote mirado (Construir/Plantar a partir
+                     do lote livre) — Cancelar volta sem fazer nada. -->
+                <div id="world-lote-alvo-barra" class="world-lote-alvo-barra" hidden>
+                    <span id="world-lote-alvo-texto" class="world-lote-alvo-texto"></span>
+                    <button type="button" class="world-lote-alvo-cancelar" onclick="worldCancelarLoteAlvo()">Cancelar</button>
+                </div>
                 <div id="world-shop-tabs" class="world-shop-tabs" role="tablist" aria-label="Categorias da loja"></div>
                 <div id="world-shop" class="world-shop"></div>
                 </div><!-- /#world-tab-cidade -->
@@ -2968,6 +2974,13 @@
         let worldSelectedSeed = null;  // sementeId escolhido na loja (plantar)
         let worldRegadorAtivo = false; // ferramenta regador selecionada (regar)
         let worldLojaCategoria = 'todas'; // aba/filtro da loja de cartas
+        // §68: lote livre mirado — tocar no lote pergunta Plantar ou
+        // Construir; Construir abre a loja de construções mirando ESTE
+        // lote (tocar na carta constrói aqui) e comprar sementes abre
+        // a loja de sementes mirando o lote (depois volta p/ plantar).
+        let worldLoteAlvo = null;      // {x, y, modo: 'construir'|'plantar'} ou null
+        const worldQtdCompraSemente = {}; // sementeId -> quantidade no seletor da loja
+        const worldQtdCompraMercado = {}; // listingId -> quantidade no seletor da oferta
         let worldSelectedCell = null;  // {x, y} da célula tocada (p/ remover/colher)
         // Painel de ações do lote (15/12/2026): 'balao' = balão flutuante
         // ancorado no lote (caminho principal); 'detalhes' = painel antigo
@@ -6507,6 +6520,114 @@
             const el = document.getElementById('world-inspector');
             if (el) el.hidden = true;
         }
+        // ---- Lote livre: Plantar ou Construir (§68, 18/12/2026) --------
+        // Tocar num lote livre (sem carta/semente/regador na mão)
+        // pergunta o que fazer aqui, com dois botões grandes:
+        // Plantar mostra as sementes que o jogador TEM (tocar planta
+        // direto neste lote) e Construir abre a loja de construções
+        // mirando este lote (tocar na carta constrói aqui).
+        function worldMostrarLoteLivreEscolha(x, y) {
+            worldSelectedCell = { x, y };
+            const temEstrada = worldTemEstradaPerto(x, y);
+            worldRenderBalao(x, y, `
+                <div class="world-balao-cabecalho">
+                    <span class="world-balao-sprite">${worldSprite('broto', 34)}</span>
+                    <h4>Lote livre</h4>
+                    <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
+                </div>
+                <div class="world-balao-corpo">
+                    <p class="world-lote-pergunta">O que você quer fazer aqui?</p>
+                    <div class="world-lote-escolha">
+                        <button type="button" class="world-lote-escolha-btn world-lote-escolha-plantar" onclick="worldLoteLivrePlantar(${x}, ${y})">
+                            <span class="world-lote-escolha-sprite">${worldSprite('broto', 40)}</span>
+                            <span class="world-lote-escolha-nome">Plantar</span>
+                            <span class="world-lote-escolha-sub">usar uma semente sua</span>
+                        </button>
+                        <button type="button" class="world-lote-escolha-btn world-lote-escolha-construir" onclick="worldLoteLivreConstruir(${x}, ${y})">
+                            <span class="world-lote-escolha-sprite">${worldSprite('ferramentas', 40)}</span>
+                            <span class="world-lote-escolha-nome">Construir</span>
+                            <span class="world-lote-escolha-sub">abrir as construções</span>
+                        </button>
+                    </div>
+                    <p class="world-lote-nota">${temEstrada
+                        ? 'Este lote já tem estrada por perto — pode construir fábrica ou casa aqui.'
+                        : 'Fábricas e casas precisam de uma estrada ao lado (vale na diagonal) — este lote ainda não tem estrada por perto.'}</p>
+                </div>`);
+            const el = document.getElementById('world-inspector');
+            if (el) el.hidden = true;
+        }
+        function worldLoteLivrePlantar(x, y) {
+            worldSelectedCell = { x, y };
+            const sementes = (worldData && worldData.sementes) || {};
+            const minhas = Object.entries(sementes)
+                .map(([sementeId, info]) => ({ sementeId, info, qtd: worldQtdSemente(sementeId) }))
+                .filter(s2 => s2.qtd > 0)
+                .sort((a, b) => a.info.nome.localeCompare(b.info.nome));
+            const lista = minhas.length
+                ? `<p class="world-lote-nota">Suas sementes — toque numa para plantar neste lote:</p>
+                   <div class="world-lote-sementes">${minhas.map(s2 => `
+                        <button type="button" class="world-lote-semente-btn" onclick="worldPlantarSementeAqui('${s2.sementeId}', ${x}, ${y})">
+                            <span class="world-lote-semente-sprite">${worldSprite(s2.sementeId, 34)}</span>
+                            <span class="world-lote-semente-nome">${worldEsc(s2.info.nome)}</span>
+                            <span class="world-lote-semente-qtd">você tem ${s2.qtd}</span>
+                        </button>`).join('')}</div>`
+                : `<p class="world-lote-nota">Você ainda não tem nenhuma semente no inventário. Compre sementes na loja (dá para escolher a quantidade de uma vez) e volte aqui para plantar.</p>`;
+            worldRenderBalao(x, y, `
+                <div class="world-balao-cabecalho">
+                    <span class="world-balao-sprite">${worldSprite('broto', 34)}</span>
+                    <h4>Plantar aqui</h4>
+                    <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
+                </div>
+                <div class="world-balao-corpo">
+                    ${lista}
+                    <div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldAbrirLojaSementes(${x}, ${y})">${worldIconesBotaoHtml(['carrinho'])} ${minhas.length ? 'Comprar mais sementes' : 'Comprar sementes'}</button></div>
+                    <div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#2a3345;color:#fff" onclick="worldMostrarLoteLivreEscolha(${x}, ${y})">Voltar</button></div>
+                </div>`);
+            const el = document.getElementById('world-inspector');
+            if (el) el.hidden = true;
+        }
+        // Barra do lote mirado acima da loja (texto + Cancelar).
+        function worldAtualizarBarraLoteAlvo() {
+            const barra = document.getElementById('world-lote-alvo-barra');
+            const texto = document.getElementById('world-lote-alvo-texto');
+            if (!barra || !texto) return;
+            if (!worldLoteAlvo) { barra.hidden = true; return; }
+            barra.hidden = false;
+            texto.textContent = worldLoteAlvo.modo === 'construir'
+                ? `Construindo no lote (${worldLoteAlvo.x}, ${worldLoteAlvo.y}): toque numa carta de construção e ela é construída neste lote.`
+                : `Comprando sementes para o lote (${worldLoteAlvo.x}, ${worldLoteAlvo.y}): escolha a quantidade, compre e volte para plantar.`;
+        }
+        function worldCancelarLoteAlvo() {
+            worldLoteAlvo = null;
+            worldAtualizarBarraLoteAlvo();
+            worldDesenharLoja();
+            worldMostrarMsg('Cancelado — nada foi construído nem comprado.');
+        }
+        function worldRolarParaLoja() {
+            const titulo = document.querySelector('#sec-solidworld .world-shop-title');
+            if (titulo) titulo.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+        // Construir: abre a página das construções mirando o lote.
+        function worldLoteLivreConstruir(x, y) {
+            worldLoteAlvo = { x, y, modo: 'construir' };
+            worldLimparSelecaoLoja();
+            worldFecharBalao();
+            worldLojaCategoria = 'construcoes';
+            worldDesenharLoja();
+            worldAtualizarBarraLoteAlvo();
+            worldMostrarMsg(`Escolha a construção para o lote (${x}, ${y}) — toque na carta e ela é construída neste lote.`);
+            worldRolarParaLoja();
+        }
+        // Comprar sementes mirando o lote (depois volta p/ plantar).
+        function worldAbrirLojaSementes(x, y) {
+            worldLoteAlvo = { x, y, modo: 'plantar' };
+            worldFecharBalao();
+            worldLojaCategoria = 'plantas';
+            worldDesenharLoja();
+            worldAtualizarBarraLoteAlvo();
+            worldMostrarMsg('Escolha a semente e a quantidade — compre de uma vez e volte para plantar no lote.');
+            worldRolarParaLoja();
+        }
         function worldAbrirDetalhes(x, y) {
             worldAbrirInspetor(x, y, 'detalhes');
             const el = document.getElementById('world-inspector');
@@ -6617,9 +6738,12 @@
         async function worldPlantarSementeAqui(sementeId, x, y) {
             const modo = worldPainelModo === 'detalhes' ? 'detalhes' : 'balao';
             worldLimparSelecaoLoja();
-            worldSelectedSeed = sementeId;
             worldFecharInspetor();
             await worldPlantar(sementeId, x, y);
+            // §68: plantou pelo balão — não deixa a semente selecionada,
+            // para o próximo lote livre perguntar Plantar/Construir.
+            worldSelectedSeed = null;
+            worldDesenharLoja();
             const cel = worldData && worldData.cells.find(c => c.x === x && c.y === y);
             if (cel) {
                 worldSelectedCell = { x, y };
@@ -6992,7 +7116,12 @@
                     ${cadeiaSemente ? `<div class="world-shop-cadeia">${worldCadeiaPassos(cadeiaSemente)}</div>` : ''}
                     <span class="world-shop-meta">${info.dias} dias • ${info.regas} regas • +${info.xp} XP ao plantar • Nível ${info.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                     <span class="world-shop-possui">Você tem: <strong>${qtd}</strong></span>
-                    <button type="button" class="world-shop-comprar" onclick="event.stopPropagation();worldComprarSemente('${sementeId}')">Comprar semente</button>
+                    <span class="world-qtd-seletor" onclick="event.stopPropagation()">
+                        <button type="button" class="world-qtd-btn" aria-label="Diminuir quantidade" onclick="worldAjustarQtdSemente('${sementeId}', -1)">−</button>
+                        <input type="number" class="world-qtd-input" id="world-qtd-semente-${sementeId}" min="1" max="999" value="${worldQtdCompraSemente[sementeId] || 1}" aria-label="Quantidade de sementes" onchange="worldDefinirQtdSemente('${sementeId}', this.value)">
+                        <button type="button" class="world-qtd-btn" aria-label="Aumentar quantidade" onclick="worldAjustarQtdSemente('${sementeId}', 1)">+</button>
+                    </span>
+                    <button type="button" class="world-shop-comprar" id="world-comprar-semente-${sementeId}" onclick="event.stopPropagation();worldComprarSemente('${sementeId}')">Comprar ${(worldQtdCompraSemente[sementeId] || 1)} por ${(info.preco * (worldQtdCompraSemente[sementeId] || 1)).toLocaleString('pt-BR')} SC</button>
                 </div>`);
             });
             // Cartas de construção (itens que não nascem de semente).
@@ -7121,7 +7250,7 @@
             worldRegadorAtivo = false;
         }
 
-        function worldSelecionarItem(itemId) {
+        async function worldSelecionarItem(itemId) {
             const item = worldData.catalogo[itemId];
             if (!item) return;
             if (worldData.level < item.nivelMin) {
@@ -7137,6 +7266,28 @@
                 worldMostrarMsg(infoReproCarta
                     ? `${infoReproCarta.nomeFemea} e ${infoReproCarta.nomeMacho} moram num ${nomeCasa} (mesmo preço): compre um ${nomeCasa} na aba Construções e toque nele para escolher macho ou fêmea. Casal adulto reproduz na casa.`
                     : `${item.nome} mora num ${nomeCasa}: compre um ${nomeCasa} na aba Construções e toque nele para comprar.`, true);
+                return;
+            }
+            // §68: loja aberta a partir do lote livre (Construir) —
+            // tocar na carta constrói direto no lote mirado.
+            if (worldLoteAlvo && worldLoteAlvo.modo === 'construir') {
+                const alvo = worldLoteAlvo;
+                const ocupante = worldData.cells.find(c => c.x === alvo.x && c.y === alvo.y);
+                const sobreEstrada = !!(ocupante && ocupante.itemId === 'estrada' && worldPodeSobreEstradaItem(itemId));
+                if (ocupante && !sobreEstrada) {
+                    worldMostrarMsg(`O lote (${alvo.x}, ${alvo.y}) já está ocupado — cancele e toque em outro lote livre. Nada foi debitado.`, true);
+                    return;
+                }
+                const construiu = await worldConstruirNoLote(itemId, alvo.x, alvo.y, sobreEstrada);
+                if (construiu) {
+                    worldLoteAlvo = null;
+                    worldAtualizarBarraLoteAlvo();
+                    worldDesenharLoja();
+                    const vp = document.getElementById('world-viewport');
+                    if (vp) vp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    worldSelectedCell = { x: alvo.x, y: alvo.y };
+                    worldAbrirInspetor(alvo.x, alvo.y, 'balao');
+                }
                 return;
             }
             const jaSelecionado = worldSelectedItem === itemId;
@@ -7210,31 +7361,60 @@
             worldMostrarMsg(`Você escolheu ${info ? info.nome : sementeId}. Toque num lote livre para plantar.`);
         }
 
+        // §68: seletor de quantidade da semente na loja (− / número / +).
+        function worldDefinirQtdSemente(sementeId, valor) {
+            let qtd = parseInt(valor, 10);
+            if (!Number.isInteger(qtd) || qtd < 1) qtd = 1;
+            if (qtd > 999) qtd = 999;
+            worldQtdCompraSemente[sementeId] = qtd;
+            const info = worldData.sementes && worldData.sementes[sementeId];
+            const input = document.getElementById('world-qtd-semente-' + sementeId);
+            if (input) input.value = qtd;
+            const btn = document.getElementById('world-comprar-semente-' + sementeId);
+            if (btn && info) btn.textContent = `Comprar ${qtd} por ${(info.preco * qtd).toLocaleString('pt-BR')} SC`;
+            return qtd;
+        }
+        function worldAjustarQtdSemente(sementeId, delta) {
+            worldDefinirQtdSemente(sementeId, (worldQtdCompraSemente[sementeId] || 1) + delta);
+        }
         async function worldComprarSemente(sementeId) {
             if (worldBloqueado()) return;
             const info = worldData.sementes && worldData.sementes[sementeId];
             if (!info) return;
-            if (worldSaldoAtual() < info.preco) { worldMostrarSaldoInsuficiente(info.nome, info.preco); return; }
+            const quantidade = worldDefinirQtdSemente(sementeId, worldQtdCompraSemente[sementeId] || 1);
+            const totalSC = info.preco * quantidade;
+            if (worldSaldoAtual() < totalSC) { worldMostrarSaldoInsuficiente(quantidade > 1 ? `${quantidade}x ${info.nome}` : info.nome, totalSC); return; }
             try {
                 const res = await fetch('/api/world/sementes/comprar', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sementeId })
+                    body: JSON.stringify({ sementeId, quantidade })
                 });
                 const data = await res.json();
                 if (data.sucesso) {
                     if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
                     if (data.novoSaldo !== undefined) worldData.saldo = data.novoSaldo;
-                    // Já deixa a semente selecionada para plantar na hora.
-                    worldLimparSelecaoLoja();
-                    worldSelectedSeed = sementeId;
-                    worldDesenharTudo();
                     worldSom('comprar');
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                    // §68: comprou mirando um lote — volta para plantar nele.
+                    if (worldLoteAlvo && worldLoteAlvo.modo === 'plantar') {
+                        const alvo = worldLoteAlvo;
+                        worldLoteAlvo = null;
+                        worldAtualizarBarraLoteAlvo();
+                        worldDesenharTudo();
+                        const vp = document.getElementById('world-viewport');
+                        if (vp) vp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        worldLoteLivrePlantar(alvo.x, alvo.y);
+                        return;
+                    }
+                    // Já deixa a semente selecionada para plantar na hora.
+                    worldLimparSelecaoLoja();
+                    worldSelectedSeed = sementeId;
+                    worldDesenharTudo();
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
-                    worldMostrarSaldoInsuficiente(info.nome, info.preco);
+                    worldMostrarSaldoInsuficiente(quantidade > 1 ? `${quantidade}x ${info.nome}` : info.nome, totalSC);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível comprar a semente.', true);
                 }
@@ -7354,36 +7534,36 @@
                 return;
             }
             if (!worldSelectedItem) {
-                // §45: o balão do lote livre explica a regra da estrada
-                // e se ESTE lote já tem estrada por perto.
-                const temEstrada = worldTemEstradaPerto(x, y);
-                const textoLivre = 'Escolha primeiro uma carta na loja (abaixo do mapa) e depois toque neste lote para construir ou plantar. '
-                    + 'Fábricas e casas precisam de uma estrada ao lado para serem construídas (vale na diagonal) — '
-                    + (temEstrada
-                        ? 'este lote já tem estrada por perto, pode construir fábrica ou casa aqui.'
-                        : 'este lote ainda não tem estrada por perto: construa uma Estrada antes (25 SC, nível 1) ou escolha um lote vizinho de uma estrada.');
-                worldMostrarMsg('Escolha primeiro uma carta na loja para construir ou plantar neste lote.', true);
-                worldMostrarBalaoAviso(x, y, temEstrada ? 'estrada' : 'broto', 'Lote livre', textoLivre);
+                // §68: lote livre pergunta Plantar ou Construir.
+                worldMostrarLoteLivreEscolha(x, y);
                 return;
             }
-            const item = worldData.catalogo[worldSelectedItem];
+            await worldConstruirNoLote(worldSelectedItem, x, y, construirSobreEstrada);
+        }
+
+        // Construir itemId no lote (x, y): usado pelo toque no lote com
+        // carta selecionada e pelo §68 (carta tocada na loja mirando o
+        // lote livre). Mesmas recusas claras no local; devolve true só
+        // se construiu.
+        async function worldConstruirNoLote(itemId, x, y, sobreEstrada) {
+            const item = worldData.catalogo[itemId];
             // §45: fábrica/casa em lote sem estrada perto — recusa clara
             // NO LOCAL (balão no lote), sem enviar e sem debitar; a carta
             // continua selecionada para tocar num lote verde ou construir
             // a Estrada primeiro. O servidor valida de novo ao construir.
-            if (worldPrecisaEstradaItem(worldSelectedItem) && !construirSobreEstrada && !worldTemEstradaPerto(x, y)) {
+            if (worldPrecisaEstradaItem(itemId) && !sobreEstrada && !worldTemEstradaPerto(x, y)) {
                 const aviso = `Precisa de uma estrada ao lado para construir ${item.nome} aqui — construa uma Estrada primeiro (25 SC, nível 1, em qualquer lote livre; vale na diagonal) ou toque num lote aceso em verde. Nada foi debitado.`;
                 worldMostrarMsg(aviso, true);
                 worldMostrarBalaoAviso(x, y, 'estrada', 'Precisa de estrada ao lado', aviso);
-                return;
+                return false;
             }
             worldFecharInspetor();
-            if (worldSaldoAtual() < (item.preco || 0)) { worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0); return; }
+            if (worldSaldoAtual() < (item.preco || 0)) { worldMostrarSaldoInsuficiente(item.nome || itemId, item.preco || 0); return false; }
             try {
                 const res = await fetch('/api/world/comprar', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ itemId: worldSelectedItem, x, y })
+                    body: JSON.stringify({ itemId, x, y })
                 });
                 const data = await res.json();
                 if (data.sucesso) {
@@ -7396,12 +7576,13 @@
                     worldMostrarMsg(data.mensagem);
                     if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                    return true;
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
-                    worldMostrarSaldoInsuficiente(item.nome || worldSelectedItem, item.preco || 0);
+                    worldMostrarSaldoInsuficiente(item.nome || itemId, item.preco || 0);
                 } else if (data.codigo === 'faltam_materiais') {
                     const aviso = data.mensagem || 'Faltam materiais para fazer esta construção — confira a lista na carta da loja.';
                     worldMostrarMsg(aviso, true);
-                    worldMostrarBalaoAviso(x, y, worldSelectedItem, 'Faltam materiais', aviso);
+                    worldMostrarBalaoAviso(x, y, itemId, 'Faltam materiais', aviso);
                     worldDesenharCidade();
                 } else if (data.codigo === 'precisa_estrada') {
                     // Recusa do servidor (ex.: estrada removida entre o
@@ -7416,6 +7597,7 @@
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao construir.', true);
             }
+            return false;
         }
 
         async function worldColherCelula(x, y, peloInspetor) {
@@ -8557,6 +8739,12 @@
                         <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} ${o.raridade ? worldRaridadeSelo(o.raridade) : ''}${ehFilhoteOvo ? `<span class="world-venda-detalhe">${worldEsc(worldDetalheOfertaFilhoteOvo(o))}</span>` : ` <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span>`}</span>
                         <span class="world-venda-qtd">${ehFilhoteOvo ? '1' : o.quantidade + ' un.'} • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
                         <span class="world-venda-preco">${o.precoUnitarioSC} SC${ehFilhoteOvo ? '' : ' / un.'} (total ${o.precoTotalSC} SC)</span>
+                        ${ehFilhoteOvo ? '' : `<span class="world-qtd-seletor world-qtd-mercado">
+                            <button type="button" class="world-qtd-btn" aria-label="Diminuir quantidade" onclick="worldAjustarQtdMercado('${worldEsc(o.id)}', -1, ${o.quantidade}, ${o.precoUnitarioSC})">−</button>
+                            <input type="number" class="world-qtd-input" id="world-qtd-mercado-${worldEsc(o.id)}" min="1" max="${o.quantidade}" value="${Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade)}" aria-label="Quantidade que você quer comprar" onchange="worldDefinirQtdMercado('${worldEsc(o.id)}', this.value, ${o.quantidade}, ${o.precoUnitarioSC})">
+                            <button type="button" class="world-qtd-btn" aria-label="Aumentar quantidade" onclick="worldAjustarQtdMercado('${worldEsc(o.id)}', 1, ${o.quantidade}, ${o.precoUnitarioSC})">+</button>
+                            <span class="world-qtd-total" id="world-qtd-mercado-total-${worldEsc(o.id)}">${Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade)} un. = ${(Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade) * o.precoUnitarioSC).toLocaleString('pt-BR')} SC</span>
+                        </span>`}
                         <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">${worldIconesBotaoHtml([o.produto])} Comprar</button>
                         ${o.categoria === 'ovo_fecundado' && worldChocadeiraResumo() && worldChocadeiraResumo().total ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#7c3aed;color:#fff;" onclick="worldComprarMercado('${worldEsc(o.id)}', 'chocadeira')">${worldIconesBotaoHtml(['chocadeira'])} Comprar p/ chocadeira</button>` : ''}
                     </div>`;
@@ -8821,27 +9009,50 @@
                 worldMostrarMsg('Erro de conexão ao anunciar.', true);
             }
         }
+        // §68: seletor de quantidade na oferta do mercado (compra
+        // parcial) — padrão é a ordem inteira, dá para diminuir.
+        function worldDefinirQtdMercado(listingId, valor, maximo, precoUnitarioSC) {
+            let qtd = parseInt(valor, 10);
+            if (!Number.isInteger(qtd) || qtd < 1) qtd = 1;
+            if (qtd > maximo) qtd = maximo;
+            worldQtdCompraMercado[listingId] = qtd;
+            const input = document.getElementById('world-qtd-mercado-' + listingId);
+            if (input) input.value = qtd;
+            const total = document.getElementById('world-qtd-mercado-total-' + listingId);
+            if (total) total.textContent = `${qtd} un. = ${(qtd * precoUnitarioSC).toLocaleString('pt-BR')} SC`;
+            return qtd;
+        }
+        function worldAjustarQtdMercado(listingId, delta, maximo, precoUnitarioSC) {
+            const atual = worldQtdCompraMercado[listingId] || maximo;
+            worldDefinirQtdMercado(listingId, atual + delta, maximo, precoUnitarioSC);
+        }
         async function worldComprarMercado(listingId, destinoOvo) {
             if (worldBloqueado()) return;
             const oferta = ((worldMercado && worldMercado.ofertas) || []).find(o => String(o.id) === String(listingId));
+            const ehFilhoteOvo = oferta && (oferta.categoria === 'filhote' || oferta.categoria === 'ovo_fecundado');
+            const quantidade = (oferta && !ehFilhoteOvo)
+                ? worldDefinirQtdMercado(listingId, worldQtdCompraMercado[listingId] || oferta.quantidade, oferta.quantidade, oferta.precoUnitarioSC)
+                : 1;
             const ofertaNome = oferta
-                ? (oferta.categoria === 'filhote' || oferta.categoria === 'ovo_fecundado'
+                ? (ehFilhoteOvo
                     ? worldNomeProduto(oferta.produto)
-                    : `${worldNomeProduto(oferta.produto)} (${oferta.quantidade} un.)`)
+                    : `${quantidade}x ${worldNomeProduto(oferta.produto)}`)
                 : 'este anúncio';
-            const ofertaPreco = oferta ? (oferta.precoTotalSC || 0) : 0;
+            const ofertaPreco = oferta ? (ehFilhoteOvo ? (oferta.precoTotalSC || 0) : quantidade * oferta.precoUnitarioSC) : 0;
             if (oferta && worldSaldoAtual() < ofertaPreco) { worldMostrarSaldoInsuficiente(ofertaNome, ofertaPreco); return; }
             const confirmacao = oferta && oferta.categoria === 'filhote'
                 ? `Confirmar a compra deste ${worldNomeProduto(oferta.produto).toLowerCase()} por ${ofertaPreco} SC? ${worldDetalheOfertaFilhoteOvo(oferta)}.`
                 : oferta && oferta.categoria === 'ovo_fecundado'
                 ? `Confirmar a compra deste ${worldNomeProduto(oferta.produto).toLowerCase()} por ${ofertaPreco} SC? ${worldDetalheOfertaFilhoteOvo(oferta)}.${destinoOvo === 'chocadeira' ? ' O ovo vai direto para a sua chocadeira (consome 2 energia + 1 água) e o filhote entra na casa da espécie ao nascer.' : ''}`
+                : oferta
+                ? `Confirmar a compra de ${quantidade}x ${worldNomeProduto(oferta.produto)} por ${ofertaPreco} SC (${oferta.precoUnitarioSC} SC cada)?${quantidade < oferta.quantidade ? ` Restam ${oferta.quantidade - quantidade} unidade(s) no anúncio do vendedor.` : ''}`
                 : 'Confirmar a compra deste anúncio?';
             if (!confirm(confirmacao)) return;
             try {
                 const res = await fetch('/api/world/mercado/comprar', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ listingId, ...(destinoOvo ? { destinoOvo } : {}) })
+                    body: JSON.stringify({ listingId, quantidade, ...(destinoOvo ? { destinoOvo } : {}) })
                 });
                 const data = await res.json();
                 if (data.sucesso) {

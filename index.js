@@ -7270,33 +7270,45 @@ app.post('/api/world/sementes/comprar', checkAuthenticated, async (req, res) => 
         const sementeId = String(req.body.sementeId || '');
         const info = worldSementeInfo(sementeId);
         if (!info) return res.status(400).json({ sucesso: false, mensagem: 'Semente inválida.' });
+        // §68: quantidade escolhida pelo jogador (1 a 999 de uma vez,
+        // em vez de clicar uma por uma). Sem quantidade = 1 (antigo).
+        const quantidade = (req.body.quantidade === undefined || req.body.quantidade === null || req.body.quantidade === '')
+            ? 1 : parseInt(req.body.quantidade, 10);
+        if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 999) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida: escolha de 1 a 999 sementes de uma vez.' });
+        }
+        const totalSC = info.preco * quantidade;
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
         if (world.level < info.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Esta semente requer nível ${info.nivelMin}. Você está no nível ${world.level}.` });
 
+        // Débito atômico do TOTAL (preço x quantidade): sem saldo para
+        // tudo, nada é debitado e nenhuma semente entra.
         const debito = await User.updateOne(
-            { _id: req.session.user.id, saldo: { $gte: info.preco } },
-            { $inc: { saldo: -info.preco } }
+            { _id: req.session.user.id, saldo: { $gte: totalSC } },
+            { $inc: { saldo: -totalSC } }
         );
-        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta semente custa ${info.preco} SC.` });
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: quantidade > 1
+            ? `Saldo insuficiente! ${quantidade}x ${info.nome} custam ${totalSC} SC no total (${info.preco} SC cada). Nada foi debitado.`
+            : `Saldo insuficiente! Esta semente custa ${info.preco} SC.` });
 
         try {
             await obterInventarioMundo(req.session.user.id);
-            await inventarioCreditar(req.session.user.id, [{ inventario: 'produtos', chave: sementeId, quantidade: 1 }]);
+            await inventarioCreditar(req.session.user.id, [{ inventario: 'produtos', chave: sementeId, quantidade }]);
         } catch (eInv) {
-            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: info.preco } });
-            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao guardar a semente. Seu saldo foi estornado.' });
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: totalSC } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao guardar as sementes. Seu saldo foi estornado.' });
         }
 
         const user = await User.findById(req.session.user.id);
         const admin = await User.findOne({ email: ADMIN_EMAIL });
         const promessas = [
-            new Transaction({ userId: user._id, tipo: 'Compra Semente SolidWorld', descricao: `${info.nome} (${info.preco} SC)`, valor: -info.preco }).save()
+            new Transaction({ userId: user._id, tipo: 'Compra Semente SolidWorld', descricao: quantidade > 1 ? `${quantidade}x ${info.nome} (${info.preco} SC cada)` : `${info.nome} (${info.preco} SC)`, valor: -totalSC }).save()
         ];
         if (admin && user.email !== ADMIN_EMAIL) {
-            admin.saldo += info.preco;
+            admin.saldo += totalSC;
             promessas.push(admin.save());
-            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${info.nome} (${user.nome})`, valor: info.preco }).save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: quantidade > 1 ? `Venda: ${quantidade}x ${info.nome} (${user.nome})` : `Venda: ${info.nome} (${user.nome})`, valor: totalSC }).save());
         }
         await Promise.all(promessas);
 
@@ -7304,7 +7316,10 @@ app.post('/api/world/sementes/comprar', checkAuthenticated, async (req, res) => 
         const inventario = serializarInventario(inv);
         res.json({
             sucesso: true,
-            mensagem: `${info.nome} comprada por ${info.preco} SC! Ela está no seu inventário — selecione a carta e toque num lote livre para plantar.`,
+            mensagem: quantidade > 1
+                ? `${quantidade}x ${info.nome} compradas por ${totalSC} SC (${info.preco} SC cada)! Estão no seu inventário — toque num lote livre e escolha Plantar.`
+                : `${info.nome} comprada por ${info.preco} SC! Ela está no seu inventário — toque num lote livre e escolha Plantar.`,
+            quantidade, totalSC,
             novoSaldo: user.saldo,
             inventario,
             sementes: inventario.produtos[sementeId] || 0
@@ -11149,46 +11164,94 @@ app.post('/api/world/mercado/comprar', checkAuthenticated, worldTravaColheita, a
         if (String(listing.vendedorId) === String(req.session.user.id)) return res.status(400).json({ sucesso: false, mensagem: 'Você não pode comprar o próprio anúncio.' });
         // §47: filhote/ovo fecundado têm transferência própria (casa do
         // comprador, reserva do vendedor, idade/chocagem preservadas).
+        // São únicos: quantidade é sempre 1.
         if (listing.categoria === 'filhote' || listing.categoria === 'ovo_fecundado') {
+            const qtdPedida = (req.body.quantidade === undefined || req.body.quantidade === null || req.body.quantidade === '')
+                ? 1 : parseInt(req.body.quantidade, 10);
+            if (!Number.isInteger(qtdPedida) || qtdPedida !== 1) {
+                return res.status(400).json({ sucesso: false, mensagem: 'Filhote e ovo fecundado são um só por anúncio — a compra é de 1 por vez.' });
+            }
             return worldComprarFilhoteOvo(req, res, listing);
         }
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
-        // Reivindica o anúncio numa única operação condicional — só um
-        // comprador vence, e o preço/quantidade cobrados são os do
-        // documento REIVINDICADO (preço vigente no momento da compra,
-        // mesmo se o dono editou entre a leitura acima e a reivindicação).
-        const reivindicado = await WorldListing.findOneAndUpdate({ _id: listing._id, status: 'ativo' }, { $set: { status: 'vendido', compradorId: req.session.user.id, vendidoEm: new Date() } }, { new: true });
-        if (!reivindicado) return res.status(400).json({ sucesso: false, mensagem: 'Anúncio indisponível (vendido ou cancelado).' });
-        const totalSC = reivindicado.precoUnitarioSC * reivindicado.quantidade;
-        // Débito atômico do comprador; se falhar, devolve o anúncio para 'ativo'.
+        // §68: compra PARCIAL — o comprador escolhe a quantidade (1 até
+        // o total da ordem); sem quantidade, compra a ordem inteira
+        // (comportamento antigo). O restante continua anunciado.
+        const temQuantidade = !(req.body.quantidade === undefined || req.body.quantidade === null || req.body.quantidade === '');
+        const quantidade = temQuantidade ? parseInt(req.body.quantidade, 10) : listing.quantidade;
+        if (!Number.isInteger(quantidade) || quantidade < 1) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida: escolha pelo menos 1 unidade.' });
+        }
+        if (quantidade > listing.quantidade) {
+            return res.status(400).json({ sucesso: false, mensagem: `Este anúncio só tem ${listing.quantidade} unidade(s) — escolha até ${listing.quantidade}. Nada foi debitado.` });
+        }
+        // Reivindica as unidades numa única operação condicional: só
+        // grava se o anúncio continua ativo E com unidades suficientes
+        // (corrida de dois compradores / edição do dono no meio: quem
+        // perde recebe recusa clara, sem débito e sem duplicar). O
+        // preço cobrado é o do documento REIVINDICADO (preço vigente
+        // no momento da compra). Se zerar, a ordem fecha como
+        // 'vendido'; se sobrar, continua 'ativo' com o restante.
+        const agoraCompra = new Date();
+        const reivindicado = await WorldListing.findOneAndUpdate(
+            { _id: listing._id, status: 'ativo', quantidade: { $gte: quantidade } },
+            [{ $set: {
+                quantidade: { $subtract: ['$quantidade', quantidade] },
+                status: { $cond: [{ $eq: [{ $subtract: ['$quantidade', quantidade] }, 0] }, 'vendido', 'ativo'] },
+                compradorId: { $cond: [{ $eq: [{ $subtract: ['$quantidade', quantidade] }, 0] }, new mongoose.Types.ObjectId(req.session.user.id), '$compradorId'] },
+                vendidoEm: { $cond: [{ $eq: [{ $subtract: ['$quantidade', quantidade] }, 0] }, agoraCompra, '$vendidoEm'] }
+            } }],
+            { new: true });
+        if (!reivindicado) {
+            const atual = await WorldListing.findById(listing._id);
+            return res.status(400).json({ sucesso: false, mensagem: atual && atual.status === 'ativo'
+                ? `Quantidade indisponível: restam só ${atual.quantidade} unidade(s) neste anúncio. Atualize o mercado e escolha de novo. Nada foi debitado.`
+                : 'Anúncio indisponível (vendido ou cancelado).' });
+        }
+        const restante = reivindicado.quantidade;
+        const totalSC = reivindicado.precoUnitarioSC * quantidade;
+        // Débito atômico do comprador; se falhar, devolve as unidades
+        // ao anúncio (reabre se esta compra tinha fechado a ordem).
         const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: totalSC } }, { $inc: { saldo: -totalSC } });
         if (!debito.modifiedCount) {
-            await WorldListing.updateOne({ _id: reivindicado._id }, { $set: { status: 'ativo', compradorId: null, vendidoEm: null } });
-            return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta compra custa ${totalSC} SC.` });
+            await WorldListing.updateOne({ _id: reivindicado._id }, { $inc: { quantidade }, $set: { status: 'ativo' } });
+            await WorldListing.updateOne(
+                { _id: reivindicado._id, compradorId: req.session.user.id },
+                { $set: { compradorId: null, vendidoEm: null } });
+            return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! ${quantidade} unidade(s) custam ${totalSC} SC (${reivindicado.precoUnitarioSC} SC cada). Nada foi debitado.` });
         }
         await User.updateOne({ _id: reivindicado.vendedorId }, { $inc: { saldo: totalSC } });
         const comprador = await User.findById(req.session.user.id);
         const vendedor = await User.findById(reivindicado.vendedorId);
         const bucket = reivindicado.categoria === 'produto' ? 'produtos' : 'recursos';
-        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: reivindicado.produto, quantidade: reivindicado.quantidade }]);
-        await new Transaction({ userId: comprador._id, tipo: 'Compra Mercado SolidWorld', descricao: `Comprou ${reivindicado.quantidade}x ${reivindicado.produto} de ${vendedor.nome}`, valor: -totalSC }).save();
-        await new Transaction({ userId: vendedor._id, tipo: 'Venda Mercado SolidWorld', descricao: `Vendeu ${reivindicado.quantidade}x ${reivindicado.produto} para ${comprador.nome}`, valor: totalSC }).save();
-        // Registro real da negociação (histórico/velas). Se falhar, a compra
-        // já está concluída e paga — só registra o erro, nunca desfaz SC.
+        await inventarioCreditar(req.session.user.id, [{ inventario: bucket, chave: reivindicado.produto, quantidade }]);
+        await new Transaction({ userId: comprador._id, tipo: 'Compra Mercado SolidWorld', descricao: `Comprou ${quantidade}x ${reivindicado.produto} de ${vendedor.nome}`, valor: -totalSC }).save();
+        await new Transaction({ userId: vendedor._id, tipo: 'Venda Mercado SolidWorld', descricao: `Vendeu ${quantidade}x ${reivindicado.produto} para ${comprador.nome}`, valor: totalSC }).save();
+        // Registro real da negociação (histórico/velas) na quantidade
+        // comprada. Se falhar, a compra já está concluída e paga — só
+        // registra o erro, nunca desfaz SC.
         try {
-            await new WorldMarketTrade({ listingId: reivindicado._id, produto: reivindicado.produto, categoria: reivindicado.categoria, precoUnitarioSC: reivindicado.precoUnitarioSC, quantidade: reivindicado.quantidade, totalSC, compradorId: comprador._id, vendedorId: vendedor._id, criadoEm: reivindicado.vendidoEm }).save();
+            await new WorldMarketTrade({ listingId: reivindicado._id, produto: reivindicado.produto, categoria: reivindicado.categoria, precoUnitarioSC: reivindicado.precoUnitarioSC, quantidade, totalSC, compradorId: comprador._id, vendedorId: vendedor._id, criadoEm: agoraCompra }).save();
         } catch (eTrade) {
             console.error('Erro ao registrar negociação do mercado:', eTrade.message);
         }
         const worldVendedor = await WorldProfile.findOne({ userId: vendedor._id });
         if (worldVendedor) {
             worldVendedor.totalVendasSC = (worldVendedor.totalVendasSC || 0) + totalSC;
-            worldVendedor.totalProdutosVendidos = (worldVendedor.totalProdutosVendidos || 0) + reivindicado.quantidade;
+            worldVendedor.totalProdutosVendidos = (worldVendedor.totalProdutosVendidos || 0) + quantidade;
             await worldVendedor.save();
         }
-        res.json({ sucesso: true, mensagem: `Você comprou ${reivindicado.quantidade}x ${reivindicado.produto} por ${totalSC} SC!`, totalSC, precoUnitarioSC: reivindicado.precoUnitarioSC, quantidade: reivindicado.quantidade, novoSaldo: comprador.saldo });
+        res.json({
+            sucesso: true,
+            mensagem: restante > 0
+                ? `Você comprou ${quantidade}x ${reivindicado.produto} por ${totalSC} SC (${reivindicado.precoUnitarioSC} SC cada)! Restam ${restante} unidade(s) no anúncio do vendedor.`
+                : `Você comprou ${quantidade}x ${reivindicado.produto} por ${totalSC} SC!`,
+            totalSC, precoUnitarioSC: reivindicado.precoUnitarioSC, quantidade, restante,
+            parcial: restante > 0, novoSaldo: comprador.saldo
+        });
     } catch (e) {
+        console.error('Erro ao comprar no mercado:', e.message);
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar no mercado.' });
     }
 });

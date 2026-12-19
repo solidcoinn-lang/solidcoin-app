@@ -2696,3 +2696,55 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-chao-planta-flores-1 { --c1: #b9e29a; --c2: #7ab85e; --borda: #578a42; }
 #sec-solidworld .world-chao-planta-flores-2 { --c1: #c4e8a2; --c2: #84c065; --borda: #5e9448; --acento: #f28bb4; --ponto: 2px; }
 #sec-solidworld .world-chao-planta-flores-3 { --c1: #cdeeaa; --c2: #8cc86a; --borda: #649c4c; --acento: #f28bb4; --ponto: 2.9px; }
+
+/* §68: lote livre Plantar/Construir + seletores de quantidade
+   (sementes na loja e compra parcial no mercado). */
+#sec-solidworld .world-lote-pergunta { font-size: 1.02em !important; color: #f4f3e9 !important; font-weight: bold; text-align: center; }
+#sec-solidworld .world-lote-escolha { display: flex; gap: 10px; margin: 10px 0; }
+#sec-solidworld .world-lote-escolha-btn {
+    flex: 1 1 0; min-width: 0; width: auto; min-height: 104px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border-radius: 14px; padding: 12px 8px; cursor: pointer; color: #f4f3e9;
+    border: 2px solid #354538; background: #22352a;
+}
+#sec-solidworld .world-lote-escolha-plantar { border-color: #4c8d55; background: #24402c; }
+#sec-solidworld .world-lote-escolha-construir { border-color: #9a7629; background: #3a3220; }
+#sec-solidworld .world-lote-escolha-btn:hover { filter: brightness(1.15); }
+#sec-solidworld .world-lote-escolha-nome { font-size: 1.12em; font-weight: bold; }
+#sec-solidworld .world-lote-escolha-sub { font-size: .8em; color: #a9b7aa; }
+#sec-solidworld .world-lote-nota { font-size: .88em; }
+#sec-solidworld .world-lote-sementes { display: flex; flex-direction: column; gap: 7px; margin: 8px 0; max-height: 260px; overflow-y: auto; }
+#sec-solidworld .world-lote-semente-btn {
+    width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px;
+    border: 1px solid #4c8d55; border-radius: 12px; padding: 7px 12px;
+    background: #24402c; color: #f4f3e9; cursor: pointer; text-align: left;
+}
+#sec-solidworld .world-lote-semente-btn:hover { filter: brightness(1.15); }
+#sec-solidworld .world-lote-semente-nome { flex: 1 1 auto; min-width: 0; font-weight: bold; }
+#sec-solidworld .world-lote-semente-qtd { color: #a8e063; font-size: .88em; white-space: nowrap; }
+#sec-solidworld .world-lote-alvo-barra {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    border: 1px solid #e6bd58; background: rgba(230, 189, 88, .12);
+    border-radius: 12px; padding: 9px 12px; margin: 8px 0;
+}
+#sec-solidworld .world-lote-alvo-barra[hidden] { display: none; }
+#sec-solidworld .world-lote-alvo-texto { flex: 1 1 220px; color: #f4f3e9; font-size: .92em; }
+#sec-solidworld .world-lote-alvo-cancelar {
+    width: auto; min-height: 42px; border: none; border-radius: 10px;
+    padding: 9px 16px; font-weight: bold; cursor: pointer;
+    background: #8c3b34; color: #fff;
+}
+#sec-solidworld .world-qtd-seletor { display: inline-flex; align-items: center; gap: 6px; margin: 5px 0; }
+#sec-solidworld .world-qtd-btn {
+    width: 40px; min-height: 40px; flex: 0 0 auto; border-radius: 10px;
+    border: 1px solid #526653; background: #315c3b; color: #f4f3e9;
+    font-size: 1.15em; font-weight: bold; cursor: pointer; padding: 0;
+}
+#sec-solidworld .world-qtd-btn:hover { filter: brightness(1.2); }
+#sec-solidworld .world-qtd-input {
+    width: 64px !important; min-height: 40px; margin: 0 !important; text-align: center;
+    border-radius: 10px; border: 1px solid #526653; background: #101b14;
+    color: #f4f3e9; font-weight: bold; font-size: 1em; padding: 6px 4px;
+}
+#sec-solidworld .world-qtd-total { color: #e6bd58; font-weight: bold; font-size: .9em; white-space: nowrap; }
+#sec-solidworld .world-qtd-mercado { flex-wrap: wrap; }
