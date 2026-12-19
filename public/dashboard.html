@@ -571,9 +571,13 @@
             display: none; flex-direction: column !important; z-index: 2147483647 !important; box-shadow: 0 10px 30px rgba(0,0,0,0.9) !important; overflow: hidden !important;
         }
         .chatbot-header { background: #d4af37; color: #000; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
-        .chatbot-header button { background: none; border: none; font-size: 1.5em; cursor: pointer; color: #000; font-weight: bold;}
+        .chatbot-header span { white-space: nowrap; }
+        .chatbot-header button { background: none; border: none; font-size: 1.5em; cursor: pointer; color: #000; font-weight: bold; width: auto; margin: 0; padding: 0 4px; }
         .chatbot-body { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #0d1117; }
-        .chat-msg { padding: 10px 15px; border-radius: 12px; max-width: 85%; font-size: 0.9em; line-height: 1.4; word-wrap: break-word;}
+        .chat-msg { padding: 10px 15px; border-radius: 12px; max-width: 85%; font-size: 0.9em; line-height: 1.4; word-wrap: break-word; white-space: pre-line; }
+        .chat-sugestoes { display: flex; flex-wrap: wrap; gap: 6px; }
+        .chat-sugestoes button { width: auto; background: #1a2130; color: #d4af37; border: 1px solid #d4af37; border-radius: 16px; padding: 6px 12px; font-size: 0.82em; cursor: pointer; margin: 0; }
+        .chat-sugestoes button:hover { background: #d4af37; color: #000; }
         .msg-bot { background: #1a2130; color: #fff; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #2a3345;}
         .msg-user { background: #d4af37; color: #000; align-self: flex-end; border-bottom-right-radius: 2px; font-weight: bold;}
         
@@ -1744,7 +1748,14 @@
             <button onclick="toggleChatbot()">×</button>
         </div>
         <div class="chatbot-body" id="chatbotBody">
-            <div class="chat-msg msg-bot">Olá! Sou o SolidBot 🤖. Como posso te ajudar hoje sobre a plataforma?</div>
+            <div class="chat-msg msg-bot">Olá! Sou o SolidBot 🤖. Posso te ajudar sobre a plataforma e explicar como funciona o <strong>SOLIDCOIN WORLD</strong> 🌍. Toque numa pergunta ou digite a sua:</div>
+            <div class="chat-sugestoes">
+                <button onclick="perguntarBot('Como jogo o SolidWorld?')">🌍 Como jogo o SolidWorld?</button>
+                <button onclick="perguntarBot('Como ganho SC no jogo?')">🪙 Como ganho SC no jogo?</button>
+                <button onclick="perguntarBot('Como alimento as galinhas?')">🐔 Como alimento as galinhas?</button>
+                <button onclick="perguntarBot('O que são as encomendas?')">📦 O que são as encomendas?</button>
+                <button onclick="perguntarBot('Como funciona a aliança?')">🤝 Como funciona a aliança?</button>
+            </div>
         </div>
         <div class="chatbot-footer">
             <input type="text" id="chatbotInput" placeholder="Digite sua dúvida..." onkeypress="handleChatEnter(event)">
@@ -2489,6 +2500,12 @@
 
         function handleChatEnter(event) {
             if (event.key === 'Enter') sendChatMessage();
+        }
+
+        function perguntarBot(texto) {
+            const inputEl = document.getElementById('chatbotInput');
+            inputEl.value = texto;
+            sendChatMessage();
         }
 
         async function sendChatMessage() {

@@ -12776,12 +12776,105 @@ app.get('/api/extrato', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: 'Erro extrato.' }); }
 });
 
+// =========================================================================
+// --- SOLIDBOT: CONHECIMENTO DO SOLIDCOIN WORLD (18/12/2026) ---
+// Pedido do Amaury: "adicione o SOLIDCOIN WORLD ao SolidBot para ele
+// explicar aos usuarios como o game funciona". O bot continua sendo de
+// palavras-chave (sem IA): esta função roda ANTES da cadeia antiga e só
+// responde quando a pergunta é do jogo; senão devolve null e as respostas
+// da plataforma seguem exatamente como estavam. A pergunta é normalizada
+// (minúsculas, sem acentos) só para casar as palavras do jogo.
+// =========================================================================
+function solidBotResponderWorld(mensagem) {
+    const m = ' ' + String(mensagem || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') + ' ';
+    const tem = (...palavras) => palavras.some(p => m.includes(p));
+    const doJogo = tem('solidworld', 'solid world', 'solidcoin world', 'world', 'no jogo', 'do jogo', 'jogo da cidade', 'minha cidade', 'construir cidade');
+
+    // Reprodução, filhotes, ovos fecundados e chocadeira
+    if (tem('chocadeira', 'chocar', 'ovo fecundado', 'ovos fecundados', 'filhote', 'reproduz', 'galo', 'macho', 'femea', 'prenhez', 'gravida', 'nascer')) {
+        return "🐣 **Reprodução no SolidWorld:** os animais de corte têm macho e fêmea (galinha e galo, vaca e touro, porca e porco...). Com o casal adulto, alimentado e com água na mesma casa, toque em **Reproduzir** no balão da casa: as aves geram um **ovo fecundado** e os mamíferos ficam prenhes. Os tempos seguem a vida real convertidos (dias viram horas, meses viram dias): o ovo de galinha choca em 21h.\n\nA **Chocadeira** (item Épico, 4.000 SC, nível 7) choca até **100 ovos de galinha** (50 de pata ou 25 de perua), consumindo **2 de energia + 1 de água por ovo** — e a fêmea descansa metade do tempo. Filhotes jovens e ovos fecundados podem ser **vendidos no mercado entre jogadores** pelo botão \"Vender no mercado\" no balão da casa. Quer tentar? Toque no galinheiro e veja se já tem um galo por lá!";
+    }
+    // Alimentar animais / ração
+    if (tem('aliment', 'racao', 'comida do animal', 'galinha nao', 'nao poe ovo', 'sem ovo', 'dar agua', 'animal com fome', 'animal com sede')) {
+        return "🐔 **Alimentar os animais:** nenhum animal produz sozinho! A cada ciclo de 24h ele precisa de **1 ração da própria espécie + 1 água**. Sem comida ou sem água, ele não produz (mas não morre).\n\nCada espécie tem sua ração, com ingredientes da vida real: a **Ração de Galinha** é feita no **Moinho** (150 SC, nível 1) com 4 milhos; outras rações são feitas no Celeiro ou na Fábrica de Rações. Para alimentar, toque na casa do animal e use **Alimentar todos** e **Dar água a todos** no balão — se o estoque não alcança todos, alimenta quantos der. Galinha alimentada e com água põe ovo no ciclo seguinte!";
+    }
+    // Plantar, regar, colher
+    if (tem('plantar', 'semente', 'regar', 'rega', 'colher', 'colheita', 'adubo', 'adubar', 'plantacao', 'lote de terra', 'lotes de terra')) {
+        return "🌱 **Plantar e colher:** os lotes livres do campo são de **terra**. Compre a **semente** da espécie na loja (aba Cidade), toque num lote de terra e plante — o lote fica verde conforme a planta cresce. Depois é só **regar 1 vez por dia** (você ganha 5 águas grátis por dia e o rio também fornece); sem regar, o crescimento pausa, mas a planta não morre.\n\nQuando ficar pronta, **colha**: o lote volta a ser terra livre, você recebe o produto, SC e **1 semente da mesma espécie** para replantar. Dica: **adubar** a plantação aumenta a colheita em 50%. Comece pelo milho: ele vira ração das galinhas no Moinho!";
+    }
+    // Encomendas dos comerciantes
+    if (tem('encomenda', 'comerciante', 'atacado', 'npc dono', 'jose do frigorifico', 'dona maria')) {
+        return "📦 **Encomendas dos comerciantes:** na aba **Encomendas**, donos de negócios da cidade (José do Frigorífico, Dona Maria da Padaria, Dra. Paula da Farmácia e outros) pedem produtos em atacado, pagando **acima do preço da cidade**. Aceite a encomenda e você tem **3 dias para entregar** o que ele pediu — pode produzir, comprar no mercado ou pedir ajuda de aliados e visitantes.\n\nAo entregar, o pagamento cai no seu saldo. Se não der tempo, a encomenda volta para a lista, sem multa. É um dos melhores jeitos de vender sua produção!";
+    }
+    // Alianças e ajuda
+    if (tem('alianca', 'ajudar', 'ajuda', 'visitar', 'visita')) {
+        return "🤝 **Alianças e ajuda no SolidWorld:** na aba **Aliança** você pode criar a sua (custa **10.000 SC**, até **50 membros**, com logo própria) ou entrar numa existente. Aliados se ajudam de verdade: regar as plantas, alimentar e dar água aos animais e ajudar a completar as encomendas uns dos outros — o custo sai de quem ajuda, com limite de **20 ajudas por dia**.\n\nE não precisa ser da aliança: ao **visitar** qualquer jogador (aba Rankings), você também pode ajudar se quiser. Todo mês o CEO pode lançar **missões mensais de aliança** com prêmio em SC para a vencedora, dividido entre os membros. Bora montar sua equipe?";
+    }
+    // Banco (cofre/juros) e Centro Comercial
+    if (tem('cofre', 'juros', 'banco do jogo', 'banco solidworld', 'centro comercial', 'shopping')) {
+        return "🏦 **Banco e Centro Comercial (itens Épicos):** o **Banco** (3.000 SC, nível 10) tem um **cofre de até 10.000 SC** que rende **1% ao dia** sobre o guardado, com teto de **50 SC/dia** — colete os juros no balão do banco e saque quando quiser, sem taxa. Cofre com 1.000 SC ou mais ainda aumenta o aluguel dos moradores em 10%.\n\nO **Centro Comercial** (4.000 SC, nível 11) é um shopping de verdade: abasteça a vitrine com seus produtos e os moradores compram todo dia, pagando **40% acima do preço da cidade** (teto de 150 SC/dia). São investimentos para quem já tem a cidade grande!";
+    }
+    // Farmácia, remédios e hospital
+    if (tem('farmacia', 'remedio', 'hospital', 'medicinal', 'cha medicinal', 'xarope', 'pomada', 'comprimido')) {
+        return "💊 **Cadeia medicinal:** plante **ervas medicinais** (camomila, hortelã, erva-cidreira, babosa e gengibre) e fabrique remédios no **Laboratório Farmacêutico** (1.000 SC, nível 5): chá medicinal, xarope, pomada de babosa e comprimido natural, todos com ingredientes da vida real.\n\nAbasteça a **Farmácia** (800 SC, nível 5) e os moradores compram os remédios todo dia (teto de 100 SC/dia). O **Hospital** também consome até 3 remédios por dia atendendo os moradores — cidade com saúde paga aluguel melhor!";
+    }
+    // Lojas da vida real
+    if (tem('loja de roupa', 'pizzaria', 'sorveteria', 'floricultura', 'pet shop', 'lojas do jogo', 'fabrica textil', 'tecido', 'roupa', 'pizza', 'sorvete', 'buque')) {
+        return "🛍️ **Lojas da vida real no SolidWorld:** plante algodão, tomate e flores, fabrique tecido, roupa, pizza, sorvete e buquês — e venda para os moradores nas lojas: **Loja de Roupas, Pizzaria, Sorveteria, Floricultura e Pet Shop** (ração de gato e cachorro).\n\nÉ só abastecer a loja no balão dela: os moradores compram todo dia pagando **25% acima do preço da cidade** (teto compartilhado de 100 SC/dia entre essas lojas) e cidade com comércio paga aluguel melhor. Sua cidade vira um bairro de verdade!";
+    }
+    // Água: rio, lago, litros, reservatório
+    if (tem('reservatorio', 'bomba', 'litro', 'rio secou', 'rio seco', 'lago', 'recarregar rio', 'agua do rio', 'coletar agua')) {
+        return "💧 **Água no SolidWorld:** cada lote de **rio guarda 100 litros** e o de **lago, 150 litros**. Coletar na mão rende **1 água por ciclo** de cada lote. Rios vizinhos se juntam num corpo só, e se secar, o lote volta a ser terra — dá para **recarregar** pagando uma taxa em SC.\n\nPara coletar mais, construa o **Reservatório com Bomba** ao lado do rio ou lago: ele é **fabricado com materiais** (plástico reciclado, canos de PVC, motor elétrico, vedação e tábuas, mais 250 SC de instalação), guarda **50 litros** e puxa até **10 litros por ciclo** gastando 1 de energia. Água é vida na sua cidade: rega plantas, mata a sede dos animais e move as fábricas!";
+    }
+    // Mercado entre jogadores
+    if (tem('mercado entre jogadores', 'vender no mercado', 'vender produto', 'preco sugerido', 'grafico de velas', 'grafico', 'editar ordem', 'anunciar')) {
+        return "📈 **Mercado entre jogadores:** na aba **Mercado** você anuncia seus produtos e recursos pelo preço que quiser (1 a 10.000 SC por unidade) e compra dos outros jogadores. Ao anunciar, as unidades ficam reservadas; dá para **editar a ordem** (preço e quantidade) ou cancelar quando quiser.\n\nO jogo mostra um **preço sugerido pela raridade** do item e um **gráfico de velas** com as negociações reais, para você ver se o item está valorizando. Filhotes e ovos fecundados também se vendem aqui. Produza, anuncie e negocie!";
+    }
+    // Missões e eventos
+    if (tem('missao', 'missoes', 'evento')) {
+        return "🎯 **Missões e eventos:** na aba **Missões** há missões sociais com prêmio em SC — construir escola e hospital, produzir pães, plantar árvores, gerar energia limpa e mais. Complete o objetivo e resgate o prêmio, pago da tesouraria do projeto.\n\nTambém há **eventos comunitários**, em que todos os jogadores contribuem juntos para uma meta coletiva e quem ajuda recebe prêmio e selo. E as **alianças** têm missões mensais criadas pelo CEO. Sempre tem um objetivo novo para a sua cidade!";
+    }
+    // Moradores e aluguel
+    if (tem('morador', 'aluguel', 'npc', 'satisfacao')) {
+        return "🏠 **Moradores e aluguel:** as casas da sua cidade recebem **moradores** (NPCs) que usam os serviços da cidade e **pagam aluguel em SC todo dia** — casa maior e mais rara, mais moradores e aluguel maior. Colete o aluguel no balão da casa (teto de 100 SC/dia).\n\nA **satisfação** dos moradores depende dos serviços: comida, saúde, educação, lazer e dinheiro. Cidade completa = aluguel com bônus; cidade sem serviços, os moradores vão embora. Construa mercado, escola, hospital, parque e banco para deixar todo mundo feliz!";
+    }
+    // Fábricas, produção, energia e estrada
+    if (tem('fabrica', 'produzir', 'producao', 'receita', 'ingrediente', 'energia', 'estrada', 'asfalto', 'moinho', 'padaria', 'queijaria', 'frigorifico', 'abater', 'carne')) {
+        return "🏭 **Fábricas e produção:** nada é automático no SolidWorld — você produz de verdade! Cada receita usa **ingredientes da vida real** (o bolo leva farinha, ovos, leite e açúcar) e o cartão mostra o que você tem, o que falta e onde conseguir cada ingrediente.\n\nAs fábricas consomem **energia** (e as que precisam, também **água**) a cada produção: gere energia com painel solar e turbina eólica. Para construir fábrica, loja ou casa, precisa de **estrada no lote vizinho** — ou construa **em cima do asfalto**, que a estrada vira o piso. O **Moinho** é manual e não gasta energia: perfeito para começar fazendo farinha e ração de galinha!";
+    }
+    // Casas de animais / comprar animal
+    if (tem('casa de animal', 'casas de animais', 'galinheiro', 'curral', 'pocilga', 'apiario', 'coelheira', 'viveiro', 'tanque de peixes', 'comprar animal', 'animal', 'vaca', 'porco', 'cabra', 'ovelha', 'cavalo', 'pato', 'peru', 'coelho', 'abelha', 'peixe', 'tilapia', 'cachorro', 'gato')) {
+        return "🐄 **Animais e suas casas:** cada animal mora na **casa da sua espécie** — galinha no galinheiro, vaca e cabra no curral, peixe no tanque ao lado do rio ou lago. Cada casa tem um limite de moradores e tamanhos pequeno, médio e grande.\n\nPara comprar um animal, toque na casa e use os botões **Comprar animal** no balão (nas espécies de corte você escolhe **fêmea ou macho** pelo mesmo preço). Depois é cuidar: **ração da espécie + água** todo ciclo para ele produzir ovos, leite, lã e muito mais. São 14 espécies para colecionar!";
+    }
+    // Ganhar SC no jogo / limites / tesouraria
+    if (tem('ganhar sc', 'ganho sc', 'ganhar solidcoin', 'ganhar no jogo', 'como ganho', 'limite diario', 'tesouraria', 'recompensa')) {
+        return "🪙 **Como ganhar SC no SolidWorld:** o SC do jogo é o **mesmo saldo da sua conta** — nada de moeda separada. Você ganha colhendo plantações e produção dos animais (teto de **100 SC/dia**), coletando **aluguel** dos moradores (teto de 100 SC/dia), vendendo produtos para a cidade e no **mercado entre jogadores**, entregando **encomendas** dos comerciantes, completando **missões** e abastecendo **lojas, farmácia e shopping** para os moradores comprarem.\n\nTodas as recompensas saem da **tesouraria do projeto** (nada é criado do nada) e têm limites diários para o jogo ficar justo. Produza todo dia um pouquinho e sua cidade cresce!";
+    }
+    // Zoom, tela cheia, sons, mover
+    if (tem('zoom', 'tela cheia', 'som', 'musica', 'mover de lugar', 'mover construcao', 'reorganizar')) {
+        return "🗺️ **Controles do SolidWorld:** o **zoom** é pelos botões **＋ e －** no canto do mapa, com a porcentagem do tamanho (o botão ⟳ volta ao tamanho inicial). Arraste para passear pela cidade e toque numa construção, planta ou casa de animal para fazer tudo no **balão que aparece no local**.\n\nNo topo do jogo tem **tela cheia** (adapta para celular e PC) e o botão de **som**, com efeitos e música de fazendinha. E para reorganizar, use **\"Mover de lugar\"** no balão: é grátis e os animais, moradores e produções vão junto!";
+    }
+    // Nível, XP, lotes bloqueados, raridade do jogo
+    if (doJogo && tem('nivel', 'xp', 'cadeado', 'desbloquear', 'raridade', 'epico', 'lendario', 'mitico')) {
+        return "⭐ **Níveis e raridade:** tudo que você faz no SolidWorld dá **XP** — plantar, colher, construir, produzir. Subindo de nível, você desbloqueia itens novos e **mais área do campo** (os lotes com cadeado abrem nos níveis 5 e 10). Não há limite de nível: sua cidade sempre pode crescer!\n\nOs itens têm **raridade**: Comum, Incomum, Raro, Épico, Lendário e Mítico. Item mais raro custa mais, mas rende mais — e no mercado entre jogadores o preço sugerido acompanha a raridade.";
+    }
+    // Como jogar / começar / o que é (genérico do jogo)
+    if (doJogo || tem('como comecar', 'como comeco', 'kit gratis', 'kit inicial', 'construir cidade', 'cidade no jogo')) {
+        return "🌍 **SOLIDCOIN WORLD — construa seu mundo, movimente a economia, transforme vidas!** É o jogo de construir cidade e fazenda da SolidCoin: você planta, cria animais, fabrica produtos, vende para moradores e outros jogadores e ganha SC de verdade no seu saldo.\n\n**Como começar:** ao abrir o jogo você ganha um **kit grátis** — casa, galinheiro com 2 galinhas, milho plantado, árvores, estrada e um rio. Compre o **Moinho** (150 SC, nível 1), colha o milho, faça **ração de galinha**, alimente as galinhas e dê água: elas põem ovos! Regue as plantações todo dia, colete o aluguel dos moradores e vá expandindo: novas plantas, animais, fábricas, lojas, alianças e até banco e shopping.\n\nToque em qualquer lote para agir no balão do local. Pergunte ao SolidBot sobre 'plantar', 'ração', 'encomendas', 'aliança' ou 'como ganho SC' que eu explico cada parte. Bora construir sua cidade?";
+    }
+    return null;
+}
+
 app.post('/api/bot/perguntar', checkAuthenticated, async (req, res) => {
     try {
         const { mensagem } = req.body;
         const msg = (mensagem || '').toLowerCase();
+        // SolidWorld primeiro: se a pergunta é do jogo, responde o jogo;
+        // senão segue a cadeia antiga da plataforma, sem mudança.
+        const respostaWorld = solidBotResponderWorld(mensagem);
+        if (respostaWorld) return res.json({ sucesso: true, resposta: respostaWorld });
         
-        let resposta = "Olá! Eu sou o Assistente SolidCoin 🤖. Como posso te ajudar hoje?\n\nTente perguntar sobre: 'pool', 'liquidez', 'comprar', 'celo', 'metamask', 'jogo', 'solidcrush', 'saque', 'pix', 'minipay', 'sócio', 'staking', 'nfc', 'indicação', 'investimentos' ou 'nft'.";
+        let resposta = "Olá! Eu sou o Assistente SolidCoin 🤖. Como posso te ajudar hoje?\n\nTente perguntar sobre: 'solidworld', 'como jogo o SolidWorld', 'como ganho SC no jogo', 'plantar', 'ração', 'encomendas', 'aliança', 'pool', 'liquidez', 'comprar', 'celo', 'metamask', 'solidcrush', 'saque', 'pix', 'minipay', 'sócio', 'staking', 'nfc', 'indicação', 'investimentos' ou 'nft'.";
 
         if (msg.includes('pool') || msg.includes('liquidez')) {
             resposta = "💧 **Pool de Liquidez CELO / SLC & Ranking Premiado:** No card do **Seu Saldo**, você acompanha em tempo real a evolução da nossa Pool rumo aos **10.000 CELO**! Todos os apoiadores entram no **Ranking da Pool** e recebem automaticamente **+15% de bônus em SolidCoins** (além de prêmios extras para o Top 3: +1.000 SC, +500 SC e +250 SC) assim que a meta é atingida!";
