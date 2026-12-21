@@ -1125,6 +1125,12 @@
                 <!-- Mercado entre jogadores -->
                 <div id="world-tab-mercado" class="world-tab-pane" hidden>
                     <h3 class="world-panel-title">Mercado entre jogadores</h3>
+                    <div class="world-mercado-pesquisa" role="search">
+                        <svg class="world-mercado-pesquisa-lupa" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#e6bd58" stroke-width="2.4"/><line x1="15.5" y1="15.5" x2="21" y2="21" stroke="#e6bd58" stroke-width="2.4" stroke-linecap="round"/></svg>
+                        <input id="world-mercado-busca" type="search" class="world-input world-mercado-pesquisa-input" placeholder="Pesquisar item... ex.: milho, ração, ovo" aria-label="Pesquisar item no mercado" autocomplete="off" oninput="worldBuscarItemMercado(this.value)">
+                        <button type="button" id="world-mercado-busca-limpar" class="world-mercado-pesquisa-limpar" aria-label="Limpar pesquisa" title="Limpar pesquisa" hidden onclick="worldLimparBuscaMercado()">×</button>
+                    </div>
+                    <p class="world-mercado-pesquisa-ajuda">Escreva o nome do item para filtrar as ofertas e a lista de preços na hora.</p>
                     <p class="world-panel-sub">Anuncie seus produtos e recursos com o preço que quiser (1 a 10.000 SC por unidade). Ao anunciar, as unidades ficam reservadas até a venda ou o cancelamento. O preço sugerido usa a raridade do item — é só uma referência, você decide o preço. Filhotes jovens e ovos fecundados em chocagem também se vendem aqui: anuncie no balão da casa do animal (botão "Vender no mercado") e eles aparecem nos grupos Filhotes e Ovos fecundados abaixo. Toque num item da lista de preços para ver o gráfico de velas das negociações reais entre jogadores.</p>
                     <div class="world-mercado-form">
                         <label>Buscar para anunciar
@@ -1149,8 +1155,7 @@
                     <h4 class="world-panel-subtitulo">Preços, variação e gráfico de velas</h4>
                     <p class="world-panel-sub" style="text-align:left;">Último preço negociado entre jogadores, valorização ou desvalorização (verde sobe, vermelho cai), menor oferta ativa e preço sugerido por raridade. Toque num item para abrir o gráfico.</p>
                     <div class="world-mercado-busca">
-                        <input id="world-mercado-busca" type="search" class="world-input" placeholder="Buscar item (ex.: queijo, pão, metal)" oninput="worldBuscarItemMercado(this.value)">
-                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldAtualizarMercado()">Atualizar</button>
+                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#2f5d3a;color:#fff;" onclick="worldAtualizarMercado()">Atualizar preços</button>
                     </div>
                     <div id="world-mercado-itens"><p style="color:#aaa;">Carregando itens...</p></div>
                     <div id="world-mercado-grafico"></div>
@@ -8040,7 +8045,8 @@
         let worldMercadoPeriodo = 'auto'; // auto|dia|hora|negociacao
         let worldMercadoHistorico = null; // resposta de /mercado/historico/:produto
         let worldMercadoEditandoId = null;
-        let worldMercadoBusca = '';
+        let worldMercadoBusca = '';      // §71 pesquisa normalizada (sem acento)
+        let worldMercadoBuscaTexto = ''; // §71 texto como o usuário escreveu
         let worldMercadoAnuncioBusca = ''; // busca do select de anúncio (109 itens)
         let worldAliancas = null;
         let worldRankings = null;         // { desenvolvimento, solidariedade, producao, contribuicao }
@@ -8804,20 +8810,78 @@
             let html = '';
             for (const grupo of WORLD_GRUPOS_ITENS) {
                 const chaves = grupo.chaves.filter(k => negociaveis.includes(k)
-                    && (!busca || worldNomeProduto(k).toLowerCase().includes(busca)));
+                    && worldCasaBusca(worldNomeProduto(k), busca));
                 grupo.chaves.forEach(k => vistos.add(k));
                 if (chaves.length) html += `<optgroup label="${grupo.nome}">${chaves.map(opcao).join('')}</optgroup>`;
             }
             const resto = negociaveis.filter(k => !vistos.has(k)
-                && (!busca || worldNomeProduto(k).toLowerCase().includes(busca)));
+                && worldCasaBusca(worldNomeProduto(k), busca));
             if (resto.length) html += `<optgroup label="Outros">${resto.map(opcao).join('')}</optgroup>`;
             elSelect.innerHTML = html || '<option value="">Nenhum item com essa busca</option>';
             if (selecionado && elSelect.querySelector(`option[value="${selecionado}"]`)) elSelect.value = selecionado;
             worldAtualizarSugeridoAnuncio();
         }
+        // §71: busca sem acento/caixa — "racao" acha "Ração de Galinha".
+        function worldNormalizarBusca(texto) {
+            return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        }
+        function worldCasaBusca(textoBuscavel, buscaNormalizada) {
+            if (!buscaNormalizada) return true;
+            const alvo = worldNormalizarBusca(textoBuscavel);
+            return buscaNormalizada.split(/\s+/).every(termo => alvo.includes(termo));
+        }
         function worldFiltrarAnuncioMercado(texto) {
-            worldMercadoAnuncioBusca = String(texto || '').trim().toLowerCase();
+            worldMercadoAnuncioBusca = worldNormalizarBusca(texto);
             worldDesenharSelectAnuncio();
+        }
+        function worldDesenharOfertasMercado() {
+        const elOfertas = document.getElementById('world-mercado-ofertas');
+        if (elOfertas) {
+            const ofertas = (worldMercado && worldMercado.ofertas) || [];
+            const meusIds = new Set(worldLerMeusAnuncios().map(a => String(a.id)));
+            const alheiasTodas = ofertas.filter(o => !meusIds.has(String(o.id)));
+            // §71: a pesquisa do topo filtra as ofertas pelo nome do item.
+            const alheias = alheiasTodas.filter(o => worldCasaBusca(
+                [worldNomeProduto(o.produto), o.categoria === 'filhote' ? 'filhote' : '',
+                 o.categoria === 'ovo_fecundado' ? 'ovo fecundado' : '',
+                 (o.categoria === 'filhote' || o.categoria === 'ovo_fecundado') ? worldDetalheOfertaFilhoteOvo(o) : '']
+                    .filter(Boolean).join(' '), worldMercadoBusca));
+            const linhaOferta = o => {
+                const ehFilhoteOvo = o.categoria === 'filhote' || o.categoria === 'ovo_fecundado';
+                return `
+                <div class="world-venda-linha">
+                    <span class="world-venda-sprite">${worldSpriteProduto(o.produto, 34)}</span>
+                    <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} ${o.raridade ? worldRaridadeSelo(o.raridade) : ''}${ehFilhoteOvo ? `<span class="world-venda-detalhe">${worldEsc(worldDetalheOfertaFilhoteOvo(o))}</span>` : ` <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span>`}</span>
+                    <span class="world-venda-qtd">${ehFilhoteOvo ? '1' : o.quantidade + ' un.'} • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
+                    <span class="world-venda-preco">${o.precoUnitarioSC} SC${ehFilhoteOvo ? '' : ' / un.'} (total ${o.precoTotalSC} SC)</span>
+                    ${ehFilhoteOvo ? '' : `<span class="world-qtd-seletor world-qtd-mercado">
+                        <button type="button" class="world-qtd-btn" aria-label="Diminuir quantidade" onclick="worldAjustarQtdMercado('${worldEsc(o.id)}', -1, ${o.quantidade}, ${o.precoUnitarioSC})">−</button>
+                        <input type="number" class="world-qtd-input" id="world-qtd-mercado-${worldEsc(o.id)}" min="1" max="${o.quantidade}" value="${Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade)}" aria-label="Quantidade que você quer comprar" onchange="worldDefinirQtdMercado('${worldEsc(o.id)}', this.value, ${o.quantidade}, ${o.precoUnitarioSC})">
+                        <button type="button" class="world-qtd-btn" aria-label="Aumentar quantidade" onclick="worldAjustarQtdMercado('${worldEsc(o.id)}', 1, ${o.quantidade}, ${o.precoUnitarioSC})">+</button>
+                        <span class="world-qtd-total" id="world-qtd-mercado-total-${worldEsc(o.id)}">${Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade)} un. = ${(Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade) * o.precoUnitarioSC).toLocaleString('pt-BR')} SC</span>
+                    </span>`}
+                    <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">${worldIconesBotaoHtml([o.produto])} Comprar</button>
+                    ${o.categoria === 'ovo_fecundado' && worldChocadeiraResumo() && worldChocadeiraResumo().total ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#7c3aed;color:#fff;" onclick="worldComprarMercado('${worldEsc(o.id)}', 'chocadeira')">${worldIconesBotaoHtml(['chocadeira'])} Comprar p/ chocadeira</button>` : ''}
+                </div>`;
+            };
+            // §47: filhotes e ovos fecundados em grupos próprios.
+            const gruposOfertas = [
+                ['filhote', 'Filhotes'],
+                ['ovo_fecundado', 'Ovos fecundados'],
+                [null, 'Produtos e recursos']
+            ];
+            elOfertas.innerHTML = alheias.length ? gruposOfertas.map(([categoria, titulo]) => {
+                const doGrupo = alheias.filter(o => categoria
+                    ? o.categoria === categoria
+                    : (o.categoria !== 'filhote' && o.categoria !== 'ovo_fecundado'));
+                return doGrupo.length
+                    ? `<h5 class="world-mercado-grupo-titulo">${titulo}</h5>` + doGrupo.map(linhaOferta).join('')
+                    : '';
+            }).join('')
+                : (worldMercadoBusca && alheiasTodas.length
+                    ? `<p style="color:#aaa;">Nenhuma oferta encontrada para “${worldEsc(worldMercadoBuscaTexto)}”. <button type="button" class="world-btn-action world-btn-pequeno" style="background:#526653;color:#fff;" onclick="worldLimparBuscaMercado()">Limpar pesquisa</button></p>`
+                    : '<p style="color:#aaa;">Nenhuma oferta de outros jogadores no momento.</p>');
+        }
         }
         function worldDesenharMercado() {
             const elOfertas = document.getElementById('world-mercado-ofertas');
@@ -8865,63 +8929,35 @@
                 }).join('')
                     : '<p style="color:#aaa;">Nenhum anúncio seu por aqui ainda.</p>';
             }
-            if (elOfertas) {
-                const ofertas = (worldMercado && worldMercado.ofertas) || [];
-                const meusIds = new Set(worldLerMeusAnuncios().map(a => String(a.id)));
-                const alheias = ofertas.filter(o => !meusIds.has(String(o.id)));
-                const linhaOferta = o => {
-                    const ehFilhoteOvo = o.categoria === 'filhote' || o.categoria === 'ovo_fecundado';
-                    return `
-                    <div class="world-venda-linha">
-                        <span class="world-venda-sprite">${worldSpriteProduto(o.produto, 34)}</span>
-                        <span class="world-venda-nome">${worldEsc(worldNomeProduto(o.produto))} ${o.raridade ? worldRaridadeSelo(o.raridade) : ''}${ehFilhoteOvo ? `<span class="world-venda-detalhe">${worldEsc(worldDetalheOfertaFilhoteOvo(o))}</span>` : ` <span style="color:#aaa;font-size:.85em">(${worldEsc(o.categoria || '')})</span>`}</span>
-                        <span class="world-venda-qtd">${ehFilhoteOvo ? '1' : o.quantidade + ' un.'} • ${worldEsc(o.vendedor || 'Vendedor')}${o.precoSugeridoSC ? ` • sugerido ${o.precoSugeridoSC} SC` : ''}</span>
-                        <span class="world-venda-preco">${o.precoUnitarioSC} SC${ehFilhoteOvo ? '' : ' / un.'} (total ${o.precoTotalSC} SC)</span>
-                        ${ehFilhoteOvo ? '' : `<span class="world-qtd-seletor world-qtd-mercado">
-                            <button type="button" class="world-qtd-btn" aria-label="Diminuir quantidade" onclick="worldAjustarQtdMercado('${worldEsc(o.id)}', -1, ${o.quantidade}, ${o.precoUnitarioSC})">−</button>
-                            <input type="number" class="world-qtd-input" id="world-qtd-mercado-${worldEsc(o.id)}" min="1" max="${o.quantidade}" value="${Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade)}" aria-label="Quantidade que você quer comprar" onchange="worldDefinirQtdMercado('${worldEsc(o.id)}', this.value, ${o.quantidade}, ${o.precoUnitarioSC})">
-                            <button type="button" class="world-qtd-btn" aria-label="Aumentar quantidade" onclick="worldAjustarQtdMercado('${worldEsc(o.id)}', 1, ${o.quantidade}, ${o.precoUnitarioSC})">+</button>
-                            <span class="world-qtd-total" id="world-qtd-mercado-total-${worldEsc(o.id)}">${Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade)} un. = ${(Math.min(worldQtdCompraMercado[o.id] || o.quantidade, o.quantidade) * o.precoUnitarioSC).toLocaleString('pt-BR')} SC</span>
-                        </span>`}
-                        <button type="button" class="world-btn-action world-btn-pequeno" style="background:#d4af37;color:#000;" onclick="worldComprarMercado('${worldEsc(o.id)}')">${worldIconesBotaoHtml([o.produto])} Comprar</button>
-                        ${o.categoria === 'ovo_fecundado' && worldChocadeiraResumo() && worldChocadeiraResumo().total ? `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#7c3aed;color:#fff;" onclick="worldComprarMercado('${worldEsc(o.id)}', 'chocadeira')">${worldIconesBotaoHtml(['chocadeira'])} Comprar p/ chocadeira</button>` : ''}
-                    </div>`;
-                };
-                // §47: filhotes e ovos fecundados em grupos próprios.
-                const gruposOfertas = [
-                    ['filhote', 'Filhotes'],
-                    ['ovo_fecundado', 'Ovos fecundados'],
-                    [null, 'Produtos e recursos']
-                ];
-                elOfertas.innerHTML = alheias.length ? gruposOfertas.map(([categoria, titulo]) => {
-                    const doGrupo = alheias.filter(o => categoria
-                        ? o.categoria === categoria
-                        : (o.categoria !== 'filhote' && o.categoria !== 'ovo_fecundado'));
-                    return doGrupo.length
-                        ? `<h5 class="world-mercado-grupo-titulo">${titulo}</h5>` + doGrupo.map(linhaOferta).join('')
-                        : '';
-                }).join('')
-                    : '<p style="color:#aaa;">Nenhuma oferta de outros jogadores no momento.</p>';
-            }
+            worldDesenharOfertasMercado();
             worldDesenharItensMercado();
         }
 
         // ---- Lista de itens negociáveis: último preço, variação, sugerido --
         function worldBuscarItemMercado(texto) {
-            worldMercadoBusca = String(texto || '').trim().toLowerCase();
+            worldMercadoBuscaTexto = String(texto || '').trim();
+            worldMercadoBusca = worldNormalizarBusca(texto);
+            const btnLimpar = document.getElementById('world-mercado-busca-limpar');
+            if (btnLimpar) btnLimpar.hidden = !worldMercadoBuscaTexto;
+            worldDesenharOfertasMercado();
             worldDesenharItensMercado();
+        }
+        function worldLimparBuscaMercado() {
+            const input = document.getElementById('world-mercado-busca');
+            if (input) input.value = '';
+            worldBuscarItemMercado('');
+            if (input) input.focus();
         }
         function worldDesenharItensMercado() {
             const el = document.getElementById('world-mercado-itens');
             if (!el) return;
             const itens = ((worldMercado && worldMercado.itens) || []).slice()
                 .sort((a, b) => (b.negociacoes - a.negociacoes) || (b.ofertasAtivas - a.ofertasAtivas) || a.nome.localeCompare(b.nome));
-            const filtrados = worldMercadoBusca
-                ? itens.filter(i => [i.nome, i.especieNome, i.nomeFilhote, i.categoria === 'filhote' ? 'filhote' : '', i.categoria === 'ovo_fecundado' ? 'ovo fecundado' : '']
-                    .filter(Boolean).join(' ').toLowerCase().includes(worldMercadoBusca))
-                : itens;
+            const filtrados = itens.filter(i => worldCasaBusca(
+                [i.nome, i.especieNome, i.nomeFilhote, i.categoria === 'filhote' ? 'filhote' : '', i.categoria === 'ovo_fecundado' ? 'ovo fecundado' : '']
+                    .filter(Boolean).join(' '), worldMercadoBusca));
             if (!filtrados.length) {
-                el.innerHTML = '<p style="color:#aaa;">Nenhum item encontrado com essa busca.</p>';
+                el.innerHTML = `<p style="color:#aaa;">Nenhum item encontrado para “${worldEsc(worldMercadoBuscaTexto)}”. <button type="button" class="world-btn-action world-btn-pequeno" style="background:#526653;color:#fff;" onclick="worldLimparBuscaMercado()">Limpar pesquisa</button></p>`;
                 return;
             }
             const cartaoItem = i => {

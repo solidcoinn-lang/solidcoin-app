@@ -2768,3 +2768,26 @@ label { font-weight: 600; color: var(--bank-muted); }
    fica apagado (mas tocável, para explicar que nada está pronto). */
 #sec-solidworld .world-btn-colher-tudo { background: linear-gradient(180deg, #2f9e57, #1f7a3d); color: #fff; border: 2px solid #e6bd58; border-radius: 14px; padding: 14px 26px; font-size: 1.08em; min-height: 56px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 #sec-solidworld .world-btn-colher-tudo.world-btn-colher-vazio { background: #2a3a2e; color: #a9b7aa; border-color: #526653; box-shadow: none; }
+
+/* §71 Pesquisa do mercado: campo grande no topo da aba, lupa e limpar. */
+#sec-solidworld .world-mercado-pesquisa {
+    display: flex; align-items: center; gap: 8px;
+    background: #101b14; border: 2px solid #e6bd58; border-radius: 14px;
+    padding: 6px 8px 6px 14px; margin: 4px 0 6px;
+}
+#sec-solidworld .world-mercado-pesquisa-lupa { flex: 0 0 auto; }
+#sec-solidworld .world-mercado-pesquisa-input {
+    flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
+    font-size: 17px; padding: 10px 2px; color: #f4f3e9;
+}
+#sec-solidworld .world-mercado-pesquisa-input:focus { outline: none; }
+#sec-solidworld .world-mercado-pesquisa:focus-within { box-shadow: 0 0 0 3px rgba(230,189,88,.35); }
+#sec-solidworld .world-mercado-pesquisa-limpar {
+    flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid #526653; background: #1b2820; color: #f4f3e9;
+    font-size: 22px; line-height: 1; cursor: pointer;
+}
+#sec-solidworld .world-mercado-pesquisa-ajuda {
+    color: #a9b7aa; font-size: 13px; margin: 0 0 12px 2px;
+}
+#sec-solidworld .world-mercado-pesquisa-input::-webkit-search-cancel-button { display: none; }
