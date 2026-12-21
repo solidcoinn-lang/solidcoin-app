@@ -1085,7 +1085,7 @@
                 <div id="world-inspector" class="world-inspector" hidden></div>
 
                 <div class="world-actions-row">
-                    <button class="world-btn-action" style="background: #22c55e; color: #000;" onclick="colherTudoSolidWorld()"><span class="world-icon" id="world-colher-tudo-icones" data-world-sprite="sparkle" data-world-sprite-size="18"></span> Colher Tudo Pronto</button>
+                    <button class="world-btn-action world-btn-colher-tudo" id="world-btn-colher-tudo" onclick="colherTudoSolidWorld()"><span class="world-icon" id="world-colher-tudo-icones" data-world-sprite="sparkle" data-world-sprite-size="20"></span> <span id="world-colher-tudo-rotulo">Colher tudo</span></button>
                     <button class="world-btn-action" style="background: #e74c3c; color: #fff;" onclick="removerSelecionadoSolidWorld()"><span class="world-icon" data-world-sprite="lixeira" data-world-sprite-size="18"></span> Remover Selecionado</button>
                 </div>
 
@@ -3227,30 +3227,54 @@
         // "Colher Tudo Pronto": os ícones acompanham o que está pronto
         // AGORA na cidade (água do rio, ovos, leite... + moeda se rende
         // SC); sem nada pronto, o brilho de "pronto" — nunca trigo fixo.
+        // "Colher tudo" (§70): os ícones e a contagem acompanham TUDO
+        // que está pronto AGORA na cidade — colheita (plantas/animais/
+        // ciclo), produções de fábrica, aluguel, água do reservatório,
+        // resíduos e juros do Banco. Sem nada pronto, o botão diz isso;
+        // nunca trigo fixo.
         function worldAtualizarIconeColherTudo() {
             const el = document.getElementById('world-colher-tudo-icones');
+            const rotulo = document.getElementById('world-colher-tudo-rotulo');
+            const btn = document.getElementById('world-btn-colher-tudo');
             if (!el || !worldData || typeof worldSprite !== 'function') return;
             const chaves = [];
-            let sc = 0;
+            let sc = 0, prontos = 0;
             for (const c of (worldData.cells || [])) {
-                if (!c.pronto) continue;
-                if (c.casa) {
-                    for (const m of (c.casa.moradores || [])) {
-                        if (!m.pronto) continue;
-                        if (m.produz && m.produz.recurso) chaves.push(m.produz.recurso.chave);
-                        sc += (m.produz && m.produz.sc) || 0;
+                if (c.pronto && (c.casa || c.animal || c.producao > 0 || c.producaoRecurso)) {
+                    if (c.casa) {
+                        for (const m of (c.casa.moradores || [])) {
+                            if (!m.pronto) continue;
+                            prontos++;
+                            if (m.produz && m.produz.recurso) chaves.push(m.produz.recurso.chave);
+                            sc += (m.produz && m.produz.sc) || 0;
+                        }
+                    } else if (c.animal) {
+                        prontos++;
+                        if (c.animal.produz && c.animal.produz.recurso) chaves.push(c.animal.produz.recurso.chave);
+                        sc += (c.animal.produz && c.animal.produz.sc) || 0;
+                    } else {
+                        prontos++;
+                        if (c.producaoRecurso) chaves.push(c.producaoRecurso.chave);
+                        sc += ((worldData.catalogo || {})[c.itemId] || {}).producao || 0;
                     }
-                } else if (c.animal) {
-                    if (c.animal.produz && c.animal.produz.recurso) chaves.push(c.animal.produz.recurso.chave);
-                    sc += (c.animal.produz && c.animal.produz.sc) || 0;
-                } else {
-                    if (c.producaoRecurso) chaves.push(c.producaoRecurso.chave);
-                    sc += ((worldData.catalogo || {})[c.itemId] || {}).producao || 0;
                 }
+                if (c.residencia && c.residencia.total > 0 && !c.residencia.aluguelColetadoHoje && c.residencia.aluguelDia > 0) { prontos++; sc += c.residencia.aluguelDia; }
+                if (c.reservatorio && c.reservatorio.guardado > 0) { prontos++; chaves.push('agua'); }
+                if (c.residuo && c.residuo.disponivel) { prontos++; chaves.push(...Object.keys(c.residuo.rende || {})); }
             }
+            try {
+                for (const prod of (typeof worldLerProducoes === 'function' ? worldLerProducoes() : [])) {
+                    if (Date.now() >= new Date(prod.finishesAt).getTime()) { prontos++; chaves.push(...worldChavesOutputs(prod.outputs)); }
+                }
+            } catch (e) { /* sem cache local, o servidor coleta igual */ }
+            if (worldData.banco && worldData.banco.temBanco && worldData.banco.jurosAcumuladosSC >= 1) { prontos++; sc += worldData.banco.jurosAcumuladosSC; }
             el.innerHTML = (chaves.length || sc > 0)
-                ? worldIconeColheitaBotao(chaves, sc, 18)
-                : worldIconesBotaoHtml(['sparkle'], 18);
+                ? worldIconeColheitaBotao(chaves, sc, 20)
+                : worldIconesBotaoHtml(['sparkle'], 20);
+            if (rotulo) rotulo.textContent = prontos > 0
+                ? `Colher tudo (${prontos} ${prontos === 1 ? 'pronto' : 'prontos'})`
+                : 'Colher tudo — nada pronto';
+            if (btn) btn.classList.toggle('world-btn-colher-vazio', prontos === 0);
         }
         function worldMostrarMsg(texto, erro, rolar, icones) {
             const el = document.getElementById('world-msg');
@@ -7844,10 +7868,10 @@
             if (worldColhendo) { worldMostrarMsg('Colheita em andamento — aguarde a resposta.', true, true); return; }
             worldColhendo = true;
             try {
-                const res = await fetch('/api/world/colher', {
+                const res = await fetch('/api/world/colher-tudo', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ tudo: true })
+                    body: JSON.stringify({})
                 });
                 const data = await res.json();
                 if (data.sucesso) {
@@ -7859,9 +7883,11 @@
                     if (data.totalSC) worldMostrarFloat(`+${data.totalSC} SC`, null, null, 'world-float-gold');
                     worldSom('colher');
                     worldMostrarMsg(data.mensagem + worldTextoBonusAdubo(data), false, true, worldIconesColheita(data));
+                    if (typeof worldSincronizarProducoes === 'function') worldSincronizarProducoes();
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                 } else {
-                    worldMostrarMsg(data.mensagem || 'Nada pronto para colher.', true, true);
+                    if (data.mundo) { worldData = data.mundo; if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; } worldDesenharTudo(); }
+                    worldMostrarMsg(data.mensagem || 'Nada pronto para colher agora.', true, true);
                 }
             } catch (e) {
                 worldMostrarMsg('Erro de conexão ao colher.', true, true);

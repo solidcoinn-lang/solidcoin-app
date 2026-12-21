@@ -2763,3 +2763,8 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-prod-total { color: #f4f3e9; font-size: .9em; margin: 2px 0 6px; }
 #sec-solidworld .world-prod-limitante { color: #a9b7aa; }
 #sec-solidworld .world-prod-falta { color: #ff9f43; font-size: .9em; margin: 2px 0 6px; }
+
+/* §70 Colher tudo: botão grande na aba Cidade, verde/dourado; vazio
+   fica apagado (mas tocável, para explicar que nada está pronto). */
+#sec-solidworld .world-btn-colher-tudo { background: linear-gradient(180deg, #2f9e57, #1f7a3d); color: #fff; border: 2px solid #e6bd58; border-radius: 14px; padding: 14px 26px; font-size: 1.08em; min-height: 56px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#sec-solidworld .world-btn-colher-tudo.world-btn-colher-vazio { background: #2a3a2e; color: #a9b7aa; border-color: #526653; box-shadow: none; }

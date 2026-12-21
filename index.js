@@ -6542,6 +6542,256 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
 });
 
 
+
+// =========================================================================
+// --- COLHER TUDO (§70, 20/12/2026, pedido do Amaury) ---
+// POST /api/world/colher-tudo — um toque coleta TUDO que estiver pronto
+// na cidade: plantações prontas (semente devolvida, lote liberado),
+// produção dos animais, construções de ciclo (rio/solar/minas...),
+// produções de fábrica prontas, aluguel dos moradores, água guardada
+// do reservatório, resíduos coletáveis e juros do Banco. Cada categoria
+// segue EXATAMENTE a regra da sua coleta individual (tetos diários de
+// colheita/aluguel, tesouraria do CEO, XP); o que não couber no teto ou
+// na tesouraria FICA pronto e o resumo avisa. Nada é criado do nada:
+// SC só sai do saldo do admin/tesouraria, com Transaction.
+// =========================================================================
+app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const agora = Date.now();
+        const agoraData = new Date();
+        const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const ehAdmin = user && user.email === ADMIN_EMAIL;
+
+        const creditos = [];           // inventário (recursos/produtos/sementes)
+        const partes = [];             // resumo por categoria
+        const ficaram = [];            // o que ficou pronto e por quê
+        let xpTotal = 0;
+        let scTotal = 0;
+
+        // ---- 1) Colheita (plantas, animais, ciclo) — mesma regra do
+        // /colher com tudo:true, mas parcial: unidade que não couber no
+        // teto do dia ou no saldo do admin fica pronta para depois.
+        const unidades = [];
+        let pendentesFome = 0, pendentesSede = 0;
+        for (const c of world.cells) {
+            const item = WORLD_ITEMS[c.itemId];
+            if (!item) continue;
+            if (item.casaAnimal) {
+                (c.moradores || []).forEach((m, idx) => {
+                    const est = worldEstadoAnimal(m, agora);
+                    if (est.pronto) {
+                        const a = WORLD_ITEMS[m.especie] || {};
+                        unidades.push({ celula: c, moradorIdx: idx, itemId: m.especie, producao: a.producao || 0, producaoRecurso: worldProducaoRecursoAnimal(m.especie, m.sexo, m.gestacao) });
+                    } else if (est.cicloPronto && est.adulto) {
+                        if (est.estado === 'fome') pendentesFome++;
+                        else if (est.estado === 'sede') pendentesSede++;
+                    }
+                });
+            } else if ((item.producao || 0) > 0 || !!item.producaoRecurso) {
+                if (worldCelulaPronta(c, agora)) {
+                    const bonus = (worldEhPlantaSemente(c.itemId) && item.producaoRecurso) ? worldBonusAdubo(c) : null;
+                    const recBase = WORLD_ANIMAIS[c.itemId] ? worldProducaoRecursoAnimal(c.itemId, c.sexo, null) : item.producaoRecurso;
+                    const recColheita = recBase ? { ...recBase, quantidade: recBase.quantidade + (bonus ? bonus.quantidade : 0) } : null;
+                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: recColheita, plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null, bonusAdubo: bonus });
+                } else if (WORLD_ANIMAIS[c.itemId]) {
+                    const est = worldEstadoAnimal(c, agora);
+                    if (est.cicloPronto && est.adulto) {
+                        if (est.estado === 'fome') pendentesFome++;
+                        else if (est.estado === 'sede') pendentesSede++;
+                    }
+                }
+            }
+        }
+        const colhidoHojeAgg = await Transaction.aggregate([
+            { $match: { userId: world.userId, tipo: 'Colheita SolidWorld', valor: { $gt: 0 }, data: { $gte: inicioDia } } },
+            { $group: { _id: null, total: { $sum: '$valor' } } }
+        ]);
+        let restanteTetoColheita = WORLD_DAILY_HARVEST_CAP_SC - (((colhidoHojeAgg[0] && colhidoHojeAgg[0].total) || 0));
+        let saldoAdmin = admin ? admin.saldo : 0;
+        const colhidos = [];
+        let scColheita = 0, ficaramColheita = 0;
+        for (const u of unidades) {
+            if (u.producao > restanteTetoColheita || (!ehAdmin && u.producao > saldoAdmin)) { ficaramColheita++; continue; }
+            colhidos.push(u);
+            scColheita += u.producao;
+            restanteTetoColheita -= u.producao;
+            if (!ehAdmin) saldoAdmin -= u.producao;
+        }
+        const sementesGanhas = [];
+        const bonusAduboColhidos = [];
+        for (const u of colhidos) {
+            if (u.producaoRecurso) creditos.push({ inventario: u.producaoRecurso.inventario, chave: u.producaoRecurso.chave, quantidade: u.producaoRecurso.quantidade });
+            if (u.plantaSemente && u.sementeId) {
+                creditos.push({ inventario: 'produtos', chave: u.sementeId, quantidade: 1 });
+                sementesGanhas.push({ sementeId: u.sementeId, itemId: u.itemId, nome: worldNomeSemente(u.itemId), quantidade: 1, x: u.celula.x, y: u.celula.y });
+            }
+            if (u.bonusAdubo) bonusAduboColhidos.push({ x: u.celula.x, y: u.celula.y, itemId: u.itemId, chave: u.bonusAdubo.chave, quantidade: u.bonusAdubo.quantidade });
+            if (u.moradorIdx !== null && u.moradorIdx !== undefined) u.celula.moradores[u.moradorIdx].lastCollected = agoraData;
+            else if (!u.plantaSemente) u.celula.lastCollected = agoraData;
+            if (worldEhAgua(u.itemId)) u.celula.aguaLitros = Math.max(0, worldLitrosCelula(u.celula) - 1);
+        }
+        const lotesPlantas = new Set(colhidos.filter(u => u.plantaSemente).map(u => `${u.celula.x},${u.celula.y}`));
+        const lotesLivres = colhidos.filter(u => u.plantaSemente).map(u => ({ x: u.celula.x, y: u.celula.y, itemId: u.itemId, sementeId: u.sementeId }));
+        if (lotesPlantas.size) world.cells = world.cells.filter(c => !lotesPlantas.has(`${c.x},${c.y}`));
+        const lotesSecos = worldSecarLotesAgua(world);
+        if (colhidos.length) {
+            xpTotal += colhidos.length * WORLD_HARVEST_XP;
+            world.totalHarvestedSC += scColheita;
+            partes.push(`colheita de ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} (+${scColheita} SC)`);
+        }
+        if (ficaramColheita > 0) ficaram.push(`${ficaramColheita} ${ficaramColheita === 1 ? 'item pronto ficou' : 'itens prontos ficaram'} para depois (teto diário de colheita de ${WORLD_DAILY_HARVEST_CAP_SC} SC ou tesouraria)`);
+
+        // ---- 2) Produções de fábrica prontas (mesma regra do
+        // /coletar-producao: marca condicional anti-duplo-clique).
+        const producoesProntas = await WorldProduction.find({ userId: req.session.user.id, status: { $ne: 'coletado' }, finishesAt: { $lte: agoraData } }).sort({ finishesAt: 1 });
+        let nProducoes = 0;
+        for (const prod of producoesProntas) {
+            const marcado = await WorldProduction.updateOne({ _id: prod._id, status: { $ne: 'coletado' } }, { $set: { status: 'coletado' } });
+            if (!marcado.modifiedCount) continue;
+            for (const [chave, qtd] of Object.entries((prod.outputs && prod.outputs.recursos) || {})) creditos.push({ inventario: 'recursos', chave, quantidade: qtd });
+            for (const [chave, qtd] of Object.entries((prod.outputs && prod.outputs.produtos) || {})) creditos.push({ inventario: 'produtos', chave, quantidade: qtd });
+            xpTotal += WORLD_PRODUCTION_XP * Math.max(1, parseInt(prod.quantidade, 10) || 1);
+            nProducoes++;
+        }
+        if (nProducoes) partes.push(`${nProducoes} ${nProducoes === 1 ? 'produção de fábrica' : 'produções de fábrica'}`);
+
+        // ---- 3) Água guardada dos reservatórios.
+        let aguaReservatorio = 0;
+        for (const c of world.cells) {
+            if (c.itemId !== 'reservatorio_agua') continue;
+            const guardado = Math.max(0, Math.floor(c.reservatorioLitros || 0));
+            if (guardado > 0) { aguaReservatorio += guardado; c.reservatorioLitros = 0; }
+        }
+        if (aguaReservatorio > 0) {
+            creditos.push({ inventario: 'recursos', chave: 'agua', quantidade: aguaReservatorio });
+            partes.push(`${aguaReservatorio} águas do reservatório`);
+        }
+
+        // ---- 4) Resíduos coletáveis (cooldown de 24h por lote).
+        let nResiduos = 0;
+        for (const c of world.cells) {
+            const info = worldResiduoInfo(c, agora);
+            if (!info || !info.disponivel) continue;
+            for (const [chave, quantidade] of Object.entries(info.rende)) creditos.push({ inventario: 'produtos', chave, quantidade });
+            c.ultimoResiduoEm = agoraData;
+            xpTotal += WORLD_RESIDUOS.xp;
+            nResiduos++;
+        }
+        if (nResiduos) partes.push(`resíduos de ${nResiduos} ${nResiduos === 1 ? 'lote' : 'lotes'}`);
+
+        // Salva o mundo (ciclos, lotes livres, reservatório, resíduos,
+        // XP) antes dos pagamentos de aluguel/juros, que mexem em saldo.
+        if (xpTotal > 0) { world.xp += xpTotal; world.xpTotal += xpTotal; }
+        const subiu = processarSubidaDeNivelMundo(world);
+        world.updatedAt = agoraData;
+        await world.save();
+
+        // SC da colheita: sai do saldo do admin (como no /colher).
+        if (scColheita > 0) {
+            scTotal += scColheita;
+            await User.updateOne({ _id: user._id }, { $inc: { saldo: scColheita } });
+            await new Transaction({ userId: user._id, tipo: 'Colheita SolidWorld', descricao: `Colher tudo: colheita de ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'}`, valor: scColheita }).save();
+            if (admin && !ehAdmin) {
+                await User.updateOne({ _id: admin._id }, { $inc: { saldo: -scColheita } });
+                await new Transaction({ userId: admin._id, tipo: 'Pagamento Colheita SolidWorld', descricao: `Para ${user.nome} (colher tudo, ${colhidos.length} itens)`, valor: -scColheita }).save();
+            }
+        }
+        if (creditos.length) {
+            await obterInventarioMundo(req.session.user.id);
+            await inventarioCreditar(req.session.user.id, creditos);
+        }
+
+        // ---- 5) Aluguel dos moradores (teto diário próprio, tesouraria).
+        const servicos = worldServicosNpc(world);
+        let restanteTetoAluguel = WORLD_DAILY_RENT_CAP_SC - (await worldAluguelHoje(world.userId, inicioDia));
+        let scAluguel = 0, casasAluguel = 0, ficaramAluguel = 0;
+        for (const c of world.cells) {
+            const cfg = WORLD_RESIDENCIAS[c.itemId];
+            if (!cfg || !(c.npcs || []).length) continue;
+            if (c.ultimoAluguel && new Date(c.ultimoAluguel).getTime() >= inicioDia.getTime()) continue;
+            const valor = worldResidenciaInfo(c, servicos, agora).aluguelDia;
+            if (valor <= 0) continue;
+            if (restanteTetoAluguel <= 0) { ficaramAluguel++; continue; }
+            const item = WORLD_ITEMS[c.itemId] || {};
+            const valorEfetivo = Math.min(valor, restanteTetoAluguel);
+            const pagto = await distribuirRecompensaMundo(req.session.user.id, valorEfetivo, `Aluguel SolidWorld — ${item.nome || c.itemId} (${c.x},${c.y}) (colher tudo)`);
+            if (!pagto.ok) { ficaramAluguel++; continue; }
+            c.ultimoAluguel = agoraData;
+            if (!pagto.semTransferencia) { scAluguel += valorEfetivo; scTotal += valorEfetivo; }
+            restanteTetoAluguel -= valorEfetivo;
+            casasAluguel++;
+            if (valorEfetivo < valor) ficaram.push(`parte do aluguel de ${item.nome || c.itemId} ficou para amanhã (teto diário de aluguel de ${WORLD_DAILY_RENT_CAP_SC} SC)`);
+        }
+        if (casasAluguel) partes.push(`aluguel de ${casasAluguel} ${casasAluguel === 1 ? 'casa' : 'casas'} (+${scAluguel} SC)`);
+        if (ficaramAluguel > 0) ficaram.push(`aluguel de ${ficaramAluguel} ${ficaramAluguel === 1 ? 'casa ficou' : 'casas ficaram'} para depois (teto diário de aluguel ou tesouraria)`);
+
+        // ---- 6) Juros do Banco (tesouraria; sem saldo, acúmulo fica).
+        let scJuros = 0;
+        const infoBanco = worldBancoInfo(world, agora);
+        if (infoBanco.temBanco && infoBanco.jurosAcumuladosSC >= 1) {
+            const pagto = await distribuirRecompensaMundo(req.session.user.id, infoBanco.jurosAcumuladosSC,
+                `Banco SolidWorld — juros do cofre (${infoBanco.diasAcumulados} ${infoBanco.diasAcumulados === 1 ? 'dia' : 'dias'} × ${infoBanco.jurosDiaSC} SC) (colher tudo)`);
+            if (pagto.ok) {
+                const novoUltimo = new Date(new Date(world.ultimoJurosBanco).getTime() + infoBanco.diasAcumulados * 86400000);
+                world.ultimoJurosBanco = novoUltimo;
+                if (!pagto.semTransferencia) { scJuros = infoBanco.jurosAcumuladosSC; scTotal += scJuros; }
+                partes.push(`juros do Banco (+${infoBanco.jurosAcumuladosSC} SC)`);
+            } else {
+                ficaram.push('os juros do Banco ficaram guardados (tesouraria sem saldo agora)');
+            }
+        }
+
+        if (casasAluguel || scJuros) { world.markModified('cells'); world.updatedAt = new Date(); await world.save(); }
+
+        const userApos = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, userApos ? userApos.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        dados.aluguelHojeSC = await worldAluguelHoje(world.userId, inicioDia);
+        dados.npcsAvisos = []; dados.remediosAvisos = []; dados.lojasAvisos = [];
+
+        // Recursos agregados para o resumo/ícones (sem sementes).
+        const agregado = {};
+        for (const cr of creditos) {
+            if (String(cr.chave).startsWith('semente_')) continue;
+            agregado[cr.chave] = (agregado[cr.chave] || 0) + cr.quantidade;
+        }
+        const resumoRecursos = Object.keys(agregado).length
+            ? ' Recursos: ' + Object.entries(agregado).map(([k, q]) => `+${q} ${worldNomeProdutoServidor(k)}`).join(', ') + '.'
+            : '';
+        const resumoSementes = sementesGanhas.length
+            ? ' Sementes da colheita: ' + sementesGanhas.map(sg => `+1 ${sg.nome}`).join(', ') + '.'
+            : '';
+        const avisoPendentes = (pendentesFome > 0 || pendentesSede > 0)
+            ? ` ${pendentesFome > 0 ? `${pendentesFome} ${pendentesFome === 1 ? 'animal está' : 'animais estão'} com fome` : ''}${pendentesFome > 0 && pendentesSede > 0 ? ' e ' : ''}${pendentesSede > 0 ? `${pendentesSede} ${pendentesSede === 1 ? 'animal está' : 'animais estão'} com sede` : ''} — alimente e dê água para colherem no próximo ciclo.`
+            : '';
+        const avisoSecos = lotesSecos.length
+            ? ` ${lotesSecos.length === 1 ? 'O lote de água secou e voltou a ser terra livre' : `${lotesSecos.length} lotes de água secaram e voltaram a ser terra livre`}.`
+            : '';
+
+        if (!partes.length) {
+            const motivo = ficaram.length
+                ? `Nada coube agora: ${ficaram.join('; ')}.`
+                : 'Nada pronto para colher agora — plantas, animais, fábricas, aluguel e resíduos levam o ciclo deles. Volte mais tarde!';
+            return res.json({ sucesso: false, mensagem: motivo + avisoPendentes, mundo: dados, inventario: dados.inventario, novoSaldo: userApos ? userApos.saldo : 0, totalSC: 0, xpGanho: 0, recursosColhidos: [], ficaram });
+        }
+        res.json({
+            sucesso: true,
+            mensagem: `Colher tudo: ${partes.join(' + ')} = +${scTotal} SC e +${xpTotal} XP!${resumoRecursos}${resumoSementes}${ficaram.length ? ' Ficou para depois: ' + ficaram.join('; ') + '.' : ''}${avisoSecos}${avisoPendentes}${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`,
+            mundo: dados, inventario: dados.inventario, novoSaldo: userApos ? userApos.saldo : 0,
+            totalSC: scTotal, xpGanho: xpTotal, itensColhidos: colhidos.length,
+            producoesColetadas: nProducoes, casasAluguel, scAluguel, scJuros,
+            recursosColhidos: creditos, sementesGanhas, lotesLivres, lotesSecos,
+            bonusAdubo: bonusAduboColhidos, ficaram
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao colher tudo.' });
+    }
+});
+
 // =========================================================================
 // --- ÁGUA: RECARREGAR, BOMBEAR E COLETAR GUARDADA (§54) ---
 // POST /api/world/agua/recarregar { x, y } — enche o corpo fundido
@@ -13221,7 +13471,7 @@ function solidBotResponderWorld(mensagem) {
     }
     // Zoom, tela cheia, sons, mover
     if (tem('zoom', 'tela cheia', 'som', 'musica', 'mover de lugar', 'mover construcao', 'reorganizar')) {
-        return "🗺️ **Controles do SolidWorld:** o **zoom** é pelos botões **＋ e －** no canto do mapa, com a porcentagem do tamanho (o botão ⟳ volta ao tamanho inicial). Arraste para passear pela cidade e toque numa construção, planta ou casa de animal para fazer tudo no **balão que aparece no local**.\n\nNo topo do jogo tem **tela cheia** (adapta para celular e PC) e o botão de **som**, com efeitos e música de fazendinha. E para reorganizar, use **\"Mover de lugar\"** no balão: é grátis e os animais, moradores e produções vão junto!";
+        return "🗺️ **Controles do SolidWorld:** o **zoom** é pelos botões **＋ e －** no canto do mapa, com a porcentagem do tamanho (o botão ⟳ volta ao tamanho inicial). Arraste para passear pela cidade e toque numa construção, planta ou casa de animal para fazer tudo no **balão que aparece no local**.\n\nNo topo do jogo tem **tela cheia** (adapta para celular e PC) e o botão de **som**, com efeitos e música de fazendinha. E o botão **Colher tudo** na aba Cidade coleta de uma vez tudo que estiver pronto: plantações, animais, fábricas, aluguel, água do reservatório, resíduos e juros do Banco. Para reorganizar, use **\"Mover de lugar\"** no balão: é grátis e os animais, moradores e produções vão junto!";
     }
     // Nível, XP, lotes bloqueados, raridade do jogo
     if (doJogo && tem('nivel', 'xp', 'cadeado', 'desbloquear', 'raridade', 'epico', 'lendario', 'mitico')) {
