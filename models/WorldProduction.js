@@ -10,6 +10,7 @@ const WorldProductionSchema = new mongoose.Schema({
     buildingCellId: { type: String, required: true },
     buildingItemId: { type: String, required: true }, // ex.: 'moinho', 'padaria'
     receitaId: { type: String, required: true },      // chave de WORLD_RECIPES
+    quantidade: { type: Number, default: 1 },         // §69: nº de produções do lote
     inputs: { type: Object, default: {} },            // insumos consumidos no início
     outputs: { type: Object, default: {} },           // produtos creditados na coleta
     custoSC: { type: Number, default: 0 },            // SC pago no início (vai ao admin)

@@ -2748,3 +2748,18 @@ label { font-weight: 600; color: var(--bank-muted); }
 }
 #sec-solidworld .world-qtd-total { color: #e6bd58; font-weight: bold; font-size: .9em; white-space: nowrap; }
 #sec-solidworld .world-qtd-mercado { flex-wrap: wrap; }
+
+/* §69: produzir em quantidade + botão Máximo (todas as fábricas). */
+#sec-solidworld .world-prod-qtd { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px; }
+#sec-solidworld .world-prod-qtd-rotulo { color: #a9b7aa; font-size: .9em; font-weight: bold; }
+#sec-solidworld .world-qtd-max {
+    width: auto; min-height: 40px; flex: 0 0 auto; border-radius: 10px;
+    border: 1px solid #e6bd58; background: rgba(230, 189, 88, .14);
+    color: #e6bd58; font-weight: bold; cursor: pointer; padding: 8px 14px;
+}
+#sec-solidworld .world-qtd-max:hover:not(:disabled) { filter: brightness(1.25); }
+#sec-solidworld .world-qtd-max:disabled, #sec-solidworld .world-prod-qtd .world-qtd-btn:disabled,
+#sec-solidworld .world-prod-qtd-input:disabled { opacity: .45; cursor: not-allowed; }
+#sec-solidworld .world-prod-total { color: #f4f3e9; font-size: .9em; margin: 2px 0 6px; }
+#sec-solidworld .world-prod-limitante { color: #a9b7aa; }
+#sec-solidworld .world-prod-falta { color: #ff9f43; font-size: .9em; margin: 2px 0 6px; }

@@ -5773,7 +5773,7 @@ app.get('/api/world/producoes', checkAuthenticated, async (req, res) => {
     try {
         const lista = await WorldProduction.find({ userId: req.session.user.id, status: { $ne: 'coletado' } }).sort({ finishesAt: 1 }).lean();
         const agora = Date.now();
-        res.json({ sucesso: true, producoes: lista.map(p => ({ id: p._id, receitaId: p.receitaId, buildingCellId: p.buildingCellId, buildingItemId: p.buildingItemId, inputs: p.inputs, outputs: p.outputs, custoSC: p.custoSC, startedAt: p.startedAt, finishesAt: p.finishesAt, status: (agora >= new Date(p.finishesAt).getTime() ? 'pronto' : 'produzindo') })) });
+        res.json({ sucesso: true, producoes: lista.map(p => ({ id: p._id, receitaId: p.receitaId, quantidade: p.quantidade || 1, buildingCellId: p.buildingCellId, buildingItemId: p.buildingItemId, inputs: p.inputs, outputs: p.outputs, custoSC: p.custoSC, startedAt: p.startedAt, finishesAt: p.finishesAt, status: (agora >= new Date(p.finishesAt).getTime() ? 'pronto' : 'produzindo') })) });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar as produções.' });
     }
@@ -8176,13 +8176,37 @@ app.get('/api/world/receitas', checkAuthenticated, async (req, res) => {
     }
 });
 
+// §69 (20/12/2026): produzir em QUANTIDADE em todas as fábricas —
+// pedido de Amaury ("colocar a quantidade de ração que quero produzir
+// e um botão máximo que os ingredientes dá para fazer, não só nessa
+// fábrica mas em todas"). quantidade = nº de produções da receita de
+// uma vez (1 a 999): insumos (ingredientes + energia/água do prédio),
+// custo SC e saídas multiplicados, débito atômico do total — sem
+// ingrediente/saldo para tudo, recusa clara sem debitar nada. TEMPO:
+// o mesmo da receita (o lote roda em paralelo, igual a clicar N
+// vezes, que já era permitido — economia intacta). XP proporcional:
+// +10 por produção ao coletar, como coletar N produções separadas.
+const WORLD_PRODUCAO_QTD_MAX = 999;
+function worldMultiplicarMapaQtd(mapa, qtd) {
+    const out = {};
+    for (const [tipo, itens] of Object.entries(mapa || {})) {
+        out[tipo] = {};
+        for (const [chave, v] of Object.entries(itens || {})) out[tipo][chave] = v * qtd;
+    }
+    return out;
+}
 app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
     try {
         const receitaId = String(req.body.receitaId || '');
         const x = parseInt(req.body.x, 10);
         const y = parseInt(req.body.y, 10);
+        const quantidade = (req.body.quantidade === undefined || req.body.quantidade === null)
+            ? 1 : parseInt(req.body.quantidade, 10);
         const receita = WORLD_RECIPES[receitaId];
         if (!receita) return res.status(400).json({ sucesso: false, mensagem: 'Receita inválida.' });
+        if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > WORLD_PRODUCAO_QTD_MAX) {
+            return res.status(400).json({ sucesso: false, codigo: 'quantidade_invalida', mensagem: `Quantidade inválida: escolha de 1 a ${WORLD_PRODUCAO_QTD_MAX} produções de uma vez.` });
+        }
         if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
@@ -8191,7 +8215,9 @@ app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
         // §45: insumos efetivos = ingredientes + consumo de energia/agua
         // do predio (debitados juntos, ao iniciar). Moinho manual nas
         // basicas: consumo zero.
-        const inputsEfetivos = worldInputsEfetivos(receita);
+        const inputsEfetivos = worldMultiplicarMapaQtd(worldInputsEfetivos(receita), quantidade);
+        const custoTotalSC = (receita.custoSC || 0) * quantidade;
+        const outputsTotal = worldMultiplicarMapaQtd(receita.outputs, quantidade);
         const needs = [];
         for (const [chave, qtd] of Object.entries(inputsEfetivos.recursos || {})) needs.push({ inventario: 'recursos', chave, quantidade: qtd });
         for (const [chave, qtd] of Object.entries(inputsEfetivos.produtos || {})) needs.push({ inventario: 'produtos', chave, quantidade: qtd });
@@ -8199,19 +8225,20 @@ app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
         const faltam = needs.filter(n => ((inv[n.inventario] && inv[n.inventario][n.chave]) || 0) < n.quantidade);
         if (faltam.length) {
             const lista = faltam.map(n => `${n.quantidade} ${worldNomeProdutoServidor(n.chave)} (você tem ${(inv[n.inventario] && inv[n.inventario][n.chave]) || 0})`).join(', ');
+            const prefixoQtd = quantidade > 1 ? `Para produzir ${quantidade}× ${receita.nome}, f` : 'F';
             const dicas = [...new Set(faltam.map(n => worldDicaFaltaRecurso(n.chave)).filter(Boolean))].join(' ');
-            return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `Faltam insumos: ${lista}.${dicas ? ' ' + dicas : ''}` });
+            return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `${prefixoQtd}altam insumos: ${lista}.${dicas ? ' ' + dicas : ''} Nada foi debitado.` });
         }
         // Custo SC: débito atômico condicional; o valor vai para o admin.
-        if (receita.custoSC > 0) {
-            const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: receita.custoSC } }, { $inc: { saldo: -receita.custoSC } });
-            if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Esta produção custa ${receita.custoSC} SC.` });
+        if (custoTotalSC > 0) {
+            const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: custoTotalSC } }, { $inc: { saldo: -custoTotalSC } });
+            if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! ${quantidade > 1 ? `Produzir ${quantidade}× ${receita.nome} custa` : 'Esta produção custa'} ${custoTotalSC} SC. Nada foi debitado.` });
         }
         // Consome os insumos (condicional — se falhar aqui, estorna o SC).
         if (needs.length) {
             const consumiu = await inventarioDebitarCondicional(req.session.user.id, needs);
             if (!consumiu) {
-                if (receita.custoSC > 0) await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: receita.custoSC } });
+                if (custoTotalSC > 0) await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: custoTotalSC } });
                 return res.status(400).json({ sucesso: false, mensagem: 'Insumos insuficientes no inventário.' });
             }
         }
@@ -8221,25 +8248,27 @@ app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
             buildingCellId: `${x},${y}`,
             buildingItemId: receita.buildingItemId,
             receitaId,
-            inputs: inputsEfetivos, // §45: grava o que foi debitado (com energia/agua)
-            outputs: receita.outputs,
-            custoSC: receita.custoSC,
+            quantidade, // §69: nº de produções do lote (XP proporcional)
+            inputs: inputsEfetivos, // §45/§69: grava o total debitado (com energia/agua)
+            outputs: outputsTotal,
+            custoSC: custoTotalSC,
             startedAt: agora,
             finishesAt: new Date(agora.getTime() + receita.duracaoMin * 60 * 1000),
             status: 'produzindo'
         }).save();
-        if (receita.custoSC > 0) {
+        if (custoTotalSC > 0) {
             const user = await User.findById(req.session.user.id);
             const admin = await User.findOne({ email: ADMIN_EMAIL });
-            const promessas = [new Transaction({ userId: user._id, tipo: 'Produção SolidWorld', descricao: `${receita.nome} (${receita.buildingNome})`, valor: -receita.custoSC }).save()];
+            const nomeQtd = quantidade > 1 ? `${quantidade}× ${receita.nome}` : receita.nome;
+            const promessas = [new Transaction({ userId: user._id, tipo: 'Produção SolidWorld', descricao: `${nomeQtd} (${receita.buildingNome})`, valor: -custoTotalSC }).save()];
             if (admin && user.email !== ADMIN_EMAIL) {
-                admin.saldo += receita.custoSC;
+                admin.saldo += custoTotalSC;
                 promessas.push(admin.save());
-                promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Produção: ${receita.nome} (${user.nome})`, valor: receita.custoSC }).save());
+                promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Produção: ${nomeQtd} (${user.nome})`, valor: custoTotalSC }).save());
             }
             await Promise.all(promessas);
         }
-        res.json({ sucesso: true, mensagem: `${receita.nome} em produção! Fica pronto em ${receita.duracaoMin} min.`, producao: { id: prod._id, receitaId, buildingCellId: prod.buildingCellId, startedAt: prod.startedAt, finishesAt: prod.finishesAt, status: prod.status } });
+        res.json({ sucesso: true, mensagem: `${quantidade > 1 ? `${quantidade}× ` : ''}${receita.nome} em produção! Fica pronto em ${receita.duracaoMin} min.`, producao: { id: prod._id, receitaId, quantidade, outputs: outputsTotal, buildingCellId: prod.buildingCellId, startedAt: prod.startedAt, finishesAt: prod.finishesAt, status: prod.status } });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao iniciar a produção.' });
     }
@@ -8264,8 +8293,11 @@ app.post('/api/world/coletar-producao', checkAuthenticated, async (req, res) => 
         for (const [chave, qtd] of Object.entries((prod.outputs && prod.outputs.recursos) || {})) credits.push({ inventario: 'recursos', chave, quantidade: qtd });
         for (const [chave, qtd] of Object.entries((prod.outputs && prod.outputs.produtos) || {})) credits.push({ inventario: 'produtos', chave, quantidade: qtd });
         if (credits.length) await inventarioCreditar(req.session.user.id, credits);
-        world.xp += WORLD_PRODUCTION_XP;
-        world.xpTotal += WORLD_PRODUCTION_XP;
+        // §69: lote de N produções rende +10 XP por produção, igual a
+        // coletar N produções separadas (abate/antigas: quantidade 1).
+        const xpProducao = WORLD_PRODUCTION_XP * Math.max(1, parseInt(prod.quantidade, 10) || 1);
+        world.xp += xpProducao;
+        world.xpTotal += xpProducao;
         const subiu = processarSubidaDeNivelMundo(world);
         world.updatedAt = new Date();
         await world.save();
@@ -8274,7 +8306,7 @@ app.post('/api/world/coletar-producao', checkAuthenticated, async (req, res) => 
         const nomeProducao = receita.nome || (String(prod.receitaId).startsWith('abate_')
             ? `Abate de ${(WORLD_ITEMS[String(prod.receitaId).slice(6)] || {}).nome || String(prod.receitaId).slice(6)}`
             : prod.receitaId);
-        res.json({ sucesso: true, mensagem: `${nomeProducao} pronto! +${WORLD_PRODUCTION_XP} XP.${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`, produtos: credits, xpGanho: WORLD_PRODUCTION_XP, subiuNivel: subiu > 0 ? world.level : 0 });
+        res.json({ sucesso: true, mensagem: `${nomeProducao} pronto! +${xpProducao} XP.${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`, produtos: credits, xpGanho: xpProducao, subiuNivel: subiu > 0 ? world.level : 0 });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao coletar a produção.' });
     }
@@ -13177,7 +13209,7 @@ function solidBotResponderWorld(mensagem) {
     }
     // Fábricas, produção, energia e estrada
     if (tem('fabrica', 'produzir', 'producao', 'receita', 'ingrediente', 'energia', 'estrada', 'asfalto', 'moinho', 'padaria', 'queijaria', 'frigorifico', 'abater', 'carne')) {
-        return "🏭 **Fábricas e produção:** nada é automático no SolidWorld — você produz de verdade! Cada receita usa **ingredientes da vida real** (o bolo leva farinha, ovos, leite e açúcar) e o cartão mostra o que você tem, o que falta e onde conseguir cada ingrediente.\n\nAs fábricas consomem **energia** (e as que precisam, também **água**) a cada produção: gere energia com painel solar e turbina eólica. Para construir fábrica, loja ou casa, precisa de **estrada no lote vizinho** — ou construa **em cima do asfalto**, que a estrada vira o piso. O **Moinho** é manual e não gasta energia: perfeito para começar fazendo farinha e ração de galinha!";
+        return "🏭 **Fábricas e produção:** nada é automático no SolidWorld — você produz de verdade! Cada receita usa **ingredientes da vida real** (o bolo leva farinha, ovos, leite e açúcar) e o cartão mostra o que você tem, o que falta e onde conseguir cada ingrediente.\n\nAs fábricas consomem **energia** (e as que precisam, também **água**) a cada produção: gere energia com painel solar e turbina eólica. Para construir fábrica, loja ou casa, precisa de **estrada no lote vizinho** — ou construa **em cima do asfalto**, que a estrada vira o piso. O **Moinho** é manual e não gasta energia: perfeito para começar fazendo farinha e ração de galinha!\n\nE dá para produzir **em quantidade**: no balão da fábrica ou na aba **Produção**, escolha quantas produções quer de uma vez ou toque em **Máximo** para usar tudo o que seus ingredientes, energia, água e saldo permitem — o lote fica pronto junto, no mesmo tempo da receita.";
     }
     // Casas de animais / comprar animal
     if (tem('casa de animal', 'casas de animais', 'galinheiro', 'curral', 'pocilga', 'apiario', 'coelheira', 'viveiro', 'tanque de peixes', 'comprar animal', 'animal', 'vaca', 'porco', 'cabra', 'ovelha', 'cavalo', 'pato', 'peru', 'coelho', 'abelha', 'peixe', 'tilapia', 'cachorro', 'gato')) {

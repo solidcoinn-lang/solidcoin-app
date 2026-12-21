@@ -2981,6 +2981,7 @@
         let worldLoteAlvo = null;      // {x, y, modo: 'construir'|'plantar'} ou null
         const worldQtdCompraSemente = {}; // sementeId -> quantidade no seletor da loja
         const worldQtdCompraMercado = {}; // listingId -> quantidade no seletor da oferta
+        const worldQtdProducao = {}; // §69: receitaId -> nº de produções no seletor
         let worldSelectedCell = null;  // {x, y} da célula tocada (p/ remover/colher)
         // Painel de ações do lote (15/12/2026): 'balao' = balão flutuante
         // ancorado no lote (caminho principal); 'detalhes' = painel antigo
@@ -4773,7 +4774,7 @@
         // Botão de ação do inspetor. disponivel=false: botão apagado, com
         // o motivo embaixo e mensagem ao tocar (nunca beco silencioso).
         function worldBotaoAcao(o) {
-            const cls = `world-btn-action${o.pequeno ? ' world-btn-pequeno' : ''}${o.disponivel ? '' : ' world-btn-indisponivel'}`;
+            const cls = `world-btn-action${o.pequeno ? ' world-btn-pequeno' : ''}${o.disponivel ? '' : ' world-btn-indisponivel'}${o.classeExtra ? ' ' + o.classeExtra : ''}`;
             const estilo = `background:${o.fundo};color:${o.cor || '#fff'};`;
             if (o.disponivel) {
                 return `<div class="world-acao-linha"><button type="button" class="${cls}" style="${estilo}" onclick="${o.onclick}">${o.rotulo}</button></div>`;
@@ -4905,6 +4906,107 @@
                 }
             }
             return partes.join(' + ') || '—';
+        }
+
+        // ---- Produzir em quantidade + botão Máximo (§69, 20/12/2026) ----
+        // Pedido de Amaury: escolher a quantidade a produzir e um botão
+        // Máximo com quantas produções os ingredientes dão, em TODAS as
+        // fábricas (balão do prédio, Detalhes e aba Produção). O máximo
+        // respeita o ingrediente mais escasso (inputs efetivos já trazem
+        // energia/água do prédio, §45) e o saldo; teto 999 igual ao
+        // servidor. Tempo do lote = tempo da receita (roda em paralelo,
+        // como clicar N vezes); XP +10 por produção ao coletar.
+        const WORLD_PROD_QTD_MAX = 999;
+        function worldMaximoProducao(r) {
+            let max = WORLD_PROD_QTD_MAX;
+            let limitante = '';
+            for (const tipo of ['recursos', 'produtos']) {
+                for (const [chave, qtd] of Object.entries((r.inputs && r.inputs[tipo]) || {})) {
+                    if (!qtd) continue;
+                    const possivel = Math.floor(worldQtdInventario(tipo, chave) / qtd);
+                    if (possivel < max) { max = possivel; limitante = worldNomeProduto(chave); }
+                }
+            }
+            if ((r.custoSC || 0) > 0) {
+                const possivel = Math.floor(worldSaldoAtual() / r.custoSC);
+                if (possivel < max) { max = possivel; limitante = 'saldo em SC'; }
+            }
+            return { max: Math.max(0, max), limitante };
+        }
+        function worldQtdProducaoAtual(r) {
+            const { max } = worldMaximoProducao(r);
+            let qtd = parseInt(worldQtdProducao[r.id], 10);
+            if (!Number.isInteger(qtd) || qtd < 1) qtd = 1;
+            if (max >= 1 && qtd > max) qtd = max;
+            if (qtd > WORLD_PROD_QTD_MAX) qtd = WORLD_PROD_QTD_MAX;
+            worldQtdProducao[r.id] = qtd;
+            return qtd;
+        }
+        function worldOutputsQtd(outputs, qtd) {
+            const out = {};
+            for (const [tipo, itens] of Object.entries(outputs || {})) {
+                out[tipo] = {};
+                for (const [chave, v] of Object.entries(itens || {})) out[tipo][chave] = v * qtd;
+            }
+            return out;
+        }
+        function worldRotuloProduzir(r, qtd) {
+            const totalSC = (r.custoSC || 0) * qtd;
+            return `Produzir ${qtd > 1 ? qtd + '× ' : ''}${r.nome} (${worldFormatarOutputs(worldOutputsQtd(r.outputs, qtd))})${totalSC > 0 ? ` por ${totalSC.toLocaleString('pt-BR')} SC` : ''}`;
+        }
+        function worldTotalProducaoTexto(r, qtd) {
+            const insumos = [];
+            for (const tipo of ['recursos', 'produtos']) {
+                for (const [chave, v] of Object.entries((r.inputs && r.inputs[tipo]) || {})) {
+                    insumos.push(`${v * qtd} ${worldNomeProduto(chave)}`);
+                }
+            }
+            const totalSC = (r.custoSC || 0) * qtd;
+            return `${qtd}× = ${worldFormatarOutputs(worldOutputsQtd(r.outputs, qtd))} • consome ${insumos.join(' + ') || 'nada'}${totalSC > 0 ? ` • ${totalSC.toLocaleString('pt-BR')} SC` : ''} • pronto em ${worldFormatarDuracao(r.duracaoMin)} • +${10 * qtd} XP ao coletar`;
+        }
+        function worldSeletorProducaoHtml(r) {
+            const { max, limitante } = worldMaximoProducao(r);
+            const qtd = worldQtdProducaoAtual(r);
+            const falta = max < 1
+                ? `<div class="world-prod-falta">Não dá para produzir agora: ${worldEsc(worldFaltaParaReceita(r).join('; ') || ('falta ' + limitante))}.</div>`
+                : '';
+            return `<div class="world-prod-qtd">
+                        <span class="world-prod-qtd-rotulo">Quantidade:</span>
+                        <button type="button" class="world-qtd-btn" aria-label="Diminuir quantidade" ${max < 1 ? 'disabled' : ''} onclick="worldAjustarQtdProducao('${r.id}', -1)">−</button>
+                        <input type="number" class="world-qtd-input world-prod-qtd-input" data-receita="${r.id}" min="1" max="${Math.max(1, max)}" value="${qtd}" aria-label="Quantidade a produzir" ${max < 1 ? 'disabled' : ''} onchange="worldDefinirQtdProducao('${r.id}', this.value)">
+                        <button type="button" class="world-qtd-btn" aria-label="Aumentar quantidade" ${max < 1 ? 'disabled' : ''} onclick="worldAjustarQtdProducao('${r.id}', 1)">+</button>
+                        <button type="button" class="world-qtd-max" data-receita="${r.id}" ${max < 1 ? 'disabled' : ''} onclick="worldDefinirQtdProducao('${r.id}', 'max')">Máximo (${max})</button>
+                    </div>
+                    <div class="world-prod-total" data-receita="${r.id}">${worldEsc(worldTotalProducaoTexto(r, qtd))}${max >= 1 && limitante ? ` <span class="world-prod-limitante">(máximo limitado por ${worldEsc(limitante)})</span>` : ''}</div>${falta}`;
+        }
+        function worldAtualizarSeletoresProducao(receitaId) {
+            const r = worldReceitas && worldReceitas[receitaId];
+            if (!r) return;
+            const qtd = worldQtdProducaoAtual(r);
+            const { max, limitante } = worldMaximoProducao(r);
+            document.querySelectorAll(`.world-prod-qtd-input[data-receita="${receitaId}"]`).forEach(el => { el.value = qtd; });
+            document.querySelectorAll(`.world-qtd-max[data-receita="${receitaId}"]`).forEach(el => { el.textContent = `Máximo (${max})`; });
+            document.querySelectorAll(`.world-prod-total[data-receita="${receitaId}"]`).forEach(el => {
+                el.innerHTML = `${worldEsc(worldTotalProducaoTexto(r, qtd))}${max >= 1 && limitante ? ` <span class="world-prod-limitante">(máximo limitado por ${worldEsc(limitante)})</span>` : ''}`;
+            });
+            document.querySelectorAll(`.world-prod-rotulo[data-receita="${receitaId}"]`).forEach(el => { el.textContent = worldRotuloProduzir(r, qtd); });
+        }
+        function worldDefinirQtdProducao(receitaId, valor) {
+            const r = worldReceitas && worldReceitas[receitaId];
+            if (!r) return 1;
+            const { max } = worldMaximoProducao(r);
+            let qtd = valor === 'max' ? max : parseInt(valor, 10);
+            if (!Number.isInteger(qtd) || qtd < 1) qtd = 1;
+            if (max >= 1 && qtd > max) qtd = max;
+            if (qtd > WORLD_PROD_QTD_MAX) qtd = WORLD_PROD_QTD_MAX;
+            worldQtdProducao[receitaId] = qtd;
+            worldAtualizarSeletoresProducao(receitaId);
+            return qtd;
+        }
+        function worldAjustarQtdProducao(receitaId, delta) {
+            const r = worldReceitas && worldReceitas[receitaId];
+            if (!r) return;
+            worldDefinirQtdProducao(receitaId, worldQtdProducaoAtual(r) + delta);
         }
 
         // ---- Reprodução dos animais de corte (16/12/2026, §46 Fase B) --
@@ -6190,7 +6292,8 @@
             if (receitasAqui.length) {
                 const emAndamento = worldLerProducoes().filter(p => p.buildingCellId === `${x},${y}`);
                 const linhasAndamento = emAndamento.map(p => {
-                    const r = worldInfoProducao(p);
+                    const rBase = worldInfoProducao(p);
+                    const r = { ...rBase, outputs: p.outputs || rBase.outputs, nome: (p.quantidade > 1 ? `${p.quantidade}× ` : '') + rBase.nome };
                     const fim = new Date(p.finishesAt).getTime();
                     const inicio = new Date(p.startedAt).getTime();
                     const prontoProd = Date.now() >= fim;
@@ -6203,15 +6306,18 @@
                 }).join('');
                 const linhasReceitas = receitasAqui.map(r => {
                     const faltas = worldFaltaParaReceita(r);
+                    const qtdProd = worldQtdProducaoAtual(r);
+                    const rotuloProd = `${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} <span class="world-prod-rotulo" data-receita="${r.id}">${worldEsc(worldRotuloProduzir(r, qtdProd))}</span>`;
                     const btn = faltas.length
-                        ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: false, motivo: `Não dá para produzir ${r.nome} agora: ${faltas.join('; ')}.` })
-                        : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Produzir ${r.nome}`, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldProduzir('${r.id}', ${x}, ${y})` });
+                        ? worldBotaoAcao({ rotulo: rotuloProd, fundo: '#d4af37', cor: '#000', disponivel: false, motivo: `Não dá para produzir ${r.nome} agora: ${faltas.join('; ')}.` })
+                        : worldBotaoAcao({ rotulo: rotuloProd, fundo: '#d4af37', cor: '#000', disponivel: true, onclick: `worldProduzir('${r.id}', ${x}, ${y})` });
                     const chaveSaida = Object.keys((r.outputs && r.outputs.produtos) || {})[0] || Object.keys((r.outputs && r.outputs.recursos) || {})[0] || r.buildingItemId;
                     return `<div class="world-receita-linha"><p><span class="world-receita-sprite">${worldSprite(chaveSaida, 26)}</span> <strong>${worldEsc(r.nome)}</strong> → ${worldEsc(worldFormatarOutputs(r.outputs))}</p>
-                    <p>Insumos: ${worldInsumosComEstoque(r)}</p>
+                    <p>Insumos por produção: ${worldInsumosComEstoque(r)}</p>
                     ${worldLinhaConsumoReceita(r)}
                     ${modoFinal === 'detalhes' ? worldOrigemInsumos(r) : ''}
-                    <p>Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • +10 XP ao coletar</p>${btn}</div>`;
+                    <p>Custo: <strong>${r.custoSC} SC por produção</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> (o lote fica pronto junto) • +10 XP por produção ao coletar</p>
+                    ${worldSeletorProducaoHtml(r)}${btn}</div>`;
                 }).join('');
                 blocoFabrica = linhasAndamento + linhasReceitas;
             }
@@ -8286,7 +8392,9 @@
                 const cartoes = doPredio.map(r => {
                     const temPredio = !!lote;
                     const suspenso = !!(worldData && worldData.suspenso);
-                    const pode = temPredio && !suspenso;
+                    const maxProd = worldMaximoProducao(r).max;
+                    const pode = temPredio && !suspenso && maxProd >= 1;
+                    const qtdProd = worldQtdProducaoAtual(r);
                     const chaveSaida = Object.keys((r.outputs && r.outputs.produtos) || {})[0]
                         || Object.keys((r.outputs && r.outputs.recursos) || {})[0] || predioId;
                     const sprite = (typeof worldSprite === 'function') ? worldSprite(chaveSaida, 44) : '';
@@ -8294,13 +8402,14 @@
                     <span class="world-card-sprite">${sprite}</span>
                     <div class="world-card-corpo">
                         <strong>${worldEsc(r.nome)}</strong> <span style="color:#aaa;font-size:.85em">(${worldEsc(r.buildingNome)}${lote ? ` — lote (${lote.x}, ${lote.y})` : ''})</span>
-                        <div class="world-card-linha">Insumos: <strong>${worldInsumosComEstoque(r)}</strong></div>
+                        <div class="world-card-linha">Insumos por produção: <strong>${worldInsumosComEstoque(r)}</strong></div>
                         ${worldLinhaConsumoReceita(r)}
                         ${worldOrigemInsumos(r)}
-                        <div class="world-card-linha">Custo: <strong>${r.custoSC} SC</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> • Produz: <strong>${worldEsc(worldFormatarOutputs(r.outputs))}</strong> • +10 XP ao coletar</div>
+                        <div class="world-card-linha">Custo: <strong>${r.custoSC} SC por produção</strong> • Tempo: <strong>${worldFormatarDuracao(r.duracaoMin)}</strong> (o lote fica pronto junto) • Produz: <strong>${worldEsc(worldFormatarOutputs(r.outputs))}</strong> • +10 XP por produção ao coletar</div>
                         ${!temPredio ? `<div class="world-card-linha" style="color:#ff9f43;">Construa um(a) ${worldEsc(r.buildingNome)} na cidade para usar esta receita.</div>` : ''}
+                        ${temPredio ? worldSeletorProducaoHtml(r) : ''}
                     </div>
-                    <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" ${pode ? '' : 'disabled'} onclick="worldProduzir('${r.id}')">${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} Produzir</button>
+                    <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" ${pode ? '' : 'disabled'} onclick="worldProduzir('${r.id}')">${worldIconesBotaoHtml(worldChavesOutputs(r.outputs))} <span class="world-prod-rotulo" data-receita="${r.id}">${worldEsc(worldRotuloProduzir(r, qtdProd))}</span></button>
                 </div>`;
                 }).join('');
                 const consumoPredioTxt = worldTextoConsumoPredio(predioId);
@@ -8317,17 +8426,19 @@
                 ? { x: celX, y: celY }
                 : worldLoteDoPredio(r.buildingItemId);
             if (!lote) { worldMostrarMsg(`Você precisa de um(a) ${r.buildingNome} construído na cidade.`, true); return; }
-            if (worldSaldoAtual() < (r.custoSC || 0)) { worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0); return; }
+            const quantidade = worldDefinirQtdProducao(receitaId, worldQtdProducaoAtual(r));
+            const custoTotalProd = (r.custoSC || 0) * quantidade;
+            if (worldSaldoAtual() < custoTotalProd) { worldMostrarSaldoInsuficiente(quantidade > 1 ? `produção de ${quantidade}× ${r.nome}` : `produção de ${r.nome}`, custoTotalProd); return; }
             try {
                 const res = await fetch('/api/world/produzir', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ receitaId, x: lote.x, y: lote.y })
+                    body: JSON.stringify({ receitaId, x: lote.x, y: lote.y, quantidade })
                 });
                 const data = await res.json();
                 if (data.sucesso && data.producao) {
                     const lista = worldLerProducoes();
-                    lista.push({ id: data.producao.id, receitaId, buildingCellId: data.producao.buildingCellId, startedAt: data.producao.startedAt, finishesAt: data.producao.finishesAt, status: 'produzindo' });
+                    lista.push({ id: data.producao.id, receitaId, quantidade: data.producao.quantidade || quantidade, outputs: data.producao.outputs, buildingCellId: data.producao.buildingCellId, startedAt: data.producao.startedAt, finishesAt: data.producao.finishesAt, status: 'produzindo' });
                     worldSalvarProducoes(lista);
                     worldSom('produzir');
                     worldMostrarMsg(data.mensagem, false, false, worldIconesDeOutputs(r.outputs));
@@ -8337,7 +8448,7 @@
                     worldReabrirInspetorSeAberto();
                     worldMostrarMsgInspetor(data.mensagem, true, worldIconesDeOutputs(r.outputs));
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
-                    worldMostrarSaldoInsuficiente(`produção de ${r.nome}`, r.custoSC || 0);
+                    worldMostrarSaldoInsuficiente(quantidade > 1 ? `produção de ${quantidade}× ${r.nome}` : `produção de ${r.nome}`, custoTotalProd);
                 } else {
                     worldMostrarMsg(data.mensagem || 'Não foi possível iniciar a produção.', true);
                     worldMostrarMsgInspetor(data.mensagem || 'Não foi possível iniciar a produção.', false);
@@ -8364,7 +8475,7 @@
                 const res = await fetch('/api/world/producoes');
                 const data = await res.json();
                 if (data.sucesso && Array.isArray(data.producoes)) {
-                    worldSalvarProducoes(data.producoes.map(p => ({ id: p.id, receitaId: p.receitaId, buildingCellId: p.buildingCellId, startedAt: p.startedAt, finishesAt: p.finishesAt, status: p.status })));
+                    worldSalvarProducoes(data.producoes.map(p => ({ id: p.id, receitaId: p.receitaId, quantidade: p.quantidade || 1, outputs: p.outputs, buildingCellId: p.buildingCellId, startedAt: p.startedAt, finishesAt: p.finishesAt, status: p.status })));
                     worldDesenharProducoesAndamento();
                 }
             } catch (e) { /* mantém o cache local */ }
@@ -8378,7 +8489,8 @@
                 return;
             }
             el.innerHTML = '<h4 class="world-panel-subtitulo">Em andamento</h4>' + lista.map(p => {
-                const r = worldInfoProducao(p);
+                const rBase = worldInfoProducao(p);
+                const r = { ...rBase, outputs: p.outputs || rBase.outputs, nome: (p.quantidade > 1 ? `${p.quantidade}× ` : '') + rBase.nome };
                 const fim = new Date(p.finishesAt).getTime();
                 const pronto = Date.now() >= fim;
                 return `<div class="world-card-box">
