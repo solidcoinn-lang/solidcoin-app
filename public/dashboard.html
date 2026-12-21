@@ -2552,11 +2552,73 @@
         }
         // ---------------------------
 
+
+        // --- LEMBRAR A TELA AO ATUALIZAR A PÁGINA (21/12/2026) ---
+        // A tela atual vai no hash da URL (ex.: #/solidworld/mercado).
+        // Recarregar (F5/recarregar no celular) volta direto para a mesma
+        // tela e aba do jogo, sem cair na tela inicial. Só nomes de tela
+        // e aba vão na URL — nenhum dado do usuário. Sem login, o fluxo
+        // normal de autenticação continua mandando para o login.
+        const WORLD_ABAS_VALIDAS = ['cidade','producao','inventario','mercado','encomendas','missoes','alianca','rankings'];
+        let restaurandoTelaPeloHash = false;
+        let ultimoHashRestaurado = null;
+        function hashDaTela(idSecao) {
+            if (!idSecao) return '#/inicio';
+            const nome = idSecao.replace(/^sec-/, '');
+            if (nome === 'solidworld') {
+                const aba = (typeof worldAbaAtual !== 'undefined' && WORLD_ABAS_VALIDAS.includes(worldAbaAtual)) ? worldAbaAtual : 'cidade';
+                return '#/solidworld/' + aba;
+            }
+            return '#/' + nome;
+        }
+        function registrarTelaNoHash(idSecao, empurrarHistorico) {
+            if (restaurandoTelaPeloHash) return;
+            const hash = hashDaTela(idSecao);
+            if (location.hash === hash) return;
+            try {
+                if (empurrarHistorico) history.pushState(null, '', hash);
+                else history.replaceState(null, '', hash);
+            } catch (e) { /* hash é só conveniência */ }
+        }
+        function restaurarTelaDoHash() {
+            // Voltar do navegador dispara popstate E hashchange: restaura 1x.
+            if (location.hash === ultimoHashRestaurado && document.readyState !== 'loading') {
+                // mesmo hash já restaurado neste instante: ignora a duplicata
+                if (restaurarTelaDoHash._quando && Date.now() - restaurarTelaDoHash._quando < 300) return;
+            }
+            ultimoHashRestaurado = location.hash;
+            restaurarTelaDoHash._quando = Date.now();
+            const partes = (location.hash || '').replace(/^#\//, '').split('/').filter(Boolean);
+            restaurandoTelaPeloHash = true;
+            try {
+                if (!partes.length || partes[0] === 'inicio') { voltarMenu(); return; }
+                const idSecao = 'sec-' + partes[0];
+                if (!document.getElementById(idSecao)) { voltarMenu(); return; }
+                abrirSecao(idSecao);
+                // Ao recarregar, já pousa na tela restaurada (não no topo).
+                setTimeout(() => {
+                    const el = document.getElementById(idSecao);
+                    if (el) el.scrollIntoView({ block: 'start' });
+                }, 60);
+                if (partes[0] === 'solidworld' && WORLD_ABAS_VALIDAS.includes(partes[1])) {
+                    worldTrocarAba(partes[1]);
+                }
+            } finally { restaurandoTelaPeloHash = false; }
+        }
+        window.addEventListener('popstate', restaurarTelaDoHash);
+        window.addEventListener('hashchange', () => {
+            // Mudança manual do hash (colar link) também restaura a tela;
+            // mudanças feitas pelo próprio código usam push/replaceState,
+            // que não disparam hashchange.
+            restaurarTelaDoHash();
+        });
+
         window.abrirSecao = function(idSecao) {
             document.getElementById('menu-botoes').style.display = 'none';
             const secoes = document.querySelectorAll('.feature-section');
             secoes.forEach(sec => sec.style.display = 'none');
             document.getElementById(idSecao).style.display = 'block';
+            registrarTelaNoHash(idSecao, true);
             window.scrollTo({ top: 0, behavior: 'smooth' });
             
             if(idSecao === 'sec-investimentos') {
@@ -2586,6 +2648,7 @@
             const secoes = document.querySelectorAll('.feature-section');
             secoes.forEach(sec => sec.style.display = 'none');
             document.getElementById('menu-botoes').style.display = 'grid';
+            registrarTelaNoHash(null, true);
         };
 
         // =========================================================================
@@ -8302,6 +8365,10 @@
             if (aba === 'alianca') { worldDesenharAliancas(); worldCarregarAliancas(); }
             if (aba === 'rankings') worldRenderRankings();
             if (aba === 'cidade') { worldAplicarCamera(); }
+            // Lembra a aba para o recarregar voltar nela (sem empilhar
+            // histórico: o Voltar do navegador sai do jogo de uma vez).
+            const secWorld = document.getElementById('sec-solidworld');
+            if (secWorld && secWorld.style.display !== 'none') registrarTelaNoHash('sec-solidworld', false);
         }
         function worldTrocarRanking(tipo) {
             worldRankingAtual = tipo;
@@ -10534,6 +10601,7 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            restaurarTelaDoHash();
             fetchDashboardData();
             carregarDadosPoolLiquidez();
             worldPreencherIconesComRetry();
