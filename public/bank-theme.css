@@ -1320,6 +1320,25 @@ label { font-weight: 600; color: var(--bank-muted); }
     filter: drop-shadow(0 3px 2px rgba(36, 69, 44, .3)) brightness(1) saturate(.8);
 }
 #sec-solidworld .world-iso-lock { color: #2c4a33; }
+/* Expansão do campo (§73): lote de terra ao redor do 12×12, com a
+   MESMA terra do lote livre (world-chao-terra, pedido do Amaury
+   21/12/2026); o lote comprável (encostado) se distingue só pelo
+   brilho dourado sutil e pela etiqueta de preço no centro. */
+#sec-solidworld .world-iso-expansao-comprivel .world-iso-ground { filter: drop-shadow(0 0 5px rgba(230, 189, 88, .85)) brightness(1.06); }
+#sec-solidworld .world-iso-expansao-comprivel:hover .world-iso-ground,
+#sec-solidworld .world-iso-expansao-comprivel.world-iso-hover .world-iso-ground { filter: drop-shadow(0 0 8px rgba(230, 189, 88, 1)) brightness(1.16); }
+#sec-solidworld .world-expansao-preco {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) scale(min(1.5, max(1, calc(0.55 / var(--world-zoom, 1)))));
+    display: inline-flex; align-items: center; gap: 2px;
+    background: rgba(16, 27, 20, .88); color: #e6bd58;
+    border: 1px solid #e6bd58; border-radius: 20px;
+    font-size: 10px; font-weight: bold; line-height: 1;
+    padding: 2px 6px; white-space: nowrap; pointer-events: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+#sec-solidworld .world-expansao-preco svg { display: block; }
+
 #sec-solidworld .world-iso-tile.world-cell-selected .world-iso-ground {
     filter: drop-shadow(0 0 6px rgba(230, 189, 88, .95)) brightness(1.15);
 }

@@ -3664,6 +3664,74 @@ function worldTamanhoGrade(level) {
     return 8;
 }
 
+// =========================================================================
+// --- EXPANSÃO DO CAMPO APÓS O NÍVEL 10 (§73, 21/12/2026) ----------------
+// Pedido do Amaury: depois do nível 10, comprar lotes de terra ao
+// redor, expandindo o mundo além do 12×12, com preço pensado para não
+// quebrar a economia nem travar o jogador.
+//
+// Preço progressivo por lote já comprado: 1º lote 500 SC, +100 SC a
+// cada lote, teto de 5.000 SC (do 46º em diante). Conta: quem chega ao
+// nível 10 ganha no máximo 100 SC/dia de colheita + 100 de aluguel +
+// lojas/farmácia (100+100) + shopping (150) + juros do banco (50) —
+// teto teórico ~600 SC/dia, realista 100–200 SC/dia. O 1º lote (500)
+// paga em ~3–5 dias de ganhos e cabe num lote produtivo (casa com
+// moradores, plantação, fábrica); os lotes seguintes sobem porque cada
+// lote a mais vale mais para uma cidade maior, e o teto de 5.000 (igual
+// ao Prédio, metade da Torre) não trava quem já é grande. O SC vai
+// para o admin/tesouraria (sink, como nas construções) — não cria SC.
+// Os tetos diários NÃO sobem com a expansão: lote a mais é espaço e
+// variedade, não impressora de SC.
+//
+// Limite: até 64 lotes comprados, dentro da moldura 16×16 ao redor do
+// campo base (coordenadas -2..13). Só compra lote ENCOSTADO (4
+// vizinhos) num lote já seu — nada de lote solto longe. Lote comprado
+// é lote livre normal: plantar, construir (com estrada), mover etc.
+// =========================================================================
+const WORLD_EXPANSAO_NIVEL_MIN = 10;
+const WORLD_EXPANSAO_PRECO_INICIAL_SC = 500;
+const WORLD_EXPANSAO_PRECO_PASSO_SC = 100;
+const WORLD_EXPANSAO_PRECO_TETO_SC = 5000;
+const WORLD_EXPANSAO_MAX_LOTES = 64;
+const WORLD_EXPANSAO_MIN = -2;  // moldura máxima 16×16: -2..13
+const WORLD_EXPANSAO_MAX = 13;
+
+function worldPrecoExpansao(comprados) {
+    return Math.min(WORLD_EXPANSAO_PRECO_TETO_SC,
+        WORLD_EXPANSAO_PRECO_INICIAL_SC + WORLD_EXPANSAO_PRECO_PASSO_SC * Math.max(0, comprados || 0));
+}
+function worldLotesExpandidos(world) {
+    return Array.isArray(world && world.lotesExpandidos) ? world.lotesExpandidos : [];
+}
+// Lote utilizável: dentro da grade do nível OU lote de expansão comprado.
+function worldLoteLiberado(world, x, y) {
+    const grade = worldTamanhoGrade(world.level);
+    if (x >= 0 && y >= 0 && x < grade && y < grade) return true;
+    return worldLotesExpandidos(world).some(l => l.x === x && l.y === y);
+}
+// Lote comprável agora: fora do campo atual, dentro da moldura 16×16 e
+// encostado (4 vizinhos) num lote já liberado do jogador.
+function worldLoteExpansaoComprivel(world, x, y) {
+    if (x < WORLD_EXPANSAO_MIN || y < WORLD_EXPANSAO_MIN || x > WORLD_EXPANSAO_MAX || y > WORLD_EXPANSAO_MAX) return false;
+    if (worldLoteLiberado(world, x, y)) return false;
+    return [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([vx, vy]) => worldLoteLiberado(world, vx, vy));
+}
+function worldExpansaoInfo(world) {
+    const lotes = worldLotesExpandidos(world);
+    return {
+        nivelMin: WORLD_EXPANSAO_NIVEL_MIN,
+        comprados: lotes.length,
+        maximo: WORLD_EXPANSAO_MAX_LOTES,
+        proximoPrecoSC: lotes.length >= WORLD_EXPANSAO_MAX_LOTES ? null : worldPrecoExpansao(lotes.length),
+        precoInicialSC: WORLD_EXPANSAO_PRECO_INICIAL_SC,
+        precoPassoSC: WORLD_EXPANSAO_PRECO_PASSO_SC,
+        precoTetoSC: WORLD_EXPANSAO_PRECO_TETO_SC,
+        molduraMin: WORLD_EXPANSAO_MIN,
+        molduraMax: WORLD_EXPANSAO_MAX,
+        lotes: lotes.map(l => ({ x: l.x, y: l.y }))
+    };
+}
+
 const PLANOS_SOCIO = {
     "Socio SolidCoin para Todos": { valorReais: 1, sc: 500, imagemUrl: "https://i.postimg.cc/QxzG1q50/Design-sem-nome.png" },
     "Iron": { valorReais: 5, sc: 3025, imagemUrl: "https://i.postimg.cc/9MwF9J8R/iron-plan.png" },
@@ -5355,6 +5423,7 @@ function serializarMundo(world, saldo) {
         xpProximo: worldXpParaProximoNivel(world.level),
         xpTotal: world.xpTotal,
         grade,
+        expansao: worldExpansaoInfo(world), // §73: lotes comprados + próximo preço
         kitClaimed: world.kitClaimed,
         totalHarvestedSC: world.totalHarvestedSC,
         suspenso: !!world.suspenso,
@@ -5845,6 +5914,78 @@ app.get('/api/world/ranking', checkAuthenticated, async (req, res) => {
     }
 });
 
+
+// Comprar lote de expansão (§73): nível 10+, lote encostado no campo,
+// preço progressivo, débito atômico, SC para o admin/tesouraria e
+// Transaction dos dois lados. Fila por jogador (worldTravaColheita)
+// para dois toques simultâneos não comprarem o mesmo lote nem pagarem
+// o preço errado. Recusa nunca debita.
+app.post('/api/world/expandir', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10);
+        const y = parseInt(req.body.y, 10);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        if (world.level < WORLD_EXPANSAO_NIVEL_MIN) {
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_nivel', mensagem: `A expansão do campo abre no nível ${WORLD_EXPANSAO_NIVEL_MIN} — você está no nível ${world.level}. Suba de nível e depois compre lotes de terra ao redor da sua cidade. Nada foi debitado.` });
+        }
+        const comprados = worldLotesExpandidos(world).length;
+        if (comprados >= WORLD_EXPANSAO_MAX_LOTES) {
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_limite', mensagem: `Sua cidade já chegou ao tamanho máximo: ${WORLD_EXPANSAO_MAX_LOTES} lotes de expansão comprados. Nada foi debitado.` });
+        }
+        if (worldLoteLiberado(world, x, y)) {
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_ja_seu', mensagem: 'Este lote já faz parte da sua cidade. Nada foi debitado.' });
+        }
+        if (x < WORLD_EXPANSAO_MIN || y < WORLD_EXPANSAO_MIN || x > WORLD_EXPANSAO_MAX || y > WORLD_EXPANSAO_MAX) {
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_fora_moldura', mensagem: 'Este lote fica além do tamanho máximo da cidade (16×16). Nada foi debitado.' });
+        }
+        if (!worldLoteExpansaoComprivel(world, x, y)) {
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_longe', mensagem: 'Só dá para comprar lote encostado no seu campo — escolha um lote de terra colado na sua cidade. Nada foi debitado.' });
+        }
+        const preco = worldPrecoExpansao(comprados);
+        const debito = await User.updateOne(
+            { _id: req.session.user.id, saldo: { $gte: preco } },
+            { $inc: { saldo: -preco } }
+        );
+        if (!debito.modifiedCount) {
+            const eu = await User.findById(req.session.user.id).select('saldo');
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_sem_saldo', mensagem: `Saldo insuficiente para expandir: este lote custa ${preco.toLocaleString('pt-BR')} SC e você tem ${((eu && eu.saldo) || 0).toLocaleString('pt-BR')} SC. Nada foi debitado.` });
+        }
+        try {
+            world.lotesExpandidos.push({ x, y, precoSC: preco, compradoEm: new Date() });
+            world.updatedAt = new Date();
+            await world.save();
+        } catch (eSalvar) {
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: preco } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar o lote. Seu saldo foi estornado.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        const promessas = [
+            new Transaction({ userId: user._id, tipo: 'Expansão SolidWorld', descricao: `Lote de expansão (${x},${y}) — lote ${comprados + 1} de ${WORLD_EXPANSAO_MAX_LOTES}`, valor: -preco }).save()
+        ];
+        if (admin && user.email !== ADMIN_EMAIL) {
+            promessas.push(User.updateOne({ _id: admin._id }, { $inc: { saldo: preco } }));
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento Expansão SolidWorld', descricao: `Lote de expansão (${x},${y}) comprado por ${user.nome}`, valor: preco }).save());
+        }
+        await Promise.all(promessas);
+        const dados = serializarMundo(world, user.saldo);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        const proximo = dados.expansao.proximoPrecoSC;
+        res.json({
+            sucesso: true,
+            mensagem: `Lote de expansão comprado por ${preco.toLocaleString('pt-BR')} SC! Agora ele é terra livre da sua cidade — toque nele para Plantar ou Construir.${proximo ? ` O próximo lote custa ${proximo.toLocaleString('pt-BR')} SC.` : ' Sua cidade chegou ao tamanho máximo!'}`,
+            precoSC: preco,
+            mundo: dados,
+            inventario: dados.inventario,
+            novoSaldo: user.saldo
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar o lote de expansão.' });
+    }
+});
+
 app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
     try {
         const itemId = String(req.body.itemId || '');
@@ -5856,8 +5997,7 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
 
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
-        const grade = worldTamanhoGrade(world.level);
-        if (x < 0 || y < 0 || x >= grade || y >= grade) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
+        if (!worldLoteLiberado(world, x, y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
         const ocupanteCompra = world.cells.find(c => c.x === x && c.y === y);
         // §59: lote de estrada pura aceita fábrica/loja/casa em cima do
         // asfalto (a estrada vira o piso). Qualquer outro ocupante, ou
@@ -7317,17 +7457,19 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
         if (origemX === destinoX && origemY === destinoY) {
             return erro(400, 'mesmo_lote', `${nomeItem} já está neste lote. Escolha outro lote livre para mover.`);
         }
-        // Campo visual é sempre 12×12; a área utilizável cresce com o
-        // nível (8×8 nv 1–4, 10×10 nv 5–9, 12×12 nv 10+).
-        if (destinoX < 0 || destinoY < 0 || destinoX >= 12 || destinoY >= 12) {
-            return erro(400, 'fora_do_campo', 'Este lote fica fora do campo da sua cidade.');
-        }
-        const grade = worldTamanhoGrade(world.level);
-        if (destinoX >= grade || destinoY >= grade) {
-            const nivelDesbloqueio = Math.max(destinoX, destinoY) >= 10 ? 10 : 5;
-            return erro(400, 'lote_bloqueado',
-                `Este lote desbloqueia no nível ${nivelDesbloqueio} — suba de nível para mover construções para cá.`,
-                { nivelDesbloqueio });
+        // Área utilizável: grade do nível (8×8 nv 1–4, 10×10 nv 5–9,
+        // 12×12 nv 10+) + lotes de expansão comprados (§73).
+        if (!worldLoteLiberado(world, destinoX, destinoY)) {
+            const dentroVisual = destinoX >= 0 && destinoY >= 0 && destinoX < 12 && destinoY < 12;
+            if (dentroVisual) {
+                const nivelDesbloqueio = Math.max(destinoX, destinoY) >= 10 ? 10 : 5;
+                return erro(400, 'lote_bloqueado',
+                    `Este lote desbloqueia no nível ${nivelDesbloqueio} — suba de nível para mover construções para cá.`,
+                    { nivelDesbloqueio });
+            }
+            return erro(400, 'fora_do_campo', world.level >= WORLD_EXPANSAO_NIVEL_MIN
+                ? 'Este lote ainda não é seu — compre este lote de terra de expansão (toque nele) para mover construções para cá.'
+                : `Este lote fica fora do campo da sua cidade — a expansão do campo abre no nível ${WORLD_EXPANSAO_NIVEL_MIN}.`);
         }
         const ocupante = world.cells.find(c => c.x === destinoX && c.y === destinoY);
         // §59: destino pode ser lote de estrada pura (construção vai em
@@ -7593,8 +7735,7 @@ app.post('/api/world/plantar', checkAuthenticated, async (req, res) => {
 
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
-        const grade = worldTamanhoGrade(world.level);
-        if (x < 0 || y < 0 || x >= grade || y >= grade) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
+        if (!worldLoteLiberado(world, x, y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição fora do seu mapa.' });
         const ocupantePlantio = world.cells.find(c => c.x === x && c.y === y);
         if (ocupantePlantio) {
             // §59: plantação não nasce no asfalto.
@@ -9422,7 +9563,7 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
             ajudasRecentesRecebidas,
             ajudasHoje: ajudasHojeVisita,
             ajudasRestantesHoje: Math.max(0, WORLD_ALIANCA_AJUDAS_DIA - ajudasHojeVisita),
-            grade: worldTamanhoGrade(world.level), totalHarvestedSC: world.totalHarvestedSC,
+            grade: worldTamanhoGrade(world.level), expansao: worldExpansaoInfo(world), totalHarvestedSC: world.totalHarvestedSC,
             desbloqueios: world.desbloqueios || [],
             cells: world.cells.map(c => {
                 const item = WORLD_ITEMS[c.itemId] || {};
@@ -13416,6 +13557,10 @@ function solidBotResponderWorld(mensagem) {
     // Alimentar animais / ração
     if (tem('aliment', 'racao', 'comida do animal', 'galinha nao', 'nao poe ovo', 'sem ovo', 'dar agua', 'animal com fome', 'animal com sede')) {
         return "🐔 **Alimentar os animais:** nenhum animal produz sozinho! A cada ciclo de 24h ele precisa de **1 ração da própria espécie + 1 água**. Sem comida ou sem água, ele não produz (mas não morre).\n\nCada espécie tem sua ração, com ingredientes da vida real: a **Ração de Galinha** é feita no **Moinho** (150 SC, nível 1) com 4 milhos; outras rações são feitas no Celeiro ou na Fábrica de Rações. Para alimentar, toque na casa do animal e use **Alimentar todos** e **Dar água a todos** no balão — se o estoque não alcança todos, alimenta quantos der. Galinha alimentada e com água põe ovo no ciclo seguinte!";
+    }
+    // Expansão do campo após o nível 10 (§73)
+    if (tem('expandir', 'expansao', 'comprar lote', 'campo maior', 'aumentar a cidade', 'aumentar o campo', 'mais lotes', 'gramado')) {
+        return "🗺️ **Expansão do campo:** a partir do **nível 10**, sua cidade já ocupa o campo inteiro 12×12 — e aí você pode **comprar lotes de terra ao redor**, um a um, sempre encostados no seu campo. Toque num lote de terra com o preço e use **Comprar lote** no balão.\n\nO **1º lote custa 500 SC** e cada próximo sobe **100 SC**, até o teto de **5.000 SC** por lote (máximo de **64 lotes** de expansão). O lote comprado vira terra livre normal: dá para plantar, construir e mover construções para lá. Bora deixar a cidade gigante?";
     }
     // Plantar, regar, colher
     if (tem('plantar', 'semente', 'regar', 'rega', 'colher', 'colheita', 'adubo', 'adubar', 'plantacao', 'lote de terra', 'lotes de terra')) {

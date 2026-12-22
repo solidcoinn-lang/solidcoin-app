@@ -1079,7 +1079,7 @@
                         <button type="button" class="world-zoom-btn world-zoom-centro" id="world-zoom-centro" onclick="worldCentralizarCamera()" title="Centralizar o mapa (100%)" aria-label="Centralizar o mapa">⟳</button>
                     </div>
                 </div>
-                <p class="world-hint">Toque num lote livre e escolha Plantar ou Construir • ou escolha uma carta na loja e toque num lote livre • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • No balão, "Mover de lugar" reorganiza a cidade de graça: toque num lote livre aceso em verde • Arraste para passear pela cidade • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível.</p>
+                <p class="world-hint">Toque num lote livre e escolha Plantar ou Construir • ou escolha uma carta na loja e toque num lote livre • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • No balão, "Mover de lugar" reorganiza a cidade de graça: toque num lote livre aceso em verde • Arraste para passear pela cidade • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível • A partir do nível 10, toque num lote de terra ao redor com o preço para comprar e expandir sua cidade.</p>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -3721,7 +3721,7 @@
             document.getElementById('world-level-num').textContent = worldData.level;
             document.getElementById('world-level-val').textContent = worldData.level;
             document.getElementById('world-saldo-val').textContent = `${(worldData.saldo || 0).toLocaleString('pt-BR')} SC`;
-            document.getElementById('world-grade-val').textContent = `${worldData.grade} × ${worldData.grade}`;
+            document.getElementById('world-grade-val').textContent = `${worldData.grade} × ${worldData.grade}` + ((worldData.expansao && worldData.expansao.comprados) ? ` + ${worldData.expansao.comprados} lote${worldData.expansao.comprados === 1 ? '' : 's'}` : '');
             document.getElementById('world-colhido-val').textContent = `${worldData.colhidoHojeSC || 0} / ${worldData.tetoDiarioSC} SC`;
             const aluguelEl = document.getElementById('world-aluguel-val');
             if (aluguelEl) aluguelEl.textContent = `${worldData.aluguelHojeSC || 0} / ${(worldData.moradores && worldData.moradores.tetoAluguelSC) || 100} SC`;
@@ -3883,19 +3883,72 @@
         // Centro do lote (x,y) em coordenadas do mundo (antes da câmera).
         // Usa a grade VISUAL (12×12) para o losango ficar centralizado no
         // campo inteiro, incluindo os lotes bloqueados.
+        // ---- Expansão do campo (§73, 21/12/2026) -------------------------
+        // Depois do nível 10 o jogador compra lotes de terra ao redor
+        // (preço progressivo vindo do servidor em worldData.expansao).
+        // Lote comprado é lote livre normal. O mapa visual cresce: além
+        // do campo base 12×12 aparecem os lotes comprados e o anel de
+        // terra comprável encostado neles (com o preço no lote).
+        function worldExpansao() {
+            return (worldData && worldData.expansao) || { nivelMin: 10, comprados: 0, maximo: 64, proximoPrecoSC: 500, molduraMin: -2, molduraMax: 13, lotes: [] };
+        }
+        function worldLoteExpandido(x, y) {
+            return worldExpansao().lotes.some(l => l.x === x && l.y === y);
+        }
+        function worldLoteLiberadoFront(x, y) {
+            if (!worldData) return false;
+            if (x >= 0 && y >= 0 && x < worldData.grade && y < worldData.grade) return true;
+            return worldLoteExpandido(x, y);
+        }
+        function worldLoteExpansaoComprivelFront(x, y) {
+            const exp = worldExpansao();
+            if (!worldData || worldData.level < exp.nivelMin) return false;
+            if (exp.comprados >= exp.maximo) return false;
+            if (x < exp.molduraMin || y < exp.molduraMin || x > exp.molduraMax || y > exp.molduraMax) return false;
+            if (worldLoteLiberadoFront(x, y)) return false;
+            return [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([vx, vy]) => worldLoteLiberadoFront(vx, vy));
+        }
+        // Limites do mapa visual: campo base 12×12 + lotes comprados +
+        // anel comprável (só nível 10+). Cache por estado da expansão.
+        let worldLimitesCache = { chave: '', limites: null };
+        function worldMapaLimites() {
+            const exp = worldExpansao();
+            const chave = `${worldData ? worldData.level : 0}|${exp.comprados}|${exp.lotes.map(l => l.x + ',' + l.y).join(';')}`;
+            if (worldLimitesCache.chave === chave && worldLimitesCache.limites) return worldLimitesCache.limites;
+            let minX = 0, minY = 0, maxX = WORLD_GRADE_MAXIMA - 1, maxY = WORLD_GRADE_MAXIMA - 1;
+            exp.lotes.forEach(l => {
+                minX = Math.min(minX, l.x); maxX = Math.max(maxX, l.x);
+                minY = Math.min(minY, l.y); maxY = Math.max(maxY, l.y);
+            });
+            if (worldData && worldData.level >= exp.nivelMin && exp.comprados < exp.maximo) {
+                for (let x = exp.molduraMin; x <= exp.molduraMax; x++) {
+                    for (let y = exp.molduraMin; y <= exp.molduraMax; y++) {
+                        if (worldLoteExpansaoComprivelFront(x, y)) {
+                            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                            minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+                        }
+                    }
+                }
+            }
+            const limites = { minX, minY, maxX, maxY };
+            worldLimitesCache = { chave, limites };
+            return limites;
+        }
+
         function worldIsoCentro(x, y) {
-            const n = WORLD_GRADE_MAXIMA;
+            const lim = worldMapaLimites();
             return {
-                x: (n * WORLD_ISO_W) / 2 + (x - y) * (WORLD_ISO_W / 2),
-                y: WORLD_ISO_TOPO + (x + y) * (WORLD_ISO_H / 2)
+                x: (WORLD_ISO_W / 2) + ((x - y) - (lim.minX - lim.maxY)) * (WORLD_ISO_W / 2),
+                y: WORLD_ISO_TOPO + ((x + y) - (lim.minX + lim.minY)) * (WORLD_ISO_H / 2)
             };
         }
 
         // Lote BLOQUEADO (fora da grade do nível do jogador) e o nível que
         // o desbloqueia: o anel 10×10 abre no nível 5 e o anel 12×12 abre
         // no nível 10 — mesma regra de worldTamanhoGrade no servidor.
+        // Lote de expansão comprado (§73) nunca é bloqueado.
         function worldNivelDesbloqueioLote(x, y) { return (x < 10 && y < 10) ? 5 : 10; }
-        function worldLoteBloqueado(x, y) { return !worldData || x >= worldData.grade || y >= worldData.grade; }
+        function worldLoteBloqueado(x, y) { return !worldLoteLiberadoFront(x, y); }
 
         // Porcentagem do zoom exibida nos botões sobre o mapa:
         // 100% = zoom de encaixe inicial (campo inteiro na tela, o que
@@ -4104,15 +4157,16 @@
             const r = vp.getBoundingClientRect();
             const wx = (clientX - r.left - vp.clientLeft - worldCam.x) / worldCam.zoom;
             const wy = (clientY - r.top - vp.clientTop - worldCam.y) / worldCam.zoom;
-            // Campo VISUAL (12×12), incluindo os lotes bloqueados — o
-            // bloqueio é tratado em worldClicarCelula, que avisa o nível.
-            const n = WORLD_GRADE_MAXIMA;
-            const px = wx - (n * WORLD_ISO_W) / 2;
-            const py = wy - WORLD_ISO_TOPO;
+            // Campo VISUAL (base 12×12 + expansão §73), incluindo lotes
+            // bloqueados e terra comprável — tratados em
+            // worldClicarCelula. Inversa de worldIsoCentro.
+            const lim = worldMapaLimites();
+            const px = wx - (WORLD_ISO_W / 2) + (lim.minX - lim.maxY) * (WORLD_ISO_W / 2);
+            const py = wy - WORLD_ISO_TOPO + (lim.minX + lim.minY) * (WORLD_ISO_H / 2);
             const fx = (px / (WORLD_ISO_W / 2) + py / (WORLD_ISO_H / 2)) / 2 + 0.5;
             const fy = (py / (WORLD_ISO_H / 2) - px / (WORLD_ISO_W / 2)) / 2 + 0.5;
             const x = Math.floor(fx), y = Math.floor(fy);
-            if (x < 0 || y < 0 || x >= n || y >= n) return null;
+            if (x < lim.minX || y < lim.minY || x > lim.maxX || y > lim.maxY) return null;
             return { x, y };
         }
 
@@ -4686,12 +4740,14 @@
         function worldDesenharCidade() {
             const grid = document.getElementById('world-grid');
             if (!grid || !worldData) return;
-            // Desenha o campo VISUAL inteiro (12×12); os lotes fora da
-            // grade do nível aparecem bloqueados (cadeado + nível).
-            const n = WORLD_GRADE_MAXIMA;
+            // Desenha o campo VISUAL inteiro: base 12×12 (lotes fora da
+            // grade do nível bloqueados, cadeado + nível) + expansão
+            // §73 (lotes comprados e terra comprável com preço).
+            const lim = worldMapaLimites();
+            const spanX = lim.maxX - lim.minX + 1, spanY = lim.maxY - lim.minY + 1;
             const W = WORLD_ISO_W, H = WORLD_ISO_H;
-            grid.style.width = (n * W + 8) + 'px';
-            grid.style.height = (WORLD_ISO_TOPO + n * H + 8) + 'px';
+            grid.style.width = ((spanX + spanY) * (W / 2) + 8) + 'px';
+            grid.style.height = (WORLD_ISO_TOPO + (spanX + spanY - 1) * (H / 2) + H / 2 + 8) + 'px';
             grid.classList.toggle('world-iso-building', !!(worldSelectedItem || worldSelectedSeed));
             // Modo mover: a classe no grid liga os destaques dos lotes
             // (válido verde, inválido/ocupado apagado, origem dourada).
@@ -4699,8 +4755,8 @@
             const mapa = {};
             worldData.cells.forEach(c => { mapa[`${c.x},${c.y}`] = c; });
             let html = '';
-            for (let d = 0; d <= 2 * (n - 1); d++) {
-                for (let x = Math.max(0, d - (n - 1)); x <= Math.min(n - 1, d); x++) {
+            for (let d = lim.minX + lim.minY; d <= lim.maxX + lim.maxY; d++) {
+                for (let x = Math.max(lim.minX, d - lim.maxY); x <= Math.min(lim.maxX, d - lim.minY); x++) {
                     const y = d - x;
                     const centro = worldIsoCentro(x, y);
                     const left = centro.x - W / 2;
@@ -4711,12 +4767,27 @@
                     // desbloqueia. Sem tabindex e sem ação: o clique só
                     // avisa o nível (worldClicarCelula). A grade utilizável
                     // continua sendo worldData.grade.
-                    const loteBloqueado = x >= worldData.grade || y >= worldData.grade;
-                    if (loteBloqueado) {
+                    const loteBloqueado = !worldLoteLiberadoFront(x, y);
+                    if (loteBloqueado && x >= 0 && y >= 0 && x < WORLD_GRADE_MAXIMA && y < WORLD_GRADE_MAXIMA) {
                         const nivelDesbloqueio = worldNivelDesbloqueioLote(x, y);
                         // No modo mover o lote bloqueado fica ainda mais apagado.
                         const apagadoMover = worldMover ? ' world-mover-apagado' : '';
-                        html += `<div class="world-iso-tile world-iso-locked${apagadoMover}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" aria-label="Lote bloqueado — desbloqueia no nível ${nivelDesbloqueio}"><span class="world-iso-ground world-chao-bloqueado"></span><span class="world-iso-lock">${worldSprite('cadeado', 18)}<span>Nv ${nivelDesbloqueio}</span></span></div>`;
+                        html += `<div class="world-iso-tile world-iso-locked${apagadoMover}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d - (lim.minX + lim.minY) + 1}" aria-label="Lote bloqueado — desbloqueia no nível ${nivelDesbloqueio}"><span class="world-iso-ground world-chao-bloqueado"></span><span class="world-iso-lock">${worldSprite('cadeado', 18)}<span>Nv ${nivelDesbloqueio}</span></span></div>`;
+                    } else if (loteBloqueado) {
+                        // §73: lote de terra de expansão ao redor do campo (mesma
+                        // terra do lote livre, pedido do Amaury 21/12). Lote
+                        // comprável (encostado) mostra o preço; tocar abre
+                        // o balão de compra. Canto diagonal sem encostar
+                        // fica sem preço (toque explica a regra).
+                        const exp = worldExpansao();
+                        const comprivel = worldLoteExpansaoComprivelFront(x, y);
+                        const apagadoMover = worldMover ? ' world-mover-apagado' : '';
+                        const precoTag = comprivel
+                            ? `<span class="world-expansao-preco">${worldSprite('moeda', 13)} ${(exp.proximoPrecoSC || 0).toLocaleString('pt-BR')} SC</span>` : '';
+                        const ariaExp = comprivel
+                            ? `Lote de expansão à venda por ${(exp.proximoPrecoSC || 0).toLocaleString('pt-BR')} SC — toque para comprar e expandir sua cidade`
+                            : 'Lote de terra — compre primeiro um lote encostado na sua cidade para expandir até aqui';
+                        html += `<div class="world-iso-tile world-iso-expansao${comprivel ? ' world-iso-expansao-comprivel' : ''}${apagadoMover}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d - (lim.minX + lim.minY) + 1}" tabindex="0" role="button" aria-label="${ariaExp}"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span>${precoTag}</div>`;
                     } else if (c) {
                         const item = worldData.catalogo[c.itemId] || {};
                         const sel = worldSelectedCell && worldSelectedCell.x === x && worldSelectedCell.y === y ? ' world-cell-selected' : '';
@@ -4796,7 +4867,7 @@
                             : (estradaDestino ? ' world-mover-valido world-construir-valido'
                             : (worldMover ? ' world-mover-apagado' : ''));
                         const etiquetaMover = ehOrigemMover ? '<span class="world-mover-etiqueta">Movendo</span>' : '';
-                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.itemId === 'estrada' ? ' — lote de asfalto: fábricas, lojas e casas podem ser construídas em cima' : (c.estradaEmbaixo ? ' — em cima do asfalto da estrada' : '')}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.agua ? ` — ${c.agua.corpoNome}, ${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros` : ''}${c.reservatorio ? ` — ${c.reservatorio.guardado}/${c.reservatorio.capacidade} litros guardados` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${asfalto ? 'world-chao-asfalto' : worldChaoClasse(c.itemId, x, y, est)}">${agua ? worldAguaDesenhoSvg(c, 'cidade') : (asfalto ? worldEstradaDesenhoSvg(c, worldData.cells) : '')}</span>${inner}${estradaDestino ? '<span class="world-mover-alvo" aria-hidden="true"></span>' : ''}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile${sel}${c.pronto ? ' world-cell-ready' : ''}${classeCresc}${extraClasse}${classeMover}" data-item="${c.itemId}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d - (lim.minX + lim.minY) + 1}" tabindex="0" role="button" aria-label="${item.nome || c.itemId}${c.itemId === 'estrada' ? ' — lote de asfalto: fábricas, lojas e casas podem ser construídas em cima' : (c.estradaEmbaixo ? ' — em cima do asfalto da estrada' : '')}${c.casa ? ` — ${c.casa.total}/${c.casa.capacidade} moradores${c.casa.moradores.some(m => m.gestacao && m.gestacao.estado === 'aguardando_vaga') ? ', filhote aguardando vaga' : (c.casa.moradores.some(m => m.gestacao) ? ', fêmea chocando ou prenha' : '')}${c.casa.moradores.some(m => m.jovem) ? ', com filhote jovem' : ''}` : ''}${c.animal && c.animal.nome ? ` — ${c.animal.nome}${c.animal.sexo ? ` (${c.animal.sexo === 'femea' ? 'fêmea' : 'macho'}${c.animal.jovem ? ', jovem' : ''})` : ''}` : ''}${c.residencia && c.residencia.total > 0 ? ` — ${c.residencia.total} ${c.residencia.total === 1 ? 'morador' : 'moradores'}` : ''}${c.chocadeira ? ` — ${c.chocadeira.totalOvos} ovo(s), ${c.chocadeira.ocupacaoEspacos}/${c.chocadeira.capacidadeEspacos} espaços${c.chocadeira.aguardandoVaga ? ', filhote aguardando vaga' : ''}` : ''}${c.agua ? ` — ${c.agua.corpoNome}, ${c.agua.corpoLitros}/${c.agua.corpoCapacidade} litros` : ''}${c.reservatorio ? ` — ${c.reservatorio.guardado}/${c.reservatorio.capacidade} litros guardados` : ''}${c.pronto ? ' — pronto para colher!' : ''}${ehOrigemMover ? ' — movendo de lugar: toque num lote livre aceso em verde, ou toque aqui para cancelar' : ''}"><span class="world-iso-ground ${asfalto ? 'world-chao-asfalto' : worldChaoClasse(c.itemId, x, y, est)}">${agua ? worldAguaDesenhoSvg(c, 'cidade') : (asfalto ? worldEstradaDesenhoSvg(c, worldData.cells) : '')}</span>${inner}${estradaDestino ? '<span class="world-mover-alvo" aria-hidden="true"></span>' : ''}${worldRotuloLote(c, item)}${etiquetaMover}${gota}${worldMiniCasaHtml(c.casa)}${miniChocadeira}${npcNoLote}${c.pronto ? `<span class="world-ready-badge">${worldSprite('sparkle', 16)}</span>` : ''}</div>`;
                     } else {
                         // Modo mover: lote livre válido acende em verde com
                         // alvo no centro; livre inválido (ex.: tanque longe
@@ -4824,7 +4895,7 @@
                                     ? `Lote livre ao lado de uma estrada — toque para construir ${worldEsc((worldData.catalogo[worldSelectedItem] || {}).nome || worldSelectedItem)} aqui`
                                     : `Lote livre sem estrada por perto — fábrica e casa precisam de uma estrada ao lado`)
                                 : `Lote livre (${x},${y})`);
-                        html += `<div class="world-iso-tile world-iso-empty${classeMoverLivre}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d + 1}" tabindex="0" role="button" aria-label="${ariaLivre}"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span>${alvoMover}</div>`;
+                        html += `<div class="world-iso-tile world-iso-empty${classeMoverLivre}" data-x="${x}" data-y="${y}" style="left:${left}px;top:${top}px;z-index:${d - (lim.minX + lim.minY) + 1}" tabindex="0" role="button" aria-label="${ariaLivre}"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span>${alvoMover}</div>`;
                     }
                 }
             }
@@ -6718,6 +6789,71 @@
             const el = document.getElementById('world-inspector');
             if (el) el.hidden = true;
         }
+        // ---- Expansão do campo: balão de compra (§73, 21/12/2026) ------
+        // Tocar no lote de terra ao redor (nível 10+) abre o balão com o preço
+        // do próximo lote e o botão Comprar lote — ação no próprio
+        // local, como o resto do jogo. Preço/limite vêm do servidor.
+        function worldMostrarExpansao(x, y) {
+            worldSelectedCell = { x, y };
+            const exp = worldExpansao();
+            const comprivel = worldLoteExpansaoComprivelFront(x, y);
+            const preco = exp.proximoPrecoSC || 0;
+            const saldo = worldSaldoAtual();
+            let corpo = '';
+            if (worldData.level < exp.nivelMin) {
+                corpo = `<p>A expansão do campo abre no <strong>nível ${exp.nivelMin}</strong> — você está no nível ${worldData.level}. Suba de nível e depois compre lotes de terra ao redor para deixar sua cidade maior que o campo 12×12.</p>`;
+            } else if (exp.comprados >= exp.maximo) {
+                corpo = `<p>Sua cidade já chegou ao <strong>tamanho máximo</strong>: ${exp.maximo} lotes de expansão comprados. Parabéns, construtor!</p>`;
+            } else if (!comprivel) {
+                corpo = `<p>Este lote de terra ainda não encosta na sua cidade. Só dá para comprar lote <strong>colado no seu campo</strong> — toque num lote de terra com o preço para expandir um passo de cada vez.</p>`;
+            } else {
+                const semSaldo = saldo < preco;
+                corpo = `
+                    <p>Este lote de terra pode virar parte da sua cidade: depois de comprar, ele é <strong>seu lote livre normal</strong> — dá para plantar, construir e mover construções para cá.</p>
+                    <p class="world-lote-nota">Você já comprou ${exp.comprados} de ${exp.maximo} lotes de expansão. O preço sobe ${exp.precoPassoSC} SC a cada lote (teto de ${(exp.precoTetoSC || 0).toLocaleString('pt-BR')} SC).</p>
+                    <div class="world-acao-linha"><button type="button" class="world-btn-action${semSaldo ? ' world-btn-indisponivel' : ''}" style="background:#d4af37;color:#000" ${semSaldo ? 'aria-disabled="true"' : ''} onclick="worldComprarLoteExpansao(${x}, ${y})">${worldIconesBotaoHtml(['moeda'])} Comprar lote por ${preco.toLocaleString('pt-BR')} SC</button>${semSaldo ? `<span class="world-acao-motivo">Saldo insuficiente: você tem ${saldo.toLocaleString('pt-BR')} SC e este lote custa ${preco.toLocaleString('pt-BR')} SC.</span>` : ''}</div>`;
+            }
+            worldRenderBalao(x, y, `
+                <div class="world-balao-cabecalho">
+                    <span class="world-balao-sprite">${worldSprite('mapa', 34)}</span>
+                    <h4>Expandir a cidade</h4>
+                    <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
+                </div>
+                <div class="world-balao-corpo">${corpo}</div>`);
+            const el = document.getElementById('world-inspector');
+            if (el) el.hidden = true;
+        }
+        async function worldComprarLoteExpansao(x, y) {
+            const exp = worldExpansao();
+            const preco = exp.proximoPrecoSC || 0;
+            if (worldSaldoAtual() < preco) { worldMostrarSaldoInsuficiente('Lote de expansão', preco); return; }
+            try {
+                const res = await fetch('/api/world/expandir', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ x, y })
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    worldData = data.mundo;
+                    if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                    worldDesenharTudo();
+                    worldAnimarPop(x, y);
+                    worldSom('comprar');
+                    worldMostrarMsg(data.mensagem);
+                    if (typeof atualizarSaldo === 'function' && data.novoSaldo !== undefined) atualizarSaldo(data.novoSaldo);
+                    if (typeof carregarDashboard === 'function') carregarDashboard(true);
+                    // Já pergunta Plantar ou Construir no lote novo.
+                    worldMostrarLoteLivreEscolha(x, y);
+                } else {
+                    const msg = data.mensagem || 'Não foi possível comprar o lote.';
+                    worldMostrarMsg(msg, true);
+                    worldMostrarBalaoAviso(x, y, 'mapa', 'Expandir a cidade', msg);
+                }
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão ao comprar o lote.', true);
+            }
+        }
         // ---- Lote livre: Plantar ou Construir (§68, 18/12/2026) --------
         // Tocar num lote livre (sem carta/semente/regador na mão)
         // pergunta o que fazer aqui, com dois botões grandes:
@@ -7027,9 +7163,10 @@
             return true;
         }
         function worldMoverContarValidos() {
+            const lim = worldMapaLimites();
             let n = 0;
-            for (let x = 0; x < WORLD_GRADE_MAXIMA; x++)
-                for (let y = 0; y < WORLD_GRADE_MAXIMA; y++)
+            for (let x = lim.minX; x <= lim.maxX; x++)
+                for (let y = lim.minY; y <= lim.maxY; y++)
                     if (worldMoverDestinoValido(x, y)) n++;
             return n;
         }
@@ -7038,6 +7175,11 @@
         function worldMoverMotivoInvalido(x, y) {
             const nome = worldMover ? worldMover.nome : 'o item';
             if (worldLoteBloqueado(x, y)) {
+                if (x < 0 || y < 0 || x >= WORLD_GRADE_MAXIMA || y >= WORLD_GRADE_MAXIMA) {
+                    return worldData.level >= worldExpansao().nivelMin
+                        ? 'Este lote ainda não é seu — compre este lote de terra de expansão primeiro, depois mova para cá. Escolha um lote livre aceso em verde.'
+                        : `A expansão do campo abre no nível ${worldExpansao().nivelMin} — escolha um lote livre aceso em verde.`;
+                }
                 return `Este lote desbloqueia no nível ${worldNivelDesbloqueioLote(x, y)} — escolha um lote livre aceso em verde.`;
             }
             const ocupante = worldData.cells.find(c => c.x === x && c.y === y);
@@ -7689,6 +7831,12 @@
             // só avisa o nível que desbloqueia. O servidor continua sendo
             // a fonte da regra (recusa construir fora da grade).
             if (worldLoteBloqueado(x, y)) {
+                // §73: terra fora do campo base = expansão (balão de
+                // compra); dentro do 12×12 sem nível = cadeado de antes.
+                if (x < 0 || y < 0 || x >= WORLD_GRADE_MAXIMA || y >= WORLD_GRADE_MAXIMA) {
+                    worldMostrarExpansao(x, y);
+                    return;
+                }
                 const aviso = `Este lote desbloqueia no nível ${worldNivelDesbloqueioLote(x, y)} — suba de nível para construir aqui.`;
                 worldMostrarMsg(aviso, true);
                 worldMostrarBalaoAviso(x, y, 'cadeado', 'Lote bloqueado', aviso);
@@ -9952,7 +10100,7 @@
                 const selos = (c.desbloqueios || []).map(s => `<span class="world-selo">${s === 'padaria_comunitaria' ? 'Padaria Comunitária' : worldEsc(s)}</span>`).join(' ');
                 el.innerHTML = `
                     <h4 class="world-panel-subtitulo">Visitando a cidade de ${worldEsc(nome || c.nome || 'Construtor')} ${c.alianca ? worldAliancaSeloHtml(c.alianca, 22) : ''}</h4>
-                    <p class="world-panel-sub">${c.podeAjudar ? (c.souAliado ? 'Seu aliado — você pode ajudar abaixo (regar, alimentar, dar água e encomendas), sem colher, vender ou mover nada.' : 'Você pode ajudar este jogador abaixo (regar, alimentar, dar água e encomendas), mesmo sem aliança — sem colher, vender ou mover nada.') : 'Sua cidade — cuide dela na aba Cidade.'} Nível ${c.level} • XP total ${(c.xpTotal || 0).toLocaleString('pt-BR')} • Grade ${c.grade} × ${c.grade} • SC colhido ${c.totalHarvestedSC || 0} ${selos ? '• ' + selos : ''}</p>
+                    <p class="world-panel-sub">${c.podeAjudar ? (c.souAliado ? 'Seu aliado — você pode ajudar abaixo (regar, alimentar, dar água e encomendas), sem colher, vender ou mover nada.' : 'Você pode ajudar este jogador abaixo (regar, alimentar, dar água e encomendas), mesmo sem aliança — sem colher, vender ou mover nada.') : 'Sua cidade — cuide dela na aba Cidade.'} Nível ${c.level} • XP total ${(c.xpTotal || 0).toLocaleString('pt-BR')} • Grade ${c.grade} × ${c.grade}${(c.expansao && c.expansao.comprados) ? ` + ${c.expansao.comprados} lote${c.expansao.comprados === 1 ? '' : 's'} de expansão` : ''} • SC colhido ${c.totalHarvestedSC || 0} ${selos ? '• ' + selos : ''}</p>
                     ${worldAliancaAjudaCidadeHtml(c)}
                     <div id="world-visita-mapa" class="world-visita-mapa"></div>
                     <button type="button" class="world-btn-action" style="background:#2a3345;color:#fff;" onclick="worldFecharVisita()">Fechar visita</button>`;
@@ -9972,15 +10120,24 @@
             if (!mapa || !cidade) return;
             const n = cidade.grade || 8;
             const W = 64, H = 32, TOPO = 78;
-            const largura = n * W + 8, altura = TOPO + n * H + 8;
+            // §73: visita mostra também os lotes de expansão comprados.
+            const limV = { minX: 0, minY: 0, maxX: n - 1, maxY: n - 1 };
+            ((cidade.expansao && cidade.expansao.lotes) || []).forEach(l => {
+                limV.minX = Math.min(limV.minX, l.x); limV.maxX = Math.max(limV.maxX, l.x);
+                limV.minY = Math.min(limV.minY, l.y); limV.maxY = Math.max(limV.maxY, l.y);
+            });
+            const spanXV = limV.maxX - limV.minX + 1, spanYV = limV.maxY - limV.minY + 1;
+            const largura = (spanXV + spanYV) * (W / 2) + 8;
+            const altura = TOPO + (spanXV + spanYV - 1) * (H / 2) + H / 2 + 8;
             const porCelula = {};
             (cidade.cells || []).forEach(c => { porCelula[`${c.x},${c.y}`] = c; });
+            const expandidosV = new Set(((cidade.expansao && cidade.expansao.lotes) || []).map(l => `${l.x},${l.y}`));
             let html = '';
-            for (let d = 0; d <= 2 * (n - 1); d++) {
-                for (let x = Math.max(0, d - (n - 1)); x <= Math.min(n - 1, d); x++) {
+            for (let d = limV.minX + limV.minY; d <= limV.maxX + limV.maxY; d++) {
+                for (let x = Math.max(limV.minX, d - limV.maxY); x <= Math.min(limV.maxX, d - limV.minY); x++) {
                     const y = d - x;
-                    const cx = (n * W) / 2 + (x - y) * (W / 2);
-                    const cy = TOPO + (x + y) * (H / 2);
+                    const cx = (W / 2) + ((x - y) - (limV.minX - limV.maxY)) * (W / 2);
+                    const cy = TOPO + ((x + y) - (limV.minX + limV.minY)) * (H / 2);
                     const c = porCelula[`${x},${y}`];
                     if (c) {
                         // Rio/lago na visita: mesmo tratamento da cidade —
@@ -9990,13 +10147,15 @@
                         const asfaltoVisita = worldEhEstradaCelula(c);
                         const spriteVisitaId = c.animal ? worldSpriteAnimalId(c.animal.especie, c.animal.sexo, c.animal.jovem) : c.itemId;
                         const spriteVisita = (ehAguaVisita || c.itemId === 'estrada') ? '' : `<span class="world-iso-sprite">${(typeof worldSprite === 'function') ? worldSprite(spriteVisitaId, 52) : ''}</span>`;
-                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${asfaltoVisita ? 'world-chao-asfalto' : worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? worldAguaDesenhoSvg(c, 'visita') : (asfaltoVisita ? worldEstradaDesenhoSvg(c, cidade.cells) : '')}</span>${spriteVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                        html += `<div class="world-iso-tile" data-item="${worldEsc(c.itemId)}" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d - (limV.minX + limV.minY) + 1};pointer-events:none;"><span class="world-iso-ground ${asfaltoVisita ? 'world-chao-asfalto' : worldChaoClasse(c.itemId, x, y, c.plantio ? c.plantio.estagio : (c.pronto ? 3 : 2))}">${ehAguaVisita ? worldAguaDesenhoSvg(c, 'visita') : (asfaltoVisita ? worldEstradaDesenhoSvg(c, cidade.cells) : '')}</span>${spriteVisita}${worldMiniCasaHtml(c.casa)}${c.pronto ? `<span class="world-ready-badge">${(typeof worldSprite === 'function') ? worldSprite('sparkle', 16) : ''}</span>` : ''}</div>`;
+                    } else if (x >= 0 && y >= 0 && x < n && y < n || expandidosV.has(`${x},${y}`)) {
+                        html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d - (limV.minX + limV.minY) + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
                     } else {
-                        html += `<div class="world-iso-tile world-iso-empty" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
+                        html += `<div class="world-iso-tile world-iso-expansao" style="left:${cx - W / 2}px;top:${cy - H / 2}px;width:${W}px;height:${H}px;z-index:${d - (limV.minX + limV.minY) + 1};pointer-events:none;"><span class="world-iso-ground ${worldChaoClasse(null, x, y)}"></span></div>`;
                     }
                 }
             }
-            const centroVisita = (x, y) => ({ x: (n * W) / 2 + (x - y) * (W / 2), y: TOPO + (x + y) * (H / 2) });
+            const centroVisita = (x, y) => ({ x: (W / 2) + ((x - y) - (limV.minX - limV.maxY)) * (W / 2), y: TOPO + ((x + y) - (limV.minX + limV.minY)) * (H / 2) });
             mapa.innerHTML = `<div class="world-visita-mundo" style="width:${largura}px;height:${altura}px;">${html}${worldSelosCamadaHtml(cidade.cells, centroVisita)}</div>`;
             requestAnimationFrame(() => {
                 const mundo = mapa.querySelector('.world-visita-mundo');

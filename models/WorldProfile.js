@@ -194,6 +194,16 @@ const WorldProfileSchema = new mongoose.Schema({
     // devolve o mesmo valor) e relógio dos juros de 1%/dia.
     bancoCofreSC: { type: Number, default: 0 },
     ultimoJurosBanco: { type: Date, default: null },
+    // Expansão do campo (§73, 21/12/2026): lotes comprados além do
+    // 12×12 depois do nível 10, um a um, encostados no campo. Cada um
+    // vira lote livre normal (plantar/construir/mover). Perfis antigos
+    // ganham lista vazia — nada muda para quem não compra.
+    lotesExpandidos: [{
+        x: { type: Number, required: true },
+        y: { type: Number, required: true },
+        precoSC: { type: Number, default: 0 },
+        compradoEm: { type: Date, default: Date.now }
+    }],
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });
