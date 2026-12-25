@@ -1663,6 +1663,11 @@
                         </select>
                     </label>
                 </div>
+                <div id="solidcred-carteira-wrap" class="solidcred-carteira" style="display:none;">
+                    <label for="solidcred-carteira">Endereço MiniPay / Celo (0x...)</label>
+                    <input type="text" id="solidcred-carteira" placeholder="0x..." autocomplete="off" spellcheck="false">
+                    <small id="solidcred-carteira-nota">Confira o endereço: é para ele que o CEO processa o saque na fila de saques Web3 (passa por aprovação, não é instantâneo). Ao contratar, este endereço fica salvo como sua carteira MiniPay.</small>
+                </div>
                 <div id="solidcred-simulacao" class="solidcred-simulacao"></div>
                 <button id="solidcred-contratar" class="solidcred-btn" onclick="solidCredContratar()">Contratar empréstimo</button>
                 <p id="solidcred-msg" class="solidcred-msg"></p>
@@ -2590,6 +2595,19 @@
 
         // --- SOLIDCred (§76): score, limite, simulação, contratar, pagar ---
         let solidCredDados = null;
+        let solidCredCarteiraSalva = '';
+        // §76.1: campo de carteira só no destino MiniPay; se já houver
+        // carteira salva, o campo vem preenchido (editável).
+        function solidCredAtualizarCarteira() {
+            const destino = document.getElementById('solidcred-destino').value;
+            const wrap = document.getElementById('solidcred-carteira-wrap');
+            const campo = document.getElementById('solidcred-carteira');
+            if (!wrap || !campo) return;
+            wrap.style.display = destino === 'minipay' ? 'flex' : 'none';
+            if (destino === 'minipay' && solidCredCarteiraSalva && (!campo.value.trim() || campo.value.trim() === solidCredCarteiraSalva)) {
+                campo.value = solidCredCarteiraSalva;
+            }
+        }
         function scFmt(n) { return Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
         function scEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
         async function carregarSolidCred() {
@@ -2599,6 +2617,14 @@
                 if (!j.sucesso) { el.textContent = j.mensagem || 'Erro ao carregar.'; return; }
                 solidCredDados = j.solidcred;
                 const d = solidCredDados;
+                // carteira salva pré-preenche o campo (sem apagar o que
+                // o usuário estiver digitando) e sincroniza Carteiras
+                const campoCarteira = document.getElementById('solidcred-carteira');
+                if (campoCarteira && d.minipayWallet && (!campoCarteira.value.trim() || campoCarteira.value.trim() === solidCredCarteiraSalva)) campoCarteira.value = d.minipayWallet;
+                solidCredCarteiraSalva = d.minipayWallet || '';
+                const campoCarteiras = document.getElementById('minipay-wallet');
+                if (campoCarteiras && solidCredCarteiraSalva) campoCarteiras.value = solidCredCarteiraSalva;
+                solidCredAtualizarCarteira();
                 const pct = Math.min(100, d.score / 10);
                 el.innerHTML =
                     '<div class="solidcred-score"><div class="solidcred-score-num">' + d.score + '<small>/1000</small></div>' +
@@ -2642,6 +2668,7 @@
             const valor = parseFloat(document.getElementById('solidcred-valor').value);
             const parcelas = parseInt(document.getElementById('solidcred-parcelas').value, 10);
             const destino = document.getElementById('solidcred-destino').value;
+            solidCredAtualizarCarteira();
             const el = document.getElementById('solidcred-simulacao');
             if (!valor || valor < 100) { el.innerHTML = '<p class="solidcred-nota">Valor mínimo de 100 SC.</p>'; return; }
             try {
@@ -2653,7 +2680,7 @@
                     '<span>Você recebe ' + scFmt(s.valor) + ' SC · juros ' + scFmt(s.totalJuros) + ' SC · total ' + scFmt(s.totalPagar) + ' SC</span>' +
                     '<span>Taxa ' + (s.taxaMensal * 100).toFixed(2).replace('.', ',') + '%/mês · CET ' + (s.cetMensal * 100).toFixed(2).replace('.', ',') + '%/mês (' + (s.cetAnual * 100).toFixed(1).replace('.', ',') + '%/ano, sem tarifas)</span>' +
                     '<span class="solidcred-nota">No outro destino seria ' + parcelas + 'x de ' + scFmt(outra.valorParcela) + ' SC (total ' + scFmt(outra.totalPagar) + ' SC).</span>' +
-                    (destino === 'minipay' ? '<span class="solidcred-nota">MiniPay: a solicitação de saque fica registrada e o CEO processa na fila de saques Web3 — não cai na hora da contratação.' + (solidCredDados && !solidCredDados.minipayWalletSalva ? ' Salve sua carteira MiniPay na seção Carteiras primeiro.' : '') + '</span>' : '') +
+                    (destino === 'minipay' ? '<span class="solidcred-nota">MiniPay: confira o endereço no campo acima. A solicitação de saque fica registrada e o CEO processa na fila de saques Web3 — passa por aprovação, não cai na hora da contratação.</span>' : '') +
                     '</div>';
             } catch (e) { el.innerHTML = ''; }
         }
@@ -2662,9 +2689,16 @@
             const parcelas = parseInt(document.getElementById('solidcred-parcelas').value, 10);
             const destino = document.getElementById('solidcred-destino').value;
             const msg = document.getElementById('solidcred-msg');
-            if (!confirm('Contratar ' + scFmt(valor) + ' SC em ' + parcelas + 'x no SolidCred (' + (destino === 'minipay' ? 'MiniPay, 7,99%/mês' : 'plataforma, 6,49%/mês') + ')? As parcelas debitam do seu saldo no vencimento.')) return;
+            const carteiraMiniPay = destino === 'minipay' ? document.getElementById('solidcred-carteira').value.trim() : '';
+            if (destino === 'minipay' && !/^0x[0-9a-fA-F]{40}$/.test(carteiraMiniPay)) {
+                msg.textContent = 'Informe um endereço MiniPay / Celo válido no campo da carteira (começa com 0x e tem 42 caracteres). Nada foi contratado.';
+                msg.style.color = '#ff6b6b';
+                document.getElementById('solidcred-carteira').focus();
+                return;
+            }
+            if (!confirm('Contratar ' + scFmt(valor) + ' SC em ' + parcelas + 'x no SolidCred (' + (destino === 'minipay' ? 'MiniPay ' + carteiraMiniPay + ', 7,99%/mês — saque passa por aprovação do CEO, não é instantâneo' : 'plataforma, 6,49%/mês') + ')? As parcelas debitam do seu saldo no vencimento.')) return;
             try {
-                const r = await fetch('/api/solidcred/contratar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor, parcelas, destino }) });
+                const r = await fetch('/api/solidcred/contratar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor, parcelas, destino, carteiraMiniPay }) });
                 const j = await r.json();
                 msg.textContent = j.mensagem || '';
                 msg.style.color = j.sucesso ? '#22c55e' : '#ff6b6b';

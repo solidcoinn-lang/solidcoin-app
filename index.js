@@ -14083,6 +14083,9 @@ async function solidCredResumoUsuario(user) {
         taxas: { plataforma: SOLIDCred_TAXA_PLATAFORMA, minipay: SOLIDCred_TAXA_MINIPAY },
         valorMinimo: SOLIDCred_VALOR_MINIMO,
         minipayWalletSalva: !!user.minipayWallet,
+        // §76.1: carteira salva volta p/ o campo já vir preenchido
+        // (editável) ao escolher destino MiniPay na contratação.
+        minipayWallet: user.minipayWallet ? String(user.minipayWallet).trim() : '',
         avisoMiniPay: 'O saque para MiniPay fica registrado como solicitação e o CEO processa na fila de saques Web3 (a aprovação envia USDC na rede Celo). Não é instantâneo nem automático na contratação.',
         emprestimos: emprestimos.map(e => solidCredSerializar(e))
     };
@@ -14123,9 +14126,15 @@ app.post('/api/solidcred/contratar', checkAuthenticated, async (req, res) => {
             if (resumo.temAtraso) return { status: 403, mensagem: 'Você tem parcela do SolidCred atrasada. Regularize para contratar de novo.' };
             if (resumo.limiteAprovado <= 0) return { status: 403, mensagem: 'Você ainda não tem limite aprovado pelo CEO no SolidCred. Seu score sugere ' + resumo.sugestaoLimite.toLocaleString('pt-BR') + ' SC — o CEO analisa e define o limite.' };
             if (valor > resumo.limiteDisponivel) return { status: 400, mensagem: 'Valor acima do seu limite disponível (' + resumo.limiteDisponivel.toLocaleString('pt-BR') + ' SC).' };
+            // §76.1: campo de carteira na própria contratação. Se o
+            // usuário digitou um endereço, vale ele; se deixou vazio,
+            // vale a carteira já salva. Validação ANTES de debitar:
+            // endereço inválido recusa sem contratar e sem debitar.
+            let carteiraMiniPay = '';
             if (destino === 'minipay') {
-                if (!user.minipayWallet) return { status: 400, mensagem: 'Salve sua carteira MiniPay / Celo na seção Carteiras antes de escolher esse destino.' };
-                if (!/^0x[0-9a-fA-F]{40}$/.test(String(user.minipayWallet).trim())) return { status: 400, mensagem: 'O endereço MiniPay salvo parece inválido. Corrija na seção Carteiras.' };
+                carteiraMiniPay = String(req.body.carteiraMiniPay || req.body.minipayWallet || '').trim()
+                    || (user.minipayWallet ? String(user.minipayWallet).trim() : '');
+                if (!/^0x[0-9a-fA-F]{40}$/.test(carteiraMiniPay)) return { status: 400, mensagem: 'Informe um endereço MiniPay / Celo válido no campo da carteira (começa com 0x e tem 42 caracteres). Nada foi contratado nem debitado.' };
             }
             // Principal sai do saldo do CEO (atômico): sem saldo, não empresta.
             const adminDebit = await User.findOneAndUpdate(
@@ -14145,7 +14154,7 @@ app.post('/api/solidcred/contratar', checkAuthenticated, async (req, res) => {
                 } else {
                     const saque = await Withdrawal.create({
                         userId: user._id, nomeUsuario: user.nome, emailUsuario: user.email,
-                        solanaWallet: 'MiniPay: ' + String(user.minipayWallet).trim(), valor, status: 'Pendente'
+                        solanaWallet: 'MiniPay: ' + carteiraMiniPay, valor, status: 'Pendente'
                     });
                     saqueId = saque._id;
                 }
@@ -14154,6 +14163,13 @@ app.post('/api/solidcred/contratar', checkAuthenticated, async (req, res) => {
                     valorParcela: sim.valorParcela, totalJuros: sim.totalJuros, totalPagar: sim.totalPagar,
                     parcelas, status: 'ativo', saqueMiniPayId: saqueId
                 });
+                // §76.1: a carteira informada vira a carteira MiniPay
+                // salva do usuário (já vem preenchida da próxima vez e
+                // aparece na seção Carteiras). Só muda se ele digitou
+                // outra — destino plataforma não mexe na carteira.
+                if (destino === 'minipay' && carteiraMiniPay !== String(user.minipayWallet || '').trim()) {
+                    await User.updateOne({ _id: user._id }, { $set: { minipayWallet: carteiraMiniPay } });
+                }
                 await Transaction.create([
                     { userId: user._id, tipo: 'SolidCred Empréstimo', descricao: valor.toLocaleString('pt-BR') + ' SC em ' + numParcelas + 'x de ' + sim.valorParcela.toLocaleString('pt-BR') + ' SC (' + (sim.taxaMensal * 100).toFixed(2).replace('.', ',') + '%/mês, destino ' + (destino === 'minipay' ? 'MiniPay — solicitação registrada p/ o CEO processar' : 'saldo na plataforma') + ')', valor: destino === 'plataforma' ? valor : 0 },
                     { userId: adminDebit._id, tipo: 'SolidCred Empréstimo Concedido', descricao: 'Para ' + user.nome + ' (' + numParcelas + 'x, destino ' + destino + ')', valor: -valor }
@@ -14313,7 +14329,7 @@ app.post('/api/bot/perguntar', checkAuthenticated, async (req, res) => {
         
         let respostaSolidCred = null;
         if (msg.includes('solidcred') || msg.includes('empréstimo') || msg.includes('emprestimo') || msg.includes('score') || msg.includes('parcel')) {
-            respostaSolidCred = "🏦 **SolidCred — empréstimo em SolidCoin:** na seção SolidCred você vê seu score (0 a 1000, pelo uso da plataforma: tempo de conta, movimentação, saldo/staking, sócio, SolidWorld e pagamentos em dia). O score sugere um limite, mas quem aprova o limite é o CEO. Com limite aprovado, você escolhe o valor e parcela em até 6x: 6,49%/mês com o saldo na plataforma ou 7,99%/mês sacando para a MiniPay (a solicitação fica registrada e o CEO processa na fila de saques Web3 — não é instantâneo). A simulação mostra parcela, juros e total antes de contratar. As parcelas vencem mensalmente e debitam do seu saldo; atraso tem multa de 2% + mora de 1%/mês, bloqueia novo empréstimo e derruba o score. Dá para quitar antes e os juros futuros são descontados.";
+            respostaSolidCred = "🏦 **SolidCred — empréstimo em SolidCoin:** na seção SolidCred você vê seu score (0 a 1000, pelo uso da plataforma: tempo de conta, movimentação, saldo/staking, sócio, SolidWorld e pagamentos em dia). O score sugere um limite, mas quem aprova o limite é o CEO. Com limite aprovado, você escolhe o valor e parcela em até 6x: 6,49%/mês com o saldo na plataforma ou 7,99%/mês sacando para a MiniPay (ao escolher esse destino aparece o campo do endereço MiniPay / Celo — se a carteira já estiver salva, ele já vem preenchido; a solicitação fica registrada e o CEO processa na fila de saques Web3, passa por aprovação e não é instantâneo). A simulação mostra parcela, juros e total antes de contratar. As parcelas vencem mensalmente e debitam do seu saldo; atraso tem multa de 2% + mora de 1%/mês, bloqueia novo empréstimo e derruba o score. Dá para quitar antes e os juros futuros são descontados.";
         }
         let resposta = "Olá! Eu sou o Assistente SolidCoin 🤖. Como posso te ajudar hoje?\n\nTente perguntar sobre: 'solidworld', 'como jogo o SolidWorld', 'como ganho SC no jogo', 'plantar', 'ração', 'encomendas', 'aliança', 'pool', 'liquidez', 'comprar', 'celo', 'metamask', 'solidcrush', 'saque', 'pix', 'minipay', 'sócio', 'staking', 'nfc', 'indicação', 'investimentos' ou 'nft'.";
 
