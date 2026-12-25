@@ -209,7 +209,18 @@ const WorldInventorySchema = new mongoose.Schema({
         // Sementes da vida real (§63).
         semente_algodao: { type: Number, default: 0 },
         semente_tomate: { type: Number, default: 0 },
-        semente_flores: { type: Number, default: 0 }
+        semente_flores: { type: Number, default: 0 },
+        // §78: petróleo/refinados e minérios novos (inventários antigos
+        // ganham os campos com 0).
+        petroleo_bruto: { type: Number, default: 0 },
+        gasolina: { type: Number, default: 0 },
+        diesel: { type: Number, default: 0 },
+        asfalto: { type: Number, default: 0 },
+        plastico_virgem: { type: Number, default: 0 },
+        carvao: { type: Number, default: 0 },
+        minerio_ferro: { type: Number, default: 0 },
+        ferro: { type: Number, default: 0 },
+        ouro: { type: Number, default: 0 }
     },
     updatedAt: { type: Date, default: Date.now }
 });

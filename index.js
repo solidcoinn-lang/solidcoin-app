@@ -375,6 +375,16 @@ const WORLD_ITEMS = {
     shopping:     { nome: 'Centro Comercial',   emoji: '🛍️', preco: 4000, nivelMin: 11, xp: 800,  producao: 27, precisaAgua: false, raridade: 'epico' },
     predio:       { nome: 'Prédio',             emoji: '🏢', preco: 5000, nivelMin: 12, xp: 1000, producao: 0, precisaAgua: false, raridade: 'lendario' },
     torre_solidcoin: { nome: 'Torre SolidCoin', emoji: '🗼', preco: 10000, nivelMin: 15, xp: 2000, producao: 0, precisaAgua: false, raridade: 'mitico', colecionavel: true, bonusSolidariedade: true },
+    // §78 Represa/Petróleo/Mina completa (25/12/2026): raridade pela
+    // vida real — represa e refinaria são obra grande (Épico), poço de
+    // petróleo é o mais difícil de conseguir (Lendário), mina completa
+    // Épico, posto Raro, caixa d'água Incomum.
+    represa: { nome: 'Represa', emoji: '', preco: 5000, nivelMin: 9, xp: 1000, producao: 0, precisaAgua: false, raridade: 'epico', represa: true },
+    caixa_dagua: { nome: "Caixa d'Água", emoji: '', preco: 800, nivelMin: 5, xp: 160, producao: 0, precisaAgua: false, raridade: 'incomum', caixaAgua: true },
+    poco_petroleo: { nome: 'Extração de Petróleo', emoji: '', preco: 8000, nivelMin: 10, xp: 1600, producao: 10, precisaAgua: false, raridade: 'lendario', transporte: true, producaoRecurso: { inventario: 'produtos', chave: 'petroleo_bruto', quantidade: 2 } },
+    refinaria: { nome: 'Refinaria', emoji: '', preco: 5000, nivelMin: 9, xp: 1000, producao: 0, precisaAgua: false, raridade: 'epico' },
+    posto_combustivel: { nome: 'Posto de Combustível', emoji: '', preco: 2500, nivelMin: 8, xp: 500, producao: 0, precisaAgua: false, raridade: 'raro' },
+    mina_completa: { nome: 'Mina de Todos os Minérios', emoji: '', preco: 6000, nivelMin: 9, xp: 1200, producao: 8, precisaAgua: false, raridade: 'epico', transporte: true, producaoRecurso: { inventario: 'produtos', chave: 'carvao', quantidade: 2 }, producaoExtra: [{ inventario: 'recursos', chave: 'pedra', quantidade: 2 }, { inventario: 'recursos', chave: 'metal', quantidade: 1 }, { inventario: 'produtos', chave: 'minerio_ferro', quantidade: 1 }] },
     // --- Casas de animais (10/12/2026): cada animal mora na casa da sua
     // espécie (ou grupo compatível) e NÃO ocupa mais lote próprio. A casa é
     // o item no mapa (1 lote); os animais vivem DENTRO dela (moradores da
@@ -633,7 +643,10 @@ const WORLD_PRODUTO_NOMES = {
     // Vida real (§63).
     algodao: 'Algodão', tomate: 'Tomate', flores: 'Flores', tecido: 'Tecido',
     roupa: 'Roupa', pizza: 'Pizza', sorvete: 'Sorvete', buque_flores: 'Buquê de Flores',
-    pomada_babosa: 'Pomada de Babosa', comprimido_natural: 'Comprimido Natural'
+    pomada_babosa: 'Pomada de Babosa', comprimido_natural: 'Comprimido Natural',
+    petroleo_bruto: 'Petróleo Bruto', gasolina: 'Gasolina', diesel: 'Diesel',
+    asfalto: 'Asfalto', plastico_virgem: 'Plástico Virgem', carvao: 'Carvão Mineral',
+    minerio_ferro: 'Minério de Ferro', ferro: 'Ferro', ouro: 'Ouro'
 };
 function worldNomeProdutoServidor(chave) { return WORLD_PRODUTO_NOMES[chave] || chave; }
 
@@ -1270,6 +1283,8 @@ const WORLD_LOJAS = {
         textoVazio: 'A Sorveteria está sem sorvete no freezer — produza sorvete aqui (leite, açúcar e frutas) e abasteça para os moradores comprarem.' },
     floricultura: { nome: 'Floricultura', produtos: ['buque_flores', 'flores'], capacidade: 40, demandaDia: 4,
         textoVazio: 'A Floricultura está sem flores — plante flores, monte buquês aqui e abasteça para os moradores comprarem.' },
+    posto_combustivel: { nome: 'Posto de Combustível', produtos: ['gasolina', 'diesel'], capacidade: 40, demandaDia: 5,
+        textoVazio: 'O Posto de Combustível está sem combustível — refine gasolina e diesel na Refinaria e abasteça para os moradores comprarem.' },
     pet_shop:     { nome: 'Pet Shop', produtos: ['racao_gato', 'racao_cachorro'], capacidade: 40, demandaDia: 4,
         textoVazio: 'O Pet Shop está sem ração — abasteça com Ração de Gato e Ração de Cachorro da Fábrica de Rações para os moradores comprarem.' },
     // §64: Centro Comercial épico vira shopping de verdade — vitrine
@@ -1311,6 +1326,8 @@ function worldBancoInfo(world, agoraMs) {
 }
 // Destino de cada produto de loja (texto da cadeia no servidor).
 const WORLD_PRODUTO_LOJA_DESTINO = {
+    gasolina: 'Abastecer o Posto de Combustível (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas do Marcos (Oficina)',
+    diesel: 'Abastecer o Posto de Combustível (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas do Marcos (Oficina)',
     roupa: 'Abastecer a Loja de Roupas (moradores compram até 4/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas da Fernanda (Empório)',
     tecido: 'Virar Roupa na Fábrica Têxtil ou abastecer a Loja de Roupas — ou vender na cidade, no mercado e nas encomendas da Fernanda (Empório)',
     pizza: 'Abastecer o balcão da Pizzaria (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado e nas encomendas da Ana (Restaurante)',
@@ -1515,7 +1532,10 @@ const WORLD_PRODUTO_KEYS = ['trigo', 'farinha', 'pao', 'milho', 'racao', 'feno',
     'camomila', 'hortela', 'erva_cidreira', 'babosa', 'gengibre',
     'cha_medicinal', 'xarope_medicinal', 'pomada_babosa', 'comprimido_natural',
     // Vida real (§63): 3 colheitas novas + 5 produtos das cadeias novas.
-    'algodao', 'tomate', 'flores', 'tecido', 'roupa', 'pizza', 'sorvete', 'buque_flores'];
+    'algodao', 'tomate', 'flores', 'tecido', 'roupa', 'pizza', 'sorvete', 'buque_flores',
+    // §78: petróleo/refinados e minérios novos.
+    'petroleo_bruto', 'gasolina', 'diesel', 'asfalto', 'plastico_virgem',
+    'carvao', 'minerio_ferro', 'ferro', 'ouro'];
 
 // --- SEMENTES E REGA (reforma das cartas, 10/12/2026) ---
 // Espécies plantáveis: dias mínimos de maturação + regas necessárias.
@@ -1944,7 +1964,23 @@ const WORLD_RECIPES = {
         inputs: { recursos: { alimentos: 2 }, produtos: { leite: 2, acucar: 1 } }, custoSC: 10, duracaoMin: 60, outputs: { produtos: { sorvete: 3 } } },
     // Buquê: flores amarradas com papel reciclado (embalagem real).
     buque_flores: { id: 'buque_flores', nome: 'Buquê de Flores', buildingItemId: 'floricultura', buildingNome: 'Floricultura',
-        inputs: { produtos: { flores: 3, papel_reciclado: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { buque_flores: 2 } } }
+        inputs: { produtos: { flores: 3, papel_reciclado: 1 } }, custoSC: 5, duracaoMin: 60, outputs: { produtos: { buque_flores: 2 } } },
+    // §78 Refinaria: destilação do petróleo bruto (consumo 2 energia +
+    // 1 água do prédio). Margens vendendo à cidade: gasolina +~30,
+    // diesel +~28, asfalto +~20, plástico +~22 por produção.
+    gasolina: { id: 'gasolina', nome: 'Gasolina', buildingItemId: 'refinaria', buildingNome: 'Refinaria',
+        inputs: { produtos: { petroleo_bruto: 2 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { gasolina: 3 } } },
+    diesel: { id: 'diesel', nome: 'Diesel', buildingItemId: 'refinaria', buildingNome: 'Refinaria',
+        inputs: { produtos: { petroleo_bruto: 2 } }, custoSC: 18, duracaoMin: 180, outputs: { produtos: { diesel: 3 } } },
+    asfalto: { id: 'asfalto', nome: 'Asfalto', buildingItemId: 'refinaria', buildingNome: 'Refinaria',
+        inputs: { produtos: { petroleo_bruto: 1, brita_areia: 2 } }, custoSC: 12, duracaoMin: 120, outputs: { produtos: { asfalto: 2 } } },
+    plastico_virgem: { id: 'plastico_virgem', nome: 'Plástico Virgem', buildingItemId: 'refinaria', buildingNome: 'Refinaria',
+        inputs: { produtos: { petroleo_bruto: 1 } }, custoSC: 15, duracaoMin: 120, outputs: { produtos: { plastico_virgem: 2 } } },
+    // §78 Mina completa: alto-forno (minério + carvão) e refino do ouro.
+    ferro: { id: 'ferro', nome: 'Ferro', buildingItemId: 'mina_completa', buildingNome: 'Mina de Todos os Minérios',
+        inputs: { produtos: { minerio_ferro: 2, carvao: 1 } }, custoSC: 20, duracaoMin: 180, outputs: { produtos: { ferro: 2 } } },
+    ouro: { id: 'ouro', nome: 'Ouro', buildingItemId: 'mina_completa', buildingNome: 'Mina de Todos os Minérios',
+        inputs: { produtos: { metal_nobre: 2, quartzo: 1 } }, custoSC: 30, duracaoMin: 240, outputs: { produtos: { ouro: 1 } } }
 };
 
 // =========================================================================
@@ -2002,7 +2038,10 @@ const WORLD_CONSUMO_PREDIO = {
     fabrica_textil: { energia: 2, agua: 1 },
     pizzaria: { energia: 1, agua: 1 },
     sorveteria: { energia: 2, agua: 1 },
-    floricultura: { energia: 1, agua: 1 }
+    floricultura: { energia: 1, agua: 1 },
+    // §78: refinaria destila com vapor; mina completa ventila/bombeia.
+    refinaria: { energia: 2, agua: 1 },
+    mina_completa: { energia: 2, agua: 1 }
 };
 const WORLD_CONSUMO_ABATE = { energia: 1, agua: 1 };
 function worldConsumoReceita(receita) {
@@ -2048,7 +2087,7 @@ function worldDicaFaltaRecurso(chave) {
 // Mover de lugar. Mover uma estrada nao pode deixar sem estrada uma
 // fabrica/casa que TINHA estrada (mesmo padrao do rio/lago x tanque);
 // quem ja estava sem estrada nao trava o mover dos outros.
-const WORLD_PREDIOS_FABRICA = [...Object.keys(WORLD_CONSUMO_PREDIO), 'salina', 'chocadeira', 'reservatorio_agua', 'irrigacao_automatica']; // §54: reservatório é fábrica (estrada ao lado) // §49: chocadeira é fábrica (estrada ao lado)
+const WORLD_PREDIOS_FABRICA = [...Object.keys(WORLD_CONSUMO_PREDIO), 'salina', 'chocadeira', 'reservatorio_agua', 'irrigacao_automatica', 'represa', 'caixa_dagua', 'poco_petroleo', 'posto_combustivel']; // §78 // §54: reservatório é fábrica (estrada ao lado) // §49: chocadeira é fábrica (estrada ao lado)
 function worldPrecisaEstrada(itemId) {
     if (WORLD_PREDIOS_FABRICA.includes(itemId)) return true;
     // §62: a Farmácia é loja de rua — moradores chegam pela estrada
@@ -2058,7 +2097,7 @@ function worldPrecisaEstrada(itemId) {
     // §63: lojas de rua novas também precisam de estrada (clientes
     // chegam pela rua; em cima do asfalto vale, §59). Pizzaria/
     // sorveteria/floricultura/fábrica têxtil já entram como fábrica.
-    if (itemId === 'loja_roupas' || itemId === 'pet_shop') return true;
+    if (itemId === 'loja_roupas' || itemId === 'pet_shop' || itemId === 'posto_combustivel') return true;
     if (WORLD_RESIDENCIAS[itemId]) return true;
     const item = WORLD_ITEMS[itemId];
     return !!(item && item.casaAnimal && item.casaAnimal !== 'tanque_peixes');
@@ -2078,7 +2117,7 @@ function worldTemEstradaPerto(cells, x, y) {
 function worldEhEstrada(c) {
     return !!c && (c.itemId === 'estrada' || !!c.estradaEmbaixo);
 }
-const WORLD_LOJAS_SOBRE_ESTRADA = ['mercado', 'shopping', 'banco', 'escola', 'hospital', 'centro_comunitario', 'torre_solidcoin', 'farmacia', 'loja_roupas', 'pet_shop']; // §62/§63: lojas de rua também vão em cima do asfalto
+const WORLD_LOJAS_SOBRE_ESTRADA = ['mercado', 'shopping', 'banco', 'escola', 'hospital', 'centro_comunitario', 'torre_solidcoin', 'farmacia', 'loja_roupas', 'pet_shop', 'posto_combustivel']; // §62/§63: lojas de rua também vão em cima do asfalto
 function worldPodeSobreEstrada(itemId) {
     return worldPrecisaEstrada(itemId) || WORLD_LOJAS_SOBRE_ESTRADA.includes(itemId);
 }
@@ -2141,7 +2180,10 @@ const WORLD_PRODUCT_PRICES = {
     // prêmio da fibra/flor; produtos = insumos + custo + consumo do
     // prédio + margem pequena vendendo à cidade (contas §63).
     algodao: 8, tomate: 7, flores: 8, tecido: 30, roupa: 70, pizza: 55,
-    sorvete: 20, buque_flores: 26
+    sorvete: 20, buque_flores: 26,
+    // §78: bruto caro (lendário); refinados com margem sobre o bruto.
+    petroleo_bruto: 35, gasolina: 45, diesel: 42, asfalto: 35,
+    plastico_virgem: 30, carvao: 14, minerio_ferro: 20, ferro: 50, ouro: 260
 };
 const WORLD_PRODUCT_RARITY = {
     pao: 'comum', farinha: 'comum', moveis: 'comum', ovos: 'comum', leite: 'comum',
@@ -2203,6 +2245,9 @@ const WORLD_PRODUCT_RARITY = {
     pomada_babosa: 'incomum', comprimido_natural: 'incomum',
     // §63: colheitas Comum; tecido/roupa/pizza/sorvete Incomum (cadeia
     // mais longa); buquê Comum (montagem simples).
+    petroleo_bruto: 'epico', gasolina: 'raro', diesel: 'raro', asfalto: 'incomum',
+    plastico_virgem: 'incomum', carvao: 'incomum', minerio_ferro: 'incomum',
+    ferro: 'raro', ouro: 'epico',
     algodao: 'comum', tomate: 'comum', flores: 'comum', tecido: 'incomum',
     roupa: 'incomum', pizza: 'incomum', sorvete: 'incomum', buque_flores: 'comum'
 };
@@ -2284,7 +2329,12 @@ const WORLD_PRODUTO_CATEGORIA_COMERCIAL = {
     // (Restaurante). Entram sozinhos nas encomendas (§57).
     algodao: 'emporio', tecido: 'emporio', roupa: 'emporio', buque_flores: 'emporio',
     tomate: 'feira', flores: 'feira',
-    pizza: 'restaurante', sorvete: 'restaurante'
+    pizza: 'restaurante', sorvete: 'restaurante',
+    // §78: petróleo/combustíveis/minérios p/ Marcos (Oficina); asfalto
+    // p/ Roberto (Construção). Entram sozinhos nas encomendas (§57).
+    petroleo_bruto: 'oficina', gasolina: 'oficina', diesel: 'oficina',
+    plastico_virgem: 'oficina', carvao: 'oficina', minerio_ferro: 'oficina',
+    ferro: 'oficina', ouro: 'oficina', asfalto: 'construcao'
 };
 
 // =========================================================================
@@ -3089,6 +3139,98 @@ function worldResumoAgua() {
         bombaEnergia: WORLD_AGUA.bombaEnergia,
         recargaLitrosPorSC: WORLD_AGUA.recargaLitrosPorSC
     };
+}
+
+// =========================================================================
+// --- REPRESA + PETRÓLEO + MINA COMPLETA (25/12/2026, §78) ---
+// Pedido do Amaury (imagem dele): represa mandando água por tubulação
+// SUBTERRÂNEA até o rio/reservatório/caixa d'água; extração de petróleo
+// e mina de todos os minérios com estrada de transporte até a cidade.
+// Represa: guarda até 1.000 L, nasce com 500 L, a chuva enche 50 L/dia
+// (limitado pela capacidade — nada de água infinita) e liberar manda
+// até 100 L por vez (1 energia, 1x por ciclo de 24h) pela tubulação
+// subterrânea para o destino escolhido. Caixa d'Água guarda 200 L e
+// coleta vira recurso água. Transporte: poço e mina completa só
+// coletam com estrada CONECTADA (caminho de estradas vizinhas) até a
+// cidade (residência/mercado/banco/shopping/escola/hospital).
+// =========================================================================
+const WORLD_REPRESA = { capacidade: 1000, inicial: 500, chuvaLitrosDia: 50, vazaoLitros: 100, energia: 1 };
+const WORLD_CAIXA_AGUA = { capacidade: 200 };
+function worldRepresaLitros(c, agoraMs) {
+    if (!c || c.itemId !== 'represa') return 0;
+    const base = (c.represaLitros === null || c.represaLitros === undefined) ? WORLD_REPRESA.inicial : c.represaLitros;
+    const desde = c.ultimaChuvaRepresa ? new Date(c.ultimaChuvaRepresa).getTime()
+        : (c.placedAt ? new Date(c.placedAt).getTime() : (agoraMs || Date.now()));
+    const dias = Math.max(0, Math.floor(((agoraMs || Date.now()) - desde) / WORLD_HARVEST_CYCLE_MS));
+    return Math.max(0, Math.min(WORLD_REPRESA.capacidade, Math.floor(base) + dias * WORLD_REPRESA.chuvaLitrosDia));
+}
+function worldCaixaLitros(c) {
+    if (!c || c.itemId !== 'caixa_dagua') return 0;
+    return Math.max(0, Math.min(WORLD_CAIXA_AGUA.capacidade, Math.floor(c.caixaLitros || 0)));
+}
+function worldDestinosRepresa(cells) {
+    const corpos = worldCorposAgua(cells).map(corpo => ({
+        tipo: 'rio', nome: corpo.nome, x: corpo.lotes[0].x, y: corpo.lotes[0].y,
+        litros: corpo.litros, capacidade: corpo.capacidade,
+        livre: Math.max(0, corpo.capacidade - corpo.litros)
+    }));
+    const reservatorios = (cells || []).filter(c => c.itemId === 'reservatorio_agua').map(c => ({
+        tipo: 'reservatorio', nome: 'Reservatório com Bomba', x: c.x, y: c.y,
+        litros: Math.floor(c.reservatorioLitros || 0), capacidade: WORLD_AGUA.reservatorioCapacidade,
+        livre: Math.max(0, WORLD_AGUA.reservatorioCapacidade - Math.floor(c.reservatorioLitros || 0))
+    }));
+    const caixas = (cells || []).filter(c => c.itemId === 'caixa_dagua').map(c => ({
+        tipo: 'caixa', nome: "Caixa d'Água", x: c.x, y: c.y,
+        litros: worldCaixaLitros(c), capacidade: WORLD_CAIXA_AGUA.capacidade,
+        livre: Math.max(0, WORLD_CAIXA_AGUA.capacidade - worldCaixaLitros(c))
+    }));
+    return [...corpos, ...reservatorios, ...caixas];
+}
+function worldRepresaInfo(celula, cells, agoraMs) {
+    if (!celula || celula.itemId !== 'represa') return null;
+    const litros = worldRepresaLitros(celula, agoraMs);
+    const ultima = celula.ultimaLiberacaoRepresa ? new Date(celula.ultimaLiberacaoRepresa).getTime() : null;
+    const prontoEm = ultima !== null ? ultima + WORLD_HARVEST_CYCLE_MS : null;
+    return {
+        litros, capacidade: WORLD_REPRESA.capacidade,
+        chuvaLitrosDia: WORLD_REPRESA.chuvaLitrosDia,
+        vazaoLitros: WORLD_REPRESA.vazaoLitros, energia: WORLD_REPRESA.energia,
+        cicloPronto: prontoEm === null || agoraMs >= prontoEm, prontoEm,
+        destinos: worldDestinosRepresa(cells)
+    };
+}
+function worldCaixaInfo(celula) {
+    if (!celula || celula.itemId !== 'caixa_dagua') return null;
+    const litros = worldCaixaLitros(celula);
+    return { litros, capacidade: WORLD_CAIXA_AGUA.capacidade, livre: WORLD_CAIXA_AGUA.capacidade - litros };
+}
+// Estrada de transporte conectada: BFS pelas estradas (8 vizinhos)
+// a partir da construção até um prédio da cidade.
+const WORLD_CIDADE_TRANSPORTE = ['casa_simples', 'casa_familia', 'pousada', 'mansao', 'predio', 'mercado', 'banco', 'shopping', 'escola', 'hospital', 'centro_comunitario'];
+function worldTransporteConectado(cells, celula) {
+    if (!celula) return false;
+    const porPos = new Map((cells || []).map(c => [`${c.x},${c.y}`, c]));
+    const vistos = new Set([`${celula.x},${celula.y}`]);
+    const fila = [celula];
+    while (fila.length) {
+        const atual = fila.pop();
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            if (!dx && !dy) continue;
+            const viz = porPos.get(`${atual.x + dx},${atual.y + dy}`);
+            if (!viz || vistos.has(`${viz.x},${viz.y}`)) continue;
+            if (WORLD_CIDADE_TRANSPORTE.includes(viz.itemId)) return true;
+            if (worldEhEstrada(viz)) { vistos.add(`${viz.x},${viz.y}`); fila.push(viz); }
+        }
+    }
+    return false;
+}
+function worldTransporteInfo(celula, cells) {
+    const item = celula && WORLD_ITEMS[celula.itemId];
+    if (!item || !item.transporte) return null;
+    return { precisaTransporte: true, conectado: worldTransporteConectado(cells, celula) };
+}
+function worldMensagemTransporte(nomeItem) {
+    return `Sem estrada de transporte até a cidade: ${nomeItem} precisa de uma estrada conectada (estradas vizinhas formando caminho) até uma casa, mercado, banco ou outro prédio da cidade para transportar a produção. Construa as estradas que faltam (25 SC cada) e colete depois — a produção continua pronta esperando.`;
 }
 
 // =========================================================================
@@ -5745,7 +5887,7 @@ function serializarMundo(world, saldo, req) {
             const remedios = worldSaudeInfoCelula(c, world); // §62: farmácia/hospital
             const loja = worldLojaInfoCelula(c, world); // §63: lojas da vida real
             const banco = c.itemId === 'banco' ? worldBancoInfo(world, agora) : null; // §64
-            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, irrigacao: worldIrrigacaoInfo(c, world.cells, agora), remedios, loja, banco, residuo: worldResiduoInfo(c, agora) };
+            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, irrigacao: worldIrrigacaoInfo(c, world.cells, agora), represa: worldRepresaInfo(c, world.cells, agora), caixaAgua: worldCaixaInfo(c), transporte: worldTransporteInfo(c, world.cells), remedios, loja, banco, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -6311,6 +6453,8 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
             if (item.casaAnimal) novaCelula.moradores = [];
             if (worldEhAgua(itemId)) novaCelula.aguaLitros = worldCapacidadeLitros(itemId); // §54: nasce cheio
             if (itemId === 'reservatorio_agua') novaCelula.reservatorioLitros = 0;
+            if (itemId === 'represa') { novaCelula.represaLitros = WORLD_REPRESA.inicial; novaCelula.ultimaChuvaRepresa = agora; }
+            if (itemId === 'caixa_dagua') novaCelula.caixaLitros = 0;
             world.cells.push(novaCelula);
             world.xp += item.xp;
             world.xpTotal += item.xp;
@@ -6704,7 +6848,7 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
                     const recColheita = recBase
                         ? { ...recBase, quantidade: recBase.quantidade + (bonus ? bonus.quantidade : 0) }
                         : null;
-                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: recColheita, plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null, bonusAdubo: bonus });
+                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: recColheita, producaoExtra: item.producaoExtra || null, semTransporte: !!(item.transporte && !worldTransporteConectado(world.cells, c)), plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null, bonusAdubo: bonus });
                 } else if (WORLD_ANIMAIS[c.itemId]) {
                     const est = worldEstadoAnimal(c, agora);
                     if (est.cicloPronto && est.adulto) {
@@ -6766,6 +6910,9 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
                 return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher neste lote.' });
             }
         }
+        if (unidades.length && unidades.every(u => u.semTransporte)) {
+            return res.status(400).json({ sucesso: false, codigo: 'sem_transporte', mensagem: worldMensagemTransporte((WORLD_ITEMS[unidades[0].itemId] || {}).nome || 'Esta construção') + ' Nada foi debitado.' });
+        }
         if (!unidades.length) return res.status(400).json({ sucesso: false, mensagem: 'Nada pronto para colher agora. A produção leva 24h.' });
 
         // Teto diário de colheita (soma das colheitas de hoje no extrato).
@@ -6781,6 +6928,7 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
         const colhidos = [];
         let totalSC = 0;
         for (const u of unidades) {
+            if (u.semTransporte) continue; // §78: sem estrada de transporte, fica pronto
             if (totalSC + u.producao > restanteTeto) continue;
             colhidos.push(u);
             totalSC += u.producao;
@@ -6798,6 +6946,7 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
             if (u.producaoRecurso) {
                 creditosRecurso.push({ inventario: u.producaoRecurso.inventario, chave: u.producaoRecurso.chave, quantidade: u.producaoRecurso.quantidade });
             }
+            for (const extra of (u.producaoExtra || [])) creditosRecurso.push({ ...extra });
             if (u.plantaSemente && u.sementeId) {
                 const creditoSemente = { inventario: 'produtos', chave: u.sementeId, quantidade: 1 };
                 creditosRecurso.push(creditoSemente);
@@ -6956,7 +7105,7 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
                     const bonus = (worldEhPlantaSemente(c.itemId) && item.producaoRecurso) ? worldBonusAdubo(c) : null;
                     const recBase = WORLD_ANIMAIS[c.itemId] ? worldProducaoRecursoAnimal(c.itemId, c.sexo, null) : item.producaoRecurso;
                     const recColheita = recBase ? { ...recBase, quantidade: recBase.quantidade + (bonus ? bonus.quantidade : 0) } : null;
-                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: recColheita, plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null, bonusAdubo: bonus });
+                    unidades.push({ celula: c, moradorIdx: null, itemId: c.itemId, producao: item.producao || 0, producaoRecurso: recColheita, producaoExtra: item.producaoExtra || null, semTransporte: !!(item.transporte && !worldTransporteConectado(world.cells, c)), plantaSemente: worldEhPlantaSemente(c.itemId), sementeId: worldEhPlantaSemente(c.itemId) ? 'semente_' + c.itemId : null, bonusAdubo: bonus });
                 } else if (WORLD_ANIMAIS[c.itemId]) {
                     const est = worldEstadoAnimal(c, agora);
                     if (est.cicloPronto && est.adulto) {
@@ -6973,8 +7122,9 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
         let restanteTetoColheita = WORLD_DAILY_HARVEST_CAP_SC - (((colhidoHojeAgg[0] && colhidoHojeAgg[0].total) || 0));
         let saldoAdmin = admin ? admin.saldo : 0;
         const colhidos = [];
-        let scColheita = 0, ficaramColheita = 0;
+        let scColheita = 0, ficaramColheita = 0, ficaramTransporte = 0;
         for (const u of unidades) {
+            if (u.semTransporte) { ficaramTransporte++; continue; } // §78
             if (u.producao > restanteTetoColheita || (!ehAdmin && u.producao > saldoAdmin)) { ficaramColheita++; continue; }
             colhidos.push(u);
             scColheita += u.producao;
@@ -6985,6 +7135,7 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
         const bonusAduboColhidos = [];
         for (const u of colhidos) {
             if (u.producaoRecurso) creditos.push({ inventario: u.producaoRecurso.inventario, chave: u.producaoRecurso.chave, quantidade: u.producaoRecurso.quantidade });
+            for (const extra of (u.producaoExtra || [])) creditos.push({ ...extra });
             if (u.plantaSemente && u.sementeId) {
                 creditos.push({ inventario: 'produtos', chave: u.sementeId, quantidade: 1 });
                 sementesGanhas.push({ sementeId: u.sementeId, itemId: u.itemId, nome: worldNomeSemente(u.itemId), quantidade: 1, x: u.celula.x, y: u.celula.y });
@@ -7003,6 +7154,7 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
             world.totalHarvestedSC += scColheita;
             partes.push(`colheita de ${colhidos.length} ${colhidos.length === 1 ? 'item' : 'itens'} (+${scColheita} SC)`);
         }
+        if (ficaramTransporte > 0) ficaram.push(`${ficaramTransporte} ${ficaramTransporte === 1 ? 'produção ficou' : 'produções ficaram'} esperando estrada de transporte conectada até a cidade (petróleo/mina completa)`);
         if (ficaramColheita > 0) ficaram.push(`${ficaramColheita} ${ficaramColheita === 1 ? 'item pronto ficou' : 'itens prontos ficaram'} para depois (teto diário de colheita de ${WORLD_DAILY_HARVEST_CAP_SC} SC ou tesouraria)`);
 
         // ---- 2) Produções de fábrica prontas (mesma regra do
@@ -7281,6 +7433,97 @@ app.post('/api/world/reservatorio/coletar', checkAuthenticated, worldTravaColhei
     }
 });
 
+
+
+// POST /api/world/represa/liberar { x, y, destino, dx, dy } — §78:
+// tubulação subterrânea da represa até rio/lago, reservatório ou
+// caixa d'água. Até 100 L, 1 energia, 1x por ciclo de 24h.
+app.post('/api/world/represa/liberar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10), y = parseInt(req.body.y, 10);
+        const destino = String(req.body.destino || '');
+        const dx = parseInt(req.body.dx, 10), dy = parseInt(req.body.dy, 10);
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula || celula.itemId !== 'represa') return res.status(400).json({ sucesso: false, mensagem: 'Toque numa Represa para liberar a água.' });
+        const agora = Date.now();
+        const info = worldRepresaInfo(celula, world.cells, agora);
+        if (!info.cicloPronto) return res.status(400).json({ sucesso: false, codigo: 'represa_em_ciclo', mensagem: `A represa já liberou água neste ciclo — libera de novo em ${Math.max(1, Math.ceil((info.prontoEm - agora) / 3600000))}h (1x por ciclo de 24h). Nada foi debitado.` });
+        if (info.litros <= 0) return res.status(400).json({ sucesso: false, codigo: 'represa_vazia', mensagem: `A represa está vazia — a chuva enche ${WORLD_REPRESA.chuvaLitrosDia} litros por dia. Nada foi debitado.` });
+        const alvo = info.destinos.find(d => d.tipo === destino && d.x === dx && d.y === dy)
+            || info.destinos.filter(d => d.tipo === destino && d.livre > 0).sort((a, b) => b.livre - a.livre)[0];
+        if (!alvo) return res.status(400).json({ sucesso: false, codigo: 'sem_destino', mensagem: 'Não há destino para a água da represa: construa um rio/lago, um Reservatório com Bomba ou uma Caixa d\'Água primeiro. Nada foi debitado.' });
+        if (alvo.livre <= 0) return res.status(400).json({ sucesso: false, codigo: 'destino_cheio', mensagem: `O destino (${alvo.nome}) já está cheio (${alvo.litros}/${alvo.capacidade} litros). Nada foi debitado.` });
+        const quantidade = Math.min(WORLD_REPRESA.vazaoLitros, info.litros, alvo.livre);
+        await obterInventarioMundo(req.session.user.id);
+        const debitou = await inventarioDebitarCondicional(req.session.user.id,
+            [{ inventario: 'recursos', chave: 'energia', quantidade: WORLD_REPRESA.energia }]);
+        if (!debitou) return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `Falta energia para abrir as comportas: precisa de ${WORLD_REPRESA.energia} energia. ${worldDicaFaltaRecurso('energia')} Nada foi debitado.` });
+        try {
+            celula.represaLitros = info.litros - quantidade;
+            celula.ultimaChuvaRepresa = new Date(agora);
+            celula.ultimaLiberacaoRepresa = new Date(agora);
+            if (alvo.tipo === 'rio') {
+                const corpo = worldCorpoDaCelula(world.cells, world.cells.find(c => c.x === alvo.x && c.y === alvo.y));
+                let restante = quantidade;
+                while (restante > 0) {
+                    let avancou = false;
+                    for (const lote of corpo.lotes) {
+                        if (restante <= 0) break;
+                        const litros = worldLitrosCelula(lote);
+                        if (litros < worldCapacidadeLitros(lote.itemId)) { lote.aguaLitros = litros + 1; restante--; avancou = true; }
+                    }
+                    if (!avancou) break;
+                }
+            } else if (alvo.tipo === 'reservatorio') {
+                const c = world.cells.find(cc => cc.x === alvo.x && cc.y === alvo.y);
+                c.reservatorioLitros = Math.floor(c.reservatorioLitros || 0) + quantidade;
+            } else {
+                const c = world.cells.find(cc => cc.x === alvo.x && cc.y === alvo.y);
+                c.caixaLitros = worldCaixaLitros(c) + quantidade;
+            }
+            world.xp += WORLD_HARVEST_XP; world.xpTotal += WORLD_HARVEST_XP;
+            processarSubidaDeNivelMundo(world);
+            world.updatedAt = new Date();
+            await world.save();
+        } catch (eSalvar) {
+            await inventarioCreditar(req.session.user.id, [{ inventario: 'recursos', chave: 'energia', quantidade: WORLD_REPRESA.energia }]);
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao liberar a água. Sua energia foi devolvida.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        res.json({ sucesso: true, mensagem: `Comportas abertas! A tubulação subterrânea levou ${quantidade} litros da represa até ${alvo.nome === 'Rio' || alvo.nome === 'Lago' ? 'o ' + alvo.nome.toLowerCase() : alvo.nome} (represa agora com ${celula.represaLitros}/${WORLD_REPRESA.capacidade} L), usando ${WORLD_REPRESA.energia} energia.`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, litrosLiberados: quantidade, destino: alvo.tipo });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao liberar a água da represa.' });
+    }
+});
+
+// POST /api/world/caixa-dagua/coletar { x, y } — §78: água guardada
+// na Caixa d'Água vira recurso água no inventário.
+app.post('/api/world/caixa-dagua/coletar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10), y = parseInt(req.body.y, 10);
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula || celula.itemId !== 'caixa_dagua') return res.status(400).json({ sucesso: false, mensagem: "Toque numa Caixa d'Água para coletar a água guardada." });
+        const guardado = worldCaixaLitros(celula);
+        if (guardado <= 0) return res.status(400).json({ sucesso: false, mensagem: "A Caixa d'Água está vazia — libere água da Represa para ela pela tubulação subterrânea." });
+        celula.caixaLitros = 0;
+        world.updatedAt = new Date();
+        await world.save();
+        await obterInventarioMundo(req.session.user.id);
+        await inventarioCreditar(req.session.user.id, [{ inventario: 'recursos', chave: 'agua', quantidade: guardado }]);
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        res.json({ sucesso: true, mensagem: `Você coletou ${guardado} águas da Caixa d'Água para o inventário!`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, recursosColhidos: [{ inventario: 'recursos', chave: 'agua', quantidade: guardado }] });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: "Erro ao coletar a água da Caixa d'Água." });
+    }
+});
 
 // POST /api/world/irrigacao/ligar { x, y } — §74: liga a Irrigação
 // Automática agora (plantou depois da rotina do dia, recarregou o rio
@@ -9831,7 +10074,7 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
                 const casa = worldCasaInfo(c, agora);
                 // plantio (estágio) só para a visita desenhar o lote plantado
                 // com o mesmo verde da cidade (terra/verdes, 15/12/2026).
-                return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora), irrigacao: worldIrrigacaoInfo(c, world.cells, agora), remedios: worldSaudeInfoCelula(c, world), loja: worldLojaInfoCelula(c, world) };
+                return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora), irrigacao: worldIrrigacaoInfo(c, world.cells, agora), represa: worldRepresaInfo(c, world.cells, agora), caixaAgua: worldCaixaInfo(c), transporte: worldTransporteInfo(c, world.cells), remedios: worldSaudeInfoCelula(c, world), loja: worldLojaInfoCelula(c, world) };
             })
         } });
     } catch (e) {
@@ -13816,6 +14059,16 @@ function solidBotResponderWorld(mensagem) {
     // Expansão do campo após o nível 10 (§73)
     if (tem('expandir', 'expansao', 'comprar lote', 'campo maior', 'aumentar a cidade', 'aumentar o campo', 'mais lotes', 'gramado')) {
         return "🗺️ **Expansão do campo:** a partir do **nível 10**, sua cidade já ocupa o campo inteiro 12×12 — e aí você pode **comprar lotes verdes ao redor**, um a um, sempre encostados no seu campo. Toque num lote verde com o preço escrito nele e use **Comprar lote** no balão.\n\nO **1º lote custa 500 SC** e cada próximo sobe **100 SC**, até o teto de **5.000 SC** por lote (máximo de **1.000 lotes** de expansão). Depois de comprado, o lote verde vira terra livre normal: dá para plantar, construir e mover construções para lá. Bora deixar a cidade gigante?";
+    }
+    // Represa, petróleo e mina completa (§78) — antes de água/mercado
+    if (tem('represa', 'tubulacao', 'caixa dagua', "caixa d'agua", 'comporta')) {
+        return "🌊 **Represa (item Épico, 5.000 SC, nível 9):** guarda até **1.000 litros**, nasce com 500 e a **chuva enche 50 litros por dia**. Toque nela e libere até **100 litros por ciclo** (1 energia) — a água vai por **tubulação subterrânea** até o **rio/lago**, o **Reservatório com Bomba** ou a **Caixa d'Água** (800 SC, nível 5, guarda 200 litros para coletar quando quiser). É a reserva de água da cidade grande: rio secando e irrigação esperando nunca mais!";
+    }
+    if (tem('petroleo', 'gasolina', 'diesel', 'refinaria', 'posto de combustivel', 'asfalto', 'plastico virgem')) {
+        return "🛢️ **Petróleo no SolidWorld:** a **Extração de Petróleo** (item Lendário, 8.000 SC, nível 10 — o mais difícil de conseguir, como na vida real) produz **2 petróleo bruto + 10 SC por ciclo**. Atenção: ela só coleta com **estrada de transporte conectada até a cidade** (estradas vizinhas formando caminho até uma casa ou prédio) — sem estrada, a produção fica esperando.\n\nNa **Refinaria** (Épica, 5.000 SC, nível 9) o bruto vira **gasolina, diesel, asfalto e plástico virgem**. Abasteça o **Posto de Combustível** (2.500 SC, nível 8) e os moradores compram gasolina e diesel todo dia. Ouro negro da sua cidade!";
+    }
+    if (tem('mina completa', 'todos os minerios', 'carvao', 'minerio de ferro', 'ouro', 'ferro')) {
+        return "⛏️ **Mina de Todos os Minérios (item Épico, 6.000 SC, nível 9):** a mina completa da cidade — por ciclo rende **2 carvão + 2 pedra + 1 metal + 1 minério de ferro + 8 SC**, e dentro dela você funde **ferro** (minério + carvão) e refina **ouro** (metais nobres + quartzo).\n\nComo o petróleo, ela só coleta com **estrada de transporte conectada até a cidade**. Junto com a Mina de Pedra, a Mina de Metal e a Mina Profunda, sua cidade tem todos os minérios!";
     }
     // Irrigação automática (§74) — antes de plantar/regar genérico
     if (tem('irrigacao', 'irrigar', 'aspersor', 'regar sozinho', 'rega automatica', 'regar automatico')) {

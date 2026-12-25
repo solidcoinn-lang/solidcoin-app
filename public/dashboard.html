@@ -3272,7 +3272,7 @@
         const WORLD_LOJA_ANIMAIS = ['galinha', 'peixe', 'ovelha', 'porco', 'vaca', 'cavalo',
             // Ampliação 10/12/2026: mais animais.
             'pato', 'tilapia', 'coelho', 'abelha', 'peru', 'cabra', 'gato', 'cachorro'];
-        const WORLD_LOJA_ENERGIA_AGUA = ['rio', 'lago', 'reservatorio_agua', 'irrigacao_automatica', 'solar', 'eolica']; // §74: irrigação // §54: reservatório com bomba
+        const WORLD_LOJA_ENERGIA_AGUA = ['rio', 'lago', 'reservatorio_agua', 'irrigacao_automatica', 'represa', 'caixa_dagua', 'solar', 'eolica']; // §78: represa + caixa // §74: irrigação // §54: reservatório com bomba
         const WORLD_LOJA_PRODUCAO = ['moinho', 'padaria', 'serraria', 'marcenaria', 'fabrica', 'reciclagem', 'mina_pedra', 'mina_metal', 'restaurante',
             // Ampliação 10/12/2026: queijaria (receita do queijo).
             'queijaria',
@@ -3292,7 +3292,9 @@
             // a farmácia é loja (Construções, como mercado/hospital).
             'laboratorio_farmaceutico',
             // Vida real (§63): fábrica têxtil + lojas que fabricam.
-            'fabrica_textil', 'pizzaria', 'sorveteria', 'floricultura'];
+            'fabrica_textil', 'pizzaria', 'sorveteria', 'floricultura',
+            // §78: petróleo e mina completa (posto é loja: Construções).
+            'poco_petroleo', 'refinaria', 'mina_completa'];
         const WORLD_LOJA_ESPECIAIS = ['torre_solidcoin'];
         // Ração própria por animal (15/12/2026, Fase B): agrupamento de
         // exibição do inventário, da venda à cidade e do select de
@@ -3322,7 +3324,8 @@
             { id: 'saude', nome: 'Plantas medicinais e remédios', chaves: ['camomila', 'hortela', 'erva_cidreira', 'babosa', 'gengibre', 'cha_medicinal', 'xarope_medicinal', 'pomada_babosa', 'comprimido_natural'] },
             { id: 'carnes', nome: 'Carnes e subprodutos', chaves: ['carne_frango', 'carne_pato', 'carne_peru', 'carne_coelho', 'carne_suina', 'carne_cabra', 'carne_ovelha', 'carne_bovina', 'penas', 'ossos', 'couro', 'couro_macio'] },
             { id: 'reciclagem', nome: 'Reciclagem e adubo', chaves: ['residuo_organico', 'residuo_reciclavel', 'adubo_organico', 'biogas', 'plastico_reciclado', 'papel_reciclado', 'sucata_metal', 'vidro_reciclado', 'cano_pvc', 'vedacao_borracha', 'motor_eletrico'] },
-            { id: 'mineracao', nome: 'Mineração', chaves: ['brita_areia', 'argila', 'calcario', 'quartzo', 'marmore', 'cobre', 'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto'] },
+            { id: 'mineracao', nome: 'Mineração', chaves: ['brita_areia', 'argila', 'calcario', 'quartzo', 'marmore', 'cobre', 'aluminio', 'metal_nobre', 'cimento', 'blocos_concreto', 'carvao', 'minerio_ferro', 'ferro', 'ouro'] },
+            { id: 'petroleo', nome: 'Petróleo e combustíveis', chaves: ['petroleo_bruto', 'gasolina', 'diesel', 'asfalto', 'plastico_virgem'] },
             { id: 'recursos', nome: 'Recursos', chaves: ['agua', 'energia', 'madeira', 'pedra', 'metal'] },
             { id: 'produtos', nome: 'Produtos da cidade', chaves: ['pao', 'queijo', 'bolo', 'suco', 'geleia', 'mel', 'la', 'cera', 'vela', 'tabuas', 'moveis', 'moveis_luxo', 'mesa', 'cadeira', 'cerca', 'doce_leite', 'pao_mel', 'bolo_fuba', 'torta_frutas', 'prato_feito', 'peixada', 'caixote', 'sabao', 'vidro', 'ferramentas',
                 // Fase 2: pratos/embutidos e dependentes da fábrica.
@@ -4694,6 +4697,10 @@
                 // Vida real (§63): nomes curtos das construções novas.
                 .replace(/^Fábrica Têxtil$/, 'Têxtil')
                 .replace(/^Loja de Roupas$/, 'Loja Roupas')
+                .replace(/^Extração de Petróleo$/, 'Petróleo')
+                .replace(/^Mina de Todos os Minérios$/, 'Mina Completa')
+                .replace(/^Posto de Combustível$/, 'Posto')
+                .replace(/^Caixa d'Água$/, 'Caixa Água')
                 .replace(/ Pequena$/, ' Pq').replace(/ Pequeno$/, ' Pq')
                 .replace(/ Média$/, ' Md').replace(/ Médio$/, ' Md')
                 .replace(/ Grande$/, ' Gd');
@@ -4716,7 +4723,7 @@
             if (!item || !item.nome || c.itemId === 'estrada') return '';
             const cat = worldCategoriaItem(c.itemId);
             if (cat !== 'construcoes' && cat !== 'producao' && cat !== 'especiais'
-                && c.itemId !== 'eolica' && !c.casa && !c.residencia) return '';
+                && c.itemId !== 'eolica' && c.itemId !== 'represa' && c.itemId !== 'caixa_dagua' && !c.casa && !c.residencia) return ''; // §78: represa/caixa com nome
             return `<span class="world-iso-rotulo">${worldEsc(worldNomeCurtoLote(item.nome))}</span>`;
         }
 
@@ -4747,9 +4754,23 @@
                 if (c.remedios) selo = { texto: c.remedios.total + '/' + c.remedios.capacidade, classe: 'world-casa-selo world-remedios-selo' + (c.remedios.total <= 0 ? ' world-remedios-selo-vazio' : '') };
                 // §63: selo do estoque das lojas da vida real.
                 if (c.loja) selo = { texto: c.loja.total + '/' + c.loja.capacidade, classe: 'world-casa-selo world-remedios-selo' + (c.loja.total <= 0 ? ' world-remedios-selo-vazio' : '') };
+                // §78: selo de litros da represa e da caixa d'água.
+                if (c.represa) selo = { texto: c.represa.litros + '/' + c.represa.capacidade + 'L', classe: 'world-casa-selo world-reservatorio-selo' + (c.represa.litros <= 0 ? ' world-remedios-selo-vazio' : '') };
+                if (c.caixaAgua) selo = { texto: c.caixaAgua.litros + '/' + c.caixaAgua.capacidade + 'L', classe: 'world-casa-selo world-reservatorio-selo' };
                 if (!selo) return;
                 const centro = centroFn(c.x, c.y);
                 html += '<span class="' + selo.classe + '" style="left:' + centro.x.toFixed(1) + 'px;top:' + (centro.y - 39).toFixed(1) + 'px">' + worldEsc(selo.texto) + '</span>';
+            });
+            // §78: tubulação SUBTERRÂNEA da represa até o destino mais
+            // perto (rio/lago, reservatório ou caixa) — linha tracejada
+            // azul discreta, por baixo dos desenhos, sem poluir o mapa.
+            (cells || []).filter(c => c.represa).forEach(c => {
+                const destinos = (c.represa.destinos || []).filter(d => d.livre > 0);
+                const alvo = destinos.sort((a, b) => (Math.abs(a.x - c.x) + Math.abs(a.y - c.y)) - (Math.abs(b.x - c.x) + Math.abs(b.y - c.y)))[0]
+                    || (c.represa.destinos || [])[0];
+                if (!alvo) return;
+                const a = centroFn(c.x, c.y), b = centroFn(alvo.x, alvo.y);
+                html += '<svg class="world-tubulacao" aria-hidden="true"><line x1="' + a.x.toFixed(1) + '" y1="' + (a.y + 6).toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + (b.y + 6).toFixed(1) + '" stroke="#2b7fb8" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round" opacity="0.55"/><circle cx="' + a.x.toFixed(1) + '" cy="' + (a.y + 6).toFixed(1) + '" r="3.5" fill="#14608a" opacity="0.7"/><circle cx="' + b.x.toFixed(1) + '" cy="' + (b.y + 6).toFixed(1) + '" r="3.5" fill="#14608a" opacity="0.7"/></svg>';
             });
             const aguas = (cells || []).filter(c => c.itemId === 'rio' || c.itemId === 'lago');
             const porPos = {};
@@ -4835,6 +4856,33 @@
                 ? `<strong>${i.plantacoesPrecisando} ${i.plantacoesPrecisando === 1 ? 'plantação precisa' : 'plantações precisam'} de rega hoje</strong> (${i.litrosNecessarios} ${i.litrosNecessarios === 1 ? 'litro' : 'litros'}).`
                 : 'Nenhuma plantação precisa de rega agora.';
             return `<p class="world-agua-linha">${worldIconesBotaoHtml(['irrigacao_automatica'])} Rega <strong>sozinha todas as plantações</strong> todo dia ao abrir o jogo: <strong>1 litro por plantação</strong> + <strong>${i.energiaPorIrrigacao} energia</strong> por irrigação (você tem ${worldQtdEnergia()} energia). ${fonte} ${precisando}</p>`;
+        }
+
+        // Blocos §78 (balão e Detalhes): represa, caixa d'água e o
+        // estado da estrada de transporte (petróleo/mina completa).
+        function worldBlocoRepresa(x, y, c) {
+            const r = c.represa;
+            if (!r) return '';
+            const pct = r.capacidade ? r.litros / r.capacidade * 100 : 0;
+            const destinos = (r.destinos || []).length
+                ? 'Destinos da tubulação: ' + r.destinos.map(d => `<strong>${worldEsc(d.nome)}</strong> (${d.litros}/${d.capacidade} L)`).join(', ') + '.'
+                : 'Sem destino ainda: construa um rio/lago, um Reservatório com Bomba ou uma Caixa d\'Água.';
+            return `<p class="world-agua-linha">${worldIconesBotaoHtml(['represa'])} Guardado: <strong>${r.litros}/${r.capacidade} litros</strong> — a <strong>chuva enche ${r.chuvaLitrosDia} L por dia</strong>. Libere até <strong>${r.vazaoLitros} L por ciclo</strong> (1 energia; você tem ${worldQtdEnergia()}) pela <strong>tubulação subterrânea</strong> (linha tracejada azul no mapa). ${destinos}</p>`
+                + worldBarraProgresso(pct, `Represa: ${r.litros}/${r.capacidade} litros`, 'world-xp-fill-azul');
+        }
+        function worldBlocoCaixaAgua(x, y, c) {
+            const cx = c.caixaAgua;
+            if (!cx) return '';
+            const pct = cx.capacidade ? cx.litros / cx.capacidade * 100 : 0;
+            return `<p class="world-agua-linha">${worldIconesBotaoHtml(['caixa_dagua'])} Guardado: <strong>${cx.litros}/${cx.capacidade} litros</strong>. A Represa enche a caixa pela tubulação subterrânea; colete a água para o inventário quando quiser.</p>`
+                + worldBarraProgresso(pct, `Caixa d'Água: ${cx.litros}/${cx.capacidade} litros`, 'world-xp-fill-azul');
+        }
+        function worldBlocoTransporte(x, y, c) {
+            const t = c.transporte;
+            if (!t) return '';
+            return t.conectado
+                ? `<p class="world-agua-linha">${worldIconesBotaoHtml(['estrada'])} <strong>Estrada de transporte conectada</strong> até a cidade — a produção chega e pode ser coletada.</p>`
+                : `<p class="world-agua-linha" style="color:#ffb74d;">${worldIconesBotaoHtml(['estrada'])} <strong>Sem estrada de transporte:</strong> ligue esta construção à cidade com estradas vizinhas formando um caminho até uma casa, mercado, banco, escola, hospital ou centro. Sem o caminho, a produção fica pronta mas <strong>não coleta</strong>.</p>`;
         }
         // Bloco da Farmácia/Hospital (§62, balão e Detalhes): estoque de
         // remédios, demanda dos moradores, preço de varejo e botões de
@@ -5021,11 +5069,11 @@
                 worldMostrarMsg('Erro de conexão.', true);
             }
         }
-        async function worldAcaoAgua(rota, x, y, som) {
+        async function worldAcaoAgua(rota, x, y, som, extra) {
             try {
                 const res = await fetch(rota, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ x, y })
+                    body: JSON.stringify(Object.assign({ x, y }, extra || {}))
                 });
                 const data = await res.json();
                 if (data.sucesso) {
@@ -5055,6 +5103,8 @@
         function worldBombearReservatorio(x, y) { worldAcaoAgua('/api/world/reservatorio/bombear', x, y, 'agua'); }
         function worldColetarReservatorio(x, y) { worldAcaoAgua('/api/world/reservatorio/coletar', x, y, 'coletar'); }
         function worldLigarIrrigacao(x, y) { worldAcaoAgua('/api/world/irrigacao/ligar', x, y, 'agua'); }
+        function worldLiberarRepresa(x, y, destino, dx, dy) { worldAcaoAgua('/api/world/represa/liberar', x, y, 'agua', { destino, dx, dy }); }
+        function worldColetarCaixaAgua(x, y) { worldAcaoAgua('/api/world/caixa-dagua/coletar', x, y, 'coletar'); }
 
         // Desenha a cidade isométrica (substitui a grade quadrada). A câmera
         // é preservada entre redesenhos; só centraliza na primeira vez.
@@ -6905,6 +6955,34 @@
                     acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['irrigacao_automatica', 'energia'])} Irrigar agora (${i.plantacoesPrecisando} ${i.plantacoesPrecisando === 1 ? 'plantação' : 'plantações'} • ${Math.min(i.litrosNecessarios, i.corpoLitros)} L • ${i.energiaPorIrrigacao} energia)`, fundo: '#2b7fb8', disponivel: true, onclick: `worldLigarIrrigacao(${x}, ${y})` }));
                 }
             }
+
+            // ---------- Represa, Caixa d'Água e transporte (§78) ----------
+            const blocoRepresa = c.represa ? worldBlocoRepresa(x, y, c) : '';
+            const blocoCaixaAgua = c.caixaAgua ? worldBlocoCaixaAgua(x, y, c) : '';
+            const blocoTransporte = c.transporte ? worldBlocoTransporte(x, y, c) : '';
+            if (c.represa) {
+                const r = c.represa;
+                const energia = worldQtdEnergia();
+                if (!(r.destinos || []).length) {
+                    acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['represa'])} Liberar água (sem destino)`, fundo: '#2b7fb8', disponivel: false, motivo: "Não há destino para a água: construa um rio/lago, um Reservatório com Bomba ou uma Caixa d'Água primeiro." }));
+                } else {
+                    r.destinos.forEach(d => {
+                        const qtd = Math.min(r.vazaoLitros, r.litros, d.livre);
+                        const rotulo = `${worldIconesBotaoHtml(['represa', 'agua'])} Liberar ${qtd > 0 ? qtd : r.vazaoLitros} L para ${worldEsc(d.nome)} (${d.litros}/${d.capacidade} L)`;
+                        if (!r.cicloPronto) acoes.push(worldBotaoAcao({ rotulo, fundo: '#2b7fb8', disponivel: false, motivo: `A represa já liberou água neste ciclo — libera de novo ${r.prontoEm ? worldFormatarFalta(r.prontoEm - Date.now()) : 'no próximo ciclo'} (1x por ciclo de 24h).` }));
+                        else if (r.litros <= 0) acoes.push(worldBotaoAcao({ rotulo, fundo: '#2b7fb8', disponivel: false, motivo: `A represa está vazia — a chuva enche ${r.chuvaLitrosDia} litros por dia.` }));
+                        else if (d.livre <= 0) acoes.push(worldBotaoAcao({ rotulo, fundo: '#2b7fb8', disponivel: false, motivo: `${d.nome} já está cheio (${d.litros}/${d.capacidade} litros).` }));
+                        else if (energia < r.energia) acoes.push(worldBotaoAcao({ rotulo, fundo: '#2b7fb8', disponivel: false, motivo: `Falta energia para abrir as comportas: precisa de ${r.energia} energia (você tem ${energia}). ${worldDicaFaltaRecurso('energia')}` }));
+                        else acoes.push(worldBotaoAcao({ rotulo: rotulo + ` • ${r.energia} energia`, fundo: '#2b7fb8', disponivel: true, onclick: `worldLiberarRepresa(${x}, ${y}, '${d.tipo}', ${d.x}, ${d.y})` }));
+                    });
+                }
+            }
+            if (c.caixaAgua) {
+                const cx = c.caixaAgua;
+                acoes.push(cx.litros > 0
+                    ? worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['agua'])} Coletar água guardada (+${cx.litros} águas)`, fundo: '#22c55e', cor: '#000', disponivel: true, onclick: `worldColetarCaixaAgua(${x}, ${y})` })
+                    : worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['agua'])} Coletar água guardada (vazia)`, fundo: '#22c55e', cor: '#000', disponivel: false, motivo: "A Caixa d'Água está vazia — libere água da Represa para ela pela tubulação subterrânea." }));
+            }
             // ---------- Chocadeira épica (§49) ----------
             const blocoChocadeira = c.chocadeira ? worldBlocoChocadeira(x, y, c) : '';
             // ---------- Farmácia/Hospital: estoque de remédios (§62) ----------
@@ -6921,7 +6999,7 @@
             }
 
             // ---------- Nada para fazer (serviço/decoração) ----------
-            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoIrrigacao || blocoRemedios || blocoLoja || blocoBanco;
+            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoIrrigacao || blocoRemedios || blocoLoja || blocoBanco || blocoRepresa || blocoCaixaAgua || blocoTransporte;
             if (!temAcao) {
                 acoes.push('<p style="text-align:center;">Nada para fazer aqui agora — este item é serviço e decoração da sua cidade. Ele ajuda os moradores a ficarem felizes.</p>');
             }
@@ -7023,6 +7101,9 @@
                     : (c.banco ? `<p>${prod}</p>${blocoBanco}`
                     : (c.loja ? `<p>${prod}</p>${blocoLoja}`
                     : (c.agua ? `${blocoAgua}`
+                    : (c.represa ? `${blocoRepresa}`
+                    : (c.caixaAgua ? `${blocoCaixaAgua}`
+                    : (c.transporte ? `<p>${prod}</p>${prodRec}${blocoTransporte}`
                     : (c.irrigacao ? `${blocoIrrigacao}`
                     : (c.reservatorio ? `${blocoReservatorio}`
                     : (c.chocadeira ? `<p>${prod}</p>${blocoChocadeira}`
@@ -7033,7 +7114,7 @@
                     // o papel no balão, acima das receitas/coleta.
                     : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
                         ? `<p>${prod}</p>${prodRec}`
-                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))))))))))));
+                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`)))))))))))))));
                 const resumoBalaoFinal = resumoBalao + blocoConsumoPredio + blocoSemEstrada;
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
@@ -7043,7 +7124,7 @@
                     </div>
                     <div class="world-balao-corpo">
                         ${resumoBalaoFinal}
-                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio || c.irrigacao || c.remedios || c.loja || c.banco) ? '' : `<p>${status}</p>`}
+                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio || c.irrigacao || c.remedios || c.loja || c.banco || c.represa || c.caixaAgua || c.transporte) ? '' : `<p>${status}</p>`}
                         <div class="world-o-que-fazer">
                             <h5>O QUE FAZER AQUI</h5>
                             <div id="world-balao-msg" class="world-insp-msg" role="alert"></div>
@@ -7071,6 +7152,9 @@
                 ${blocoAgua}
                 ${blocoReservatorio}
                 ${blocoIrrigacao}
+                ${blocoRepresa}
+                ${blocoCaixaAgua}
+                ${blocoTransporte}
                 ${blocoRemedios}
                 ${blocoLoja}
                 ${blocoChocadeira}
@@ -7934,6 +8018,13 @@
                 else if (id === 'pet_shop') fase2Linha = `<div class="world-shop-prod" style="color:#f6cf8f;">Ração de gato/cachorro para os moradores: até 4/dia do seu estoque • +5% no aluguel</div>`;
                 else if (id === 'banco') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épico: cofre com juros de 1%/dia sobre o SC guardado (teto 50 SC/dia) • cofre com 1.000+ SC dá +10% no aluguel • serviço de Dinheiro</div>`;
                 else if (id === 'shopping') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épico: shopping da cidade — moradores compram até 10 itens/dia da vitrine (varejo cidade +40%, teto próprio 150 SC/dia) • abastecido conta como Lazer e dá +10% no aluguel</div>`;
+                // §78: represa/caixa, petróleo e mina completa na carta.
+                else if (id === 'represa') fase2Linha = `<div class="world-shop-prod" style="color:#a8dcf9;">Épica: guarda 1.000 L (chuva +50 L/dia) e manda até 100 L/ciclo pela tubulação subterrânea ao rio, reservatório ou caixa d'água</div>`;
+                else if (id === 'caixa_dagua') fase2Linha = `<div class="world-shop-prod" style="color:#a8dcf9;">Guarda 200 L da represa para coletar quando quiser</div>`;
+                else if (id === 'poco_petroleo') fase2Linha = `<div class="world-shop-prod" style="color:#f6d365;">Lendário: 2 petróleo bruto + 10 SC por ciclo • precisa de estrada de transporte conectada até a cidade para coletar</div>`;
+                else if (id === 'refinaria') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épica: petróleo bruto vira gasolina, diesel, asfalto e plástico virgem</div>`;
+                else if (id === 'posto_combustivel') fase2Linha = `<div class="world-shop-prod" style="color:#f2b8b5;">Moradores compram até 5 combustíveis/dia do seu estoque (gasolina e diesel) • +5% no aluguel</div>`;
+                else if (id === 'mina_completa') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épica: 2 carvão + 2 pedra + 1 metal + 1 minério de ferro + 8 SC por ciclo, funde ferro e ouro • precisa de estrada de transporte até a cidade</div>`;
                 else if (id === 'hospital') fase2Linha = `<div class="world-shop-prod" style="color:#b9f0c9;">Serviço de Saúde • consome até 3 remédios/dia do estoque atendendo os moradores • abastecido dá +10% no aluguel</div>`;
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
                     <span class="world-shop-sprite">${worldSprite(id, 46)}</span>
@@ -8626,6 +8717,11 @@
             cimento: 'Cimento e Tijolos', blocos_concreto: 'Blocos de Concreto',
             componentes: 'Componentes Solares/Eólicos',
             // Materiais do reservatório (16/12/2026, §55).
+            // §78: petróleo/refinados e minérios novos.
+            petroleo_bruto: 'Petróleo Bruto', gasolina: 'Gasolina', diesel: 'Diesel',
+            asfalto: 'Asfalto', plastico_virgem: 'Plástico Virgem',
+            carvao: 'Carvão Mineral', minerio_ferro: 'Minério de Ferro',
+            ferro: 'Ferro', ouro: 'Ouro',
             cano_pvc: 'Cano de PVC', vedacao_borracha: 'Vedação de Borracha',
             motor_eletrico: 'Motor Elétrico',
             // Plantas medicinais e remédios (§62) — mesmos nomes do servidor.

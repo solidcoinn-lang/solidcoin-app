@@ -1035,6 +1035,70 @@
             '<g><polygon points="14,34 17,24 20,34" fill="#eaf6ff" stroke="#a8dcf9" stroke-width="1.2"/><polygon points="18,36 21,28 24,36" fill="#cfeafb" stroke="#a8dcf9" stroke-width="1.1"/><polygon points="44,30 47,21 50,30" fill="#eaf6ff" stroke="#a8dcf9" stroke-width="1.2"/><polygon points="48,38 50.5,31 53,38" fill="#cfeafb" stroke="#a8dcf9" stroke-width="1.1"/></g>' +
             '<path d="M32 12 l1.4 3.6 L37 17 l-3.6 1.4 L32 22 l-1.4 -3.6 L27 17 l3.6 -1.4 Z" fill="#f3c623"/>' +
             '<circle cx="13" cy="46" r="2.2" fill="#8a7a63"/><circle cx="51" cy="47" r="2.2" fill="#8a7a63"/>',
+        /* §78: represa (barragem com lago e comportas), caixa d'água,
+           poço de petróleo (cavalo mecânico), refinaria (torres),
+           posto de combustível e mina completa (montanha com trilho
+           e vagão) — desenhos próprios, sem emoji. */
+        represa:
+            SHADOW +
+            '<polygon points="4,34 60,34 56,54 8,54" fill="#8a94a6"/>' +
+            '<polygon points="4,34 60,34 58,42 6,42" fill="#aab4c4"/>' +
+            '<path d="M6 34 q13 -5 26 0 t26 0 v-6 q-13 -5 -26 0 t-26 0 Z" fill="#2b7fb8"/>' +
+            '<path d="M10 30 q6 -3 12 0 M34 29 q6 -3 12 0" stroke="#a8dcf9" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+            '<rect x="12" y="42" width="8" height="12" fill="#14608a"/><rect x="28" y="42" width="8" height="12" fill="#14608a"/><rect x="44" y="42" width="8" height="12" fill="#14608a"/>' +
+            '<path d="M14 54 q3 -3 6 0 M30 54 q3 -3 6 0 M46 54 q3 -3 6 0" stroke="#7fd4ff" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<rect x="8" y="18" width="48" height="5" rx="2" fill="#5b6472"/>' +
+            '<path d="M14 18 v-6 M32 18 v-6 M50 18 v-6" stroke="#5b6472" stroke-width="3" stroke-linecap="round"/>' +
+            '<circle cx="32" cy="10" r="3.4" fill="#e6bd58" stroke="#9a7629" stroke-width="1.6"/>',
+        caixa_dagua:
+            SHADOW +
+            '<path d="M20 40 L16 56 M44 40 L48 56 M22 49 h20" stroke="#8a5a2b" stroke-width="3.4" stroke-linecap="round"/>' +
+            '<rect x="14" y="16" width="36" height="26" rx="6" fill="#3d9bd4"/>' +
+            '<path d="M14 30 h36 v6 a6 6 0 0 1 -6 6 H20 a6 6 0 0 1 -6 -6 Z" fill="#2b7fb8"/>' +
+            '<rect x="14" y="16" width="36" height="26" rx="6" fill="none" stroke="#14608a" stroke-width="2.4"/>' +
+            '<path d="M10 16 L32 7 L54 16 Z" fill="#315c3b"/>' +
+            '<path d="M32 21 q5 6.5 5 10 a5 5 0 1 1 -10 0 q0 -3.5 5 -10" fill="#d8f1ff"/>',
+        poco_petroleo:
+            SHADOW +
+            '<polygon points="8,56 32,38 56,56" fill="#c9b18a"/>' +
+            '<path d="M18 56 L30 24 M46 56 L34 24 M22 46 h20" stroke="#2f333b" stroke-width="3.6" stroke-linecap="round"/>' +
+            '<path d="M12 20 L48 12 l4 8 -34 7 Z" fill="#2f333b"/>' +
+            '<path d="M14 27 v14" stroke="#2f333b" stroke-width="3" stroke-linecap="round"/>' +
+            '<rect x="9" y="40" width="10" height="16" rx="2" fill="#3b4048"/>' +
+            '<circle cx="32" cy="24" r="4" fill="#e6bd58" stroke="#9a7629" stroke-width="1.8"/>' +
+            '<rect x="42" y="42" width="14" height="14" rx="3" fill="#5b6472"/>' +
+            '<path d="M45 42 q4 -5 8 0" stroke="#171310" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="50" cy="36" r="2.6" fill="#171310"/>',
+        refinaria:
+            SHADOW +
+            '<rect x="8" y="34" width="48" height="20" fill="#8a94a6"/>' +
+            '<rect x="12" y="14" width="9" height="40" rx="3" fill="#c7cedb" stroke="#6b7686" stroke-width="1.8"/>' +
+            '<rect x="26" y="8" width="10" height="46" rx="3" fill="#e8eef4" stroke="#6b7686" stroke-width="1.8"/>' +
+            '<rect x="41" y="18" width="8" height="36" rx="3" fill="#c7cedb" stroke="#6b7686" stroke-width="1.8"/>' +
+            '<path d="M12 24 h9 M26 20 h10 M26 30 h10 M41 28 h8" stroke="#d4af37" stroke-width="3"/>' +
+            '<path d="M31 8 q-4 -5 1 -7 M16 14 q-3 -4 1 -6" stroke="#aab4c4" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="31" cy="42" r="5" fill="#171310"/><path d="M31 38 q3 4 3 6 a3 3 0 1 1 -6 0 q0 -2 3 -6" fill="#f3c623"/>',
+        posto_combustivel:
+            SHADOW +
+            '<rect x="8" y="18" width="48" height="7" rx="3" fill="#b91c1c"/>' +
+            '<path d="M14 25 v29 M50 25 v29" stroke="#5b6472" stroke-width="3.6" stroke-linecap="round"/>' +
+            '<rect x="20" y="32" width="11" height="22" rx="2" fill="#e8eef4" stroke="#6b7686" stroke-width="1.8"/>' +
+            '<rect x="36" y="32" width="11" height="22" rx="2" fill="#e8eef4" stroke="#6b7686" stroke-width="1.8"/>' +
+            '<rect x="22.5" y="35" width="6" height="7" fill="#2b7fb8"/><rect x="38.5" y="35" width="6" height="7" fill="#315c3b"/>' +
+            '<path d="M31 38 q5 2 4 9 M47 38 q5 2 4 9" stroke="#171310" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+            '<circle cx="32" cy="13" r="5" fill="#e6bd58" stroke="#9a7629" stroke-width="1.8"/><path d="M32 9.5 q3 4 3 6 a3 3 0 1 1 -6 0 q0 -2 3 -6" fill="#171310"/>',
+        mina_completa:
+            SHADOW +
+            '<polygon points="4,54 16,20 32,4 48,20 60,54" fill="#4a4238"/>' +
+            '<polygon points="32,4 48,20 60,54 32,54" fill="#33291f"/>' +
+            '<path d="M23 54 a9 12 0 0 1 18 0 Z" fill="#171310"/>' +
+            '<path d="M23 54 a9 12 0 0 1 18 0" fill="none" stroke="#d4af37" stroke-width="2.4"/>' +
+            '<path d="M18 58 L46 58 M22 58 l3 -4 M32 58 l3 -4 M42 58 l3 -4" stroke="#8a94a6" stroke-width="2" stroke-linecap="round"/>' +
+            '<rect x="38" y="46" width="16" height="9" rx="2" fill="#8a5a2b"/>' +
+            '<circle cx="42" cy="57" r="2.6" fill="#2f333b"/><circle cx="50" cy="57" r="2.6" fill="#2f333b"/>' +
+            '<polygon points="40,46 45,39 52,46" fill="#171310"/>' +
+            '<path d="M14 36 l3 -8 3 8 M47 32 l3 -8 3 8" fill="#eaf6ff" stroke="#a8dcf9" stroke-width="1.2"/>' +
+            '<circle cx="15" cy="47" r="2.6" fill="#f3c623"/><circle cx="51" cy="42" r="2.2" fill="#f3c623"/>',
         /* Salina (15/12/2026): tanques rasos de evaporação em degraus,
            água azul-clara, montinhos de sal branco e cerca de madeira. */
         salina:
@@ -1783,6 +1847,50 @@
             '<g stroke="#e8eef4" stroke-width="3" stroke-linecap="round"><line x1="45.7" y1="28" x2="45.7" y2="12"/><line x1="45.7" y1="28" x2="58" y2="36"/><line x1="45.7" y1="28" x2="34" y2="36"/></g>' +
             '<circle cx="14" cy="12" r="5" fill="#f3c623"/><g stroke="#f3c623" stroke-width="2" stroke-linecap="round"><line x1="14" y1="3" x2="14" y2="5.4"/><line x1="5" y1="12" x2="7.4" y2="12"/><line x1="20.6" y1="12" x2="23" y2="12"/></g>',
 
+        /* §78: barril de petróleo, galões de gasolina/diesel, asfalto,
+           plástico virgem, carvão, minério de ferro, ferro e ouro. */
+        petroleo_bruto:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.4" fill="rgba(0,0,0,0.25)"/>' +
+            '<rect x="17" y="14" width="30" height="40" rx="5" fill="#2f333b"/>' +
+            '<path d="M17 24 h30 M17 44 h30" stroke="#5b6472" stroke-width="3.4"/>' +
+            '<ellipse cx="32" cy="14" rx="15" ry="4" fill="#3b4048"/>' +
+            '<path d="M32 27 q6 8 6 12 a6 6 0 1 1 -12 0 q0 -4 6 -12" fill="#171310" stroke="#e6bd58" stroke-width="1.6"/>',
+        gasolina:
+            '<ellipse cx="32" cy="55" rx="18" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M20 18 h18 l6 8 v24 a4 4 0 0 1 -4 4 H20 a4 4 0 0 1 -4 -4 V22 a4 4 0 0 1 4 -4 Z" fill="#b91c1c"/>' +
+            '<rect x="24" y="10" width="10" height="8" rx="2" fill="#7f1d1d"/>' +
+            '<path d="M22 30 h14 M22 42 h14 M29 24 v24" stroke="#7f1d1d" stroke-width="3" stroke-linecap="round"/>' +
+            '<path d="M29 33 q4 5 4 8 a4 4 0 1 1 -8 0 q0 -3 4 -8" fill="#fde68a"/>',
+        diesel:
+            '<ellipse cx="32" cy="55" rx="18" ry="3.2" fill="rgba(0,0,0,0.22)"/>' +
+            '<path d="M20 18 h18 l6 8 v24 a4 4 0 0 1 -4 4 H20 a4 4 0 0 1 -4 -4 V22 a4 4 0 0 1 4 -4 Z" fill="#315c3b"/>' +
+            '<rect x="24" y="10" width="10" height="8" rx="2" fill="#1f3d27"/>' +
+            '<path d="M22 30 h14 M22 42 h14 M29 24 v24" stroke="#1f3d27" stroke-width="3" stroke-linecap="round"/>' +
+            '<path d="M29 33 q4 5 4 8 a4 4 0 1 1 -8 0 q0 -3 4 -8" fill="#d8f1ff"/>',
+        asfalto:
+            '<ellipse cx="32" cy="55" rx="21" ry="3.4" fill="rgba(0,0,0,0.25)"/>' +
+            '<polygon points="8,44 32,32 56,44 32,56" fill="#2f333b"/>' +
+            '<polygon points="8,44 32,32 56,44 56,50 32,62 8,50" fill="#3b4048"/>' +
+            '<path d="M18 44 l7 -3.5 M32 47 l7 -3.5" stroke="#f5f5f5" stroke-width="2.6" stroke-dasharray="5 4" stroke-linecap="round"/>',
+        plastico_virgem:
+            '<ellipse cx="32" cy="55" rx="19" ry="3.2" fill="rgba(0,0,0,0.2)"/>' +
+            '<g fill="#e8eef4" stroke="#aab4c4" stroke-width="1.4"><circle cx="22" cy="44" r="6"/><circle cx="34" cy="48" r="6.5"/><circle cx="45" cy="43" r="5.6"/><circle cx="28" cy="35" r="6"/><circle cx="41" cy="33" r="5.4"/><circle cx="33" cy="25" r="5"/></g>' +
+            '<g fill="#ffffff"><circle cx="20" cy="42" r="1.8"/><circle cx="32" cy="46" r="1.8"/><circle cx="26" cy="33" r="1.8"/></g>',
+        carvao:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.25)"/>' +
+            '<g fill="#171310" stroke="#3b4048" stroke-width="1.6"><polygon points="10,50 18,34 32,38 34,50"/><polygon points="30,50 40,28 54,40 52,50"/><polygon points="20,36 32,20 44,32 36,40"/></g>' +
+            '<path d="M24 36 l6 -8 M42 36 l4 -6" stroke="#5b6472" stroke-width="2.4" stroke-linecap="round"/>',
+        minerio_ferro:
+            '<ellipse cx="32" cy="55" rx="20" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g stroke="#8a4a2b" stroke-width="1.5"><polygon points="10,50 20,30 36,36 38,50" fill="#b85c38"/><polygon points="32,50 42,26 54,40 52,50" fill="#9c4a24"/><polygon points="22,34 34,18 46,32 36,40" fill="#c96a3a"/></g>' +
+            '<g fill="#e89a68"><circle cx="27" cy="34" r="2"/><circle cx="43" cy="38" r="1.8"/><circle cx="35" cy="27" r="1.6"/></g>',
+        ferro: lingotes('#6b7686', '#c7cedb', '#454e5c'),
+        ouro:
+            '<ellipse cx="32" cy="55" rx="21" ry="3.4" fill="rgba(0,0,0,0.22)"/>' +
+            '<g><polygon points="8,48 38,48 44,40 14,40" fill="#f6d365"/><rect x="8" y="48" width="30" height="7" fill="#d4af37"/><polygon points="38,48 44,40 44,48 38,55" fill="#a8842a"/></g>' +
+            '<g><polygon points="24,36 52,36 57,28 29,28" fill="#fde68a"/><rect x="24" y="36" width="28" height="7" fill="#e8b45a"/><polygon points="52,36 57,28 57,36 52,43" fill="#c98a1b"/></g>' +
+            '<g><polygon points="16,24 42,24 47,16 21,16" fill="#fff2b3"/><rect x="16" y="24" width="26" height="7" fill="#f6d365"/><polygon points="42,24 47,16 47,24 42,31" fill="#d4af37"/></g>' +
+            '<path d="M52 6 l1.4 3.8 L57.5 11.5 l-4.1 1.7 L52 17 l-1.4 -3.8 L46.5 11.5 l4.1 -1.7 Z" fill="#f3c623"/>',
         /* Materiais do Reservatório com Bomba (16/12/2026, §55): cano de
            PVC azul com joelho, anel de vedação de borracha e motor
            elétrico com aletas e eixo — desenhos próprios, sem emoji. */

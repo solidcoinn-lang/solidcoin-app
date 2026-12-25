@@ -2491,6 +2491,12 @@ label { font-weight: 600; color: var(--bank-muted); }
     box-shadow: 0 1px 3px rgba(16, 27, 20, .5);
 }
 #sec-solidworld .world-agua-linha { color: #a8dcf9; }
+/* §78: tubulação subterrânea da represa — SVG discreto na camada
+   dos selos, tracejado azul por baixo dos desenhos. */
+#sec-solidworld .world-selos-camada .world-tubulacao {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; pointer-events: none; overflow: visible;
+}
 #sec-solidworld .world-reservatorio-selo {
     background: rgba(16, 27, 20, .92); color: #a8dcf9; border-color: #347f9a;
 }

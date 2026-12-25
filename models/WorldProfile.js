@@ -157,7 +157,14 @@ const WorldCellSchema = new mongoose.Schema({
         produto: { type: String, required: true }, // chave de WORLD_LOJAS (index.js)
         quantidade: { type: Number, default: 0 }
     }],
-    ultimoConsumoLoja: { type: Date, default: null }
+    ultimoConsumoLoja: { type: Date, default: null },
+    // §78: represa (litros guardados, relógio da chuva e da última
+    // liberação) e caixa d'água (litros guardados). Células existentes
+    // ganham null/0 — nada muda para ninguém.
+    represaLitros: { type: Number, default: null },
+    ultimaChuvaRepresa: { type: Date, default: null },
+    ultimaLiberacaoRepresa: { type: Date, default: null },
+    caixaLitros: { type: Number, default: 0 }
 }, { _id: false });
 
 const WorldProfileSchema = new mongoose.Schema({
