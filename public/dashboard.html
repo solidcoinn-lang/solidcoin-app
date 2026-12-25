@@ -6947,7 +6947,7 @@
             balao.style.setProperty('--seta-x', clamp(cx - left, 22, Math.max(22, bw - 22)) + 'px');
         }
         // Aviso curto no balão (lote bloqueado / lote livre sem carta).
-        function worldMostrarBalaoAviso(x, y, spriteId, titulo, texto) {
+        function worldMostrarBalaoAviso(x, y, spriteId, titulo, texto, extraHtml) {
             worldSelectedCell = { x, y };
             worldRenderBalao(x, y, `
                 <div class="world-balao-cabecalho">
@@ -6955,7 +6955,7 @@
                     <h4>${worldEsc(titulo)}</h4>
                     <button type="button" class="world-balao-fechar" aria-label="Fechar" onclick="worldFecharBalao()">×</button>
                 </div>
-                <div class="world-balao-corpo"><p>${worldEsc(texto)}</p></div>`);
+                <div class="world-balao-corpo">${extraHtml || ''}<p>${worldEsc(texto)}</p></div>`);
             const el = document.getElementById('world-inspector');
             if (el) el.hidden = true;
         }
@@ -7565,6 +7565,26 @@
             const cfg = worldData && worldData.construcaoMateriais && worldData.construcaoMateriais[itemId];
             return cfg && cfg.materiais && cfg.materiais.length ? cfg : null;
         }
+        // §75: CEO constrói pagando o triplo (sem nível/materiais).
+        // A tabela vem do servidor (worldData.ceo) e só existe para a
+        // conta do CEO — jogador comum não vê botão nem linha nenhuma.
+        function worldEhCeo() { return !!(worldData && worldData.ceo && worldData.ceo.ehCeo); }
+        function worldCustoCeo(itemId) {
+            return (worldEhCeo() && worldData.ceo.triplo && worldData.ceo.triplo[itemId]) || null;
+        }
+        function worldCeoPrecisaTriplo(itemId) {
+            const item = worldData && worldData.catalogo && worldData.catalogo[itemId];
+            if (!item || !worldCustoCeo(itemId)) return false;
+            return worldData.level < item.nivelMin || worldFaltamMateriaisItem(itemId).length > 0;
+        }
+        function worldCeoLinhaHtml(itemId) {
+            const custo = worldCustoCeo(itemId);
+            if (!custo) return '';
+            const detalhe = custo.temMateriais
+                ? `3 x ${custo.baseSC.toLocaleString('pt-BR')} SC (instalação ${custo.instalacaoSC.toLocaleString('pt-BR')} + materiais ${custo.valorMateriaisSC.toLocaleString('pt-BR')})`
+                : `3 x ${custo.baseSC.toLocaleString('pt-BR')} SC`;
+            return `<span class="world-shop-ceo">CEO: construir sem nível${custo.temMateriais ? ' e sem materiais' : ''} por <strong>${custo.triploSC.toLocaleString('pt-BR')} SC</strong> (triplo: ${detalhe})</span>`;
+        }
         function worldFaltamMateriaisItem(itemId) {
             const cfg = worldMateriaisItem(itemId);
             if (!cfg) return [];
@@ -7734,7 +7754,7 @@
                     <span class="world-shop-name">${item.nome}</span>
                     ${rar}
                     <span class="world-shop-price">${moeda} ${item.preco.toLocaleString('pt-BR')} SC${worldMateriaisItem(id) ? ' de instalação + materiais' : ''}</span>
-                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${reproLinha}${animalComidaLinha}${predioReceitasLinha}${consumoLinha}${estradaLinha}${fonteLinha}${fase2Linha}${worldMateriaisLinhaHtml(id)}${cadeiaAnimalLinha}
+                    ${prod}${prodRec}${casaLinha}${residenciaLinha}${casaComidaLinha}${animalCasaLinha}${reproLinha}${animalComidaLinha}${predioReceitasLinha}${consumoLinha}${estradaLinha}${fonteLinha}${fase2Linha}${worldMateriaisLinhaHtml(id)}${worldCeoLinhaHtml(id)}${cadeiaAnimalLinha}
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                 </button>`);
             });
@@ -7764,7 +7784,7 @@
         async function worldSelecionarItem(itemId) {
             const item = worldData.catalogo[itemId];
             if (!item) return;
-            if (worldData.level < item.nivelMin) {
+            if (worldData.level < item.nivelMin && !worldCustoCeo(itemId)) {
                 worldMostrarMsg(`${item.nome} requer nível ${item.nivelMin}. Você está no nível ${worldData.level}.`, true);
                 return;
             }
@@ -7812,7 +7832,8 @@
                 const cfgMat = worldMateriaisItem(itemId);
                 const faltamMat = cfgMat ? worldFaltamMateriaisItem(itemId) : [];
                 if (cfgMat && faltamMat.length) {
-                    worldMostrarMsg(`Você escolheu ${item.nome} (${item.preco} SC de instalação + materiais). Ainda faltam: ${faltamMat.map(m => `${m.quantidade} ${m.nome} (você tem ${m.tem}; consiga em: ${m.fonte})`).join('; ')}. Junte os materiais e toque num lote livre ao lado do rio/lago e de uma estrada.`, true);
+                    const custoCeoSel = worldCustoCeo(itemId);
+                    worldMostrarMsg(`Você escolheu ${item.nome} (${item.preco} SC de instalação + materiais). Ainda faltam: ${faltamMat.map(m => `${m.quantidade} ${m.nome} (você tem ${m.tem}; consiga em: ${m.fonte})`).join('; ')}.${custoCeoSel ? ` Como CEO, toque num lote livre ao lado do rio/lago e de uma estrada para construir sem os materiais pagando o triplo: ${custoCeoSel.triploSC.toLocaleString('pt-BR')} SC.` : ' Junte os materiais e toque num lote livre ao lado do rio/lago e de uma estrada.'}`, true);
                 } else {
                     worldMostrarMsg(worldPrecisaEstradaItem(itemId)
                         ? `Você escolheu ${item.nome} (${item.preco} SC${cfgMat ? ' de instalação + materiais' : ''}). Toque num lote livre aceso em verde — ao lado de uma estrada (vale na diagonal).`
@@ -8062,8 +8083,42 @@
         // carta selecionada e pelo §68 (carta tocada na loja mirando o
         // lote livre). Mesmas recusas claras no local; devolve true só
         // se construiu.
-        async function worldConstruirNoLote(itemId, x, y, sobreEstrada) {
+        // §75: botão do balão "Faltam materiais" (só CEO) — constrói no
+        // mesmo lote pagando o triplo, com confirmação do valor.
+        async function worldCeoConstruirTriplo(itemId, x, y) {
+            const ocupante = worldData.cells.find(c => c.x === x && c.y === y);
+            const sobreEstrada = !!(ocupante && ocupante.itemId === 'estrada' && worldPodeSobreEstradaItem(itemId));
+            const construiu = await worldConstruirNoLote(itemId, x, y, sobreEstrada, { ceoTriplo: true });
+            if (construiu) {
+                worldSelectedCell = { x, y };
+                worldAbrirInspetor(x, y, 'balao');
+            }
+        }
+        async function worldConstruirNoLote(itemId, x, y, sobreEstrada, opcoes) {
             const item = worldData.catalogo[itemId];
+            // §75: CEO sem nível/materiais (ou pelo botão do balão) paga
+            // o triplo — confirmação mostrando a conta antes de debitar.
+            const custoCeo = worldCustoCeo(itemId);
+            const usarTriplo = !!custoCeo && (!!(opcoes && opcoes.ceoTriplo) || worldCeoPrecisaTriplo(itemId));
+            // §75: faltando materiais, o CEO vê primeiro o balão
+            // "Faltam materiais" com o botão do triplo no próprio lote
+            // (como na captura do Amaury); o botão pede a confirmação.
+            if (usarTriplo && !(opcoes && opcoes.ceoTriplo) && worldFaltamMateriaisItem(itemId).length
+                && !(worldPrecisaEstradaItem(itemId) && !sobreEstrada && !worldTemEstradaPerto(x, y))) {
+                const faltam = worldFaltamMateriaisItem(itemId);
+                const aviso = `${item.nome} é feito com materiais — faltam: ${faltam.map(m => `${m.quantidade} ${m.nome} para ${m.uso} (você tem ${m.tem}; consiga em: ${m.fonte})`).join('; ')}. Como CEO, você pode construir sem os materiais pagando o triplo: ${custoCeo.triploSC.toLocaleString('pt-BR')} SC. Nada foi debitado.`;
+                worldMostrarMsg(aviso, true);
+                const botaoCeo = `<div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldCeoConstruirTriplo('${itemId}', ${x}, ${y})">${worldIconesBotaoHtml(['moeda'])} CEO: construir por ${custoCeo.triploSC.toLocaleString('pt-BR')} SC (triplo, sem materiais)</button></div>`;
+                worldMostrarBalaoAviso(x, y, itemId, 'Faltam materiais', aviso, botaoCeo);
+                worldDesenharCidade();
+                return false;
+            }
+            if (usarTriplo) {
+                const conta = custoCeo.temMateriais
+                    ? `3 x ${custoCeo.baseSC.toLocaleString('pt-BR')} SC (instalação ${custoCeo.instalacaoSC.toLocaleString('pt-BR')} + materiais ${custoCeo.valorMateriaisSC.toLocaleString('pt-BR')})`
+                    : `3 x ${custoCeo.baseSC.toLocaleString('pt-BR')} SC`;
+                if (!confirm(`CEO: construir ${item.nome} pagando o triplo?\n\n• ${custoCeo.triploSC.toLocaleString('pt-BR')} SC (${conta})\n• Sem precisar de nível${custoCeo.temMateriais ? ' nem dos materiais' : ''}\n• Sai do seu saldo e não volta (taxa do dono do projeto)`)) return false;
+            }
             // §45: fábrica/casa em lote sem estrada perto — recusa clara
             // NO LOCAL (balão no lote), sem enviar e sem debitar; a carta
             // continua selecionada para tocar num lote verde ou construir
@@ -8075,12 +8130,13 @@
                 return false;
             }
             worldFecharInspetor();
-            if (worldSaldoAtual() < (item.preco || 0)) { worldMostrarSaldoInsuficiente(item.nome || itemId, item.preco || 0); return false; }
+            const precoCobradoFront = usarTriplo ? custoCeo.triploSC : (item.preco || 0);
+            if (worldSaldoAtual() < precoCobradoFront) { worldMostrarSaldoInsuficiente(item.nome || itemId, precoCobradoFront); return false; }
             try {
                 const res = await fetch('/api/world/comprar', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ itemId, x, y })
+                    body: JSON.stringify(usarTriplo ? { itemId, x, y, ceoTriplo: true } : { itemId, x, y })
                 });
                 const data = await res.json();
                 if (data.sucesso) {
@@ -8095,11 +8151,15 @@
                     if (typeof carregarDashboard === 'function') carregarDashboard(true);
                     return true;
                 } else if (worldErroSaldoInsuficiente(data.mensagem)) {
-                    worldMostrarSaldoInsuficiente(item.nome || itemId, item.preco || 0);
+                    worldMostrarSaldoInsuficiente(item.nome || itemId, precoCobradoFront);
                 } else if (data.codigo === 'faltam_materiais') {
                     const aviso = data.mensagem || 'Faltam materiais para fazer esta construção — confira a lista na carta da loja.';
                     worldMostrarMsg(aviso, true);
-                    worldMostrarBalaoAviso(x, y, itemId, 'Faltam materiais', aviso);
+                    // §75: CEO vê o botão do triplo no próprio balão.
+                    const botaoCeo = custoCeo
+                        ? `<div class="world-acao-linha"><button type="button" class="world-btn-action" style="background:#d4af37;color:#000" onclick="worldCeoConstruirTriplo('${itemId}', ${x}, ${y})">${worldIconesBotaoHtml(['moeda'])} CEO: construir por ${custoCeo.triploSC.toLocaleString('pt-BR')} SC (triplo, sem materiais)</button></div>`
+                        : '';
+                    worldMostrarBalaoAviso(x, y, itemId, 'Faltam materiais', aviso, botaoCeo);
                     worldDesenharCidade();
                 } else if (data.codigo === 'precisa_estrada') {
                     // Recusa do servidor (ex.: estrada removida entre o

@@ -2513,6 +2513,14 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-shop-material-uso { color: #a9b7aa; }
 #sec-solidworld .world-shop-material-falta { color: #ffb37a; }
 #sec-solidworld .world-shop-material-fonte { color: #a8dcf9; }
+/* §75: linha do CEO no card da loja (só a conta do dono vê) */
+#sec-solidworld .world-shop-ceo {
+    display: block; color: #f3c623; text-align: left;
+    background: rgba(212, 175, 55, .12);
+    border: 1px solid rgba(230, 189, 88, .55);
+    border-radius: 10px; padding: 7px 9px; margin-top: 4px;
+    line-height: 1.5; overflow-wrap: anywhere;
+}
 
 /* ==========================================================================
    SOLIDWORLD — Encomendas dos NPCs donos de negócios (16/12/2026, §56)

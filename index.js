@@ -3156,6 +3156,57 @@ function worldFaltamMateriais(inv, materiais) {
         .filter(m => m.tem < m.quantidade);
 }
 
+// =========================================================================
+// --- CEO CONSTRÓI PAGANDO O TRIPLO (24/12/2026, §75) ---
+// Pedido do Amaury (dono do projeto, captura do balão "Faltam materiais"
+// da Irrigação Automática): "Eu que sou dono do projeto gostaria que
+// ficasse liberado para mim construir as coisas mas pago uma taxa do
+// triplo da construções". Só a conta admin/CEO (e-mail ADMIN_EMAIL, o
+// mesmo isAdmin do painel) pode construir QUALQUER construção sem nível
+// e sem materiais, pagando 3x o custo total em SC. Conta clara:
+//   - construção normal: 3 x preço do catálogo;
+//   - construção com materiais: 3 x (instalação + valor dos materiais
+//     aos preços da cidade/referência). Ex.: Irrigação = 3 x (300 +
+//     275) = 1.725 SC; Reservatório = 3 x (250 + 295) = 1.635 SC.
+// Regras de posicionamento continuam valendo (estrada ao lado, rio/lago
+// ao lado, lote livre/liberado, sobre asfalto) para não quebrar a
+// cidade. Plantas (semente) e animais (casa) não entram — não são
+// construção. O SC sai do saldo do CEO e NÃO volta para ele: é taxa/
+// sink registrada em Transaction ("Construção CEO SolidWorld"), sem
+// criar SC e sem mexer na tesouraria/tetos dos jogadores. Jogador
+// comum que peça ceoTriplo é recusado sem debitar.
+// =========================================================================
+function worldEhCeo(req) {
+    return !!(req && req.session && req.session.user && req.session.user.email === ADMIN_EMAIL);
+}
+function worldValorMaterialSC(chave) {
+    if (WORLD_PRODUCT_PRICES[chave] !== undefined) return WORLD_PRODUCT_PRICES[chave];
+    return WORLD_PRECO_BASE_REFERENCIA[chave] || 0;
+}
+function worldCustoCeoTriplo(itemId) {
+    const item = WORLD_ITEMS[itemId];
+    if (!item || WORLD_ESPECIES[itemId] || WORLD_ANIMAIS[itemId]) return null;
+    const materiais = worldMateriaisConstrucao(itemId) || [];
+    const valorMateriaisSC = materiais.reduce((soma, m) => soma + m.quantidade * worldValorMaterialSC(m.chave), 0);
+    const baseSC = item.preco + valorMateriaisSC;
+    return {
+        instalacaoSC: item.preco,
+        valorMateriaisSC,
+        baseSC,
+        triploSC: baseSC * 3,
+        temMateriais: materiais.length > 0
+    };
+}
+function worldCeoSerializado(req) {
+    if (!worldEhCeo(req)) return null;
+    const triplo = {};
+    for (const itemId of Object.keys(WORLD_ITEMS)) {
+        const custo = worldCustoCeoTriplo(itemId);
+        if (custo) triplo[itemId] = custo;
+    }
+    return { ehCeo: true, triplo };
+}
+
 // Produto vivo deste animal ao colher (null = só o SC do ciclo).
 // Ovo/leite só da fêmea; lã/banha dos dois; chocando não põe ovo.
 function worldProducaoRecursoAnimal(especie, sexo, gestacao) {
@@ -5534,7 +5585,7 @@ function processarSubidaDeNivelMundo(world) {
     return subiu;
 }
 
-function serializarMundo(world, saldo) {
+function serializarMundo(world, saldo, req) {
     const agora = Date.now();
     const grade = worldTamanhoGrade(world.level);
     // NPCs moradores (Parte 2, 10/12/2026): serviços e satisfação são
@@ -5601,6 +5652,9 @@ function serializarMundo(world, saldo) {
         // Construção com materiais (§55): lista do reservatório (e futuras)
         // — FONTE ÚNICA no servidor; o front mostra tem/falta na loja.
         construcaoMateriais: worldConstrucaoMateriaisSerializado(),
+        // §75: só para o CEO — tabela do triplo por construção (null
+        // para jogador comum, que nem vê o botão).
+        ceo: worldCeoSerializado(req),
         // §45: consumo de energia/agua por predio e regra da estrada —
         // FONTE UNICA no servidor; o front (fase B) so exibe/valida visual.
         consumoPredios: WORLD_CONSUMO_PREDIO,
@@ -5954,7 +6008,7 @@ app.get('/api/world/status', checkAuthenticated, async (req, res) => {
                 }
             }
         } catch (eIrr) { /* irrigação é opcional; não bloqueia o status */ }
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.irrigacaoAvisos = irrigacaoAvisos;
         dados.remediosAvisos = remediosAvisos;
         dados.lojasAvisos = lojasAvisos;
@@ -6119,7 +6173,7 @@ app.post('/api/world/expandir', checkAuthenticated, worldTravaColheita, async (r
             promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento Expansão SolidWorld', descricao: `Lote de expansão (${x},${y}) comprado por ${user.nome}`, valor: preco }).save());
         }
         await Promise.all(promessas);
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const proximo = dados.expansao.proximoPrecoSC;
         res.json({
@@ -6143,6 +6197,15 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         const item = WORLD_ITEMS[itemId];
         if (!item) return res.status(400).json({ sucesso: false, mensagem: 'Item inválido.' });
         if (!Number.isInteger(x) || !Number.isInteger(y)) return res.status(400).json({ sucesso: false, mensagem: 'Posição inválida.' });
+        // §75: CEO constrói pagando o triplo (sem nível/materiais).
+        // Jogador comum pedindo a flag é recusado sem debitar nada.
+        const ehCeo = worldEhCeo(req);
+        const custoCeo = worldCustoCeoTriplo(itemId);
+        const usarTriplo = ehCeo && req.body.ceoTriplo === true && !!custoCeo;
+        if (req.body.ceoTriplo === true && !usarTriplo) {
+            return res.status(403).json({ sucesso: false, codigo: 'so_ceo', mensagem: 'Construir pagando o triplo é só para o CEO, dono do projeto. Nada foi debitado.' });
+        }
+        const precoCobrado = usarTriplo ? custoCeo.triploSC : item.preco;
 
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
@@ -6158,7 +6221,7 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
             }
             return res.status(400).json({ sucesso: false, mensagem: 'Este lote já está ocupado.' });
         }
-        if (world.level < item.nivelMin) return res.status(400).json({ sucesso: false, mensagem: `Este item requer nível ${item.nivelMin}. Você está no nível ${world.level}.` });
+        if (world.level < item.nivelMin && !usarTriplo) return res.status(400).json({ sucesso: false, codigo: 'nivel_insuficiente', ceoTriplo: ehCeo ? custoCeo : undefined, mensagem: `Este item requer nível ${item.nivelMin}. Você está no nível ${world.level}.${ehCeo && custoCeo ? ` Como CEO, você pode construir pagando o triplo: ${custoCeo.triploSC} SC.` : ''}` });
         // Plantas e árvores nascem de semente (reforma das cartas): a compra
         // direta foi substituída pela semente na loja — mesmo preço, e o
         // plantio consome a semente sem cobrar SC extra.
@@ -6200,22 +6263,24 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         // Bomba): valida o estoque ANTES de qualquer débito — sem
         // material, recusa dizendo o que falta, quanto tem e onde
         // conseguir cada um. Nada é debitado na recusa.
-        const materiaisConstrucao = worldMateriaisConstrucao(itemId);
+        const materiaisConstrucao = usarTriplo ? null : worldMateriaisConstrucao(itemId);
         if (materiaisConstrucao) {
             const invAntes = await obterInventarioMundo(req.session.user.id);
             const faltam = worldFaltamMateriais(invAntes, materiaisConstrucao);
             if (faltam.length) {
                 const lista = faltam.map(m => `${m.quantidade} ${m.nome} para ${m.uso} (você tem ${m.tem}; consiga em: ${m.fonte})`).join('; ');
-                return res.status(400).json({ sucesso: false, codigo: 'faltam_materiais', mensagem: `${item.nome} é feito com materiais — faltam: ${lista}. Junte os materiais (ou compre no mercado entre jogadores) e toque no lote de novo. Nada foi debitado.` });
+                return res.status(400).json({ sucesso: false, codigo: 'faltam_materiais', ceoTriplo: ehCeo ? custoCeo : undefined, mensagem: `${item.nome} é feito com materiais — faltam: ${lista}. Junte os materiais (ou compre no mercado entre jogadores) e toque no lote de novo.${ehCeo && custoCeo ? ` Como CEO, você pode construir sem os materiais pagando o triplo: ${custoCeo.triploSC} SC.` : ''} Nada foi debitado.` });
             }
         }
 
         // Débito ATÔMICO: só debita se o saldo for suficiente no momento da escrita.
         const debito = await User.updateOne(
-            { _id: req.session.user.id, saldo: { $gte: item.preco } },
-            { $inc: { saldo: -item.preco } }
+            { _id: req.session.user.id, saldo: { $gte: precoCobrado } },
+            { $inc: { saldo: -precoCobrado } }
         );
-        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: materiaisConstrucao
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: usarTriplo
+            ? `Saldo insuficiente! Construir ${item.nome} como CEO custa o triplo: ${precoCobrado} SC (3 x ${custoCeo.baseSC} SC). Nada foi debitado.`
+            : materiaisConstrucao
             ? `Saldo insuficiente! A instalação do ${item.nome} custa ${item.preco} SC (mais os materiais).`
             : `Saldo insuficiente! Este item custa ${item.preco} SC.` });
         // §55: consome os materiais (condicional e atômico — se o estoque
@@ -6224,7 +6289,7 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
             const consumiu = await inventarioDebitarCondicional(req.session.user.id,
                 materiaisConstrucao.map(m => ({ inventario: m.inventario, chave: m.chave, quantidade: m.quantidade })));
             if (!consumiu) {
-                await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: item.preco } });
+                await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: precoCobrado } });
                 return res.status(400).json({ sucesso: false, codigo: 'faltam_materiais', mensagem: `Faltam materiais para fazer o ${item.nome} — confira a lista na carta da loja (aba Energia e Água). Nada foi debitado.` });
             }
         }
@@ -6252,7 +6317,7 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
             await world.save();
         } catch (eSalvar) {
             // Estorna o débito se o mundo não foi salvo (nunca debita sem entregar).
-            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: item.preco } });
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: precoCobrado } });
             // §55: devolve também os materiais consumidos.
             if (materiaisConstrucao) {
                 await inventarioCreditar(req.session.user.id,
@@ -6264,22 +6329,26 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         const user = await User.findById(req.session.user.id);
         const admin = await User.findOne({ email: ADMIN_EMAIL });
         const promessas = [
-            new Transaction({ userId: user._id, tipo: 'Compra SolidWorld', descricao: `${item.emoji} ${item.nome} (${x},${y})`, valor: -item.preco }).save()
+            new Transaction(usarTriplo
+                ? { userId: user._id, tipo: 'Construção CEO SolidWorld', descricao: `CEO construiu ${item.nome} (${x},${y}) pagando o triplo: 3 x ${custoCeo.baseSC} SC${custoCeo.temMateriais ? ` (instalação ${custoCeo.instalacaoSC} + materiais ${custoCeo.valorMateriaisSC})` : ''} — taxa sem retorno (sink)`, valor: -precoCobrado }
+                : { userId: user._id, tipo: 'Compra SolidWorld', descricao: `${item.emoji} ${item.nome} (${x},${y})`, valor: -precoCobrado }).save()
         ];
         if (admin && user.email !== ADMIN_EMAIL) {
-            admin.saldo += item.preco;
+            admin.saldo += precoCobrado;
             promessas.push(admin.save());
-            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${item.nome} (${user.nome})`, valor: item.preco }).save());
+            promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${item.nome} (${user.nome})`, valor: precoCobrado }).save());
         }
         await Promise.all(promessas);
 
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         // Correção 10/12/2026 (defeito achado no teste com navegador):
         // devolver o inventário junto com o mundo, como /status e /cuidar
         // já fazem — senão o front sobrescreve worldData com um mundo sem
         // inventario e as contagens da tela ficam desatualizadas.
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
-        const msgMateriais = materiaisConstrucao
+        const msgMateriais = usarTriplo
+            ? ` Construído como CEO pagando o triplo: ${precoCobrado} SC (3 x ${custoCeo.baseSC} SC${custoCeo.temMateriais ? ` = instalação ${custoCeo.instalacaoSC} + materiais ${custoCeo.valorMateriaisSC}` : ''}), sem precisar de nível nem materiais.`
+            : materiaisConstrucao
             ? ` Feito com ${materiaisConstrucao.map(m => `${m.quantidade} ${worldNomeProdutoServidor(m.chave)}`).join(' + ')} e ${item.preco} SC de instalação.`
             : '';
         const msgNivel = subiu > 0 ? ` 🎉 Você subiu para o nível ${dados.level}!` : '';
@@ -6378,7 +6447,7 @@ app.post('/api/world/animais/comprar', checkAuthenticated, worldTravaColheita, a
         }
         await Promise.all(promessas);
 
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const msgNivel = subiu > 0 ? ` Você subiu para o nível ${dados.level}!` : '';
         res.json({
@@ -6534,7 +6603,7 @@ app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao cuidar do animal. Seus insumos foram devolvidos.' });
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         const invApos = await obterInventarioMundo(req.session.user.id);
         dados.inventario = serializarInventario(invApos);
         const n = pendentes.length;
@@ -6793,7 +6862,7 @@ app.post('/api/world/colher', checkAuthenticated, worldTravaColheita, async (req
         // colheita não consome mais nada do inventário, ver acima).
         if (creditosRecurso.length) await inventarioCreditar(world.userId, creditosRecurso);
 
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const creditosSemSemente = creditosRecurso.filter(r => !String(r.chave).startsWith('semente_'));
         const resumoRecursos = creditosSemSemente.length
@@ -7037,7 +7106,7 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
         if (casasAluguel || scJuros) { world.markModified('cells'); world.updatedAt = new Date(); await world.save(); }
 
         const userApos = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, userApos ? userApos.saldo : 0);
+        const dados = serializarMundo(world, userApos ? userApos.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         dados.aluguelHojeSC = await worldAluguelHoje(world.userId, inicioDia);
         dados.npcsAvisos = []; dados.remediosAvisos = []; dados.lojasAvisos = [];
@@ -7127,7 +7196,7 @@ app.post('/api/world/agua/recarregar', checkAuthenticated, worldTravaColheita, a
             promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Taxa de recarga de água (${user.nome})`, valor: taxa }).save());
         }
         await Promise.all(promessas);
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         res.json({ sucesso: true, mensagem: `${corpo.nome} recarregado! +${faltam} litros por ${taxa} SC — agora está cheio (${corpo.capacidade}/${corpo.capacidade} litros).`, mundo: dados, inventario: dados.inventario, novoSaldo: user.saldo, taxaSC: taxa, litrosRecarregados: faltam });
     } catch (e) {
@@ -7178,7 +7247,7 @@ app.post('/api/world/reservatorio/bombear', checkAuthenticated, worldTravaColhei
         world.updatedAt = new Date();
         await world.save();
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const avisoSecos = lotesSecos.length ? ` ${lotesSecos.length === 1 ? 'Um lote de água secou e voltou a ser terra livre' : `${lotesSecos.length} lotes de água secaram e voltaram a ser terra livre`}.` : '';
         res.json({ sucesso: true, mensagem: `Bomba ligada! +${bombeado} litros guardados no reservatório (${celula.reservatorioLitros}/${WORLD_AGUA.reservatorioCapacidade} L), usando ${WORLD_AGUA.bombaEnergia} energia. Colete a água guardada quando quiser.${avisoSecos}`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, bombeado, lotesSecos });
@@ -7202,7 +7271,7 @@ app.post('/api/world/reservatorio/coletar', checkAuthenticated, worldTravaColhei
         await obterInventarioMundo(req.session.user.id);
         await inventarioCreditar(req.session.user.id, [{ inventario: 'recursos', chave: 'agua', quantidade: guardado }]);
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         res.json({ sucesso: true, mensagem: `Você coletou ${guardado} águas do reservatório para o inventário!`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, recursosColhidos: [{ inventario: 'recursos', chave: 'agua', quantidade: guardado }] });
     } catch (e) {
@@ -7234,7 +7303,7 @@ app.post('/api/world/irrigacao/ligar', checkAuthenticated, worldTravaColheita, a
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao irrigar. Sua energia foi devolvida.' });
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         res.json({ sucesso: true, mensagem: resultado.aviso, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, regadas: resultado.regadas, litrosUsados: resultado.litrosUsados, ficaram: resultado.ficaram, lotesSecos: resultado.lotesSecos });
     } catch (e) {
@@ -7258,7 +7327,7 @@ app.post('/api/world/banco', checkAuthenticated, worldTravaColheita, async (req,
         const responder = async (mensagem, extra = {}) => {
             const user = await User.findById(req.session.user.id);
             const mundoAtual = await WorldProfile.findOne({ userId: req.session.user.id });
-            const dados = serializarMundo(mundoAtual, user ? user.saldo : 0);
+            const dados = serializarMundo(mundoAtual, user ? user.saldo : 0, req);
             dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
             dados.npcsAvisos = []; dados.remediosAvisos = []; dados.lojasAvisos = [];
             res.json({ sucesso: true, mensagem, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, ...extra });
@@ -7367,7 +7436,7 @@ app.post('/api/world/lojas/estoque', checkAuthenticated, worldTravaColheita, asy
                 [{ inventario: 'produtos', chave: produto, quantidade }]);
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         dados.npcsAvisos = [];
         dados.remediosAvisos = [];
@@ -7445,7 +7514,7 @@ app.post('/api/world/remedios/estoque', checkAuthenticated, worldTravaColheita, 
                 [{ inventario: 'produtos', chave: produto, quantidade }]);
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         dados.npcsAvisos = [];
         dados.remediosAvisos = [];
@@ -7507,7 +7576,7 @@ app.post('/api/world/aluguel', checkAuthenticated, async (req, res) => {
         world.updatedAt = new Date();
         await world.save();
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const coletadoApos = pagto.semTransferencia ? coletadoHoje : coletadoHoje + valorEfetivo;
         dados.aluguelHojeSC = coletadoApos;
@@ -7580,7 +7649,7 @@ app.post('/api/world/remover', checkAuthenticated, async (req, res) => {
         const avisoGestacoes = nGestacoes > 0 ? ` ${nGestacoes} ${nGestacoes === 1 ? 'gestação/chocagem foi removida' : 'gestações/chocagens foram removidas'} junto, sem reembolso.` : '';
         const avisoOvos = nOvosChocando > 0 ? ` ${nOvosChocando} ${nOvosChocando === 1 ? 'ovo fecundado chocando foi removido' : 'ovos fecundados chocando foram removidos'} junto, sem reembolso.` : '';
         const avisoNpcs = nNpcs > 0 ? ` ${nNpcs} ${nNpcs === 1 ? 'morador foi dispensado' : 'moradores foram dispensados'} junto.` : '';
-        const dadosRemover = serializarMundo(world, user ? user.saldo : 0);
+        const dadosRemover = serializarMundo(world, user ? user.saldo : 0, req);
         dadosRemover.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         res.json({ sucesso: true, mensagem: `${item ? (item.emoji ? item.emoji + ' ' : '') + item.nome : 'Item'} removido.${avisoMoradores}${avisoGestacoes}${avisoOvos}${avisoNpcs}${avisoEstoque} ${estradaFica ? 'A estrada continua no lote (sem reembolso).' : 'O lote está livre (sem reembolso).'}`, mundo: dadosRemover, inventario: dadosRemover.inventario });
     } catch (e) {
@@ -7817,7 +7886,7 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
 
         const mundoAtual = await WorldProfile.findOne({ userId: req.session.user.id });
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(mundoAtual, user ? user.saldo : 0);
+        const dados = serializarMundo(mundoAtual, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         res.json({
             sucesso: true,
@@ -7951,7 +8020,7 @@ app.post('/api/world/plantar', checkAuthenticated, async (req, res) => {
         }
 
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         const inv = await obterInventarioMundo(req.session.user.id);
         dados.inventario = serializarInventario(inv);
         const msgNivel = subiu > 0 ? ` Você subiu para o nível ${dados.level}!` : '';
@@ -7995,7 +8064,7 @@ app.post('/api/world/regar', checkAuthenticated, async (req, res) => {
         await world.save();
 
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         const inv = await obterInventarioMundo(req.session.user.id);
         dados.inventario = serializarInventario(inv);
         const plantioApos = worldCalcularPlantio(c, Date.now());
@@ -8228,7 +8297,7 @@ app.post('/api/world/animais/reproduzir', checkAuthenticated, worldTravaColheita
             promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Reprodução: ${repro.femea} (${user.nome})`, valor: custo.custoSC }).save());
         }
         await Promise.all(promessas);
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const vagaLivre = moradores.length < (casaItem.capacidade || 0);
         res.json({
@@ -8367,7 +8436,7 @@ app.post('/api/world/chocadeira/transferir', checkAuthenticated, worldTravaColhe
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao transferir o ovo. Nada foi debitado.' });
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const faltaH = Math.max(1, Math.ceil((prontoEmMs - agora) / (60 * 60 * 1000)));
         res.json({
@@ -8418,7 +8487,7 @@ app.post('/api/world/animais/nascimento', checkAuthenticated, worldTravaColheita
         const emAndamento = casa ? casa.reproducao.gestacoes.filter(g => g.estado === 'chocando' || g.estado === 'prenhez')
             : (chocadeiraInfo ? chocadeiraInfo.ovos.filter(o => o.estado === 'chocando') : []);
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         let mensagem;
         if (nascimentos.length) {
@@ -8614,7 +8683,7 @@ app.post('/api/world/animais/abater', checkAuthenticated, worldTravaColheita, as
             promessas.push(new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Abate: ${nomeAnimal} (${user.nome})`, valor: abate.custoSC }).save());
         }
         await Promise.all(promessas);
-        const dados = serializarMundo(world, user.saldo);
+        const dados = serializarMundo(world, user.saldo, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const saidasTxt = Object.entries(abate.outputs.produtos).map(([k, q]) => `${q} ${worldNomeProdutoServidor(k)}`).join(' + ');
         res.json({
@@ -8672,7 +8741,7 @@ app.post('/api/world/residuos/coletar', checkAuthenticated, worldTravaColheita, 
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao guardar os resíduos. Tente de novo.' });
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const resumo = creditos.map(c => `+${c.quantidade} ${worldNomeProdutoServidor(c.chave)}`).join(', ');
         res.json({
@@ -8719,7 +8788,7 @@ app.post('/api/world/adubar', checkAuthenticated, worldTravaColheita, async (req
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao adubar. Seu adubo foi devolvido.' });
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const bonus = worldBonusAdubo(celula);
         res.json({
@@ -11189,7 +11258,7 @@ app.post('/api/world/mercado/anunciar-filhote', checkAuthenticated, worldTravaCo
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar o filhote. Nada foi alterado.' });
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const faltaH = Math.max(1, Math.ceil((adultoEm.getTime() - agora) / (60 * 60 * 1000)));
         res.json({
@@ -11294,7 +11363,7 @@ app.post('/api/world/mercado/anunciar-ovo', checkAuthenticated, worldTravaColhei
             return res.status(500).json({ sucesso: false, mensagem: 'Erro ao anunciar o ovo fecundado. Nada foi alterado.' });
         }
         const user = await User.findById(req.session.user.id);
-        const dados = serializarMundo(world, user ? user.saldo : 0);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
         const faltaH = Math.max(1, Math.ceil((prontoEmMs - agora) / (60 * 60 * 1000)));
         res.json({
@@ -11733,7 +11802,7 @@ async function worldComprarFilhoteOvo(req, res, listing) {
         } catch (eTrade) {
             console.error('Erro ao registrar negociação de filhote/ovo:', eTrade.message);
         }
-        const dados = serializarMundo(perfilComprador, comprador.saldo);
+        const dados = serializarMundo(perfilComprador, comprador.saldo, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(compradorId));
         const casaDestinoInfo = {
             x: celulaDestino.x, y: celulaDestino.y, itemId: celulaDestino.itemId,
@@ -11894,7 +11963,7 @@ app.post('/api/world/mercado/cancelar', checkAuthenticated, async (req, res) => 
             const infoCancel = worldPrecoSugerido(cancelado.produto);
             const userCancel = await User.findById(req.session.user.id);
             const perfilCancel = await WorldProfile.findOne({ userId: req.session.user.id });
-            const dadosCancel = perfilCancel ? serializarMundo(perfilCancel, userCancel ? userCancel.saldo : 0) : null;
+            const dadosCancel = perfilCancel ? serializarMundo(perfilCancel, userCancel ? userCancel.saldo : 0, req) : null;
             if (dadosCancel) dadosCancel.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
             return res.json({
                 sucesso: true,
