@@ -190,6 +190,10 @@ const WorldProfileSchema = new mongoose.Schema({
     // Lojas (§63): data do último dia em que a rotina das lojas rodou
     // (moradores compram, 1x/dia no primeiro /status).
     ultimoProcessoLojas: { type: Date, default: null },
+    // Irrigação Automática (§74): data do último dia em que a irrigação
+    // rodou sozinha (1x/dia no primeiro /status; o botão "Irrigar
+    // agora" do balão não usa esta marcação).
+    ultimoProcessoIrrigacao: { type: Date, default: null },
     // Banco épico (§64): cofre do jogador (SC fora do saldo, saque
     // devolve o mesmo valor) e relógio dos juros de 1%/dia.
     bancoCofreSC: { type: Number, default: 0 },

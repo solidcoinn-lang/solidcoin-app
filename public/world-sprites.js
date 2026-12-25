@@ -136,6 +136,21 @@
             '<circle cx="57" cy="38" r="4.6" fill="#e6bd58" stroke="#9a7629" stroke-width="1.8"/>' +
             '<path d="M57 34.5 v7 M53.5 38 h7" stroke="#9a7629" stroke-width="1.8" stroke-linecap="round"/>' +
             '<path d="M8 54 q4 -2.6 8 0 t8 0" fill="none" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round"/>',
+        /* Irrigação Automática (24/12/2026, §74): bomba azul com cano
+           saindo para os lados e aspersores jogando água em arco sobre
+           a terra verde — puxa do rio/lago e rega as plantações. */
+        irrigacao_automatica:
+            SHADOW +
+            '<polygon points="32,38 58,50 32,62 6,50" fill="#57b368"/>' +
+            '<path d="M10 50 h44 M32 42 v16" stroke="#2f7a3d" stroke-width="2" stroke-linecap="round" opacity="0.7"/>' +
+            '<rect x="24" y="26" width="16" height="16" rx="3" fill="#2b7fb8"/>' +
+            '<rect x="24" y="26" width="16" height="16" rx="3" fill="none" stroke="#14608a" stroke-width="2.2"/>' +
+            '<circle cx="32" cy="34" r="4.4" fill="#e6bd58" stroke="#9a7629" stroke-width="1.8"/>' +
+            '<path d="M32 30.5 v7 M28.5 34 h7" stroke="#9a7629" stroke-width="1.6" stroke-linecap="round"/>' +
+            '<path d="M24 38 H12 M40 38 h12 M32 42 v8" stroke="#5b6472" stroke-width="3" stroke-linecap="round"/>' +
+            '<path d="M12 38 v-6 M52 38 v-6 M32 50 v-5" stroke="#5b6472" stroke-width="2.6" stroke-linecap="round"/>' +
+            '<path d="M12 32 q-6 -7 -11 -6 M12 32 q0 -8 5 -11 M52 32 q6 -7 11 -6 M52 32 q0 -8 -5 -11 M32 45 q-6 -6 -11 -5 M32 45 q6 -6 11 -5" fill="none" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round"/>' +
+            '<circle cx="2" cy="27" r="1.6" fill="#a8dcf9"/><circle cx="62" cy="27" r="1.6" fill="#a8dcf9"/><circle cx="17" cy="22" r="1.4" fill="#a8dcf9"/><circle cx="47" cy="22" r="1.4" fill="#a8dcf9"/><circle cx="21" cy="41" r="1.4" fill="#d8f1ff"/><circle cx="43" cy="41" r="1.4" fill="#d8f1ff"/>',
         ponte:
             '<path d="M6 40 Q32 18 58 40 L58 46 Q32 26 6 46 Z" fill="#8a5a2b"/>' +
             '<rect x="4" y="34" width="56" height="7" rx="2" fill="#a06a35"/>' +

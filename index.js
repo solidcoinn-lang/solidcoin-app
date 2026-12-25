@@ -283,6 +283,15 @@ const WORLD_ITEMS = {
     // a INSTALAÇÃO (250 SC); os materiais valem ~295 SC na cidade, total
     // ~545 SC + custos de produção, perto dos 600 SC de antes.
     reservatorio_agua: { nome: 'Reservatório com Bomba', emoji: '🛢️', preco: 250, nivelMin: 4, xp: 120, producao: 0, precisaAgua: false, raridade: 'incomum', reservatorio: true },
+    // Irrigação Automática (24/12/2026, §74, pedido do Amaury): sistema
+    // de aspersores ao lado do rio/lago que rega TODAS as plantações que
+    // precisam, 1x/dia ao abrir o jogo (e no botão do balão), puxando
+    // 1 litro por plantação do corpo d'água vizinho + 1 energia por
+    // irrigação. Fabricada com materiais (canos, motor, vedação,
+    // aspersores de plástico) + 300 SC de instalação; nível 4, como o
+    // reservatório (mesma cadeia de materiais). Sem água no rio ou sem
+    // energia, não rega e avisa — nada de rega grátis infinita.
+    irrigacao_automatica: { nome: 'Irrigação Automática', emoji: '💦', preco: 300, nivelMin: 4, xp: 140, producao: 0, precisaAgua: false, raridade: 'incomum', irrigacao: true },
     casa_familia: { nome: 'Casa Família',       emoji: '🏡', preco: 600,  nivelMin: 3,  xp: 150,  producao: 0, precisaAgua: false, raridade: 'incomum' },
     reciclagem:   { nome: 'Centro de Reciclagem', emoji: '♻️', preco: 600, nivelMin: 4, xp: 120, producao: 4, precisaAgua: false, raridade: 'incomum' },
     serraria:     { nome: 'Serraria',           emoji: '🪵', preco: 650,  nivelMin: 3,  xp: 130,  producao: 0, precisaAgua: false, raridade: 'incomum' },
@@ -2037,7 +2046,7 @@ function worldDicaFaltaRecurso(chave) {
 // Mover de lugar. Mover uma estrada nao pode deixar sem estrada uma
 // fabrica/casa que TINHA estrada (mesmo padrao do rio/lago x tanque);
 // quem ja estava sem estrada nao trava o mover dos outros.
-const WORLD_PREDIOS_FABRICA = [...Object.keys(WORLD_CONSUMO_PREDIO), 'salina', 'chocadeira', 'reservatorio_agua']; // §54: reservatório é fábrica (estrada ao lado) // §49: chocadeira é fábrica (estrada ao lado)
+const WORLD_PREDIOS_FABRICA = [...Object.keys(WORLD_CONSUMO_PREDIO), 'salina', 'chocadeira', 'reservatorio_agua', 'irrigacao_automatica']; // §54: reservatório é fábrica (estrada ao lado) // §49: chocadeira é fábrica (estrada ao lado)
 function worldPrecisaEstrada(itemId) {
     if (WORLD_PREDIOS_FABRICA.includes(itemId)) return true;
     // §62: a Farmácia é loja de rua — moradores chegam pela estrada
@@ -2972,6 +2981,103 @@ function worldSecarLotesAgua(world) {
     world.cells = world.cells.filter(c => !chaves.has(`${c.x},${c.y}`));
     return secos.map(c => ({ x: c.x, y: c.y, itemId: c.itemId, nome: (WORLD_ITEMS[c.itemId] || {}).nome || c.itemId }));
 }
+// =========================================================================
+// --- IRRIGAÇÃO AUTOMÁTICA (24/12/2026, §74) ---
+// Pedido do Amaury: "sistema de irrigação automatica para todas as
+// plantações puchada a agua do rio". Construção fabricada ao lado do
+// rio/lago (8 vizinhos) e de estrada, como o reservatório. Rega, 1x/dia
+// ao abrir o jogo (/status, marcação atômica) e no botão "Irrigar
+// agora" do balão, TODAS as plantações que precisam de rega hoje:
+// 1 litro por plantação, debitado do corpo d'água vizinho (rodízio
+// entre os lotes, como a bomba), + 1 energia por irrigação que rega
+// pelo menos uma. Já regada hoje / pronta / com todas as regas: não
+// debita nada. Rio sem litros ou sem energia: não rega e avisa claro.
+// Parcial de verdade: litros para parte das plantações regam essa
+// parte e o aviso diz quantas ficaram. Secou lote: volta a ser terra.
+// =========================================================================
+const WORLD_IRRIGACAO = { litrosPorPlantacao: 1, energiaPorIrrigacao: 1 };
+function worldPlantacoesPrecisandoRega(cells, agoraMs) {
+    return (cells || []).filter(c => {
+        const p = worldCalcularPlantio(c, agoraMs);
+        return p && p.precisaRegaHoje;
+    });
+}
+function worldCorposVizinhosIrrigacao(cells) {
+    const sistemas = (cells || []).filter(c => c.itemId === 'irrigacao_automatica');
+    const corpos = [];
+    const vistos = new Set();
+    for (const sis of sistemas) {
+        const corpo = worldCorpoVizinhoReservatorio(cells, sis);
+        if (corpo && !vistos.has(corpo.id)) { vistos.add(corpo.id); corpos.push(corpo); }
+    }
+    return { sistemas, corpos };
+}
+function worldIrrigacaoInfo(celula, cells, agoraMs) {
+    if (!celula || celula.itemId !== 'irrigacao_automatica') return null;
+    const corpo = worldCorpoVizinhoReservatorio(cells, celula);
+    const precisando = worldPlantacoesPrecisandoRega(cells, agoraMs).length;
+    return {
+        temAguaAoLado: !!corpo,
+        corpoNome: corpo ? corpo.nome : null,
+        corpoLitros: corpo ? corpo.litros : 0,
+        corpoCapacidade: corpo ? corpo.capacidade : 0,
+        plantacoesPrecisando: precisando,
+        litrosNecessarios: precisando * WORLD_IRRIGACAO.litrosPorPlantacao,
+        energiaPorIrrigacao: WORLD_IRRIGACAO.energiaPorIrrigacao
+    };
+}
+// Executa a irrigação no documento em memória (quem chama grava; se a
+// gravação falhar, devolve a energia com resultado.energiaDebitada).
+// Devolve { regadas, precisando, ficaram, litrosUsados, energiaDebitada,
+// aviso } — aviso é a frase pronta para o jogador (null se nada a dizer).
+async function worldProcessarIrrigacao(world, userId, agoraMs) {
+    const vazio = { regadas: 0, precisando: 0, ficaram: 0, litrosUsados: 0, energiaDebitada: 0, aviso: null, lotesSecos: [] };
+    const { sistemas, corpos } = worldCorposVizinhosIrrigacao(world.cells);
+    if (!sistemas.length) return vazio;
+    const precisando = worldPlantacoesPrecisandoRega(world.cells, agoraMs);
+    if (!precisando.length) return vazio;
+    const litrosDisponiveis = corpos.reduce((soma, c) => soma + c.litros, 0);
+    if (!corpos.length || litrosDisponiveis <= 0) {
+        return { ...vazio, precisando: precisando.length, ficaram: precisando.length,
+            aviso: `💦 A Irrigação Automática não regou: ${!corpos.length ? 'não há rio nem lago ao lado dela' : 'o rio/lago ao lado está sem litros'} — ${precisando.length} ${precisando.length === 1 ? 'plantação continua precisando' : 'plantações continuam precisando'} de rega hoje. Recarregue a água no balão do rio/lago ou regue na mão.` };
+    }
+    const regaveis = Math.min(precisando.length, Math.floor(litrosDisponiveis / WORLD_IRRIGACAO.litrosPorPlantacao));
+    if (regaveis <= 0) return { ...vazio, precisando: precisando.length, ficaram: precisando.length,
+        aviso: `💦 A Irrigação Automática não regou: o rio/lago ao lado não tem litros suficientes. Recarregue a água no balão dele.` };
+    await obterInventarioMundo(userId);
+    const debitou = await inventarioDebitarCondicional(userId,
+        [{ inventario: 'recursos', chave: 'energia', quantidade: WORLD_IRRIGACAO.energiaPorIrrigacao }]);
+    if (!debitou) {
+        return { ...vazio, precisando: precisando.length, ficaram: precisando.length,
+            aviso: `💦 A Irrigação Automática não ligou: falta energia (precisa de ${WORLD_IRRIGACAO.energiaPorIrrigacao} energia por irrigação). ${worldDicaFaltaRecurso('energia')} ${precisando.length} ${precisando.length === 1 ? 'plantação continua precisando' : 'plantações continuam precisando'} de rega hoje.` };
+    }
+    // Debita os litros em rodízio entre todos os lotes dos corpos
+    // vizinhos (seca por igual, como a bomba do reservatório).
+    let restante = regaveis * WORLD_IRRIGACAO.litrosPorPlantacao;
+    const lotes = corpos.flatMap(c => c.lotes);
+    while (restante > 0) {
+        let avancou = false;
+        for (const lote of lotes) {
+            if (restante <= 0) break;
+            const litros = worldLitrosCelula(lote);
+            if (litros > 0) { lote.aguaLitros = litros - 1; restante--; avancou = true; }
+        }
+        if (!avancou) break;
+    }
+    const litrosUsados = regaveis * WORLD_IRRIGACAO.litrosPorPlantacao - restante;
+    const regadasAgora = Math.floor(litrosUsados / WORLD_IRRIGACAO.litrosPorPlantacao);
+    precisando.slice(0, regadasAgora).forEach(c => {
+        c.regasFeitas = (c.regasFeitas || 0) + 1;
+        c.ultimaRega = new Date(agoraMs);
+    });
+    const lotesSecos = worldSecarLotesAgua(world);
+    const ficaram = precisando.length - regadasAgora;
+    let aviso = `💦 Irrigação Automática: ${regadasAgora} ${regadasAgora === 1 ? 'plantação regada' : 'plantações regadas'} com ${litrosUsados} ${litrosUsados === 1 ? 'litro' : 'litros'} do rio/lago e ${WORLD_IRRIGACAO.energiaPorIrrigacao} energia.`;
+    if (ficaram > 0) aviso += ` Ficaram ${ficaram} sem rega por falta de litros — recarregue a água no balão do rio/lago.`;
+    if (lotesSecos.length) aviso += ` ${lotesSecos.length === 1 ? 'Um lote de água secou e voltou a ser terra livre.' : `${lotesSecos.length} lotes de água secaram e voltaram a ser terra livre.`}`;
+    return { regadas: regadasAgora, precisando: precisando.length, ficaram, litrosUsados,
+        energiaDebitada: WORLD_IRRIGACAO.energiaPorIrrigacao, aviso, lotesSecos };
+}
 function worldResumoAgua() {
     return {
         litrosPorLote: WORLD_AGUA.litrosPorLote,
@@ -3012,6 +3118,20 @@ const WORLD_CONSTRUCAO_MATERIAIS = {
             { inventario: 'produtos', chave: 'vedacao_borracha', quantidade: 2, uso: 'vedação das juntas e da tampa', fonte: 'Centro de Reciclagem (nível 4), do Resíduo Reciclável' },
             { inventario: 'produtos', chave: 'tabuas', quantidade: 4, uso: 'suporte/estrutura', fonte: 'Serraria (nível 3), da Madeira das árvores' },
             { inventario: 'recursos', chave: 'energia', quantidade: 2, uso: 'testar a bomba na instalação', fonte: 'Energia Solar (nível 3) ou Usina Eólica (nível 7)' }
+        ]
+    },
+    // §74: Irrigação Automática fabricada — canos levam a água do rio
+    // até os aspersores espalhados pelas plantações. Materiais ~275 SC
+    // na cidade (6 canos 120 + motor 75 + 2 vedações 24 + 4 plásticos
+    // 40 + 2 energia ~16) + 300 SC de instalação ≈ 575 SC no total.
+    irrigacao_automatica: {
+        instalacaoSC: 300,
+        materiais: [
+            { inventario: 'produtos', chave: 'cano_pvc', quantidade: 6, uso: 'canos que levam a água do rio às plantações', fonte: 'Centro de Reciclagem (nível 4), do Plástico Reciclado' },
+            { inventario: 'produtos', chave: 'motor_eletrico', quantidade: 1, uso: 'motor da bomba de irrigação', fonte: 'Centro de Reciclagem (nível 4), da Sucata Metálica + Plástico Reciclado' },
+            { inventario: 'produtos', chave: 'vedacao_borracha', quantidade: 2, uso: 'vedação das juntas dos canos', fonte: 'Centro de Reciclagem (nível 4), do Resíduo Reciclável' },
+            { inventario: 'produtos', chave: 'plastico_reciclado', quantidade: 4, uso: 'aspersores que espalham a água nas plantações', fonte: 'Centro de Reciclagem (nível 4), do Resíduo Reciclável' },
+            { inventario: 'recursos', chave: 'energia', quantidade: 2, uso: 'testar a irrigação na instalação', fonte: 'Energia Solar (nível 3) ou Usina Eólica (nível 7)' }
         ]
     }
 };
@@ -3666,7 +3786,7 @@ function worldTamanhoGrade(level) {
 
 // =========================================================================
 // --- EXPANSÃO DO CAMPO APÓS O NÍVEL 10 (§73, 21/12/2026) ----------------
-// Pedido do Amaury: depois do nível 10, comprar lotes de terra ao
+// Pedido do Amaury: depois do nível 10, comprar lotes verdes ao
 // redor, expandindo o mundo além do 12×12, com preço pensado para não
 // quebrar a economia nem travar o jogador.
 //
@@ -3683,8 +3803,12 @@ function worldTamanhoGrade(level) {
 // Os tetos diários NÃO sobem com a expansão: lote a mais é espaço e
 // variedade, não impressora de SC.
 //
-// Limite: até 64 lotes comprados, dentro da moldura 16×16 ao redor do
-// campo base (coordenadas -2..13). Só compra lote ENCOSTADO (4
+// Limite (24/12/2026, pedido do Amaury): até 1.000 lotes comprados,
+// dentro da moldura 34×34 ao redor do campo base (coordenadas
+// -11..22; 34×34 − 12×12 = 1.012 lugares, cabe os 1.000). Preço
+// mantido (500 +100, teto 5.000): comprar os 1.000 custa 4.896.500 SC
+// no total — meta de longo prazo e sink da tesouraria, sem subir os
+// tetos diários. Só compra lote ENCOSTADO (4
 // vizinhos) num lote já seu — nada de lote solto longe. Lote comprado
 // é lote livre normal: plantar, construir (com estrada), mover etc.
 // =========================================================================
@@ -3692,9 +3816,9 @@ const WORLD_EXPANSAO_NIVEL_MIN = 10;
 const WORLD_EXPANSAO_PRECO_INICIAL_SC = 500;
 const WORLD_EXPANSAO_PRECO_PASSO_SC = 100;
 const WORLD_EXPANSAO_PRECO_TETO_SC = 5000;
-const WORLD_EXPANSAO_MAX_LOTES = 64;
-const WORLD_EXPANSAO_MIN = -2;  // moldura máxima 16×16: -2..13
-const WORLD_EXPANSAO_MAX = 13;
+const WORLD_EXPANSAO_MAX_LOTES = 1000;
+const WORLD_EXPANSAO_MIN = -11;  // moldura máxima 34×34: -11..22
+const WORLD_EXPANSAO_MAX = 22;
 
 function worldPrecoExpansao(comprados) {
     return Math.min(WORLD_EXPANSAO_PRECO_TETO_SC,
@@ -3709,7 +3833,7 @@ function worldLoteLiberado(world, x, y) {
     if (x >= 0 && y >= 0 && x < grade && y < grade) return true;
     return worldLotesExpandidos(world).some(l => l.x === x && l.y === y);
 }
-// Lote comprável agora: fora do campo atual, dentro da moldura 16×16 e
+// Lote comprável agora: fora do campo atual, dentro da moldura 34×34 e
 // encostado (4 vizinhos) num lote já liberado do jogador.
 function worldLoteExpansaoComprivel(world, x, y) {
     if (x < WORLD_EXPANSAO_MIN || y < WORLD_EXPANSAO_MIN || x > WORLD_EXPANSAO_MAX || y > WORLD_EXPANSAO_MAX) return false;
@@ -5565,7 +5689,7 @@ function serializarMundo(world, saldo) {
             const remedios = worldSaudeInfoCelula(c, world); // §62: farmácia/hospital
             const loja = worldLojaInfoCelula(c, world); // §63: lojas da vida real
             const banco = c.itemId === 'banco' ? worldBancoInfo(world, agora) : null; // §64
-            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, remedios, loja, banco, residuo: worldResiduoInfo(c, agora) };
+            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, irrigacao: worldIrrigacaoInfo(c, world.cells, agora), remedios, loja, banco, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -5806,7 +5930,32 @@ app.get('/api/world/status', checkAuthenticated, async (req, res) => {
                 }
             }
         } catch (eLoja) { /* rotina das lojas é opcional; não bloqueia o status */ }
+        // §74: irrigação automática 1x/dia, no primeiro acesso do dia
+        // (mesma marcação condicional/atômica das outras rotinas).
+        let irrigacaoAvisos = [];
+        try {
+            const marcouIrr = await WorldProfile.updateOne(
+                { userId: req.session.user.id, $or: [{ ultimoProcessoIrrigacao: null }, { ultimoProcessoIrrigacao: { $lt: inicioDia } }] },
+                { $set: { ultimoProcessoIrrigacao: new Date() } }
+            );
+            if (marcouIrr.modifiedCount > 0) {
+                world.ultimoProcessoIrrigacao = new Date();
+                const resultadoIrr = await worldProcessarIrrigacao(world, req.session.user.id, Date.now());
+                if (resultadoIrr.aviso) irrigacaoAvisos = [resultadoIrr.aviso];
+                if (resultadoIrr.regadas > 0) {
+                    try {
+                        world.updatedAt = new Date();
+                        await world.save();
+                    } catch (eSalvarIrr) {
+                        if (resultadoIrr.energiaDebitada) await inventarioCreditar(req.session.user.id,
+                            [{ inventario: 'recursos', chave: 'energia', quantidade: resultadoIrr.energiaDebitada }]);
+                        irrigacaoAvisos = [];
+                    }
+                }
+            }
+        } catch (eIrr) { /* irrigação é opcional; não bloqueia o status */ }
         const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.irrigacaoAvisos = irrigacaoAvisos;
         dados.remediosAvisos = remediosAvisos;
         dados.lojasAvisos = lojasAvisos;
         dados.lojasHojeSC = await worldLojasHojeSC(world.userId, inicioDia);
@@ -5928,7 +6077,7 @@ app.post('/api/world/expandir', checkAuthenticated, worldTravaColheita, async (r
         const world = await obterPerfilMundo(req.session.user.id);
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
         if (world.level < WORLD_EXPANSAO_NIVEL_MIN) {
-            return res.status(400).json({ sucesso: false, codigo: 'expansao_nivel', mensagem: `A expansão do campo abre no nível ${WORLD_EXPANSAO_NIVEL_MIN} — você está no nível ${world.level}. Suba de nível e depois compre lotes de terra ao redor da sua cidade. Nada foi debitado.` });
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_nivel', mensagem: `A expansão do campo abre no nível ${WORLD_EXPANSAO_NIVEL_MIN} — você está no nível ${world.level}. Suba de nível e depois compre lotes verdes ao redor da sua cidade. Nada foi debitado.` });
         }
         const comprados = worldLotesExpandidos(world).length;
         if (comprados >= WORLD_EXPANSAO_MAX_LOTES) {
@@ -5938,10 +6087,10 @@ app.post('/api/world/expandir', checkAuthenticated, worldTravaColheita, async (r
             return res.status(400).json({ sucesso: false, codigo: 'expansao_ja_seu', mensagem: 'Este lote já faz parte da sua cidade. Nada foi debitado.' });
         }
         if (x < WORLD_EXPANSAO_MIN || y < WORLD_EXPANSAO_MIN || x > WORLD_EXPANSAO_MAX || y > WORLD_EXPANSAO_MAX) {
-            return res.status(400).json({ sucesso: false, codigo: 'expansao_fora_moldura', mensagem: 'Este lote fica além do tamanho máximo da cidade (16×16). Nada foi debitado.' });
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_fora_moldura', mensagem: 'Este lote fica além do tamanho máximo da cidade (34×34). Nada foi debitado.' });
         }
         if (!worldLoteExpansaoComprivel(world, x, y)) {
-            return res.status(400).json({ sucesso: false, codigo: 'expansao_longe', mensagem: 'Só dá para comprar lote encostado no seu campo — escolha um lote de terra colado na sua cidade. Nada foi debitado.' });
+            return res.status(400).json({ sucesso: false, codigo: 'expansao_longe', mensagem: 'Só dá para comprar lote encostado no seu campo — escolha um lote verde colado na sua cidade. Nada foi debitado.' });
         }
         const preco = worldPrecoExpansao(comprados);
         const debito = await User.updateOne(
@@ -6029,10 +6178,10 @@ app.post('/api/world/comprar', checkAuthenticated, async (req, res) => {
         }
         // §54: reservatório só ao lado da água (8 vizinhos, diagonal
         // conta — a bomba puxa do corpo vizinho). Validado antes do débito.
-        if (itemId === 'reservatorio_agua') {
+        if (itemId === 'reservatorio_agua' || itemId === 'irrigacao_automatica') {
             const temAguaPerto = world.cells.some(c => worldEhAgua(c.itemId) &&
                 Math.abs(c.x - x) <= 1 && Math.abs(c.y - y) <= 1);
-            if (!temAguaPerto) return res.status(400).json({ sucesso: false, codigo: 'precisa_agua', mensagem: 'O Reservatório com Bomba precisa ficar ao lado de um rio ou lago (vale na diagonal) para puxar a água. Nada foi debitado.' });
+            if (!temAguaPerto) return res.status(400).json({ sucesso: false, codigo: 'precisa_agua', mensagem: `${item.nome} precisa ficar ao lado de um rio ou lago (vale na diagonal) para puxar a água. Nada foi debitado.` });
         }
         if (item.precisaAgua) {
             const vizinhos = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
@@ -6908,6 +7057,14 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
         const avisoPendentes = (pendentesFome > 0 || pendentesSede > 0)
             ? ` ${pendentesFome > 0 ? `${pendentesFome} ${pendentesFome === 1 ? 'animal está' : 'animais estão'} com fome` : ''}${pendentesFome > 0 && pendentesSede > 0 ? ' e ' : ''}${pendentesSede > 0 ? `${pendentesSede} ${pendentesSede === 1 ? 'animal está' : 'animais estão'} com sede` : ''} — alimente e dê água para colherem no próximo ciclo.`
             : '';
+        // §74: plantações esperando rega — com Irrigação Automática,
+        // ela rega sozinha todo dia ao abrir o jogo (ou no botão
+        // "Irrigar agora" do balão dela); sem ela, rega na mão.
+        const precisandoRega = worldPlantacoesPrecisandoRega(world.cells, agora).length;
+        const temIrrigacao = world.cells.some(c => c.itemId === 'irrigacao_automatica');
+        const avisoRega = precisandoRega > 0
+            ? ` ${precisandoRega} ${precisandoRega === 1 ? 'plantação está' : 'plantações estão'} esperando rega hoje${temIrrigacao ? ' — toque na Irrigação Automática e use "Irrigar agora" (ela também rega sozinha todo dia ao abrir o jogo, puxando litros do rio/lago)' : ' — regue na mão ou construa a Irrigação Automática ao lado do rio/lago para regar todas sozinha'}.`
+            : '';
         const avisoSecos = lotesSecos.length
             ? ` ${lotesSecos.length === 1 ? 'O lote de água secou e voltou a ser terra livre' : `${lotesSecos.length} lotes de água secaram e voltaram a ser terra livre`}.`
             : '';
@@ -6916,11 +7073,11 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
             const motivo = ficaram.length
                 ? `Nada coube agora: ${ficaram.join('; ')}.`
                 : 'Nada pronto para colher agora — plantas, animais, fábricas, aluguel e resíduos levam o ciclo deles. Volte mais tarde!';
-            return res.json({ sucesso: false, mensagem: motivo + avisoPendentes, mundo: dados, inventario: dados.inventario, novoSaldo: userApos ? userApos.saldo : 0, totalSC: 0, xpGanho: 0, recursosColhidos: [], ficaram });
+            return res.json({ sucesso: false, mensagem: motivo + avisoPendentes + avisoRega, mundo: dados, inventario: dados.inventario, novoSaldo: userApos ? userApos.saldo : 0, totalSC: 0, xpGanho: 0, recursosColhidos: [], ficaram });
         }
         res.json({
             sucesso: true,
-            mensagem: `Colher tudo: ${partes.join(' + ')} = +${scTotal} SC e +${xpTotal} XP!${resumoRecursos}${resumoSementes}${ficaram.length ? ' Ficou para depois: ' + ficaram.join('; ') + '.' : ''}${avisoSecos}${avisoPendentes}${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`,
+            mensagem: `Colher tudo: ${partes.join(' + ')} = +${scTotal} SC e +${xpTotal} XP!${resumoRecursos}${resumoSementes}${ficaram.length ? ' Ficou para depois: ' + ficaram.join('; ') + '.' : ''}${avisoSecos}${avisoPendentes}${avisoRega}${subiu > 0 ? ` Você subiu para o nível ${world.level}!` : ''}`,
             mundo: dados, inventario: dados.inventario, novoSaldo: userApos ? userApos.saldo : 0,
             totalSC: scTotal, xpGanho: xpTotal, itensColhidos: colhidos.length,
             producoesColetadas: nProducoes, casasAluguel, scAluguel, scJuros,
@@ -7053,6 +7210,37 @@ app.post('/api/world/reservatorio/coletar', checkAuthenticated, worldTravaColhei
     }
 });
 
+
+// POST /api/world/irrigacao/ligar { x, y } — §74: liga a Irrigação
+// Automática agora (plantou depois da rotina do dia, recarregou o rio
+// etc.). Mesma regra da rotina diária; recusa clara sem debitar nada.
+app.post('/api/world/irrigacao/ligar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const x = parseInt(req.body.x, 10), y = parseInt(req.body.y, 10);
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
+        const celula = world.cells.find(c => c.x === x && c.y === y);
+        if (!celula || celula.itemId !== 'irrigacao_automatica') return res.status(400).json({ sucesso: false, mensagem: 'Toque na Irrigação Automática para ligar a irrigação.' });
+        const info = worldIrrigacaoInfo(celula, world.cells, Date.now());
+        if (!info.plantacoesPrecisando) return res.json({ sucesso: true, mensagem: 'Nenhuma plantação precisa de rega agora — a irrigação liga sozinha todo dia ao abrir o jogo. Nada foi debitado.', regadas: 0 });
+        const resultado = await worldProcessarIrrigacao(world, req.session.user.id, Date.now());
+        if (!resultado.regadas) return res.status(400).json({ sucesso: false, codigo: 'irrigacao_sem_agua_ou_energia', mensagem: (resultado.aviso || 'A irrigação não ligou agora.') + ' Nada foi debitado.' });
+        try {
+            world.updatedAt = new Date();
+            await world.save();
+        } catch (eSalvar) {
+            if (resultado.energiaDebitada) await inventarioCreditar(req.session.user.id,
+                [{ inventario: 'recursos', chave: 'energia', quantidade: resultado.energiaDebitada }]);
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao irrigar. Sua energia foi devolvida.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0);
+        dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+        res.json({ sucesso: true, mensagem: resultado.aviso, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, regadas: resultado.regadas, litrosUsados: resultado.litrosUsados, ficaram: resultado.ficaram, lotesSecos: resultado.lotesSecos });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao ligar a irrigação.' });
+    }
+});
 
 // §64: Banco épico — cofre com juros. { acao: 'depositar'|'sacar'|
 // 'coletar_juros', valor } — depósito sai do saldo p/ o cofre do
@@ -7468,7 +7656,7 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
                     { nivelDesbloqueio });
             }
             return erro(400, 'fora_do_campo', world.level >= WORLD_EXPANSAO_NIVEL_MIN
-                ? 'Este lote ainda não é seu — compre este lote de terra de expansão (toque nele) para mover construções para cá.'
+                ? 'Este lote ainda não é seu — compre este lote verde de expansão (toque nele) para mover construções para cá.'
                 : `Este lote fica fora do campo da sua cidade — a expansão do campo abre no nível ${WORLD_EXPANSAO_NIVEL_MIN}.`);
         }
         const ocupante = world.cells.find(c => c.x === destinoX && c.y === destinoY);
@@ -7510,16 +7698,17 @@ app.post('/api/world/mover', checkAuthenticated, async (req, res) => {
         // §54: reservatório só para lote ao lado da água (8 vizinhos);
         // mover a água para longe não pode deixar um reservatório que
         // TINHA água ao lado sem nenhuma (quem já estava sem, não trava).
-        const reservatorioSemAgua = depois.find(c => c.itemId === 'reservatorio_agua' &&
+        const reservatorioSemAgua = depois.find(c => (c.itemId === 'reservatorio_agua' || c.itemId === 'irrigacao_automatica') &&
             !depois.some(a => worldEhAgua(a.itemId) && Math.abs(a.x - c.x) <= 1 && Math.abs(a.y - c.y) <= 1) &&
             (c.x === destinoX && c.y === destinoY
                 ? true
                 : world.cells.some(a => worldEhAgua(a.itemId) && Math.abs(a.x - c.x) <= 1 && Math.abs(a.y - c.y) <= 1)));
         if (reservatorioSemAgua) {
+            const nomeSemAguaDep = (WORLD_ITEMS[reservatorioSemAgua.itemId] || {}).nome || reservatorioSemAgua.itemId;
             if (reservatorioSemAgua.x === destinoX && reservatorioSemAgua.y === destinoY) {
-                return erro(400, 'precisa_agua', 'O Reservatório com Bomba precisa ficar ao lado de um rio ou lago (vale na diagonal) para puxar a água.');
+                return erro(400, 'precisa_agua', `${nomeSemAguaDep} precisa ficar ao lado de um rio ou lago (vale na diagonal) para puxar a água.`);
             }
-            return erro(400, 'agua_dependente', `Não dá para mover ${nomeItem} para cá: o Reservatório com Bomba ficaria sem água ao lado para bombear. Mova o reservatório primeiro ou escolha um lote que continue ao lado dele.`);
+            return erro(400, 'agua_dependente', `Não dá para mover ${nomeItem} para cá: ${nomeSemAguaDep} ficaria sem água ao lado para puxar. Mova ${nomeSemAguaDep} primeiro ou escolha um lote que continue ao lado dele.`);
         }
 
         // §45: destino do mover cumpre a regra da estrada (fabrica/casa
@@ -9571,7 +9760,7 @@ app.get('/api/world/visitar/:userId', checkAuthenticated, async (req, res) => {
                 const casa = worldCasaInfo(c, agora);
                 // plantio (estágio) só para a visita desenhar o lote plantado
                 // com o mesmo verde da cidade (terra/verdes, 15/12/2026).
-                return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora), remedios: worldSaudeInfoCelula(c, world), loja: worldLojaInfoCelula(c, world) };
+                return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, nome: item.nome, raridade: item.raridade || 'comum', producao: item.producao || 0, pronto: casa ? casa.prontos > 0 : (produz && worldCelulaPronta(c, agora)), plantio: worldCalcularPlantio(c, agora), casa, agua: worldAguaInfo(c, world.cells), reservatorio: worldReservatorioInfo(c, world.cells, agora), irrigacao: worldIrrigacaoInfo(c, world.cells, agora), remedios: worldSaudeInfoCelula(c, world), loja: worldLojaInfoCelula(c, world) };
             })
         } });
     } catch (e) {
@@ -13560,7 +13749,15 @@ function solidBotResponderWorld(mensagem) {
     }
     // Expansão do campo após o nível 10 (§73)
     if (tem('expandir', 'expansao', 'comprar lote', 'campo maior', 'aumentar a cidade', 'aumentar o campo', 'mais lotes', 'gramado')) {
-        return "🗺️ **Expansão do campo:** a partir do **nível 10**, sua cidade já ocupa o campo inteiro 12×12 — e aí você pode **comprar lotes de terra ao redor**, um a um, sempre encostados no seu campo. Toque num lote de terra com o preço e use **Comprar lote** no balão.\n\nO **1º lote custa 500 SC** e cada próximo sobe **100 SC**, até o teto de **5.000 SC** por lote (máximo de **64 lotes** de expansão). O lote comprado vira terra livre normal: dá para plantar, construir e mover construções para lá. Bora deixar a cidade gigante?";
+        return "🗺️ **Expansão do campo:** a partir do **nível 10**, sua cidade já ocupa o campo inteiro 12×12 — e aí você pode **comprar lotes verdes ao redor**, um a um, sempre encostados no seu campo. Toque num lote verde com o preço escrito nele e use **Comprar lote** no balão.\n\nO **1º lote custa 500 SC** e cada próximo sobe **100 SC**, até o teto de **5.000 SC** por lote (máximo de **1.000 lotes** de expansão). Depois de comprado, o lote verde vira terra livre normal: dá para plantar, construir e mover construções para lá. Bora deixar a cidade gigante?";
+    }
+    // Irrigação automática (§74) — antes de plantar/regar genérico
+    if (tem('irrigacao', 'irrigar', 'aspersor', 'regar sozinho', 'rega automatica', 'regar automatico')) {
+        return "💦 **Irrigação Automática:** construa o sistema ao lado do **rio ou lago** (nível 4, fabricado com canos de PVC, motor elétrico, vedação e aspersores de plástico, mais 300 SC de instalação) e ele **rega sozinho todas as plantações** que precisam, todo dia ao abrir o jogo.\n\nCada plantação puxa **1 litro** do rio/lago vizinho e a irrigação gasta **1 energia** por vez. Se o rio estiver sem litros ou faltar energia, ela não liga e avisa — recarregue a água no balão do rio. Plantou depois? Toque na Irrigação Automática e use **Irrigar agora**. Chega de regar uma por uma!";
+    }
+    // Girar o mapa (§74)
+    if (tem('girar o mapa', 'girar mapa', 'rotacionar', 'virar o mapa', 'segurar o mapa')) {
+        return "🗺️ **Girar o mapa:** **segure** o dedo ou o mouse parado sobre o mapa por um instante e **arraste para os lados** — a cidade gira de 90 em 90 graus, para você ver atrás dos prédios altos. Também tem o botão **Girar** no canto do mapa. Arrastar direto continua passeando pela cidade, tocar num lote abre o balão e o zoom segue nos botões ＋/－.";
     }
     // Plantar, regar, colher
     if (tem('plantar', 'semente', 'regar', 'rega', 'colher', 'colheita', 'adubo', 'adubar', 'plantacao', 'lote de terra', 'lotes de terra')) {
