@@ -160,6 +160,9 @@
                 <span id="badge-recargas" class="badge-count-adm">0</span>
                 <span class="icon">📱</span><span class="text">Pedidos Recargas</span>
             </button>
+            <button class="feature-btn btn-solidcred-adm" onclick="abrirSecaoPainel('sec-solidcred-adm')">
+                <span class="icon">🏦</span><span class="text">SolidCred — Limites e Empréstimos</span>
+            </button>
             <button class="feature-btn btn-world-adm" onclick="abrirSecaoPainel('sec-solidworld-adm')">
                 <span class="icon">🌍</span><span class="text">SolidWorld — CEO</span>
             </button>
@@ -875,6 +878,22 @@
             </div>
         </div>
 
+        <div id="sec-solidcred-adm" class="feature-section">
+            <button class="voltar-btn" onclick="fecharTodasSecoes()">🔙 Voltar ao Painel</button>
+            <div class="section-card solidcred-card">
+                <h2 class="solidcred-titulo">SolidCred — limites e carteira de empréstimos</h2>
+                <p class="solidcred-explica">O score de cada usuário (uso da plataforma) sugere um limite; você decide: aprove o valor da sugestão, mais ou menos, ou bloqueie. Sem limite aprovado, o usuário não empresta. Taxas: 6,49%/mês (plataforma) e 7,99%/mês (MiniPay — solicitação registrada p/ processar na fila de saques Web3). O principal sai do seu saldo e as parcelas voltam para você.</p>
+                <p id="solidcred-adm-msg" class="solidcred-msg"></p>
+                <div id="solidcred-adm-carteira" class="solidcred-resumo">Carregando…</div>
+                <h3 class="solidcred-sub">Usuários: score, sugestão e limite</h3>
+                <div id="solidcred-adm-usuarios" class="solidcred-tabela-wrap"></div>
+                <h3 class="solidcred-sub">Inadimplentes</h3>
+                <div id="solidcred-adm-inadimplentes"></div>
+                <h3 class="solidcred-sub">Empréstimos recentes</h3>
+                <div id="solidcred-adm-emprestimos"></div>
+            </div>
+        </div>
+
     </div>
 
     <!-- 1º CARREGA O SCRIPT COM A LÓGICA DE APROVAÇÕES -->
@@ -912,7 +931,56 @@
             if (idSecao === 'sec-links-adm') carregarLinksAdmin();
             if (idSecao === 'sec-nfts') { carregarConfigsNft(); carregarTemplatesNft(); }
             if (idSecao === 'sec-solidworld-adm') { worldAdmCarregarTudo(); }
+            if (idSecao === 'sec-solidcred-adm') { carregarSolidCredAdm(); }
         };
+
+        // --- SOLIDCred (§76) no Painel do CEO ---
+        function scAdmFmt(n) { return Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function scAdmEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        async function carregarSolidCredAdm() {
+            const msg = document.getElementById('solidcred-adm-msg');
+            try {
+                const r = await fetch('/api/admin/solidcred'); const j = await r.json();
+                if (!j.sucesso) { msg.textContent = j.mensagem || 'Erro.'; msg.style.color = '#ff6b6b'; return; }
+                const d = j.solidcred;
+                document.getElementById('solidcred-adm-carteira').innerHTML =
+                    '<div class="solidcred-limites">' +
+                    '<div><small>Seu saldo (cofre)</small><strong>' + scAdmFmt(d.saldoCeo) + ' SC</strong></div>' +
+                    '<div><small>Empréstimos ativos</small><strong>' + d.carteira.emprestimosAtivos + '</strong></div>' +
+                    '<div><small>Principal em aberto</small><strong>' + scAdmFmt(d.carteira.principalEmAberto) + ' SC</strong></div>' +
+                    '<div><small>Total emprestado</small><strong>' + scAdmFmt(d.carteira.totalEmprestado) + ' SC</strong></div>' +
+                    '<div><small>Juros já recebidos</small><strong class="solidcred-verde">' + scAdmFmt(d.carteira.jurosRecebidos) + ' SC</strong></div>' +
+                    '<div><small>Parcelas atrasadas</small><strong class="' + (d.carteira.inadimplentes ? 'solidcred-vermelho' : '') + '">' + d.carteira.inadimplentes + '</strong></div></div>';
+                document.getElementById('solidcred-adm-usuarios').innerHTML =
+                    '<table class="solidcred-tabela"><thead><tr><th>Usuário</th><th>Score</th><th>Sugestão</th><th>Limite aprovado (SC)</th><th>Em aberto</th><th>Bloquear</th><th></th></tr></thead><tbody>' +
+                    d.usuarios.map(u => '<tr><td><strong>' + scAdmEsc(u.nome) + '</strong><br><small>' + scAdmEsc(u.email) + (u.socio ? ' · sócio' : '') + '</small></td>' +
+                        '<td><strong>' + u.score + '</strong><br><small>' + scAdmEsc(u.faixa) + '</small></td>' +
+                        '<td>' + scAdmFmt(u.sugestaoLimite) + ' SC</td>' +
+                        '<td><input type="number" min="0" step="50" id="sc-limite-' + u.userId + '" value="' + u.limiteAprovado + '" class="solidcred-input-limite"></td>' +
+                        '<td>' + scAdmFmt(u.principalEmAberto) + ' SC' + (u.atrasadasAgora ? '<br><small class="solidcred-vermelho">' + u.atrasadasAgora + ' atrasada(s)</small>' : '') + '</td>' +
+                        '<td><input type="checkbox" id="sc-bloq-' + u.userId + '"' + (u.bloqueado ? ' checked' : '') + '></td>' +
+                        '<td><button class="solidcred-btn-sec" onclick="solidCredAdmSalvarLimite(\'' + u.userId + '\')">Salvar limite</button></td></tr>').join('') +
+                    '</tbody></table>';
+                document.getElementById('solidcred-adm-inadimplentes').innerHTML = d.inadimplentes.length
+                    ? d.inadimplentes.map(i => '<div class="solidcred-parcela"><span><strong>' + scAdmEsc(i.nome) + '</strong> — parcela ' + i.parcela + ', venceu ' + new Date(i.vencimento).toLocaleDateString('pt-BR') + ' (' + i.diasAtraso + ' dia(s))</span><strong class="solidcred-vermelho">' + scAdmFmt(i.totalDevido) + ' SC</strong></div>').join('')
+                    : '<p class="solidcred-vazio">Nenhuma parcela atrasada.</p>';
+                document.getElementById('solidcred-adm-emprestimos').innerHTML = d.emprestimos.length
+                    ? d.emprestimos.map(e => '<div class="solidcred-parcela"><span><strong>' + scAdmEsc(e.nome) + '</strong> — ' + scAdmFmt(e.valor) + ' SC em ' + e.numParcelas + 'x de ' + scAdmFmt(e.valorParcela) + ' (' + e.destino + ')</span><span>' + (e.status === 'quitado' ? 'Quitado' : 'Em aberto: ' + scAdmFmt(e.principalRestante) + ' SC') + '</span></div>').join('')
+                    : '<p class="solidcred-vazio">Nenhum empréstimo ainda.</p>';
+            } catch (e) { msg.textContent = 'Erro de conexão.'; msg.style.color = '#ff6b6b'; }
+        }
+        async function solidCredAdmSalvarLimite(userId) {
+            const msg = document.getElementById('solidcred-adm-msg');
+            const limite = parseFloat(document.getElementById('sc-limite-' + userId).value);
+            const bloqueado = document.getElementById('sc-bloq-' + userId).checked;
+            try {
+                const r = await fetch('/api/admin/solidcred/limite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, limite, bloqueado }) });
+                const j = await r.json();
+                msg.textContent = j.mensagem || '';
+                msg.style.color = j.sucesso ? '#22c55e' : '#ff6b6b';
+                if (j.sucesso) carregarSolidCredAdm();
+            } catch (e) { msg.textContent = 'Erro de conexão.'; msg.style.color = '#ff6b6b'; }
+        }
 
         // =========================================================================
         // --- SOLIDWORLD — PAINEL DO CEO (tesouraria, jogadores, missões,

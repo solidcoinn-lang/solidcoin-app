@@ -167,6 +167,8 @@ const WorldEncomenda = require('./models/WorldEncomenda');
 const WorldEncomendaConfig = require('./models/WorldEncomendaConfig');
 const WorldAllianceHelp = require('./models/WorldAllianceHelp');
 const WorldAllianceMission = require('./models/WorldAllianceMission');
+const SolidCredPerfil = require('./models/SolidCredPerfil');
+const SolidCredEmprestimo = require('./models/SolidCredEmprestimo');
 const investimentosRoutes = require('./routes/investimentos'); 
 
 const app = express();
@@ -13895,6 +13897,411 @@ function solidBotResponderWorld(mensagem) {
     return null;
 }
 
+// =========================================================================
+// --- SOLIDCred (§76, 24/12/2026): empréstimos em SolidCoin a juros de
+// banco tradicional. Score pelo uso real da plataforma sugere um limite;
+// quem aprova/ajusta/bloqueia o limite é o CEO no Painel do CEO. Sem
+// limite aprovado, ninguém empresta. Parcelas 1-6x (tabela Price),
+// vencimento mensal, débito automático do saldo no vencimento quando
+// houver saldo, multa de 2% + mora de 1%/mês no atraso, quitação
+// antecipada descontando os juros futuros. O principal sai do saldo do
+// CEO e as parcelas (principal + juros) voltam para o CEO — nenhum SC é
+// criado. Destino MiniPay: registra solicitação de saque Web3 (Withdrawal
+// Pendente) para o CEO processar na fila existente (a aprovação envia
+// USDC na Celo); NÃO é saque automático na contratação.
+// Taxa: média do Banco Central p/ crédito pessoal não consignado ficou
+// em 6,54%/mês (out/2026, SGS 25464) e mediana de 6,47%/mês (dez/2026).
+// SolidCred: 6,49%/mês no saldo da plataforma; MiniPay 7,99%/mês
+// (+1,50 p.p. pelo custo/risco de sair da plataforma). Sem tarifas:
+// CET = a própria taxa.
+// =========================================================================
+const SOLIDCred_TAXA_PLATAFORMA = 0.0649;
+const SOLIDCred_TAXA_MINIPAY = 0.0799;
+const SOLIDCred_MULTA_ATRASO = 0.02;   // 2% uma vez sobre a parcela
+const SOLIDCred_MORA_MENSAL = 0.01;    // 1%/mês pro-rata die
+const SOLIDCred_VALOR_MINIMO = 100;    // SC
+const solidCredFilas = new Map();
+function solidCredNaFila(userId, fn) {
+    const chave = String(userId);
+    const anterior = solidCredFilas.get(chave) || Promise.resolve();
+    const atual = anterior.then(fn, fn);
+    solidCredFilas.set(chave, atual.catch(() => {}));
+    return atual;
+}
+const sc2 = n => Math.round(n * 100) / 100;
+
+function solidCredSimular(valor, numParcelas, destino) {
+    const taxa = destino === 'minipay' ? SOLIDCred_TAXA_MINIPAY : SOLIDCred_TAXA_PLATAFORMA;
+    const pmt = valor * taxa / (1 - Math.pow(1 + taxa, -numParcelas));
+    const valorParcela = sc2(pmt);
+    let saldo = valor, totalJuros = 0;
+    const parcelas = [];
+    for (let i = 1; i <= numParcelas; i++) {
+        const juros = sc2(saldo * taxa);
+        let principal, valorP;
+        if (i === numParcelas) { principal = sc2(saldo); valorP = sc2(principal + juros); }
+        else { valorP = valorParcela; principal = sc2(valorP - juros); }
+        saldo = sc2(saldo - principal);
+        totalJuros = sc2(totalJuros + juros);
+        parcelas.push({ numero: i, valor: valorP, principal, juros });
+    }
+    const totalPagar = sc2(parcelas.reduce((s, p) => s + p.valor, 0));
+    return {
+        valor, numParcelas, destino, taxaMensal: taxa,
+        taxaAnual: Math.pow(1 + taxa, 12) - 1,
+        valorParcela, totalJuros, totalPagar, parcelas,
+        cetMensal: taxa, cetAnual: Math.pow(1 + taxa, 12) - 1
+    };
+}
+
+// Score 0-1000 só com dados que existem na plataforma. A composição é
+// mostrada ao usuário e ao CEO (nada de caixa-preta).
+async function solidCredScore(user, extras) {
+    extras = extras || {};
+    const agora = Date.now();
+    const criadoEm = user._id.getTimestamp ? user._id.getTimestamp().getTime() : agora;
+    const diasConta = Math.max(0, Math.floor((agora - criadoEm) / 86400000));
+    let txCount = extras.txCount, txVolumeEntrada = extras.txVolumeEntrada;
+    if (txCount === undefined) {
+        const agg = await Transaction.aggregate([
+            { $match: { userId: user._id } },
+            { $group: { _id: null, n: { $sum: 1 }, entradas: { $sum: { $cond: [{ $gt: ['$valor', 0] }, '$valor', 0] } } } }
+        ]);
+        txCount = agg.length ? agg[0].n : 0;
+        txVolumeEntrada = agg.length ? agg[0].entradas : 0;
+    }
+    let nivelJogo = extras.nivelJogo;
+    if (nivelJogo === undefined) {
+        const perfil = await WorldProfile.findOne({ userId: user._id }).select('level').lean();
+        nivelJogo = perfil ? (perfil.level || 1) : 0;
+    }
+    let indicados = extras.indicados;
+    if (indicados === undefined) indicados = await User.countDocuments({ indicadoPor: user._id });
+    let emprestimos = extras.emprestimos;
+    if (!emprestimos) emprestimos = await SolidCredEmprestimo.find({ userId: user._id }).lean();
+    let pagasEmDia = 0, pagasComAtraso = 0, atrasadasAgora = 0;
+    for (const e of emprestimos) for (const p of e.parcelas) {
+        if (p.status === 'paga' || p.status === 'quitada') { if (p.atrasoDias > 0) pagasComAtraso++; else pagasEmDia++; }
+        else if (new Date(p.vencimento).getTime() < agora) atrasadasAgora++;
+    }
+    const patrimonio = Math.max(0, (user.saldo || 0) + (user.stakedAmount || 0));
+    const composicao = [
+        { rotulo: 'Tempo de conta', detalhe: diasConta + ' dia(s)', pontos: Math.min(150, diasConta * 2), maximo: 150 },
+        { rotulo: 'Movimentação na plataforma', detalhe: txCount + ' transação(ões)', pontos: Math.min(200, txCount * 4), maximo: 200 },
+        { rotulo: 'Volume recebido', detalhe: sc2(txVolumeEntrada).toLocaleString('pt-BR') + ' SC em entradas', pontos: Math.min(100, Math.floor(Math.log10(1 + txVolumeEntrada) * 25)), maximo: 100 },
+        { rotulo: 'Saldo + staking', detalhe: sc2(patrimonio).toLocaleString('pt-BR') + ' SC', pontos: Math.min(150, Math.floor(Math.log10(1 + patrimonio) * 40)), maximo: 150 },
+        { rotulo: 'Sócio ativo', detalhe: user.statusSocio === 'Ativo' ? 'sim' : 'não', pontos: user.statusSocio === 'Ativo' ? 100 : 0, maximo: 100 },
+        { rotulo: 'SolidWorld', detalhe: nivelJogo ? 'nível ' + nivelJogo : 'sem cidade', pontos: Math.min(100, nivelJogo * 5), maximo: 100 },
+        { rotulo: 'Indicações', detalhe: indicados + ' indicado(s)', pontos: Math.min(50, indicados * 10), maximo: 50 },
+        { rotulo: 'Parcelas SolidCred em dia', detalhe: pagasEmDia + ' paga(s) em dia', pontos: Math.min(150, pagasEmDia * 15), maximo: 150 },
+        { rotulo: 'Atrasos SolidCred', detalhe: pagasComAtraso + ' paga(s) com atraso, ' + atrasadasAgora + ' atrasada(s) agora', pontos: -(pagasComAtraso * 60 + atrasadasAgora * 150), maximo: 0 }
+    ];
+    let score = composicao.reduce((s, c) => s + c.pontos, 0);
+    score = Math.max(0, Math.min(1000, Math.round(score)));
+    const faixa = score >= 900 ? 'Excelente' : score >= 750 ? 'Muito bom' : score >= 600 ? 'Bom' : score >= 400 ? 'Regular' : 'Baixo';
+    // Sugestão (o CEO decide): abaixo de 400 não sugere; depois cresce
+    // 8 SC por ponto acima de 350, arredondado p/ 50, teto 20.000 SC.
+    const sugestaoLimite = score < 400 ? 0 : Math.min(20000, Math.round(((score - 350) * 8) / 50) * 50);
+    return { score, faixa, composicao, sugestaoLimite, pagasEmDia, pagasComAtraso, atrasadasAgora };
+}
+
+function solidCredEncargosAtraso(parcela, agora) {
+    const dias = Math.floor((agora - new Date(parcela.vencimento).getTime()) / 86400000);
+    if (dias <= 0) return { dias: 0, multa: 0, mora: 0, total: parcela.valor };
+    const multa = sc2(parcela.valor * SOLIDCred_MULTA_ATRASO);
+    const mora = sc2(parcela.valor * SOLIDCred_MORA_MENSAL * dias / 30);
+    return { dias, multa, mora, total: sc2(parcela.valor + multa + mora) };
+}
+
+function solidCredSerializar(e, agora) {
+    agora = agora || Date.now();
+    return {
+        id: String(e._id), valor: e.valor, destino: e.destino, taxaMensal: e.taxaMensal,
+        numParcelas: e.numParcelas, valorParcela: e.valorParcela, totalJuros: e.totalJuros,
+        totalPagar: e.totalPagar, status: e.status, contratadoEm: e.contratadoEm,
+        saqueMiniPayStatus: e.destino === 'minipay' ? 'solicitacao-registrada' : null,
+        principalRestante: sc2(e.parcelas.filter(p => p.status === 'aberta').reduce((s, p) => s + p.principal, 0)),
+        parcelas: e.parcelas.map(p => {
+            const enc = p.status === 'aberta' ? solidCredEncargosAtraso(p, agora) : { dias: p.atrasoDias || 0, multa: 0, mora: 0, total: p.valorPago || p.valor };
+            return { numero: p.numero, vencimento: p.vencimento, valor: p.valor, principal: p.principal, juros: p.juros, status: p.status, pagaEm: p.pagaEm, valorPago: p.valorPago, atrasoDias: enc.dias, multa: enc.multa, mora: enc.mora, totalDevido: enc.total };
+        })
+    };
+}
+
+// Débito automático: parcela vencida debita do saldo se houver saldo
+// para ela inteira (com encargos); sem saldo, fica atrasada (nunca
+// deixa o saldo negativo). Crédito vai para o CEO.
+async function solidCredProcessarVencidas(userId) {
+    return solidCredNaFila(userId, async () => {
+        const agora = Date.now();
+        const emprestimos = await SolidCredEmprestimo.find({ userId, status: 'ativo' });
+        let debitadas = 0;
+        for (const e of emprestimos) {
+            let mudou = false;
+            for (const p of e.parcelas) {
+                if (p.status !== 'aberta' || new Date(p.vencimento).getTime() > agora) continue;
+                const enc = solidCredEncargosAtraso(p, agora);
+                const debitado = await User.findOneAndUpdate(
+                    { _id: userId, saldo: { $gte: enc.total } },
+                    { $inc: { saldo: -enc.total } }, { new: true });
+                if (!debitado) continue; // sem saldo: continua atrasada
+                await User.updateOne({ email: ADMIN_EMAIL }, { $inc: { saldo: enc.total } });
+                const admin = await User.findOne({ email: ADMIN_EMAIL }).select('_id nome').lean();
+                p.status = 'paga'; p.pagaEm = new Date(); p.valorPago = enc.total; p.atrasoDias = enc.dias;
+                mudou = true; debitadas++;
+                await Transaction.create([
+                    { userId, tipo: 'SolidCred Parcela', descricao: 'Parcela ' + p.numero + '/' + e.numParcelas + ' debitada automaticamente' + (enc.dias > 0 ? ' (com ' + enc.dias + ' dia(s) de atraso, multa e mora)' : ''), valor: -enc.total },
+                    { userId: admin._id, tipo: 'SolidCred Recebimento', descricao: 'Parcela ' + p.numero + '/' + e.numParcelas + ' de ' + debitado.nome, valor: enc.total }
+                ]);
+            }
+            if (mudou) {
+                if (e.parcelas.every(p => p.status !== 'aberta')) { e.status = 'quitado'; e.quitadoEm = new Date(); }
+                await e.save();
+            }
+        }
+        return debitadas;
+    });
+}
+
+async function solidCredResumoUsuario(user) {
+    const [perfil, emprestimos] = await Promise.all([
+        SolidCredPerfil.findOne({ userId: user._id }).lean(),
+        SolidCredEmprestimo.find({ userId: user._id }).sort({ contratadoEm: -1 }).lean()
+    ]);
+    const scoreInfo = await solidCredScore(user, { emprestimos });
+    const limiteAprovado = perfil ? (perfil.limiteAprovado || 0) : 0;
+    const bloqueado = perfil ? !!perfil.bloqueado : false;
+    const principalEmAberto = sc2(emprestimos.filter(e => e.status === 'ativo')
+        .reduce((s, e) => s + e.parcelas.filter(p => p.status === 'aberta').reduce((a, p) => a + p.principal, 0), 0));
+    const temAtraso = scoreInfo.atrasadasAgora > 0;
+    return {
+        score: scoreInfo.score, faixa: scoreInfo.faixa, composicao: scoreInfo.composicao,
+        sugestaoLimite: scoreInfo.sugestaoLimite,
+        limiteAprovado, bloqueado, principalEmAberto,
+        limiteDisponivel: bloqueado || temAtraso ? 0 : Math.max(0, sc2(limiteAprovado - principalEmAberto)),
+        temAtraso,
+        taxas: { plataforma: SOLIDCred_TAXA_PLATAFORMA, minipay: SOLIDCred_TAXA_MINIPAY },
+        valorMinimo: SOLIDCred_VALOR_MINIMO,
+        minipayWalletSalva: !!user.minipayWallet,
+        avisoMiniPay: 'O saque para MiniPay fica registrado como solicitação e o CEO processa na fila de saques Web3 (a aprovação envia USDC na rede Celo). Não é instantâneo nem automático na contratação.',
+        emprestimos: emprestimos.map(e => solidCredSerializar(e))
+    };
+}
+
+app.get('/api/solidcred', checkAuthenticated, async (req, res) => {
+    try {
+        await solidCredProcessarVencidas(req.session.user.id);
+        const user = await User.findById(req.session.user.id);
+        if (!user) return res.status(401).json({ sucesso: false, mensagem: 'Acesso não autorizado.' });
+        res.json({ sucesso: true, solidcred: await solidCredResumoUsuario(user), saldo: user.saldo });
+    } catch (e) { console.error('SolidCred resumo:', e); res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o SolidCred.' }); }
+});
+
+app.post('/api/solidcred/simular', checkAuthenticated, async (req, res) => {
+    try {
+        const valor = sc2(parseFloat(req.body.valor));
+        const numParcelas = parseInt(req.body.parcelas, 10);
+        if (!valor || valor < SOLIDCred_VALOR_MINIMO) return res.status(400).json({ sucesso: false, mensagem: 'Valor mínimo de ' + SOLIDCred_VALOR_MINIMO + ' SC.' });
+        if (!numParcelas || numParcelas < 1 || numParcelas > 6) return res.status(400).json({ sucesso: false, mensagem: 'Parcele de 1 a 6 vezes.' });
+        res.json({ sucesso: true, simulacoes: { plataforma: solidCredSimular(valor, numParcelas, 'plataforma'), minipay: solidCredSimular(valor, numParcelas, 'minipay') } });
+    } catch (e) { res.status(500).json({ sucesso: false, mensagem: 'Erro ao simular.' }); }
+});
+
+app.post('/api/solidcred/contratar', checkAuthenticated, async (req, res) => {
+    try {
+        const resultado = await solidCredNaFila(req.session.user.id, async () => {
+            const valor = sc2(parseFloat(req.body.valor));
+            const numParcelas = parseInt(req.body.parcelas, 10);
+            const destino = req.body.destino === 'minipay' ? 'minipay' : 'plataforma';
+            if (!valor || valor < SOLIDCred_VALOR_MINIMO) return { status: 400, mensagem: 'Valor mínimo de ' + SOLIDCred_VALOR_MINIMO + ' SC.' };
+            if (!numParcelas || numParcelas < 1 || numParcelas > 6) return { status: 400, mensagem: 'Parcele de 1 a 6 vezes.' };
+            const user = await User.findById(req.session.user.id);
+            if (!user) return { status: 401, mensagem: 'Acesso não autorizado.' };
+            if (user.email === ADMIN_EMAIL) return { status: 400, mensagem: 'A conta do CEO é quem empresta no SolidCred.' };
+            const resumo = await solidCredResumoUsuario(user);
+            if (resumo.bloqueado) return { status: 403, mensagem: 'Seu SolidCred está bloqueado pelo CEO. Fale com o suporte da plataforma.' };
+            if (resumo.temAtraso) return { status: 403, mensagem: 'Você tem parcela do SolidCred atrasada. Regularize para contratar de novo.' };
+            if (resumo.limiteAprovado <= 0) return { status: 403, mensagem: 'Você ainda não tem limite aprovado pelo CEO no SolidCred. Seu score sugere ' + resumo.sugestaoLimite.toLocaleString('pt-BR') + ' SC — o CEO analisa e define o limite.' };
+            if (valor > resumo.limiteDisponivel) return { status: 400, mensagem: 'Valor acima do seu limite disponível (' + resumo.limiteDisponivel.toLocaleString('pt-BR') + ' SC).' };
+            if (destino === 'minipay') {
+                if (!user.minipayWallet) return { status: 400, mensagem: 'Salve sua carteira MiniPay / Celo na seção Carteiras antes de escolher esse destino.' };
+                if (!/^0x[0-9a-fA-F]{40}$/.test(String(user.minipayWallet).trim())) return { status: 400, mensagem: 'O endereço MiniPay salvo parece inválido. Corrija na seção Carteiras.' };
+            }
+            // Principal sai do saldo do CEO (atômico): sem saldo, não empresta.
+            const adminDebit = await User.findOneAndUpdate(
+                { email: ADMIN_EMAIL, saldo: { $gte: valor } },
+                { $inc: { saldo: -valor } }, { new: true });
+            if (!adminDebit) return { status: 400, mensagem: 'O cofre do SolidCred está sem saldo no momento. Tente um valor menor ou volte depois.' };
+            try {
+                const sim = solidCredSimular(valor, numParcelas, destino);
+                const agora = new Date();
+                const parcelas = sim.parcelas.map(p => {
+                    const venc = new Date(agora); venc.setMonth(venc.getMonth() + p.numero);
+                    return { numero: p.numero, vencimento: venc, valor: p.valor, principal: p.principal, juros: p.juros, status: 'aberta' };
+                });
+                let saqueId = null;
+                if (destino === 'plataforma') {
+                    await User.updateOne({ _id: user._id }, { $inc: { saldo: valor } });
+                } else {
+                    const saque = await Withdrawal.create({
+                        userId: user._id, nomeUsuario: user.nome, emailUsuario: user.email,
+                        solanaWallet: 'MiniPay: ' + String(user.minipayWallet).trim(), valor, status: 'Pendente'
+                    });
+                    saqueId = saque._id;
+                }
+                const emprestimo = await SolidCredEmprestimo.create({
+                    userId: user._id, valor, destino, taxaMensal: sim.taxaMensal, numParcelas,
+                    valorParcela: sim.valorParcela, totalJuros: sim.totalJuros, totalPagar: sim.totalPagar,
+                    parcelas, status: 'ativo', saqueMiniPayId: saqueId
+                });
+                await Transaction.create([
+                    { userId: user._id, tipo: 'SolidCred Empréstimo', descricao: valor.toLocaleString('pt-BR') + ' SC em ' + numParcelas + 'x de ' + sim.valorParcela.toLocaleString('pt-BR') + ' SC (' + (sim.taxaMensal * 100).toFixed(2).replace('.', ',') + '%/mês, destino ' + (destino === 'minipay' ? 'MiniPay — solicitação registrada p/ o CEO processar' : 'saldo na plataforma') + ')', valor: destino === 'plataforma' ? valor : 0 },
+                    { userId: adminDebit._id, tipo: 'SolidCred Empréstimo Concedido', descricao: 'Para ' + user.nome + ' (' + numParcelas + 'x, destino ' + destino + ')', valor: -valor }
+                ]);
+                const userAtual = await User.findById(user._id).select('saldo').lean();
+                return { status: 200, mensagem: destino === 'minipay'
+                    ? 'Empréstimo contratado! A solicitação de saque MiniPay ficou registrada e o CEO processa na fila de saques Web3 (não é instantâneo). As parcelas vencem mensalmente e debitam do seu saldo.'
+                    : 'Empréstimo contratado! ' + valor.toLocaleString('pt-BR') + ' SC caíram no seu saldo. As parcelas vencem mensalmente e debitam automaticamente do saldo.',
+                    emprestimo: solidCredSerializar(emprestimo.toObject()), saldo: userAtual.saldo };
+            } catch (err) {
+                await User.updateOne({ email: ADMIN_EMAIL }, { $inc: { saldo: valor } }); // estorno
+                throw err;
+            }
+        });
+        res.status(resultado.status).json({ sucesso: resultado.status === 200, mensagem: resultado.mensagem, emprestimo: resultado.emprestimo, saldo: resultado.saldo });
+    } catch (e) { console.error('SolidCred contratar:', e); res.status(500).json({ sucesso: false, mensagem: 'Erro ao contratar. Nada foi debitado.' }); }
+});
+
+app.post('/api/solidcred/pagar', checkAuthenticated, async (req, res) => {
+    try {
+        const resultado = await solidCredNaFila(req.session.user.id, async () => {
+            const e = await SolidCredEmprestimo.findOne({ _id: req.body.emprestimoId, userId: req.session.user.id, status: 'ativo' });
+            if (!e) return { status: 404, mensagem: 'Empréstimo não encontrado ou já quitado.' };
+            const agora = Date.now();
+            const abertas = e.parcelas.filter(p => p.status === 'aberta');
+            if (!abertas.length) return { status: 400, mensagem: 'Nada em aberto neste empréstimo.' };
+            let total, descricao;
+            if (req.body.quitar) {
+                // Quitação antecipada: principal restante + encargos das
+                // vencidas; juros futuros são descontados.
+                total = 0;
+                for (const p of abertas) {
+                    const enc = solidCredEncargosAtraso(p, agora);
+                    total = sc2(total + p.principal + (enc.dias > 0 ? enc.multa + enc.mora + p.juros : 0));
+                }
+                descricao = 'Quitação antecipada do SolidCred (juros futuros descontados)';
+            } else {
+                const p = abertas[0];
+                total = solidCredEncargosAtraso(p, agora).total;
+                descricao = 'Parcela ' + p.numero + '/' + e.numParcelas + ' do SolidCred';
+            }
+            const debitado = await User.findOneAndUpdate(
+                { _id: req.session.user.id, saldo: { $gte: total } },
+                { $inc: { saldo: -total } }, { new: true });
+            if (!debitado) return { status: 400, mensagem: 'Saldo insuficiente: precisa de ' + total.toLocaleString('pt-BR') + ' SC. Nada foi debitado.' };
+            await User.updateOne({ email: ADMIN_EMAIL }, { $inc: { saldo: total } });
+            const admin = await User.findOne({ email: ADMIN_EMAIL }).select('_id').lean();
+            if (req.body.quitar) {
+                for (const p of abertas) {
+                    const enc = solidCredEncargosAtraso(p, agora);
+                    p.status = 'quitada'; p.pagaEm = new Date(); p.atrasoDias = enc.dias;
+                    p.valorPago = sc2(p.principal + (enc.dias > 0 ? enc.multa + enc.mora + p.juros : 0));
+                }
+                e.status = 'quitado'; e.quitadoEm = new Date();
+            } else {
+                const p = abertas[0];
+                const enc = solidCredEncargosAtraso(p, agora);
+                p.status = 'paga'; p.pagaEm = new Date(); p.valorPago = total; p.atrasoDias = enc.dias;
+                if (e.parcelas.every(x => x.status !== 'aberta')) { e.status = 'quitado'; e.quitadoEm = new Date(); }
+            }
+            await e.save();
+            await Transaction.create([
+                { userId: req.session.user.id, tipo: 'SolidCred Pagamento', descricao, valor: -total },
+                { userId: admin._id, tipo: 'SolidCred Recebimento', descricao: descricao + ' — ' + debitado.nome, valor: total }
+            ]);
+            const userAtual = await User.findById(req.session.user.id).select('saldo').lean();
+            return { status: 200, mensagem: 'Pago: ' + total.toLocaleString('pt-BR') + ' SC.', emprestimo: solidCredSerializar(e.toObject()), saldo: userAtual.saldo };
+        });
+        res.status(resultado.status).json({ sucesso: resultado.status === 200, mensagem: resultado.mensagem, emprestimo: resultado.emprestimo, saldo: resultado.saldo });
+    } catch (e) { console.error('SolidCred pagar:', e); res.status(500).json({ sucesso: false, mensagem: 'Erro ao pagar. Nada foi debitado.' }); }
+});
+
+app.get('/api/admin/solidcred', isAdmin, async (req, res) => {
+    try {
+        const [users, perfis, emprestimos, txAgg, worldPerfis, indicadosAgg] = await Promise.all([
+            User.find({ email: { $ne: ADMIN_EMAIL } }).select('nome email saldo stakedAmount statusSocio minipayWallet indicadoPor').lean(),
+            SolidCredPerfil.find({}).lean(),
+            SolidCredEmprestimo.find({}).sort({ contratadoEm: -1 }).lean(),
+            Transaction.aggregate([{ $group: { _id: '$userId', n: { $sum: 1 }, entradas: { $sum: { $cond: [{ $gt: ['$valor', 0] }, '$valor', 0] } } } }]),
+            WorldProfile.find({}).select('userId level').lean(),
+            User.aggregate([{ $match: { indicadoPor: { $ne: null } } }, { $group: { _id: '$indicadoPor', n: { $sum: 1 } } }])
+        ]);
+        const perfilPor = new Map(perfis.map(p => [String(p.userId), p]));
+        const txPor = new Map(txAgg.map(t => [String(t._id), t]));
+        const nivelPor = new Map(worldPerfis.map(w => [String(w.userId), w.level || 1]));
+        const indPor = new Map(indicadosAgg.map(i => [String(i._id), i.n]));
+        const empPor = new Map();
+        for (const e of emprestimos) { const k = String(e.userId); if (!empPor.has(k)) empPor.set(k, []); empPor.get(k).push(e); }
+        const nomePor = new Map(users.map(u => [String(u._id), u.nome]));
+        const lista = [];
+        for (const u of users) {
+            const tx = txPor.get(String(u._id)) || { n: 0, entradas: 0 };
+            const info = await solidCredScore(u, { txCount: tx.n, txVolumeEntrada: tx.entradas, nivelJogo: nivelPor.get(String(u._id)) || 0, indicados: indPor.get(String(u._id)) || 0, emprestimos: empPor.get(String(u._id)) || [] });
+            const perfil = perfilPor.get(String(u._id));
+            const emAberto = (empPor.get(String(u._id)) || []).filter(e => e.status === 'ativo')
+                .reduce((s, e) => s + e.parcelas.filter(p => p.status === 'aberta').reduce((a, p) => a + p.principal, 0), 0);
+            lista.push({
+                userId: String(u._id), nome: u.nome, email: u.email, saldo: u.saldo,
+                socio: u.statusSocio === 'Ativo', score: info.score, faixa: info.faixa,
+                sugestaoLimite: info.sugestaoLimite,
+                limiteAprovado: perfil ? (perfil.limiteAprovado || 0) : 0,
+                bloqueado: perfil ? !!perfil.bloqueado : false,
+                principalEmAberto: sc2(emAberto), atrasadasAgora: info.atrasadasAgora
+            });
+        }
+        lista.sort((a, b) => b.score - a.score);
+        const ativos = emprestimos.filter(e => e.status === 'ativo');
+        const agora = Date.now();
+        const inadimplentes = [];
+        for (const e of ativos) for (const p of e.parcelas) {
+            if (p.status === 'aberta' && new Date(p.vencimento).getTime() < agora) {
+                const enc = solidCredEncargosAtraso(p, agora);
+                inadimplentes.push({ userId: String(e.userId), nome: nomePor.get(String(e.userId)) || '', emprestimoId: String(e._id), parcela: p.numero, vencimento: p.vencimento, diasAtraso: enc.dias, totalDevido: enc.total });
+            }
+        }
+        const admin = await User.findOne({ email: ADMIN_EMAIL }).select('saldo').lean();
+        res.json({ sucesso: true, solidcred: {
+            saldoCeo: admin ? admin.saldo : 0,
+            taxas: { plataforma: SOLIDCred_TAXA_PLATAFORMA, minipay: SOLIDCred_TAXA_MINIPAY },
+            carteira: {
+                emprestimosAtivos: ativos.length,
+                principalEmAberto: sc2(ativos.reduce((s, e) => s + e.parcelas.filter(p => p.status === 'aberta').reduce((a, p) => a + p.principal, 0), 0)),
+                totalEmprestado: sc2(emprestimos.reduce((s, e) => s + e.valor, 0)),
+                jurosRecebidos: sc2(emprestimos.reduce((s, e) => s + e.parcelas.filter(p => p.status !== 'aberta').reduce((a, p) => a + Math.max(0, (p.valorPago || 0) - p.principal), 0), 0)),
+                inadimplentes: inadimplentes.length
+            },
+            usuarios: lista, inadimplentes,
+            emprestimos: emprestimos.slice(0, 50).map(e => Object.assign(solidCredSerializar(e), { nome: nomePor.get(String(e.userId)) || '' }))
+        } });
+    } catch (e) { console.error('Admin SolidCred:', e); res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar o SolidCred do CEO.' }); }
+});
+
+app.post('/api/admin/solidcred/limite', isAdmin, async (req, res) => {
+    try {
+        const limite = sc2(parseFloat(req.body.limite));
+        if (isNaN(limite) || limite < 0 || limite > 1000000) return res.status(400).json({ sucesso: false, mensagem: 'Limite inválido (0 a 1.000.000 SC).' });
+        const user = await User.findById(req.body.userId);
+        if (!user || user.email === ADMIN_EMAIL) return res.status(404).json({ sucesso: false, mensagem: 'Usuário não encontrado.' });
+        const info = await solidCredScore(user);
+        const perfil = await SolidCredPerfil.findOneAndUpdate(
+            { userId: user._id },
+            { $set: { limiteAprovado: limite, bloqueado: !!req.body.bloqueado, limiteDefinidoEm: new Date(), scoreNaDefinicao: info.score, sugestaoNaDefinicao: info.sugestaoLimite } },
+            { upsert: true, new: true });
+        res.json({ sucesso: true, mensagem: 'Limite de ' + user.nome + ': ' + limite.toLocaleString('pt-BR') + ' SC' + (perfil.bloqueado ? ' (bloqueado)' : '') + '.', perfil: { limiteAprovado: perfil.limiteAprovado, bloqueado: perfil.bloqueado } });
+    } catch (e) { console.error('Admin SolidCred limite:', e); res.status(500).json({ sucesso: false, mensagem: 'Erro ao salvar o limite.' }); }
+});
+
+
 app.post('/api/bot/perguntar', checkAuthenticated, async (req, res) => {
     try {
         const { mensagem } = req.body;
@@ -13904,9 +14311,14 @@ app.post('/api/bot/perguntar', checkAuthenticated, async (req, res) => {
         const respostaWorld = solidBotResponderWorld(mensagem);
         if (respostaWorld) return res.json({ sucesso: true, resposta: respostaWorld });
         
+        let respostaSolidCred = null;
+        if (msg.includes('solidcred') || msg.includes('empréstimo') || msg.includes('emprestimo') || msg.includes('score') || msg.includes('parcel')) {
+            respostaSolidCred = "🏦 **SolidCred — empréstimo em SolidCoin:** na seção SolidCred você vê seu score (0 a 1000, pelo uso da plataforma: tempo de conta, movimentação, saldo/staking, sócio, SolidWorld e pagamentos em dia). O score sugere um limite, mas quem aprova o limite é o CEO. Com limite aprovado, você escolhe o valor e parcela em até 6x: 6,49%/mês com o saldo na plataforma ou 7,99%/mês sacando para a MiniPay (a solicitação fica registrada e o CEO processa na fila de saques Web3 — não é instantâneo). A simulação mostra parcela, juros e total antes de contratar. As parcelas vencem mensalmente e debitam do seu saldo; atraso tem multa de 2% + mora de 1%/mês, bloqueia novo empréstimo e derruba o score. Dá para quitar antes e os juros futuros são descontados.";
+        }
         let resposta = "Olá! Eu sou o Assistente SolidCoin 🤖. Como posso te ajudar hoje?\n\nTente perguntar sobre: 'solidworld', 'como jogo o SolidWorld', 'como ganho SC no jogo', 'plantar', 'ração', 'encomendas', 'aliança', 'pool', 'liquidez', 'comprar', 'celo', 'metamask', 'solidcrush', 'saque', 'pix', 'minipay', 'sócio', 'staking', 'nfc', 'indicação', 'investimentos' ou 'nft'.";
 
-        if (msg.includes('pool') || msg.includes('liquidez')) {
+        if (respostaSolidCred) { resposta = respostaSolidCred; }
+        else if (msg.includes('pool') || msg.includes('liquidez')) {
             resposta = "💧 **Pool de Liquidez CELO / SLC & Ranking Premiado:** No card do **Seu Saldo**, você acompanha em tempo real a evolução da nossa Pool rumo aos **10.000 CELO**! Todos os apoiadores entram no **Ranking da Pool** e recebem automaticamente **+15% de bônus em SolidCoins** (além de prêmios extras para o Top 3: +1.000 SC, +500 SC e +250 SC) assim que a meta é atingida!";
         } else if (msg.includes('comprar') || msg.includes('recarregar saldo')) {
             resposta = "⚡ **Compra Rápida via Pix:** Agora você pode comprar SolidCoins diretamente no card do **Seu Saldo** a partir de **R$ 1,00** via Pix automático! Basta digitar o valor em reais, copiar o código Pix (ou ler o QR Code) e suas moedas caem na hora e 100% livres!";

@@ -784,6 +784,9 @@
             <button class="feature-btn btn-stake" onclick="abrirSecao('sec-staking')">
                 <span class="icon">📈</span><span class="text">Staking SolidCoin</span>
             </button>
+            <button class="feature-btn btn-solidcred" onclick="abrirSecao('sec-solidcred')">
+                <span class="icon">🏦</span><span class="text">SolidCred — Empréstimo em SC</span>
+            </button>
             <button class="feature-btn btn-game" onclick="abrirSecao('sec-solidcrush')">
                 <span class="icon">🍬</span><span class="text">SolidCrush Saga (1.000 SC)</span>
             </button>
@@ -1637,6 +1640,37 @@
             </div>
         </div>
         
+        <div id="sec-solidcred" class="feature-section">
+            <button class="voltar-btn" onclick="voltarMenu()">🔙 Voltar ao Menu Inicial</button>
+            <div class="card solidcred-card">
+                <h2 class="solidcred-titulo">SolidCred — empréstimo em SolidCoin</h2>
+                <p class="solidcred-explica">Precisa de SC agora e paga depois, em até <strong>6 parcelas mensais</strong>, com juros de banco tradicional: <strong>6,49%/mês</strong> com o saldo na plataforma ou <strong>7,99%/mês</strong> sacando para a MiniPay. Seu <strong>score</strong> (pelo uso da plataforma) sugere um limite, mas quem aprova o limite é o CEO. A simulação mostra parcela, juros e total antes de você contratar — sem surpresa.</p>
+                <div id="solidcred-resumo" class="solidcred-resumo">Carregando seu SolidCred…</div>
+                <div class="solidcred-form">
+                    <label>Quanto você quer? (SC)
+                        <input type="number" id="solidcred-valor" min="100" step="50" value="1000">
+                    </label>
+                    <label>Parcelas
+                        <select id="solidcred-parcelas">
+                            <option value="1">1x</option><option value="2">2x</option><option value="3">3x</option>
+                            <option value="4">4x</option><option value="5">5x</option><option value="6" selected>6x</option>
+                        </select>
+                    </label>
+                    <label>Destino
+                        <select id="solidcred-destino">
+                            <option value="plataforma" selected>Saldo na plataforma (6,49%/mês)</option>
+                            <option value="minipay">Sacar para MiniPay (7,99%/mês)</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="solidcred-simulacao" class="solidcred-simulacao"></div>
+                <button id="solidcred-contratar" class="solidcred-btn" onclick="solidCredContratar()">Contratar empréstimo</button>
+                <p id="solidcred-msg" class="solidcred-msg"></p>
+                <h3 class="solidcred-sub">Meus empréstimos</h3>
+                <div id="solidcred-emprestimos"></div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="tab-header">
                 <button class="tab-link active" data-tab="Extrato">Extrato</button>
@@ -2554,6 +2588,104 @@
         // ---------------------------
 
 
+        // --- SOLIDCred (§76): score, limite, simulação, contratar, pagar ---
+        let solidCredDados = null;
+        function scFmt(n) { return Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function scEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        async function carregarSolidCred() {
+            const el = document.getElementById('solidcred-resumo');
+            try {
+                const r = await fetch('/api/solidcred'); const j = await r.json();
+                if (!j.sucesso) { el.textContent = j.mensagem || 'Erro ao carregar.'; return; }
+                solidCredDados = j.solidcred;
+                const d = solidCredDados;
+                const pct = Math.min(100, d.score / 10);
+                el.innerHTML =
+                    '<div class="solidcred-score"><div class="solidcred-score-num">' + d.score + '<small>/1000</small></div>' +
+                    '<div class="solidcred-score-info"><strong>Seu score: ' + scEsc(d.faixa) + '</strong>' +
+                    '<div class="solidcred-barra"><span style="width:' + pct + '%"></span></div>' +
+                    '<small>Limite sugerido pelo score: <strong>' + scFmt(d.sugestaoLimite) + ' SC</strong> (quem aprova é o CEO)</small></div></div>' +
+                    '<div class="solidcred-limites">' +
+                    '<div><small>Limite aprovado</small><strong>' + scFmt(d.limiteAprovado) + ' SC</strong></div>' +
+                    '<div><small>Em aberto (principal)</small><strong>' + scFmt(d.principalEmAberto) + ' SC</strong></div>' +
+                    '<div><small>Disponível p/ emprestar</small><strong class="solidcred-verde">' + scFmt(d.limiteDisponivel) + ' SC</strong></div></div>' +
+                    (d.bloqueado ? '<p class="solidcred-alerta">Seu SolidCred está bloqueado pelo CEO.</p>' : '') +
+                    (d.temAtraso ? '<p class="solidcred-alerta">Você tem parcela atrasada: regularize para contratar de novo. Atraso tem multa de 2% + mora de 1%/mês e derruba seu score.</p>' : '') +
+                    (d.limiteAprovado <= 0 && !d.bloqueado ? '<p class="solidcred-alerta">Você ainda não tem limite aprovado. O CEO analisa seu score e define o limite — use a plataforma (movimente, seja sócio, jogue o SolidWorld) para o score subir.</p>' : '') +
+                    '<details class="solidcred-composicao"><summary>Como seu score é calculado</summary>' +
+                    d.composicao.map(c => '<div class="solidcred-comp-linha"><span>' + scEsc(c.rotulo) + ' <small>(' + scEsc(c.detalhe) + ')</small></span><strong>' + (c.pontos > 0 ? '+' : '') + c.pontos + (c.maximo ? '/' + c.maximo : '') + '</strong></div>').join('') +
+                    '</details>';
+                solidCredRenderEmprestimos();
+                solidCredSimular();
+            } catch (e) { el.textContent = 'Erro de conexão ao carregar o SolidCred.'; }
+        }
+        function solidCredRenderEmprestimos() {
+            const el = document.getElementById('solidcred-emprestimos');
+            const lista = (solidCredDados && solidCredDados.emprestimos) || [];
+            if (!lista.length) { el.innerHTML = '<p class="solidcred-vazio">Nenhum empréstimo ainda.</p>'; return; }
+            el.innerHTML = lista.map(e => {
+                const abertas = e.parcelas.filter(p => p.status === 'aberta');
+                return '<div class="solidcred-emp"><div class="solidcred-emp-topo"><strong>' + scFmt(e.valor) + ' SC</strong> em ' + e.numParcelas + 'x de ' + scFmt(e.valorParcela) + ' SC' +
+                    ' <small>(' + (e.taxaMensal * 100).toFixed(2).replace('.', ',') + '%/mês, ' + (e.destino === 'minipay' ? 'MiniPay' : 'plataforma') + ')</small>' +
+                    ' <span class="solidcred-selo ' + (e.status === 'quitado' ? 'ok' : '') + '">' + (e.status === 'quitado' ? 'Quitado' : 'Ativo') + '</span></div>' +
+                    (e.destino === 'minipay' && e.status === 'ativo' ? '<p class="solidcred-nota">Saque MiniPay: solicitação registrada — o CEO processa na fila de saques Web3 (não é instantâneo).</p>' : '') +
+                    e.parcelas.map(p => '<div class="solidcred-parcela"><span>Parcela ' + p.numero + '/' + e.numParcelas + ' — vence ' + new Date(p.vencimento).toLocaleDateString('pt-BR') + '</span>' +
+                        (p.status === 'aberta'
+                            ? '<strong class="' + (p.atrasoDias > 0 ? 'solidcred-vermelho' : '') + '">' + scFmt(p.totalDevido) + ' SC' + (p.atrasoDias > 0 ? ' (' + p.atrasoDias + ' dia(s) de atraso, com multa/mora)' : '') + '</strong>'
+                            : '<span class="solidcred-verde">' + (p.status === 'quitada' ? 'Quitada' : 'Paga') + ' — ' + scFmt(p.valorPago) + ' SC</span>') + '</div>').join('') +
+                    (abertas.length ? '<div class="solidcred-acoes"><button class="solidcred-btn-sec" onclick="solidCredPagar(\'' + e.id + '\', false)">Pagar próxima parcela</button>' +
+                        '<button class="solidcred-btn-sec" onclick="solidCredPagar(\'' + e.id + '\', true)">Quitar tudo (juros futuros descontados)</button></div>' : '') +
+                    '</div>';
+            }).join('');
+        }
+        async function solidCredSimular() {
+            const valor = parseFloat(document.getElementById('solidcred-valor').value);
+            const parcelas = parseInt(document.getElementById('solidcred-parcelas').value, 10);
+            const destino = document.getElementById('solidcred-destino').value;
+            const el = document.getElementById('solidcred-simulacao');
+            if (!valor || valor < 100) { el.innerHTML = '<p class="solidcred-nota">Valor mínimo de 100 SC.</p>'; return; }
+            try {
+                const r = await fetch('/api/solidcred/simular', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor, parcelas, destino }) });
+                const j = await r.json();
+                if (!j.sucesso) { el.innerHTML = '<p class="solidcred-nota">' + scEsc(j.mensagem) + '</p>'; return; }
+                const s = j.simulacoes[destino], outra = j.simulacoes[destino === 'minipay' ? 'plataforma' : 'minipay'];
+                el.innerHTML = '<div class="solidcred-sim"><strong>' + parcelas + 'x de ' + scFmt(s.valorParcela) + ' SC</strong>' +
+                    '<span>Você recebe ' + scFmt(s.valor) + ' SC · juros ' + scFmt(s.totalJuros) + ' SC · total ' + scFmt(s.totalPagar) + ' SC</span>' +
+                    '<span>Taxa ' + (s.taxaMensal * 100).toFixed(2).replace('.', ',') + '%/mês · CET ' + (s.cetMensal * 100).toFixed(2).replace('.', ',') + '%/mês (' + (s.cetAnual * 100).toFixed(1).replace('.', ',') + '%/ano, sem tarifas)</span>' +
+                    '<span class="solidcred-nota">No outro destino seria ' + parcelas + 'x de ' + scFmt(outra.valorParcela) + ' SC (total ' + scFmt(outra.totalPagar) + ' SC).</span>' +
+                    (destino === 'minipay' ? '<span class="solidcred-nota">MiniPay: a solicitação de saque fica registrada e o CEO processa na fila de saques Web3 — não cai na hora da contratação.' + (solidCredDados && !solidCredDados.minipayWalletSalva ? ' Salve sua carteira MiniPay na seção Carteiras primeiro.' : '') + '</span>' : '') +
+                    '</div>';
+            } catch (e) { el.innerHTML = ''; }
+        }
+        async function solidCredContratar() {
+            const valor = parseFloat(document.getElementById('solidcred-valor').value);
+            const parcelas = parseInt(document.getElementById('solidcred-parcelas').value, 10);
+            const destino = document.getElementById('solidcred-destino').value;
+            const msg = document.getElementById('solidcred-msg');
+            if (!confirm('Contratar ' + scFmt(valor) + ' SC em ' + parcelas + 'x no SolidCred (' + (destino === 'minipay' ? 'MiniPay, 7,99%/mês' : 'plataforma, 6,49%/mês') + ')? As parcelas debitam do seu saldo no vencimento.')) return;
+            try {
+                const r = await fetch('/api/solidcred/contratar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor, parcelas, destino }) });
+                const j = await r.json();
+                msg.textContent = j.mensagem || '';
+                msg.style.color = j.sucesso ? '#22c55e' : '#ff6b6b';
+                if (j.sucesso) carregarSolidCred();
+            } catch (e) { msg.textContent = 'Erro de conexão.'; msg.style.color = '#ff6b6b'; }
+        }
+        async function solidCredPagar(emprestimoId, quitar) {
+            const msg = document.getElementById('solidcred-msg');
+            try {
+                const r = await fetch('/api/solidcred/pagar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emprestimoId, quitar }) });
+                const j = await r.json();
+                msg.textContent = j.mensagem || '';
+                msg.style.color = j.sucesso ? '#22c55e' : '#ff6b6b';
+                if (j.sucesso) carregarSolidCred();
+            } catch (e) { msg.textContent = 'Erro de conexão.'; msg.style.color = '#ff6b6b'; }
+        }
+        ['solidcred-valor', 'solidcred-parcelas', 'solidcred-destino'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) { el.addEventListener('input', solidCredSimular); el.addEventListener('change', solidCredSimular); }
+        });
+
         // --- LEMBRAR A TELA AO ATUALIZAR A PÁGINA (21/12/2026) ---
         // A tela atual vai no hash da URL (ex.: #/solidworld/mercado).
         // Recarregar (F5/recarregar no celular) volta direto para a mesma
@@ -2636,6 +2768,9 @@
             if(idSecao === 'sec-solidcrush') {
                 carregarStatusSolidCrush();
                 carregarRankingSolidCrush();
+            }
+            if(idSecao === 'sec-solidcred') {
+                carregarSolidCred();
             }
             if(idSecao === 'sec-solidworld') {
                 worldPreencherIconesComRetry();
