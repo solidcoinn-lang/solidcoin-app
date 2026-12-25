@@ -13656,11 +13656,22 @@ function mascararEmailComprovante(email) {
     const m = String(email || '').match(/^([^@]{1,2})[^@]*(@.+)$/);
     return m ? m[1] + '***' + m[2] : '';
 }
+// Privacidade (25/12/2026, pedido do Amaury): o comprovante é feito para
+// compartilhar e NÃO mostra saldo da conta. A descrição também é limpa de
+// dados que não precisam vazar para quem recebe o PDF: PIN de gift card e
+// chave Pix viram ****, e-mail continua mascarado e carteira longa é cortada.
+function limparDescricaoComprovante(descricao) {
+    return String(descricao || '-')
+        .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, e => mascararEmailComprovante(e))
+        .replace(/\bPIN\s*:\s*\S+/gi, 'PIN: ****')
+        .replace(/\bChave\s*:\s*\S+/gi, 'Chave: ****')
+        .replace(/0x[a-fA-F0-9]{40}/g, w => w.slice(0, 6) + '...' + w.slice(-4));
+}
 function fmtSCComprovante(v) {
     return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function gerarPdfComprovante({ transacao, usuario, saldoAntes, saldoDepois }) {
+function gerarPdfComprovante({ transacao, usuario }) {
     const LARGURA = 58 / 25.4 * 72; // 58mm = 164,41pt (bobina térmica)
     const MARGEM = 12, CONTEUDO = LARGURA - MARGEM * 2;
     const logo = decodificarPngLogo();
@@ -13710,16 +13721,12 @@ function gerarPdfComprovante({ transacao, usuario, saldoAntes, saldoDepois }) {
     campo('Usuário', (usuario && usuario.nome) || '-');
     const emailMascarado = mascararEmailComprovante(usuario && usuario.email);
     if (emailMascarado) campo('E-mail', emailMascarado);
-    campo('Descrição', String(transacao.descricao || '-').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, e => mascararEmailComprovante(e)));
+    campo('Descrição', limparDescricaoComprovante(transacao.descricao));
     const descricao = String(transacao.descricao || '');
     const contraparte = descricao.match(/^(?:Para|De|Comprador|Vendedor)[:\s]+(.+)$/i);
     if (contraparte) campo('Contraparte', mascararEmailComprovante(contraparte[1].trim()) || contraparte[1].trim());
     const emReais = descricao.match(/R\$\s*[\d.]+,\d{2}|R\$\s*[\d.]+/);
     if (emReais) campo('Valor em reais (na descrição)', emReais[0].replace(/\s+/, ' '));
-    if (saldoAntes != null && saldoDepois != null) {
-        campo('Saldo antes', fmtSCComprovante(saldoAntes) + ' SC');
-        campo('Saldo depois', fmtSCComprovante(saldoDepois) + ' SC');
-    }
     esquerda('CÓDIGO DA TRANSAÇÃO', 6.8, 'F2', '0.45 0.45 0.45 rg', 8.5);
     for (const parte of String(transacao._id).match(/.{1,26}/g) || []) {
         const yy = y; y += 10;
@@ -13770,21 +13777,9 @@ app.get('/api/transacoes/:id/comprovante.pdf', checkAuthenticated, async (req, r
         const dono = String(transacao.userId) === String(req.session.user.id);
         const admin = req.session.user.email === ADMIN_EMAIL;
         if (!dono && !admin) return res.status(403).json({ sucesso: false, mensagem: 'Você só pode gerar comprovante das suas próprias transações.' });
-        const usuario = await User.findById(transacao.userId).select('nome email saldo');
-        // Saldo antes/depois derivado do extrato real: saldo atual menos a
-        // soma das transações posteriores a esta (o registro não guarda os
-        // saldos). Sem usuário, os campos são omitidos.
-        let saldoAntes = null, saldoDepois = null;
-        if (usuario) {
-            const posteriores = await Transaction.find({
-                userId: transacao.userId,
-                $or: [{ data: { $gt: transacao.data } }, { data: transacao.data, _id: { $gt: transacao._id } }]
-            }).select('valor');
-            const soma = posteriores.reduce((s, t) => s + (Number(t.valor) || 0), 0);
-            saldoDepois = Math.round((Number(usuario.saldo || 0) - soma) * 100) / 100;
-            saldoAntes = Math.round((saldoDepois - Number(transacao.valor || 0)) * 100) / 100;
-        }
-        const pdf = gerarPdfComprovante({ transacao, usuario, saldoAntes, saldoDepois });
+        const usuario = await User.findById(transacao.userId).select('nome email');
+        // Sem saldo no comprovante (privacidade): só a transação em si.
+        const pdf = gerarPdfComprovante({ transacao, usuario });
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `inline; filename="comprovante-solidcoin-${String(transacao._id).slice(-8)}.pdf"`);
         res.setHeader('Cache-Control', 'private, no-store');
@@ -14398,7 +14393,7 @@ function solidBotResponderPlataforma(mensagem) {
         return R("👤 **Cadastro e bônus de 250 SC:** crie sua conta com nome, e-mail e senha. No campo **código de indicação**, use **CEO123** (ou o código de quem te convidou): você ganha **250 SC** de boas-vindas e quem indicou também ganha 250 SC.\n\nEsqueceu de usar o código? Na seção **Programa Indicação** dá para inserir o código do amigo depois e os dois ganham. Depois é só explorar: SolidWorld, staking, SolidCred e muito mais.", 'conta');
     }
     if (tem('comprovante')) {
-        return R("🧾 **Comprovante de transação:** no **Extrato de Transações** (tela inicial), cada lançamento tem o botão **Comprovante**. Toque nele e baixa um PDF com a logo SolidCoin, tipo, valor, data/hora, saldo antes e depois e o código da transação — pronto para guardar ou compartilhar.\n\nSó você (dono da conta) gera o comprovante das suas transações.", 'conta');
+        return R("🧾 **Comprovante de transação:** no **Extrato de Transações** (tela inicial), cada lançamento tem o botão **Comprovante**. Toque nele e baixa um PDF com a logo SolidCoin, tipo, valor, data/hora e o código da transação — sem mostrar o saldo da sua conta, pronto para guardar ou compartilhar com quem você pagou.\n\nSó você (dono da conta) gera o comprovante das suas transações.", 'conta');
     }
     if (tem('extrato', 'historico de transac', 'meus lancamentos')) {
         return R("👤 **Extrato:** na tela inicial, a aba **Extrato** mostra suas últimas transações — data, descrição e valor (entrada em verde, saída em vermelho). Cada linha tem o botão **Comprovante** para baixar o PDF daquela transação.\n\nAo lado fica o **Histórico de Saques**, com o status de cada saque solicitado.", 'conta');
