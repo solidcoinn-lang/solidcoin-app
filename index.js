@@ -14318,58 +14318,197 @@ app.post('/api/admin/solidcred/limite', isAdmin, async (req, res) => {
 });
 
 
+// §77 SolidBot organizado por categorias: explica TODAS as funções do
+// usuário. Menu clicável (sugestoes), respostas passo a passo, sem
+// promessa de ganho/aprovação/saque instantâneo. O SolidWorld segue
+// na função própria (§66), sem mudança nas respostas do jogo.
+const SOLIDBOT_CATEGORIAS = [
+    { id: 'conta', icone: '👤', nome: 'Conta e saldo', perguntas: ['Como me cadastro e ganho 250 SC?', 'Onde vejo meu saldo e extrato?', 'Como pego o comprovante de uma transação?', 'Como transfiro SC para outra pessoa?', 'Como compro SolidCoins via Pix?', 'Como deposito SC de outra carteira?', 'Por que parte do meu saldo está bloqueada?'] },
+    { id: 'ganhar', icone: '🪙', nome: 'Ganhar SC', perguntas: ['Quais são os jeitos de ganhar SC?', 'Como funciona o staking?', 'Como funciona NFT, avatar e farm?', 'Como funciona o mercado de FIIs e ações?', 'O que é a Pool de Liquidez?', 'O que são os Links & Parcerias?', 'Como resgato rendimento na Celo (MetaMask)?'] },
+    { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'O que são as Cédulas SolidCoin?'] },
+    { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?'] },
+    { id: 'cred', icone: '🏦', nome: 'SolidCred (empréstimo)', perguntas: ['Como funciona o SolidCred?', 'O que é o score e como ele sobe?', 'Como consigo limite no SolidCred?', 'Como pago ou quito as parcelas?', 'Empréstimo para MiniPay: como funciona?'] },
+    { id: 'saques', icone: '💸', nome: 'Saques e carteiras', perguntas: ['Como saco via Pix?', 'Como saco para a MiniPay?', 'Como salvo minha carteira?', 'Onde vejo o histórico dos meus saques?'] },
+    { id: 'clube', icone: '💎', nome: 'Clube de Sócios e indicações', perguntas: ['Como funciona o Clube de Sócios?', 'Como ganho indicando amigos?', 'Como jogo o SolidCrush Saga?'] },
+    { id: 'ajuda', icone: '🆘', nome: 'Ajuda e suporte', perguntas: ['Ver todas as categorias', 'Como falo com o suporte?', 'Esqueci minha senha, e agora?'] }
+];
+function solidBotMenuCategorias() {
+    return {
+        resposta: "Olá! Eu sou o **SolidBot** 🤖, o assistente da SolidCoin. Eu explico **todas as funções da plataforma** passo a passo.\n\nEscolha uma categoria abaixo ou digite sua dúvida do seu jeito (pode ser sem acento):",
+        sugestoes: SOLIDBOT_CATEGORIAS.map(c => c.icone + ' ' + c.nome)
+    };
+}
+function solidBotCategoria(id) {
+    const c = SOLIDBOT_CATEGORIAS.find(x => x.id === id);
+    const intros = {
+        conta: "👤 **Conta e saldo:** cadastro com bônus, saldo, extrato com comprovante, transferência entre usuários, compra via Pix e depósito. Toque numa pergunta:",
+        ganhar: "🪙 **Ganhar SC:** staking, NFT com farm, mercado de FIIs e ações, Pool de Liquidez, links parceiros e rendimento na Celo. Toque numa pergunta:",
+        usar: "🛍️ **Usar minhas SC:** gift cards, recarga de celular, código Gift SC, NFC e Cédulas. Toque numa pergunta:",
+        world: "🌍 **SolidWorld:** o jogo de construir cidade e fazenda que paga SC no seu saldo. Toque numa pergunta:",
+        cred: "🏦 **SolidCred:** empréstimo em SC com score, limite aprovado pelo CEO e até 6 parcelas. Toque numa pergunta:",
+        saques: "💸 **Saques e carteiras:** Pix VIP para sócios, MiniPay/Celo, Solana e histórico. Toque numa pergunta:",
+        clube: "💎 **Clube de Sócios e indicações:** planos mensais, bônus por indicar amigos e o jogo SolidCrush Saga. Toque numa pergunta:",
+        ajuda: "🆘 **Ajuda e suporte:** categorias, contato oficial e senha. Toque numa pergunta:"
+    };
+    return { resposta: intros[id], sugestoes: c.perguntas.concat(['↩ Ver todas as categorias']) };
+}
+function solidBotResponderPlataforma(mensagem) {
+    const m = ' ' + String(mensagem || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') + ' ';
+    const tem = (...p) => p.some(x => m.includes(x));
+    const cat = id => SOLIDBOT_CATEGORIAS.find(c => c.id === id).perguntas.concat(['↩ Ver todas as categorias']);
+    const R = (resposta, id) => ({ resposta, sugestoes: id ? cat(id) : SOLIDBOT_CATEGORIAS.map(c => c.icone + ' ' + c.nome) });
+
+    // --- Menu / categorias (botões clicáveis) ---
+    if (tem('ver todas as categorias', 'todas as categorias', 'menu do solidbot', 'categorias', 'o que voce sabe', 'o que vc sabe') && !tem('suporte', 'senha')) return solidBotMenuCategorias();
+    const rotulo = m.trim().replace(/^[^a-z]+/, '');
+    if (rotulo === 'conta e saldo') return solidBotCategoria('conta');
+    if (rotulo === 'ganhar sc') return solidBotCategoria('ganhar');
+    if (rotulo === 'usar minhas sc') return solidBotCategoria('usar');
+    if (rotulo.startsWith('solidworld (jogo')) return solidBotCategoria('world');
+    if (rotulo.startsWith('solidcred (emprestimo)')) return solidBotCategoria('cred');
+    if (rotulo === 'saques e carteiras') return solidBotCategoria('saques');
+    if (rotulo === 'clube de socios e indicacoes') return solidBotCategoria('clube');
+    if (rotulo === 'ajuda e suporte') return solidBotCategoria('ajuda');
+    if (/^\s*(oi|ola|bom dia|boa tarde|boa noite|e ai|hey)\b/.test(m)) return solidBotMenuCategorias();
+
+    // --- SolidCred (antes de saque/minipay genéricos) ---
+    if (tem('solidcred', 'emprestimo', 'emprestar', 'score', 'parcel', 'quitar', 'quitação', 'quitacao')) {
+        if (tem('score') && tem('sobe', 'subir', 'melhorar', 'aumentar', 'calcula', 'o que e', 'que e')) {
+            return R("🏦 **Seu score no SolidCred** vai de **0 a 1000** e nasce do uso real da plataforma: tempo de conta, movimentação, saldo e staking, ser sócio, nível no SolidWorld, indicações e parcelas pagas em dia. Na seção **SolidCred** você vê a composição completa, ponto a ponto.\n\nPara o score subir: use a plataforma, movimente seu saldo, seja sócio, jogue o SolidWorld e pague as parcelas em dia. Atraso derruba a nota. O score **sugere** um limite — quem aprova é o CEO.", 'cred');
+        }
+        if (tem('limite') && tem('consigo', 'conseguir', 'aprov', 'libera', 'aumentar', 'como')) {
+            return R("🏦 **Limite do SolidCred:** o sistema sugere um valor pelo seu score, mas **quem aprova o limite é o CEO** — ele pode dar o valor sugerido, mais ou menos, ou bloquear. Sem limite aprovado, não há empréstimo, e a aprovação **não é garantida**.\n\nNa seção **SolidCred** você vê seu score, a sugestão e o limite aprovado/disponível. Usar a plataforma faz o score subir e melhora a sugestão.", 'cred');
+        }
+        if (tem('pago', 'pagar', 'quito', 'quitar', 'atraso', 'atrasada', 'vencimento')) {
+            return R("🏦 **Pagar o SolidCred:** as parcelas vencem **mensalmente** e debitam do seu saldo no vencimento. Na seção **SolidCred**, em **Meus empréstimos**, você pode **pagar a próxima parcela** ou **quitar tudo** antes — quitando, os juros futuros são descontados.\n\nSe atrasar: multa de **2% + mora de 1%/mês**, novo empréstimo fica bloqueado e o score cai. Pagar em dia faz o score subir.", 'cred');
+        }
+        if (tem('minipay', 'carteira')) {
+            return R("🏦 **SolidCred para MiniPay:** ao contratar, escolha o destino **Sacar para MiniPay (7,99%/mês)** — as parcelas ficam mais caras que na plataforma (6,49%/mês). Aparece o campo do **endereço MiniPay / Celo (0x...)**: se sua carteira já estiver salva, ele vem preenchido; senão, digite ali e ela fica salva.\n\nA solicitação de saque fica registrada e o **CEO processa na fila de saques Web3**: passa por aprovação e **não é instantâneo**. Confira o endereço antes de confirmar.", 'cred');
+        }
+        return R("🏦 **SolidCred — empréstimo em SolidCoin:** na seção **SolidCred** você vê seu **score** (0 a 1000, pelo uso da plataforma). O score sugere um limite, mas **quem aprova é o CEO**. Com limite aprovado, escolha o valor (mínimo 100 SC) e parcele em **até 6x mensais**: **6,49%/mês** com o saldo na plataforma ou **7,99%/mês** sacando para a MiniPay.\n\nA simulação mostra parcela, juros e total antes de contratar — sem surpresa. As parcelas debitam do saldo no vencimento; atraso tem multa e derruba o score. Empréstimo tem juros: use com responsabilidade.", 'cred');
+    }
+
+    // --- SolidCrush (antes do jogo genérico) ---
+    if (tem('solidcrush', 'crush', 'joias', 'combinar')) {
+        return R("🍬 **SolidCrush Saga:** no menu inicial, toque em **SolidCrush Saga** e combine **3 ou mais joias iguais** para bater a meta da fase dentro dos movimentos. Vencendo, você avança de nível sem perder vida; são **5 vidas por dia**.\n\nOs pontos vão para o **Cofre de Prêmios**: a cada **1.000.000 de pontos** acumulados, o prêmio é de **1.000 SC**. Se precisar, dá para recarregar vidas ou comprar movimentos extras com SC na própria tela. Bora jogar?", 'clube');
+    }
+
+    // --- Conta e saldo ---
+    if (tem('cadastro', 'cadastrar', 'criar conta', 'ceo123', 'bonus de boas', '250 sc', 'comecar na plataforma', 'primeiros passos')) {
+        return R("👤 **Cadastro e bônus de 250 SC:** crie sua conta com nome, e-mail e senha. No campo **código de indicação**, use **CEO123** (ou o código de quem te convidou): você ganha **250 SC** de boas-vindas e quem indicou também ganha 250 SC.\n\nEsqueceu de usar o código? Na seção **Programa Indicação** dá para inserir o código do amigo depois e os dois ganham. Depois é só explorar: SolidWorld, staking, SolidCred e muito mais.", 'conta');
+    }
+    if (tem('comprovante')) {
+        return R("🧾 **Comprovante de transação:** no **Extrato de Transações** (tela inicial), cada lançamento tem o botão **Comprovante**. Toque nele e baixa um PDF com a logo SolidCoin, tipo, valor, data/hora, saldo antes e depois e o código da transação — pronto para guardar ou compartilhar.\n\nSó você (dono da conta) gera o comprovante das suas transações.", 'conta');
+    }
+    if (tem('extrato', 'historico de transac', 'meus lancamentos')) {
+        return R("👤 **Extrato:** na tela inicial, a aba **Extrato** mostra suas últimas transações — data, descrição e valor (entrada em verde, saída em vermelho). Cada linha tem o botão **Comprovante** para baixar o PDF daquela transação.\n\nAo lado fica o **Histórico de Saques**, com o status de cada saque solicitado.", 'conta');
+    }
+    if (tem('saldo', 'quanto tenho', 'cotacao', 'quanto vale') && !tem('bloquead', 'vesting', 'livre')) {
+        return R("👤 **Seu saldo:** fica no card **Seu Saldo** da tela inicial, em SC e o equivalente aproximado em reais pela cotação atual da plataforma. Logo abaixo aparece o **disponível para saque** (a parte 100% livre).\n\nO SC é um saldo só para tudo: jogos, staking, SolidCred, gift cards e saques usam o mesmo saldo. Toque no olho para esconder/mostrar o valor.", 'conta');
+    }
+    if (tem('transferir', 'transfiro', 'transfere', 'transferencia', 'enviar sc', 'mandar sc', 'enviar para', 'pagar outra pessoa', 'doar')) {
+        return R("💸 **Transferir SC:** no menu, toque em **Transferir SC**, informe o **e-mail** da pessoa na plataforma e o valor, e confirme. O valor sai do seu saldo livre e cai no saldo dela, com registro no extrato dos dois.\n\nConfira o e-mail antes de enviar: transferência confirmada não volta sozinha. Para cobrar/pagar por aproximação, veja a **Tecnologia NFC**.", 'conta');
+    }
+    if (tem('comprar solidcoin', 'compro solidcoin', 'comprar sc', 'compro sc', 'comprar moedas', 'recarregar saldo', 'compra rapida', 'comprar via pix', 'comprar com pix')) {
+        return R("⚡ **Comprar SolidCoins via Pix:** no card **Seu Saldo**, em **Comprar SolidCoins via Pix** (a partir de **R$ 1,00**), digite o valor em reais, gere o QR Code e pague no seu banco. A tela mostra quantas SC você recebe pela cotação atual.\n\nDepois do pagamento confirmado, as moedas entram no seu saldo e aparecem no extrato.", 'conta');
+    }
+    if (tem('depositar', 'deposito', 'enviar de outra carteira', 'hash da transacao')) {
+        return R("📥 **Depositar SC:** no menu, toque em **Depositar SC**, escolha a rede (**Celo** ou **Solana**), copie a carteira da plataforma e faça o envio da sua carteira. Depois cole o **hash/link da transação** e toque em **Avisar Depósito**.\n\nO depósito passa pela conferência da administração antes de cair no saldo — acompanhe pelo extrato.", 'conta');
+    }
+    if (tem('bloquead', 'vesting', 'limite de saque', 'saldo livre', 'nao consigo sacar tudo', 'libera 25')) {
+        return R("🔓 **Saldo livre e vesting:** parte do saldo pode ficar em liberação gradual: moedas de **planos de sócio** e pacotes de **1.000 SC do SolidCrush** liberam **25% a cada 30 dias** de conta ativa.\n\nJá compras via Pix, prêmios da Pool, staking, indicações e ganhos do SolidWorld são **100% livres**. O card **Seu Saldo** mostra quanto está disponível para saque agora.", 'conta');
+    }
+    if (tem('senha', 'esqueci', 'login', 'entrar na conta', 'nao consigo entrar')) {
+        return R("🆘 **Senha e acesso:** na tela de login, use o e-mail e a senha do cadastro (ou o acesso com Google, se você se cadastrou assim). Se não conseguir entrar, fale com o suporte oficial: **solidcoinn@gmail.com** ou pelo Telegram da comunidade (**t.me/comunidadesolidcoin**).\n\nNunca passe sua senha para ninguém — a equipe nunca pede senha por mensagem.", 'ajuda');
+    }
+
+    // --- Ganhar SC ---
+    if (tem('staking', 'stake')) {
+        return R("📈 **Staking SolidCoin:** no menu, toque em **Staking SolidCoin**, informe o valor e coloque em staking. A plataforma indica **5% ao mês** sobre o valor guardado, calculado pelos dias.\n\nVocê pode **reivindicar as recompensas** ou **resgatar tudo** (capital + rendimento) — o resgate libera após **48h** da aplicação. O rendimento depende das regras e do saldo da tesouraria no momento do resgate.", 'ganhar');
+    }
+    if (tem('nft', 'avatar', ' farm ', 'farm diario', 'fazer farm', 'mint')) {
+        return R("🖼️ **NFTs, Avatar & Farm:** na seção **NFTs, Avatar & Farm** você minta NFTs com saldo SC ou via Pix, nas abas **Lançamentos**, **Meu Inventário** e **Mercado P2P** (comprar e vender de outros usuários).\n\nEquipando um NFT como **avatar**, ele vira sua foto de perfil e faz **farm diário** de SC conforme a raridade. No inventário também dá para enviar o NFT para a **Blockchain Celo** (MetaMask). Confira preço e raridade de cada peça antes de mintar.", 'ganhar');
+    }
+    if (tem('fii', 'fiis', ' acoes', ' acao ', 'mercado de ativos', 'investir', 'investimento', 'dividendo') || (tem('mercado') && !tem('jogador', 'jogo', 'solidworld', 'world'))) {
+        return R("📈 **Mercado (FIIs & Ações):** na seção **Mercado (FIIs & Ações)** você compra cotas de fundos imobiliários e ações usando seu saldo SC, pelo preço mostrado na tela. Sua carteira fica listada na própria seção.\n\nDividendos, quando distribuídos pela administração, caem no seu saldo e aparecem no extrato. É investimento: valores podem variar, sem garantia de retorno.", 'ganhar');
+    }
+    if (tem('pool', 'liquidez')) {
+        return R("💧 **Pool de Liquidez CELO / SLC:** no card **Seu Saldo**, a Pool mostra a meta de **10.000 CELO**, a cotação e o **Ranking Top 10** de apoiadores. Você pode apoiar com saldo SC ou enviando CELO pela MetaMask.\n\nNa meta, a tela indica bônus de **+15% em SC** para os apoiadores e prêmios extras para o Top 3. Confira as condições exibidas na Pool antes de apoiar.", 'ganhar');
+    }
+    if (tem('links', 'parceria', 'parceiros', 'oportunidades')) {
+        return R("🔗 **Links & Parcerias:** plataformas parceiras selecionadas pela administração, para você se cadastrar e aproveitar as vantagens de cada uma. O acesso à página de links custa **10 SC** (taxa única exibida na tela).\n\nToque em **Links & Parcerias (10 SC)**, pague a taxa e abra os links oficiais de cadastro.", 'ganhar');
+    }
+    if (tem('metamask', 'resgate rendimento', 'rendimento celo', 'contrato', 'celo') && !tem('saque', 'sacar', 'minipay', 'solidcred')) {
+        return R("🌐 **Resgate Rendimento (Celo):** conecte sua **MetaMask** na seção **Resgate Rendimento (Celo)** para resgatar o rendimento do contrato oficial na Rede Celo (a tela indica **1% ao dia** sobre o aplicado no contrato).\n\nVocê precisa de um pouco de CELO na carteira para o gás da transação. Contrato SLC: `0x6Ff689e75DD0f49375A2932E44354DD3271586f6`. Confira sempre o endereço antes de assinar qualquer transação.", 'ganhar');
+    }
+    if (tem('jeitos de ganhar', 'como ganho', 'como ganhar', 'ganhar dinheiro', 'ganhar moedas') && !tem('jogo', 'solidworld', 'world', 'indicando', 'amigo')) {
+        return R("🪙 **Jeitos de ganhar SC na plataforma:**\n• **SolidWorld** — construa a cidade e ganhe SC todo dia no saldo\n• **SolidCrush Saga** — pontos viram prêmio de 1.000 SC\n• **Staking** — a plataforma indica 5% ao mês\n• **NFT com farm** diário equipado como avatar\n• **Indicação** — 250 SC por amigo que entra com seu código\n• **Mercado de FIIs/Ações** e **Pool de Liquidez**\n• **Clube de Sócios** — moedas mensais do plano\n\nToque numa pergunta para eu detalhar cada um. Ganhos seguem as regras e limites de cada função, sem garantia.", 'ganhar');
+    }
+
+    // --- Usar SC ---
+    if (tem('gift card', 'giftcard', 'google play', 'shopee')) {
+        return R("🎁 **Comprar Gift Card:** no menu, toque em **Comprar Gift Card**, escolha **Google Play** (mín. R$ 15) ou **Shopee** (mín. R$ 30) e o valor. O custo em SC aparece na tela pela cotação atual.\n\nConfirmando, o pedido é registrado e o **PIN chega no seu extrato** após o processamento. Guarde o PIN com cuidado: quem tem o código, usa o saldo.", 'usar');
+    }
+    if (tem('recarga', 'recarregar celular', 'credito no celular', 'claro', 'vivo', 'tim')) {
+        return R("📱 **Recarga de Celular:** no menu, toque em **Recarga Celular**, escolha a operadora (**Claro, Vivo ou Tim**), o número e o valor. O custo em SC aparece na tela.\n\nConfirmando, o pedido é registrado e o comprovante (NSU) vai para o seu extrato após o processamento. Confira o número antes de confirmar.", 'usar');
+    }
+    if (tem('resgatar gift', 'codigo gift', 'gift sc', 'codigo promocional', 'resgatar codigo')) {
+        return R("🎟️ **Resgatar Gift SC:** ganhou um código promocional? No menu, toque em **Resgatar Gift SC**, cole o código e confirme: as moedas caem no seu saldo e aparecem no extrato.\n\nCódigo já usado ou inválido é recusado na hora, sem debitar nada.", 'usar');
+    }
+    if (tem('nfc', 'maquininha', 'aproximacao', 'cartao black', 'token de recebimento')) {
+        return R("💳 **Tecnologia NFC:** na seção **Tecnologia NFC** seu celular vira maquininha: digite o valor e encoste o cartão/tag do cliente para **receber**, ou encoste seu celular no cartão de outro usuário para **pagar**.\n\nVocê também gera seu **token de recebimento** grátis (para gravar numa tag NFC própria) ou solicita o **Cartão Black** físico oficial por **1.600 SC**, enviado para sua casa.", 'usar');
+    }
+    if (tem('cedula', 'marketplace')) {
+        return R("💵 **Cédulas SolidCoin:** na seção **Cédulas SolidCoin** fica o marketplace de produtos da plataforma, organizado por categorias. Escolha o item, confira o preço em SC e confirme a compra com seu saldo.\n\nA compra aparece no seu extrato. Se o item que você procura não estiver listado, volte depois: o catálogo é atualizado pela administração.", 'usar');
+    }
+
+    // --- Saques e carteiras ---
+    if (tem('saque pix', 'sacar via pix', 'saco via pix', 'sacar pelo pix', 'pix vip') || (tem('saque', 'sacar', 'saco') && tem('pix'))) {
+        return R("⚡ **Saque via Pix VIP:** exclusivo para **sócios ativos** (qualquer plano). No menu, toque em **Saque via Pix VIP**, informe o valor em SC e sua chave Pix (CPF/CNPJ, celular, e-mail ou aleatória). A taxa de conversão é de **5%** e a tela mostra quanto cai em reais.\n\nO saque respeita o **saldo livre** (vesting) e passa por processamento — acompanhe o status no **Histórico de Saques**. Não é instantâneo garantido: se o envio automático falhar, ele entra para aprovação do CEO.", 'saques');
+    }
+    if (tem('minipay', 'solana', 'saque celo', 'sacar celo') || (tem('saque', 'sacar', 'saco', 'retirar') && tem('cripto', 'web3', 'carteira'))) {
+        return R("🪙 **Saque MiniPay / Cripto:** no menu, toque em **Carteiras (MiniPay/Cripto)**, escolha a rede (**MiniPay/Celo** ou **Solana**), salve o endereço da sua carteira e solicite o saque do valor em SC.\n\nA solicitação entra na **fila de aprovação do CEO** — passa por aprovação e **não é instantânea**. Confira o endereço com calma: saque para endereço errado não tem volta. O status fica no **Histórico de Saques**.", 'saques');
+    }
+    if (tem('salvar carteira', 'minha carteira', 'endereco da carteira', 'cadastrar carteira')) {
+        return R("🪙 **Salvar carteira:** em **Carteiras (MiniPay/Cripto)**, escolha a rede e cole seu endereço: **MiniPay/Celo** começa com **0x** (42 caracteres) e **Solana** é o endereço da sua carteira Solana. Toque em **Gravar Endereço**.\n\nA carteira salva já aparece preenchida no saque e no SolidCred (destino MiniPay). Para trocar, é só gravar outro endereço.", 'saques');
+    }
+    if (tem('historico de saque', 'meus saques', 'status do saque', 'saque pendente', 'cade meu saque')) {
+        return R("💸 **Histórico de Saques:** na tela inicial, ao lado do Extrato, a aba **Histórico de Saques** mostra cada solicitação com valor, destino e **status** (pendente, aprovado etc.).\n\nSaque cripto/MiniPay aguarda aprovação do CEO na fila; saque Pix de sócio passa por processamento. Se ficar pendente por muito tempo, fale com o suporte oficial.", 'saques');
+    }
+    if (tem('saque', 'sacar', 'saco', 'retirar')) {
+        return R("💸 **Tipos de saque:**\n• **Pix VIP** — só para sócios ativos, taxa de 5%, passa por processamento\n• **MiniPay/Celo ou Solana** — você salva a carteira e a solicitação aguarda aprovação do CEO (não é instantânea)\n\nOs dois respeitam o **saldo livre** da conta. Toque numa pergunta para o passo a passo de cada um.", 'saques');
+    }
+
+    // --- Clube e indicações ---
+    if (tem('socio', 'clube', 'plano', 'assinatura', 'assinar')) {
+        return R("💎 **Clube de Sócios:** planos mensais de **R$ 1 a R$ 100/mês** (para Todos, Iron, Bronze, Prata, Ouro e Diamante), pagos via Pix ou USDC na tela do clube. Sócio ativo recebe as moedas do plano todo mês e libera o **Saque via Pix VIP**.\n\nAtenção: moedas do plano liberam **25% a cada 30 dias** (vesting). Confira na tela quantas SC cada plano entrega antes de assinar.", 'clube');
+    }
+    if (tem('indica', 'convid', 'amigo', 'meu codigo')) {
+        return R("🤝 **Programa de Indicação:** na seção **Programa Indicação** fica seu código único. Quando um amigo se cadastra com ele, **vocês dois ganham 250 SC**. Se ele assinar um plano de sócio, você ainda ganha **5% de comissão** do plano.\n\nCompartilhe seu código ou o link de cadastro. Esqueceu de usar o código de alguém? Dá para inserir depois na mesma seção e os dois ganham.", 'clube');
+    }
+
+    // --- Ajuda ---
+    if (tem('suporte', 'falar com', 'contato', 'atendimento', 'problema', 'reclamacao', 'telegram', 'comunidade')) {
+        return R("🆘 **Suporte e comunidade:** contato oficial por e-mail: **solidcoinn@gmail.com**. Comunidade no Telegram: **t.me/comunidadesolidcoin** e no Instagram **@solidcoinn**.\n\nAo pedir ajuda, conte o que aconteceu e, se for sobre uma transação, o código do comprovante (no Extrato). Nunca passe sua senha: a equipe nunca pede.", 'ajuda');
+    }
+    return null;
+}
+
 app.post('/api/bot/perguntar', checkAuthenticated, async (req, res) => {
     try {
         const { mensagem } = req.body;
-        const msg = (mensagem || '').toLowerCase();
-        // SolidWorld primeiro: se a pergunta é do jogo, responde o jogo;
-        // senão segue a cadeia antiga da plataforma, sem mudança.
+        // §77: menu/categorias e funções da plataforma primeiro (com
+        // palavras-chave próprias); SolidWorld (§66) intacto em seguida;
+        // pergunta não reconhecida volta ao menu, sem beco sem saída.
+        const plataforma = solidBotResponderPlataforma(mensagem);
+        if (plataforma) return res.json({ sucesso: true, resposta: plataforma.resposta, sugestoes: plataforma.sugestoes });
         const respostaWorld = solidBotResponderWorld(mensagem);
-        if (respostaWorld) return res.json({ sucesso: true, resposta: respostaWorld });
-        
-        let respostaSolidCred = null;
-        if (msg.includes('solidcred') || msg.includes('empréstimo') || msg.includes('emprestimo') || msg.includes('score') || msg.includes('parcel')) {
-            respostaSolidCred = "🏦 **SolidCred — empréstimo em SolidCoin:** na seção SolidCred você vê seu score (0 a 1000, pelo uso da plataforma: tempo de conta, movimentação, saldo/staking, sócio, SolidWorld e pagamentos em dia). O score sugere um limite, mas quem aprova o limite é o CEO. Com limite aprovado, você escolhe o valor e parcela em até 6x: 6,49%/mês com o saldo na plataforma ou 7,99%/mês sacando para a MiniPay (ao escolher esse destino aparece o campo do endereço MiniPay / Celo — se a carteira já estiver salva, ele já vem preenchido; a solicitação fica registrada e o CEO processa na fila de saques Web3, passa por aprovação e não é instantâneo). A simulação mostra parcela, juros e total antes de contratar. As parcelas vencem mensalmente e debitam do seu saldo; atraso tem multa de 2% + mora de 1%/mês, bloqueia novo empréstimo e derruba o score. Dá para quitar antes e os juros futuros são descontados.";
+        if (respostaWorld) {
+            const catWorld = SOLIDBOT_CATEGORIAS.find(c => c.id === 'world');
+            return res.json({ sucesso: true, resposta: respostaWorld, sugestoes: catWorld.perguntas.concat(['↩ Ver todas as categorias']) });
         }
-        let resposta = "Olá! Eu sou o Assistente SolidCoin 🤖. Como posso te ajudar hoje?\n\nTente perguntar sobre: 'solidworld', 'como jogo o SolidWorld', 'como ganho SC no jogo', 'plantar', 'ração', 'encomendas', 'aliança', 'pool', 'liquidez', 'comprar', 'celo', 'metamask', 'solidcrush', 'saque', 'pix', 'minipay', 'sócio', 'staking', 'nfc', 'indicação', 'investimentos' ou 'nft'.";
-
-        if (respostaSolidCred) { resposta = respostaSolidCred; }
-        else if (msg.includes('pool') || msg.includes('liquidez')) {
-            resposta = "💧 **Pool de Liquidez CELO / SLC & Ranking Premiado:** No card do **Seu Saldo**, você acompanha em tempo real a evolução da nossa Pool rumo aos **10.000 CELO**! Todos os apoiadores entram no **Ranking da Pool** e recebem automaticamente **+15% de bônus em SolidCoins** (além de prêmios extras para o Top 3: +1.000 SC, +500 SC e +250 SC) assim que a meta é atingida!";
-        } else if (msg.includes('comprar') || msg.includes('recarregar saldo')) {
-            resposta = "⚡ **Compra Rápida via Pix:** Agora você pode comprar SolidCoins diretamente no card do **Seu Saldo** a partir de **R$ 1,00** via Pix automático! Basta digitar o valor em reais, copiar o código Pix (ou ler o QR Code) e suas moedas caem na hora e 100% livres!";
-        } else if (msg.includes('jogo') || msg.includes('crush') || msg.includes('ponto') || msg.includes('level') || msg.includes('nível')) {
-            resposta = "🍬 **SolidCrush Saga (Nível 1 ao 1000):** Combine as joias da SolidCoin para passar de fase! Se você vencer a fase, **não perde vida** e continua jogando! A cada **1.000.000 de pontos** acumulados, você ganha automaticamente **1.000 SolidCoins**!";
-        } else if (msg.includes('metamask') || msg.includes('resgate rendimento') || msg.includes('contrato')) {
-            resposta = "🦊 **Rede Celo (Mainnet):** Você pode resgatar seu rendimento de **1% ao dia** direto na MetaMask e também enviar seus NFTs da plataforma para a Blockchain Celo!\n\nContrato SolidCoin (SLC): `0x6Ff689e75DD0f49375A2932E44354DD3271586f6`\nContrato SolidNFT (SNFT): `0x4340C2751F443B846262B99EE4f572Bc8784cC65`";
-        } else if (msg.includes('saque') || msg.includes('sacar') || msg.includes('retirar')) {
-            if (msg.includes('pix')) {
-                resposta = "💸 **Saque Pix VIP:** É exclusivo para Sócios da plataforma. Tem uma taxa de 5% e o valor cai direto na sua conta bancária conectada. Importante: moedas ganhas pelos planos de sócio e prêmios do jogo liberam 25% a cada 30 dias para segurança do sistema.";
-            } else if (msg.includes('minipay') || msg.includes('celo')) {
-                resposta = "💳 **Saque MiniPay (Web3 - Rede Celo):** O saque via MiniPay na Rede Celo é automatizado! Você recebe em dólares digitais (USDC) direto na sua carteira do Opera, podendo converter via Pix por lá. Não esqueça de salvar sua carteira na seção 'Carteiras'.";
-            } else {
-                resposta = "🏦 **Tipos de Saques:** Temos saque via Pix (Exclusivo para Sócios) e Saque Cripto (MiniPay Celo automatizado e Rede Solana). Vá no menu e escolha o tipo de saque que deseja. Dica: A MiniPay na Rede Celo é a forma mais rápida e econômica!";
-            }
-        } else if (msg.includes('sócio') || msg.includes('socio') || msg.includes('plano')) {
-            resposta = "💎 **Clube de Sócios:** Sendo sócio você recebe moedas garantidas todos os meses, libera o cobiçado Saque Pix VIP e ganha 5% de comissão sobre os planos de quem você indicar! Lembre-se: O saldo comprado no plano entra em 'Vesting', ou seja, fica bloqueado e libera 25% a cada 30 dias na sua conta.";
-        } else if (msg.includes('staking') || msg.includes('stake') || msg.includes('render')) {
-            resposta = "📈 **Staking:** Coloque suas moedas para trabalhar para você! O Staking da SolidCoin paga 5% ao mês sobre o valor guardado na plataforma, além do rendimento Web3 de 1% ao dia direto no Smart Contract da Rede Celo.";
-        } else if (msg.includes('nfc') || msg.includes('cartão') || msg.includes('cartao') || msg.includes('maquininha')) {
-            resposta = "💳 **Tecnologia NFC:** Transforme seu celular numa maquininha! Você pode cobrar de outros usuários apenas encostando o cartão deles no seu celular. Vá na seção 'Tecnologia NFC' para gerar seu código ou pedir o Cartão Black físico de PVC na sua casa.";
-        } else if (msg.includes('indica') || msg.includes('convid') || msg.includes('amigo')) {
-            resposta = "🤝 **Programa de Indicação:** Convide amigos e ganhe! Você e seu amigo ganham 250 SC quando ele usar seu código. Melhor ainda: Se o seu amigo virar Sócio, você ganha 5% de comissão do plano dele NA HORA e com saldo 100% livre para saque!";
-        } else if (msg.includes('invest') || msg.includes('fii') || msg.includes('ação') || msg.includes('acao') || msg.includes('mercado')) {
-            resposta = "📊 **Mercado de Ativos:** Use suas SolidCoins para comprar cotas de Fundos Imobiliários (FIIs) e Ações de empresas reais no nosso simulador atrelado à vida real. Você receberá dividendos sempre que o ADM distribuir os lucros no sistema!";
-        } else if (msg.includes('nft') || msg.includes('avatar') || msg.includes('farm') || msg.includes('raridade')) {
-            resposta = "🖼️ **Universo NFT SolidCoin:** Aqui está tudo o que você precisa saber sobre os nossos NFTs:\n\n" +
-                       "✨ **Mint com Saldo ou Pix:** Você pode Mintar novos NFTs na aba de Lançamentos usando seu saldo de SolidCoins ou pagando direto via **Pix Efí**! Assim que o Pix é pago, o NFT vai direto para o seu Inventário!\n\n" +
-                       "⛏️ **Farm Diário & Avatar:** Vá no seu Inventário e clique em 'Equipar Avatar'. Sua foto de perfil mudará e o NFT começará a minerar SolidCoins automaticamente a cada 24 horas!\n\n" +
-                       "⛓️ **Mintar na Blockchain (Celo):** No seu Inventário, você pode clicar em 'Mintar na Blockchain' para transferir seu NFT oficialmente para sua carteira MetaMask na Rede Celo (`0x4340C2751F443B846262B99EE4f572Bc8784cC65`).";
-        } else if (msg.includes('bloquea') || msg.includes('vesting') || msg.includes('limite')) {
-            resposta = "⚠️ **Saldo Bloqueado / Limite (Vesting):** Para garantir a vida longa do sistema, as moedas dos Planos de Sócio e os pacotes de 1.000 SC do SolidCrush liberam 25% a cada 30 dias de conta ativa. Porém, compras diretas de SolidCoin via Pix, prêmios da Pool de Liquidez, indicações, vendas e farm de NFT são 100% livres desde o primeiro dia!";
-        }
-
-        res.json({ sucesso: true, resposta });
+        const menu = solidBotMenuCategorias();
+        return res.json({ sucesso: true, resposta: "Ainda não sei responder isso do seu jeito 🤔 — mas eu explico todas as funções da plataforma!\n\n" + menu.resposta, sugestoes: menu.sugestoes });
     } catch (error) {
         res.status(500).json({ sucesso: false, resposta: "Desculpe, meu cérebro digital está reiniciando. Tente novamente em alguns segundos." });
     }

@@ -1799,13 +1799,16 @@
             <button onclick="toggleChatbot()">×</button>
         </div>
         <div class="chatbot-body" id="chatbotBody">
-            <div class="chat-msg msg-bot">Olá! Sou o SolidBot 🤖. Posso te ajudar sobre a plataforma e explicar como funciona o <strong>SOLIDCOIN WORLD</strong> 🌍. Toque numa pergunta ou digite a sua:</div>
-            <div class="chat-sugestoes">
-                <button onclick="perguntarBot('Como jogo o SolidWorld?')">🌍 Como jogo o SolidWorld?</button>
-                <button onclick="perguntarBot('Como ganho SC no jogo?')">🪙 Como ganho SC no jogo?</button>
-                <button onclick="perguntarBot('Como alimento as galinhas?')">🐔 Como alimento as galinhas?</button>
-                <button onclick="perguntarBot('O que são as encomendas?')">📦 O que são as encomendas?</button>
-                <button onclick="perguntarBot('Como funciona a aliança?')">🤝 Como funciona a aliança?</button>
+            <div class="chat-msg msg-bot">Olá! Eu sou o <strong>SolidBot</strong> 🤖, o assistente da SolidCoin. Eu explico <strong>todas as funções da plataforma</strong> passo a passo.<br><br>Escolha uma categoria abaixo ou digite sua dúvida do seu jeito (pode ser sem acento):</div>
+            <div class="chat-sugestoes" id="chatSugestoesIniciais">
+                <button onclick="perguntarBot('Conta e saldo')">👤 Conta e saldo</button>
+                <button onclick="perguntarBot('Ganhar SC')">🪙 Ganhar SC</button>
+                <button onclick="perguntarBot('Usar minhas SC')">🛍️ Usar minhas SC</button>
+                <button onclick="perguntarBot('SolidWorld (jogo da cidade)')">🌍 SolidWorld (jogo da cidade)</button>
+                <button onclick="perguntarBot('SolidCred (empréstimo)')">🏦 SolidCred (empréstimo)</button>
+                <button onclick="perguntarBot('Saques e carteiras')">💸 Saques e carteiras</button>
+                <button onclick="perguntarBot('Clube de Sócios e indicações')">💎 Clube de Sócios e indicações</button>
+                <button onclick="perguntarBot('Ajuda e suporte')">🆘 Ajuda e suporte</button>
             </div>
         </div>
         <div class="chatbot-footer">
@@ -2564,7 +2567,7 @@
             const msgTexto = inputEl.value.trim();
             if (!msgTexto) return;
             
-            addMessageToChat('user', msgTexto);
+            addMessageToChat('user', msgTexto.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
             inputEl.value = '';
 
             try {
@@ -2574,9 +2577,23 @@
                     body: JSON.stringify({ mensagem: msgTexto })
                 });
                 const data = await res.json();
-                
-                const respostaFormatada = (data.resposta || '').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+                const respostaFormatada = (data.resposta || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
                 addMessageToChat('bot', respostaFormatada);
+                // §77: perguntas rápidas clicáveis da categoria
+                if (Array.isArray(data.sugestoes) && data.sugestoes.length) {
+                    const bodyEl = document.getElementById('chatbotBody');
+                    const wrap = document.createElement('div');
+                    wrap.className = 'chat-sugestoes';
+                    data.sugestoes.forEach(function (q) {
+                        const b = document.createElement('button');
+                        b.textContent = q;
+                        b.onclick = function () { perguntarBot(q.replace(/^↩ /, '')); };
+                        wrap.appendChild(b);
+                    });
+                    bodyEl.appendChild(wrap);
+                    bodyEl.scrollTop = bodyEl.scrollHeight;
+                }
             } catch (error) {
                 addMessageToChat('bot', 'Desculpe, estou com problemas de conexão.');
             }
