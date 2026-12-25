@@ -215,6 +215,22 @@ const WorldProfileSchema = new mongoose.Schema({
         precoSC: { type: Number, default: 0 },
         compradoEm: { type: Date, default: Date.now }
     }],
+    // Carros de entrega (§79, 25/12/2026): frota do jogador. Cada carro
+    // pertence a um TIPO DE NEGÓCIO da cidade (padaria, frigorífico,
+    // mercado... qualquer negócio) e mora numa Garagem (3 carros por
+    // garagem). Na importação entre usuários o carro viaja consumindo
+    // gasolina do inventário e fica ocupado até ocupadoAte; a cada 20
+    // viagens pede revisão. Perfis antigos ganham lista vazia.
+    carros: [{
+        uid: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
+        tipo: { type: String, required: true }, // carro_entrega | caminhonete | caminhao
+        negocioItemId: { type: String, required: true }, // negócio dono do carro
+        compradoEm: { type: Date, default: Date.now },
+        viagens: { type: Number, default: 0 },
+        viagensDesdeRevisao: { type: Number, default: 0 },
+        ocupadoAte: { type: Date, default: null },
+        ultimaEntrega: { type: String, default: '' }
+    }],
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });

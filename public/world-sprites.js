@@ -1099,6 +1099,48 @@
             '<polygon points="40,46 45,39 52,46" fill="#171310"/>' +
             '<path d="M14 36 l3 -8 3 8 M47 32 l3 -8 3 8" fill="#eaf6ff" stroke="#a8dcf9" stroke-width="1.2"/>' +
             '<circle cx="15" cy="47" r="2.6" fill="#f3c623"/><circle cx="51" cy="42" r="2.2" fill="#f3c623"/>',
+        /* §79: garagem (galpão com portão basculante e carro dentro),
+           veículos de entrega (carro, caminhonete, caminhão) — desenhos
+           próprios, sem emoji. */
+        garagem:
+            SHADOW +
+            '<polygon points="6,54 6,26 32,12 58,26 58,54" fill="#5b6472"/>' +
+            '<polygon points="32,12 58,26 58,54 32,54" fill="#454e5c"/>' +
+            '<polygon points="3,27 32,10 61,27 56,27 32,14 8,27" fill="#315c3b"/>' +
+            '<rect x="15" y="30" width="34" height="24" fill="#2f333b"/>' +
+            '<path d="M15 36 h34 M15 42 h34 M15 48 h34" stroke="#8a94a6" stroke-width="2.2"/>' +
+            '<path d="M20 54 v-7 q0 -4 5 -4 h14 q5 0 5 4 v7" fill="#b91c1c"/>' +
+            '<circle cx="24" cy="54" r="3" fill="#171310"/><circle cx="40" cy="54" r="3" fill="#171310"/>' +
+            '<rect x="25" y="45" width="14" height="4" rx="2" fill="#a8dcf9"/>' +
+            '<circle cx="32" cy="20" r="4" fill="#e6bd58" stroke="#9a7629" stroke-width="1.6"/>',
+        carro_entrega:
+            SHADOW +
+            '<path d="M6 46 q0 -6 7 -7 l6 -9 q2 -3 6 -3 h11 q4 0 7 4 l5 8 q8 1 8 7 v4 h-6 a6 6 0 0 0 -12 0 H26 a6 6 0 0 0 -12 0 H6 Z" fill="#b91c1c"/>' +
+            '<path d="M21 38 l5 -8 h9 l6 8 Z" fill="#a8dcf9"/>' +
+            '<path d="M32 30 v8" stroke="#7f1d1d" stroke-width="2.4"/>' +
+            '<rect x="6" y="43" width="50" height="3" fill="#e6bd58"/>' +
+            '<circle cx="20" cy="50" r="6" fill="#171310"/><circle cx="20" cy="50" r="2.6" fill="#c7cedb"/>' +
+            '<circle cx="44" cy="50" r="6" fill="#171310"/><circle cx="44" cy="50" r="2.6" fill="#c7cedb"/>' +
+            '<circle cx="53" cy="42" r="2" fill="#f3c623"/>',
+        caminhonete:
+            SHADOW +
+            '<path d="M4 48 V34 h24 V24 q0 -3 4 -3 h9 q4 0 6 3 l6 10 h3 q4 0 4 4 v10 h-5 a6 6 0 0 0 -12 0 H25 a6 6 0 0 0 -12 0 H4 Z" fill="#315c3b"/>' +
+            '<rect x="6" y="28" width="20" height="9" fill="#8a5a2b"/>' +
+            '<path d="M8 28 v9 M14 28 v9 M20 28 v9" stroke="#6b4226" stroke-width="2"/>' +
+            '<path d="M31 33 V25 h8 l5 8 Z" fill="#a8dcf9"/>' +
+            '<rect x="4" y="44" width="56" height="3" fill="#e6bd58"/>' +
+            '<circle cx="19" cy="50" r="6" fill="#171310"/><circle cx="19" cy="50" r="2.6" fill="#c7cedb"/>' +
+            '<circle cx="49" cy="50" r="6" fill="#171310"/><circle cx="49" cy="50" r="2.6" fill="#c7cedb"/>',
+        caminhao:
+            SHADOW +
+            '<rect x="3" y="16" width="34" height="30" rx="2" fill="#e8eef4" stroke="#8a94a6" stroke-width="2"/>' +
+            '<path d="M8 22 h24 M8 28 h24 M8 34 h24" stroke="#c7cedb" stroke-width="2.4"/>' +
+            '<circle cx="20" cy="38" r="5" fill="#e6bd58" stroke="#9a7629" stroke-width="1.6"/>' +
+            '<path d="M37 46 V30 q0 -3 4 -3 h6 l8 10 q3 1 3 5 v4 h-4 a6 6 0 0 0 -12 0 h-5 Z" fill="#2b7fb8"/>' +
+            '<path d="M41 35 v-5 h5 l6 7 h-11 Z" fill="#d8f1ff"/>' +
+            '<circle cx="14" cy="50" r="6" fill="#171310"/><circle cx="14" cy="50" r="2.6" fill="#c7cedb"/>' +
+            '<circle cx="27" cy="50" r="6" fill="#171310"/><circle cx="27" cy="50" r="2.6" fill="#c7cedb"/>' +
+            '<circle cx="48" cy="50" r="6" fill="#171310"/><circle cx="48" cy="50" r="2.6" fill="#c7cedb"/>',
         /* Salina (15/12/2026): tanques rasos de evaporação em degraus,
            água azul-clara, montinhos de sal branco e cerca de madeira. */
         salina:
@@ -2444,6 +2486,25 @@
         '<path d="M23 16 Q24 7 32 7 Q40 7 41 16 L41 26 L38 26 Q39 13 32 12 Q25 13 26 26 L23 26 Z" fill="#4a2c14"/>'),
         '<rect x="30.6" y="31" width="2.8" height="8" fill="#22a35a"/><rect x="28" y="33.6" width="8" height="2.8" fill="#22a35a"/>' +
         '<path d="M25 28 L32 36 L39 28" fill="none" stroke="#c8d6cc" stroke-width="1.6"/>');
+    /* §79: Seu Jorge (Distribuidora de Combustíveis) — boné vermelho e
+       galão de gasolina; Dona Rita (Mineração Serra Rica) — capacete
+       com lanterna e picareta. */
+    WORLD_SPRITES.npc_jorge = npcComSinal(npcPessoa('#b91c1c', '#c98d5f',
+        '<path d="M23 17 Q23 8 32 8 Q41 8 41 17 Q37 12 32 12 Q27 12 23 17" fill="#2b2b2b"/>' +
+        '<path d="M27 25 Q32 28 37 25 L36 29 Q32 31 28 29 Z" fill="#2b2b2b"/>'),
+        '<path d="M22 13 Q22 5 32 5 Q42 5 42 13 L46 13 Q46 16 42 16 L22 16 Q18 16 18 13 Z" fill="#b91c1c"/><circle cx="32" cy="5" r="2" fill="#f3c623"/>' +
+        '<rect x="42" y="32" width="11" height="14" rx="2" fill="#e03131" stroke="#7f1d1d" stroke-width="1.4"/><path d="M45 32 v-3 h5 v3 M44 36 l7 7 M51 36 l-7 7" stroke="#7f1d1d" stroke-width="1.8" fill="none"/>');
+    WORLD_SPRITES.npc_rita = npcComSinal(npcPessoa('#8a5a3b', '#f2c89b',
+        '<path d="M23 16 Q24 7 32 7 Q40 7 41 16 L41 25 L38 25 Q39 13 32 12 Q25 13 26 25 L23 25 Z" fill="#3b2f2f"/>'),
+        '<path d="M21 14 Q21 4 32 4 Q43 4 43 14 Z" fill="#f59e0b" stroke="#b45309" stroke-width="1.2"/><rect x="19" y="13" width="26" height="3.6" rx="1.8" fill="#b45309"/>' +
+        '<circle cx="32" cy="9" r="2.6" fill="#fff7cc" stroke="#b45309" stroke-width="1.2"/>' +
+        '<path d="M44 44 L52 28 M46 26 Q54 24 57 30 M46 26 Q40 28 39 34" stroke="#8a5a2b" stroke-width="2.6" fill="none" stroke-linecap="round"/>');
+    /* Ícone da aba Importação: caminhão com caixa e seta de chegada. */
+    WORLD_SPRITES.aba_importacao =
+        '<rect x="4" y="22" width="30" height="24" rx="2" fill="#e8eef4" stroke="#8a94a6" stroke-width="2.2"/>' +
+        '<path d="M34 46 V32 q0 -3 4 -3 h5 l8 9 q3 1 3 4 v4 h-4 a6 6 0 0 0 -12 0 h-4 Z" fill="#2b7fb8"/>' +
+        '<circle cx="14" cy="49" r="5.5" fill="#171310"/><circle cx="44" cy="49" r="5.5" fill="#171310"/>' +
+        '<path d="M10 12 h18 M22 6 l7 6 -7 6" fill="none" stroke="#f3c623" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
     /* Ícone da aba Encomendas: prancheta de pedido com moeda dourada. */
     WORLD_SPRITES.aba_encomendas =
         '<rect x="16" y="12" width="30" height="42" rx="4" fill="#fdf6e3" stroke="#b98d4f" stroke-width="2.4"/>' +

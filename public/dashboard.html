@@ -1028,6 +1028,7 @@
                     <button type="button" class="world-tab" data-world-aba="inventario" onclick="worldTrocarAba('inventario')"><span class="world-tab-icone" data-world-sprite="aba_caixa" data-world-sprite-size="20"></span><span>Inventário</span></button>
                     <button type="button" class="world-tab" data-world-aba="mercado" onclick="worldTrocarAba('mercado')"><span class="world-tab-icone" data-world-sprite="carrinho" data-world-sprite-size="20"></span><span>Mercado</span></button>
                     <button type="button" class="world-tab" data-world-aba="encomendas" onclick="worldTrocarAba('encomendas')"><span class="world-tab-icone" data-world-sprite="aba_encomendas" data-world-sprite-size="20"></span><span>Encomendas</span></button>
+                    <button type="button" class="world-tab" data-world-aba="importacao" onclick="worldTrocarAba('importacao')"><span class="world-tab-icone" data-world-sprite="aba_importacao" data-world-sprite-size="20"></span><span>Importação</span></button>
                     <button type="button" class="world-tab" data-world-aba="missoes" onclick="worldTrocarAba('missoes')"><span class="world-tab-icone" data-world-sprite="aba_alvo" data-world-sprite-size="20"></span><span>Missões</span></button>
                     <button type="button" class="world-tab" data-world-aba="alianca" onclick="worldTrocarAba('alianca')"><span class="world-tab-icone" data-world-sprite="aba_alianca" data-world-sprite-size="20"></span><span>Aliança</span></button>
                     <button type="button" class="world-tab" data-world-aba="rankings" onclick="worldTrocarAba('rankings')"><span class="world-tab-icone" data-world-sprite="trofeu" data-world-sprite-size="20"></span><span>Rankings</span></button>
@@ -1178,6 +1179,15 @@
                     <div id="world-encomendas-entregues"><p style="color:#aaa;">Carregando...</p></div>
                     <h4 class="world-panel-subtitulo">Comerciantes da cidade</h4>
                     <div id="world-encomendas-npcs" class="world-encomendas-comerciantes"></div>
+                </div>
+
+                <!-- Importação entre usuários (§79): pedido de compra com
+                     entrega de carro consumindo gasolina. -->
+                <div id="world-tab-importacao" class="world-tab-pane" hidden>
+                    <h3 class="world-panel-title">Importação entre jogadores</h3>
+                    <p class="world-panel-sub">Publique o que você quer importar de outros jogadores — item, quantidade e o <strong>valor que você oferece</strong> por unidade. O total fica <strong>reservado do seu saldo</strong>. Quem aceita entrega com o <strong>carro do negócio</strong> dele, consumindo <strong>gasolina</strong> de verdade; a tela mostra a gasolina da viagem e o <strong>tempo estimado</strong> antes de aceitar. Na chegada, os itens caem no seu inventário e o vendedor recebe o valor reservado.</p>
+                    <div id="world-importacao-msg" class="world-insp-msg" role="alert"></div>
+                    <div id="world-importacao-corpo"><p style="color:#aaa;text-align:center;">Carregando importação…</p></div>
                 </div>
 
                 <!-- Missões e eventos sociais -->
@@ -2743,7 +2753,7 @@
         // tela e aba do jogo, sem cair na tela inicial. Só nomes de tela
         // e aba vão na URL — nenhum dado do usuário. Sem login, o fluxo
         // normal de autenticação continua mandando para o login.
-        const WORLD_ABAS_VALIDAS = ['cidade','producao','inventario','mercado','encomendas','missoes','alianca','rankings'];
+        const WORLD_ABAS_VALIDAS = ['cidade','producao','inventario','mercado','encomendas','importacao','missoes','alianca','rankings'];
         let restaurandoTelaPeloHash = false;
         let ultimoHashRestaurado = null;
         function hashDaTela(idSecao) {
@@ -4757,6 +4767,7 @@
                 // §78: selo de litros da represa e da caixa d'água.
                 if (c.represa) selo = { texto: c.represa.litros + '/' + c.represa.capacidade + 'L', classe: 'world-casa-selo world-reservatorio-selo' + (c.represa.litros <= 0 ? ' world-remedios-selo-vazio' : '') };
                 if (c.caixaAgua) selo = { texto: c.caixaAgua.litros + '/' + c.caixaAgua.capacidade + 'L', classe: 'world-casa-selo world-reservatorio-selo' };
+                if (c.garagem) selo = { texto: c.garagem.carros + '/' + c.garagem.capacidade + ' carros', classe: 'world-casa-selo' };
                 if (!selo) return;
                 const centro = centroFn(c.x, c.y);
                 html += '<span class="' + selo.classe + '" style="left:' + centro.x.toFixed(1) + 'px;top:' + (centro.y - 39).toFixed(1) + 'px">' + worldEsc(selo.texto) + '</span>';
@@ -4883,6 +4894,17 @@
             return t.conectado
                 ? `<p class="world-agua-linha">${worldIconesBotaoHtml(['estrada'])} <strong>Estrada de transporte conectada</strong> até a cidade — a produção chega e pode ser coletada.</p>`
                 : `<p class="world-agua-linha" style="color:#ffb74d;">${worldIconesBotaoHtml(['estrada'])} <strong>Sem estrada de transporte:</strong> ligue esta construção à cidade com estradas vizinhas formando um caminho até uma casa, mercado, banco, escola, hospital ou centro. Sem o caminho, a produção fica pronta mas <strong>não coleta</strong>.</p>`;
+        }
+        // Bloco da Garagem (§79, balão e Detalhes): carros guardados e
+        // atalho para a aba Importação (ação principal no balão).
+        function worldBlocoGaragem(x, y, c) {
+            const g = c.garagem;
+            if (!g) return '';
+            const carros = (worldData && worldData.carros) || [];
+            const lista = carros.length
+                ? carros.map(k => `<div class="world-garagem-carro">${worldSprite(k.tipo, 34)}<span><strong>${worldEsc(k.nome)}</strong> do negócio <strong>${worldEsc(k.negocioNome)}</strong> — leva ${k.capacidade} un., ${k.viagens} ${k.viagens === 1 ? 'viagem' : 'viagens'}${k.ocupado ? ' • <strong>na estrada</strong>' : ''}${k.precisaRevisao ? ' • <strong>precisa de revisão</strong>' : ''}</span></div>`).join('')
+                : '<p>Nenhum carro ainda — compre o carro de um negócio na aba <strong>Importação</strong>.</p>';
+            return `<p class="world-agua-linha">${worldIconesBotaoHtml(['garagem', 'gasolina'])} Frota da cidade: <strong>${g.carros} ${g.carros === 1 ? 'carro' : 'carros'}</strong> em ${g.garagens} ${g.garagens === 1 ? 'garagem' : 'garagens'} (capacidade total ${g.capacidade} carros, ${g.vagas} vagas livres). Carro consome <strong>gasolina</strong> por viagem — sem gasolina, não entrega.</p>${lista}`;
         }
         // Bloco da Farmácia/Hospital (§62, balão e Detalhes): estoque de
         // remédios, demanda dos moradores, preço de varejo e botões de
@@ -6960,6 +6982,10 @@
             const blocoRepresa = c.represa ? worldBlocoRepresa(x, y, c) : '';
             const blocoCaixaAgua = c.caixaAgua ? worldBlocoCaixaAgua(x, y, c) : '';
             const blocoTransporte = c.transporte ? worldBlocoTransporte(x, y, c) : '';
+            const blocoGaragem = c.garagem ? worldBlocoGaragem(x, y, c) : '';
+            if (c.garagem) {
+                acoes.push(worldBotaoAcao({ rotulo: `${worldIconesBotaoHtml(['carro_entrega', 'gasolina'])} Carros e importação`, fundo: '#b45309', cor: '#fff', disponivel: true, onclick: `worldTrocarAba('importacao')` }));
+            }
             if (c.represa) {
                 const r = c.represa;
                 const energia = worldQtdEnergia();
@@ -6999,7 +7025,7 @@
             }
 
             // ---------- Nada para fazer (serviço/decoração) ----------
-            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoIrrigacao || blocoRemedios || blocoLoja || blocoBanco || blocoRepresa || blocoCaixaAgua || blocoTransporte;
+            const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoIrrigacao || blocoRemedios || blocoLoja || blocoBanco || blocoRepresa || blocoCaixaAgua || blocoTransporte || blocoGaragem;
             if (!temAcao) {
                 acoes.push('<p style="text-align:center;">Nada para fazer aqui agora — este item é serviço e decoração da sua cidade. Ele ajuda os moradores a ficarem felizes.</p>');
             }
@@ -7103,6 +7129,7 @@
                     : (c.agua ? `${blocoAgua}`
                     : (c.represa ? `${blocoRepresa}`
                     : (c.caixaAgua ? `${blocoCaixaAgua}`
+                    : (c.garagem ? `${blocoGaragem}`
                     : (c.transporte ? `<p>${prod}</p>${prodRec}${blocoTransporte}`
                     : (c.irrigacao ? `${blocoIrrigacao}`
                     : (c.reservatorio ? `${blocoReservatorio}`
@@ -7114,7 +7141,7 @@
                     // o papel no balão, acima das receitas/coleta.
                     : (['frigorifico', 'mina_profunda', 'reciclagem'].includes(c.itemId)
                         ? `<p>${prod}</p>${prodRec}`
-                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`)))))))))))))));
+                        : (receitasAqui.length ? '' : `<p>${prod}</p>${prodRec}`))))))))))))))));
                 const resumoBalaoFinal = resumoBalao + blocoConsumoPredio + blocoSemEstrada;
                 worldRenderBalao(x, y, `
                     <div class="world-balao-cabecalho">
@@ -7124,7 +7151,7 @@
                     </div>
                     <div class="world-balao-corpo">
                         ${resumoBalaoFinal}
-                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio || c.irrigacao || c.remedios || c.loja || c.banco || c.represa || c.caixaAgua || c.transporte) ? '' : `<p>${status}</p>`}
+                        ${(receitasAqui.length || casa || residencia || plantio || c.chocadeira || c.agua || c.reservatorio || c.irrigacao || c.remedios || c.loja || c.banco || c.represa || c.caixaAgua || c.transporte || c.garagem) ? '' : `<p>${status}</p>`}
                         <div class="world-o-que-fazer">
                             <h5>O QUE FAZER AQUI</h5>
                             <div id="world-balao-msg" class="world-insp-msg" role="alert"></div>
@@ -7155,6 +7182,7 @@
                 ${blocoRepresa}
                 ${blocoCaixaAgua}
                 ${blocoTransporte}
+                ${blocoGaragem}
                 ${blocoRemedios}
                 ${blocoLoja}
                 ${blocoChocadeira}
@@ -8024,6 +8052,7 @@
                 else if (id === 'poco_petroleo') fase2Linha = `<div class="world-shop-prod" style="color:#f6d365;">Lendário: 2 petróleo bruto + 10 SC por ciclo • precisa de estrada de transporte conectada até a cidade para coletar</div>`;
                 else if (id === 'refinaria') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épica: petróleo bruto vira gasolina, diesel, asfalto e plástico virgem</div>`;
                 else if (id === 'posto_combustivel') fase2Linha = `<div class="world-shop-prod" style="color:#f2b8b5;">Moradores compram até 5 combustíveis/dia do seu estoque (gasolina e diesel) • +5% no aluguel</div>`;
+                else if (id === 'garagem') fase2Linha = `<div class="world-shop-prod" style="color:#f6cf8f;">Guarda 3 carros de entrega dos seus negócios (aba Importação) • carro consome gasolina por viagem e entrega importações de outros jogadores</div>`;
                 else if (id === 'mina_completa') fase2Linha = `<div class="world-shop-prod" style="color:#c4b5fd;">Épica: 2 carvão + 2 pedra + 1 metal + 1 minério de ferro + 8 SC por ciclo, funde ferro e ouro • precisa de estrada de transporte até a cidade</div>`;
                 else if (id === 'hospital') fase2Linha = `<div class="world-shop-prod" style="color:#b9f0c9;">Serviço de Saúde • consome até 3 remédios/dia do estoque atendendo os moradores • abastecido dá +10% no aluguel</div>`;
                 cartas.push(`<button class="world-shop-item${sel}${bloqueado ? ' world-shop-item-locked' : ''}${semSaldo ? ' world-shop-item-sem-saldo' : ''} world-rar-${item.raridade || 'comum'}" onclick="worldSelecionarItem('${id}')">
@@ -9014,7 +9043,7 @@
                 barraAbas.scrollTo({ left: pilulaAtiva.offsetLeft - (barraAbas.clientWidth - pilulaAtiva.offsetWidth) / 2, behavior: 'smooth' });
             }
             if (aba !== 'cidade') { worldFecharBalao(); worldSairModoMover(false); }
-            ['cidade', 'producao', 'inventario', 'mercado', 'encomendas', 'missoes', 'alianca', 'rankings'].forEach(a => {
+            ['cidade', 'producao', 'inventario', 'mercado', 'encomendas', 'importacao', 'missoes', 'alianca', 'rankings'].forEach(a => {
                 const el = document.getElementById(`world-tab-${a}`);
                 if (el) el.hidden = (a !== aba);
             });
@@ -9022,6 +9051,7 @@
             if (aba === 'inventario') worldDesenharInventario(worldInventario);
             if (aba === 'mercado') worldDesenharMercado();
             if (aba === 'encomendas') { worldDesenharEncomendas(); worldCarregarEncomendas(); }
+            if (aba === 'importacao') { worldDesenharImportacao(); worldCarregarImportacao(); }
             if (aba === 'missoes') { worldDesenharMissoes(); worldDesenharEventos(); }
             if (aba === 'alianca') { worldDesenharAliancas(); worldCarregarAliancas(); }
             if (aba === 'rankings') worldRenderRankings();
@@ -10000,6 +10030,223 @@
         // atacado (acima do preço da cidade), o jogador aceita (reserva,
         // 3 dias p/ entregar) e entrega do inventário; o pagamento sai da
         // tesouraria do CEO, limitado pela pool que ele define no painel.
+        // ---- Importação entre usuários + carros (§79) -------------------
+        // Pedido de compra com entrega de carro: o comprador oferece o
+        // valor (reservado do saldo), quem aceita entrega com o carro do
+        // negócio consumindo gasolina, com tempo estimado antes de aceitar.
+        let worldImportacao = null;
+        let worldImportacaoTimer = null;
+        function worldImportacaoMsg(texto, erro, icones) {
+            const el = document.getElementById('world-importacao-msg');
+            if (el) {
+                el.innerHTML = texto ? ((icones && icones.length ? worldIconesBotaoHtml(icones) + ' ' : '') + worldEsc(texto)) : '';
+                el.className = 'world-insp-msg' + (texto ? (erro ? ' world-insp-msg-erro' : ' world-insp-msg-ok') : '');
+            }
+            if (texto) worldMostrarMsg(texto, !!erro, false, (icones || []).map(c => ({ chave: c })));
+        }
+        async function worldCarregarImportacao() {
+            try {
+                const res = await fetch('/api/world/importacao');
+                const data = await res.json();
+                if (data.sucesso) { worldImportacao = data.importacao || data; worldDesenharImportacao(); }
+            } catch (e) { /* opcional */ }
+        }
+        function worldImportacaoEstadoForm() {
+            const g = id => { const el = document.getElementById(id); return el ? el.value : null; };
+            return { tipo: g('world-carro-tipo'), negocio: g('world-carro-negocio'), produto: g('world-imp-produto'), qtd: g('world-imp-qtd'), preco: g('world-imp-preco') };
+        }
+        function worldImportacaoRestaurarForm(estado) {
+            if (!estado) return;
+            const s = (id, v) => { const el = document.getElementById(id); if (el && v !== null && v !== undefined && v !== '') el.value = v; };
+            s('world-carro-tipo', estado.tipo); s('world-carro-negocio', estado.negocio);
+            s('world-imp-produto', estado.produto); s('world-imp-qtd', estado.qtd); s('world-imp-preco', estado.preco);
+            worldImportacaoAtualizarResumo();
+        }
+        function worldImportacaoItemSelecionado() {
+            const sel = document.getElementById('world-imp-produto');
+            if (!sel || !worldImportacao) return null;
+            return (worldImportacao.itens || []).find(i => i.chave === sel.value) || null;
+        }
+        function worldImportacaoAtualizarResumo() {
+            const el = document.getElementById('world-imp-resumo');
+            if (!el) return;
+            const item = worldImportacaoItemSelecionado();
+            const qtd = Math.max(0, parseInt((document.getElementById('world-imp-qtd') || {}).value, 10) || 0);
+            const preco = Math.max(0, parseInt((document.getElementById('world-imp-preco') || {}).value, 10) || 0);
+            if (!item) { el.innerHTML = ''; return; }
+            el.innerHTML = `${worldSprite(item.chave, 22)} <strong>${worldEsc(item.nome)}</strong> — cidade paga ${item.precoCidadeSC} SC/un., sugerido ${item.precoSugeridoSC} SC/un. Você oferece <strong>${preco} SC/un.</strong> x ${qtd} = <strong>${(preco * qtd).toLocaleString('pt-BR')} SC reservados</strong> do seu saldo até a entrega (cancele quando quiser, com devolução total, enquanto ninguém aceitar).`;
+        }
+        function worldImportacaoUsarSugerido() {
+            const item = worldImportacaoItemSelecionado();
+            const precoEl = document.getElementById('world-imp-preco');
+            if (item && precoEl) { precoEl.value = item.precoSugeridoSC; worldImportacaoAtualizarResumo(); }
+        }
+        function worldCarroCardHtml(k) {
+            const estado = k.ocupado
+                ? `<span class="world-rar-badge" style="--rar-cor:#f59e0b">Na estrada — volta ${worldFormatarFalta(k.ocupadoAte - Date.now())}</span>`
+                : (k.precisaRevisao
+                    ? `<span class="world-rar-badge" style="--rar-cor:#e74c3c">Precisa de revisão</span>`
+                    : `<span class="world-rar-badge" style="--rar-cor:#22c55e">Livre na garagem</span>`);
+            const botao = k.precisaRevisao
+                ? `<button type="button" class="world-btn-action" style="background:#e74c3c;color:#fff;" onclick="worldRevisarCarro('${worldEsc(k.uid)}')">${worldIconesBotaoHtml(['garagem'])} Revisar por ${k.precoRevisaoSC.toLocaleString('pt-BR')} SC</button>`
+                : '';
+            return `<div class="world-card-box world-carro-card">
+                <span class="world-card-sprite">${worldSprite(k.tipo, 54)}</span>
+                <div class="world-card-corpo">
+                    <strong>${worldEsc(k.nome)}</strong> ${worldRaridadeSelo(k.raridade)} ${estado}
+                    <div class="world-card-linha">Do negócio <strong>${worldEsc(k.negocioNome)}</strong> • leva <strong>${k.capacidade} un.</strong> por viagem • gasta <strong>1 gasolina a cada ${k.gasolinaPorUnidades} un.</strong> (mín. ${k.gasolinaMinima})</div>
+                    <div class="world-card-linha">${k.viagens} ${k.viagens === 1 ? 'viagem feita' : 'viagens feitas'} • revisão a cada ${k.revisaoACada} viagens (${k.viagensDesdeRevisao}/${k.revisaoACada})</div>
+                </div>
+                ${botao}
+            </div>`;
+        }
+        function worldImportacaoPedidoHtml(p, modo) {
+            const spriteItem = worldSprite(p.produto, 34);
+            let botoes = '';
+            let linhas = '';
+            if (modo === 'aberto') {
+                const estimativasHtml = (p.estimativas || []).map(e =>
+                    `<div class="world-card-linha">${worldSprite(e.tipo, 24)} <strong>${worldEsc(e.carroNome)}</strong> (${worldEsc(e.negocioNome)}): tempo estimado <strong>${worldEsc(e.tempoTexto)}</strong>, consome <strong>${e.gasolina} gasolina</strong>${e.pode ? ' — <strong>pode entregar</strong>' : ' — ' + worldEsc(e.motivo)}</div>`).join('');
+                const opcoes = (p.estimativas || []).filter(e => e.pode).map(e =>
+                    `<option value="${worldEsc(e.carroUid)}">${worldEsc(e.carroNome)} (${worldEsc(e.negocioNome)}) — ${worldEsc(e.tempoTexto)}, ${e.gasolina} gasolina</option>`).join('');
+                botoes = !(p.estimativas || []).length
+                    ? `<span class="world-card-linha">Você ainda não tem carro — construa uma Garagem e compre o carro de um negócio acima para entregar.</span>`
+                    : estimativasHtml + (opcoes
+                        ? `<span class="world-imp-aceitar"><label>Entregar com: <select id="world-imp-carro-${worldEsc(p.id)}" class="world-imp-select">${opcoes}</select></label><button type="button" class="world-btn-action" style="background:#22c55e;color:#000;" onclick="worldAceitarImportacao('${worldEsc(p.id)}')">${worldIconesBotaoHtml(['carro_entrega', 'gasolina'])} Aceitar e entregar</button></span>`
+                        : `<span class="world-card-linha">Nenhum carro pode entregar este pedido agora — veja o motivo em cada veículo acima.</span>`);
+                linhas = `<div class="world-card-linha">Pedido de <strong>${worldEsc(p.compradorNome)}</strong> • você tem <strong>${p.tenho}</strong> no inventário${p.tenho >= p.quantidade ? ' — dá para entregar!' : ` — faltam ${p.quantidade - p.tenho}`}. Sua gasolina: <strong>${worldImportacao ? worldImportacao.gasolina : 0}</strong>.</div>`;
+            } else if (modo === 'meu-aberto') {
+                botoes = `<button type="button" class="world-btn-action world-btn-pequeno" style="background:#2a3345;color:#fff;" onclick="worldCancelarImportacao('${worldEsc(p.id)}')">Cancelar e receber de volta</button>`;
+                linhas = `<div class="world-card-linha">Aguardando um jogador aceitar • expira em ${new Date(p.expiraEm).toLocaleDateString('pt-BR')} com devolução total se ninguém aceitar.</div>`;
+            } else if (modo === 'transito-comprador' || modo === 'transito-vendedor') {
+                const entregaMs = p.entregaEm ? new Date(p.entregaEm).getTime() : 0;
+                const falta = Math.max(0, entregaMs - Date.now());
+                linhas = `<div class="world-card-linha">${worldSprite(p.carro ? p.carro.tipo : 'carro_entrega', 26)} <strong>${worldEsc(p.carro ? p.carro.nome : 'Carro')}</strong>${p.carro ? ` do negócio ${worldEsc(p.carro.negocioNome)}` : ''} na estrada — chegada estimada <strong class="world-imp-contagem" data-entrega-em="${entregaMs}">${worldFormatarFalta(falta)}</strong> (${p.tempoTexto || ''} de viagem, ${p.gasolinaConsumida} gasolina). ${modo === 'transito-comprador' ? `Vendedor: <strong>${worldEsc(p.vendedorNome || '')}</strong>.` : `Comprador: <strong>${worldEsc(p.compradorNome)}</strong> — o pagamento cai na chegada.`}</div>`;
+            } else if (modo === 'entregue') {
+                linhas = `<div class="world-card-linha">Entregue em ${p.entregueEm ? new Date(p.entregueEm).toLocaleDateString('pt-BR') : ''}.</div>`;
+            }
+            return `<div class="world-card-box world-imp-card">
+                <span class="world-card-sprite">${spriteItem}</span>
+                <div class="world-card-corpo">
+                    <strong>${p.quantidade}x ${worldEsc(p.produtoNome)}</strong> ${worldRaridadeSelo(p.raridade)}
+                    <div class="world-card-linha">${worldIconesBotaoHtml(['moeda'], 14)} Oferecido: <strong>${p.precoUnitarioSC} SC/un.</strong> • Total reservado: <strong>${p.totalSC.toLocaleString('pt-BR')} SC</strong></div>
+                    ${linhas}
+                </div>
+                ${botoes}
+            </div>`;
+        }
+        function worldDesenharImportacao() {
+            const corpo = document.getElementById('world-importacao-corpo');
+            if (!corpo) return;
+            const estado = worldImportacaoEstadoForm();
+            const d = worldImportacao;
+            if (!d) { corpo.innerHTML = '<p style="color:#aaa;text-align:center;">Carregando importação…</p>'; return; }
+            const r = d.regras || {};
+            const carrosHtml = (d.carros || []).length
+                ? d.carros.map(worldCarroCardHtml).join('')
+                : '<p style="color:#aaa;">Nenhum carro ainda. Construa uma <strong>Garagem</strong> (loja, aba Construções — 1.200 SC, nível 5, guarda 3 carros) e compre o carro de um negócio da sua cidade aqui embaixo.</p>';
+            const opcoesVeiculo = (d.catalogoCarros || []).map(v =>
+                `<option value="${worldEsc(v.tipo)}">${worldEsc(v.nome)} — ${v.precoSC.toLocaleString('pt-BR')} SC • nível ${v.nivelMin} • leva ${v.capacidade} un. • 1 gasolina/${v.gasolinaPorUnidades} un.</option>`).join('');
+            const opcoesNegocio = (d.negocios || []).length
+                ? d.negocios.map(n => `<option value="${worldEsc(n.itemId)}">${worldEsc(n.nome)} (${n.quantidade} na cidade)</option>`).join('')
+                : '<option value="">Nenhum negócio na cidade ainda</option>';
+            const ceo = d.ceo && d.ceo.ehCeo;
+            const opcoesItens = (d.itens || []).map(i =>
+                `<option value="${worldEsc(i.chave)}">${worldEsc(i.nome)} — cidade ${i.precoCidadeSC} SC, sugerido ${i.precoSugeridoSC} SC</option>`).join('');
+            const meusAbertos = (d.meusPedidos || []).filter(p => p.status === 'aberto');
+            const meusTransito = (d.meusPedidos || []).filter(p => p.status === 'em_transito');
+            const meusEntregues = (d.meusPedidos || []).filter(p => p.status === 'entregue');
+            const minhasEntregasTransito = (d.minhasEntregas || []).filter(p => p.status === 'em_transito');
+            const minhasEntregasFeitas = (d.minhasEntregas || []).filter(p => p.status === 'entregue');
+            corpo.innerHTML = `
+                <h4 class="world-panel-subtitulo">Minha frota ${worldSprite('garagem', 22)}</h4>
+                <p class="world-panel-sub">Garagens: <strong>${d.garagens}</strong> (capacidade total ${d.garagemCapacidade} carros) • Carros: <strong>${(d.carros || []).length}</strong> • Sua gasolina: <strong>${d.gasolina}</strong> ${worldSprite('gasolina', 18)} — refine na Refinaria, compre no mercado ou peça nas encomendas do Seu Jorge. Sem gasolina, o carro não sai.</p>
+                ${carrosHtml}
+                <div class="world-imp-form">
+                    <label>Veículo <select id="world-carro-tipo" class="world-imp-select">${opcoesVeiculo}</select></label>
+                    <label>Para qual negócio <select id="world-carro-negocio" class="world-imp-select">${opcoesNegocio}</select></label>
+                    <button type="button" class="world-btn-action" style="background:#d4af37;color:#000;" onclick="worldComprarCarro(false)">${worldIconesBotaoHtml(['carro_entrega'])} Comprar carro</button>
+                    ${ceo ? `<button type="button" class="world-btn-action" style="background:#7c3aed;color:#fff;" onclick="worldComprarCarro(true)">CEO: comprar pelo triplo (sem nível/garagem)</button>` : ''}
+                </div>
+                <h4 class="world-panel-subtitulo">Quero importar (publicar pedido)</h4>
+                <div class="world-imp-form">
+                    <label>Item <select id="world-imp-produto" class="world-imp-select" onchange="worldImportacaoAtualizarResumo()">${opcoesItens}</select></label>
+                    <label>Quantidade <input id="world-imp-qtd" class="world-imp-input" type="number" min="1" max="${r.quantidadeMax || 1000}" value="10" oninput="worldImportacaoAtualizarResumo()"></label>
+                    <label>Valor que ofereço (SC/un.) <input id="world-imp-preco" class="world-imp-input" type="number" min="1" max="${r.precoMaxSC || 10000}" value="1" oninput="worldImportacaoAtualizarResumo()"></label>
+                    <button type="button" class="world-btn-action world-btn-pequeno" style="background:#2a3345;color:#fff;" onclick="worldImportacaoUsarSugerido()">Usar preço sugerido</button>
+                    <button type="button" class="world-btn-action" style="background:#22c55e;color:#000;" onclick="worldCriarImportacao()">${worldIconesBotaoHtml(['aba_importacao'])} Publicar pedido de importação</button>
+                </div>
+                <p id="world-imp-resumo" class="world-panel-sub"></p>
+                <h4 class="world-panel-subtitulo">Meus pedidos de importação</h4>
+                ${meusTransito.map(p => worldImportacaoPedidoHtml(p, 'transito-comprador')).join('')}
+                ${meusAbertos.length ? meusAbertos.map(p => worldImportacaoPedidoHtml(p, 'meu-aberto')).join('') : (meusTransito.length ? '' : '<p style="color:#aaa;">Nenhum pedido aberto. Publique um pedido acima e outros jogadores entregam de carro para você.</p>')}
+                <h4 class="world-panel-subtitulo">Pedidos abertos de outros jogadores (entregue e ganhe)</h4>
+                ${(d.pedidosAbertos || []).length ? d.pedidosAbertos.map(p => worldImportacaoPedidoHtml(p, 'aberto')).join('') : '<p style="color:#aaa;">Nenhum pedido aberto de outros jogadores agora.</p>'}
+                <h4 class="world-panel-subtitulo">Minhas entregas</h4>
+                ${minhasEntregasTransito.map(p => worldImportacaoPedidoHtml(p, 'transito-vendedor')).join('')}
+                ${minhasEntregasFeitas.map(p => worldImportacaoPedidoHtml(p, 'entregue')).join('')}
+                ${(!minhasEntregasTransito.length && !minhasEntregasFeitas.length) ? '<p style="color:#aaa;">Nenhuma entrega ainda — aceite um pedido aberto acima.</p>' : ''}
+                ${meusEntregues.length ? `<h4 class="world-panel-subtitulo">Importações recebidas</h4>${meusEntregues.map(p => worldImportacaoPedidoHtml(p, 'entregue')).join('')}` : ''}
+            `;
+            worldImportacaoRestaurarForm(estado);
+            worldImportacaoIniciarContagem();
+        }
+        function worldImportacaoIniciarContagem() {
+            if (worldImportacaoTimer) clearInterval(worldImportacaoTimer);
+            worldImportacaoTimer = setInterval(() => {
+                let venceu = false;
+                document.querySelectorAll('.world-imp-contagem').forEach(el => {
+                    const falta = Number(el.dataset.entregaEm || 0) - Date.now();
+                    el.textContent = falta > 0 ? worldFormatarFalta(falta) : 'chegando…';
+                    if (falta <= 0) venceu = true;
+                });
+                if (venceu) { clearInterval(worldImportacaoTimer); worldImportacaoTimer = null; worldCarregarImportacao(); }
+            }, 1000);
+        }
+        async function worldImportacaoAcao(url, corpo, icones) {
+            try {
+                const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+                const data = await res.json();
+                if (!data.sucesso) {
+                    worldImportacaoMsg(data.mensagem || 'Não deu agora.', true, icones);
+                    worldSom('erro');
+                    return null;
+                }
+                worldImportacao = data.importacao || worldImportacao;
+                if (data.mundo) { worldData = data.mundo; if (data.mundo.inventario) { worldInventario = data.mundo.inventario; } worldDesenharTudo(); }
+                worldDesenharImportacao();
+                worldImportacaoMsg(data.mensagem, false, icones);
+                worldSom('vender');
+                return data;
+            } catch (e) {
+                worldImportacaoMsg('Erro de conexão.', true, icones);
+                return null;
+            }
+        }
+        function worldComprarCarro(ceoTriplo) {
+            const tipo = (document.getElementById('world-carro-tipo') || {}).value;
+            const negocioItemId = (document.getElementById('world-carro-negocio') || {}).value;
+            if (!negocioItemId) { worldImportacaoMsg('Sua cidade ainda não tem um negócio para o carro — construa uma fábrica, loja ou casa de animais primeiro.', true, ['garagem']); return; }
+            worldImportacaoAcao('/api/world/carros/comprar', { tipo, negocioItemId, ceoTriplo: !!ceoTriplo }, [tipo || 'carro_entrega']);
+        }
+        function worldRevisarCarro(carroUid) {
+            worldImportacaoAcao('/api/world/carros/revisar', { carroUid }, ['garagem']);
+        }
+        function worldCriarImportacao() {
+            const produto = (document.getElementById('world-imp-produto') || {}).value;
+            const quantidade = parseInt((document.getElementById('world-imp-qtd') || {}).value, 10) || 0;
+            const precoUnitarioSC = parseInt((document.getElementById('world-imp-preco') || {}).value, 10) || 0;
+            worldImportacaoAcao('/api/world/importacao/criar', { produto, quantidade, precoUnitarioSC }, [produto || 'aba_importacao']);
+        }
+        function worldCancelarImportacao(pedidoId) {
+            worldImportacaoAcao('/api/world/importacao/cancelar', { pedidoId }, ['moeda']);
+        }
+        function worldAceitarImportacao(pedidoId) {
+            const sel = document.getElementById('world-imp-carro-' + pedidoId);
+            const carroUid = sel ? sel.value : '';
+            if (!carroUid) { worldImportacaoMsg('Escolha um carro livre para entregar.', true, ['carro_entrega']); return; }
+            worldImportacaoAcao('/api/world/importacao/aceitar', { pedidoId, carroUid }, ['carro_entrega', 'gasolina']);
+        }
         async function worldCarregarEncomendas() {
             try {
                 const res = await fetch('/api/world/encomendas');

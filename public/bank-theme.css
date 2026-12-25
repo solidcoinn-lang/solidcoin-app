@@ -2877,3 +2877,13 @@ label { font-weight: 600; color: var(--bank-muted); }
 .solidcred-tabela th { color: #72b879; }
 .solidcred-tabela small { color: #a9b7aa; }
 .solidcred-input-limite { min-width: 110px; }
+
+/* §79 Importação entre usuários + carros */
+#sec-solidworld .world-imp-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}
+#sec-solidworld .world-imp-form label{display:flex;flex-direction:column;gap:4px;font-size:.9em;color:#cfe8d4;flex:1 1 180px;min-width:0}
+#sec-solidworld .world-imp-select,#sec-solidworld .world-imp-input{background:#0d2b1a;color:#eaffef;border:1px solid #2f5d3a;border-radius:10px;padding:11px 12px;font-size:1em;min-height:46px;width:100%;box-sizing:border-box}
+#sec-solidworld .world-imp-aceitar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#sec-solidworld .world-imp-aceitar label{flex:1 1 220px;min-width:0}
+#sec-solidworld .world-garagem-carro{display:flex;gap:8px;align-items:center;margin:6px 0;text-align:left}
+#sec-solidworld .world-carro-card,#sec-solidworld .world-imp-card{flex-wrap:wrap}
+@media (max-width:520px){#sec-solidworld .world-imp-form label{flex:1 1 100%}#sec-solidworld .world-imp-form .world-btn-action{width:100%}}

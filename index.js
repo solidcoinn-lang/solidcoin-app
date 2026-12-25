@@ -167,6 +167,7 @@ const WorldEncomenda = require('./models/WorldEncomenda');
 const WorldEncomendaConfig = require('./models/WorldEncomendaConfig');
 const WorldAllianceHelp = require('./models/WorldAllianceHelp');
 const WorldAllianceMission = require('./models/WorldAllianceMission');
+const WorldImportacao = require('./models/WorldImportacao'); // §79 importação entre usuários
 const SolidCredPerfil = require('./models/SolidCredPerfil');
 const SolidCredEmprestimo = require('./models/SolidCredEmprestimo');
 const investimentosRoutes = require('./routes/investimentos'); 
@@ -385,6 +386,12 @@ const WORLD_ITEMS = {
     refinaria: { nome: 'Refinaria', emoji: '', preco: 5000, nivelMin: 9, xp: 1000, producao: 0, precisaAgua: false, raridade: 'epico' },
     posto_combustivel: { nome: 'Posto de Combustível', emoji: '', preco: 2500, nivelMin: 8, xp: 500, producao: 0, precisaAgua: false, raridade: 'raro' },
     mina_completa: { nome: 'Mina de Todos os Minérios', emoji: '', preco: 6000, nivelMin: 9, xp: 1200, producao: 8, precisaAgua: false, raridade: 'epico', transporte: true, producaoRecurso: { inventario: 'produtos', chave: 'carvao', quantidade: 2 }, producaoExtra: [{ inventario: 'recursos', chave: 'pedra', quantidade: 2 }, { inventario: 'recursos', chave: 'metal', quantidade: 1 }, { inventario: 'produtos', chave: 'minerio_ferro', quantidade: 1 }] },
+    // §79 Carros + Importação (25/12/2026): a Garagem guarda os carros
+    // de entrega dos negócios (3 carros por garagem). Incomum, nível 5
+    // (faixa da Caixa d'Água/Queijaria): negócio que já produz compra a
+    // garagem, o carro e passa a entregar importações consumindo
+    // gasolina da Refinaria/Posto. Não produz SC por ciclo.
+    garagem: { nome: 'Garagem', emoji: '', preco: 1200, nivelMin: 5, xp: 240, producao: 0, precisaAgua: false, raridade: 'incomum', garagem: true },
     // --- Casas de animais (10/12/2026): cada animal mora na casa da sua
     // espécie (ou grupo compatível) e NÃO ocupa mais lote próprio. A casa é
     // o item no mapa (1 lote); os animais vivem DENTRO dela (moradores da
@@ -1326,8 +1333,8 @@ function worldBancoInfo(world, agoraMs) {
 }
 // Destino de cada produto de loja (texto da cadeia no servidor).
 const WORLD_PRODUTO_LOJA_DESTINO = {
-    gasolina: 'Abastecer o Posto de Combustível (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas do Marcos (Oficina)',
-    diesel: 'Abastecer o Posto de Combustível (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas do Marcos (Oficina)',
+    gasolina: 'Abastecer o Posto de Combustível (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas do Seu Jorge (Combustíveis) — e é o combustível dos carros de entrega da importação',
+    diesel: 'Abastecer o Posto de Combustível (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas do Seu Jorge (Combustíveis) — e é o combustível dos carros de entrega da importação',
     roupa: 'Abastecer a Loja de Roupas (moradores compram até 4/dia ao varejo) — ou vender na cidade, no mercado entre jogadores e nas encomendas da Fernanda (Empório)',
     tecido: 'Virar Roupa na Fábrica Têxtil ou abastecer a Loja de Roupas — ou vender na cidade, no mercado e nas encomendas da Fernanda (Empório)',
     pizza: 'Abastecer o balcão da Pizzaria (moradores compram até 5/dia ao varejo) — ou vender na cidade, no mercado e nas encomendas da Ana (Restaurante)',
@@ -2087,7 +2094,7 @@ function worldDicaFaltaRecurso(chave) {
 // Mover de lugar. Mover uma estrada nao pode deixar sem estrada uma
 // fabrica/casa que TINHA estrada (mesmo padrao do rio/lago x tanque);
 // quem ja estava sem estrada nao trava o mover dos outros.
-const WORLD_PREDIOS_FABRICA = [...Object.keys(WORLD_CONSUMO_PREDIO), 'salina', 'chocadeira', 'reservatorio_agua', 'irrigacao_automatica', 'represa', 'caixa_dagua', 'poco_petroleo', 'posto_combustivel']; // §78 // §54: reservatório é fábrica (estrada ao lado) // §49: chocadeira é fábrica (estrada ao lado)
+const WORLD_PREDIOS_FABRICA = [...Object.keys(WORLD_CONSUMO_PREDIO), 'salina', 'chocadeira', 'reservatorio_agua', 'irrigacao_automatica', 'represa', 'caixa_dagua', 'poco_petroleo', 'posto_combustivel', 'garagem']; // §78/§79 garagem precisa de estrada (carro sai pela rua) // §54: reservatório é fábrica (estrada ao lado) // §49: chocadeira é fábrica (estrada ao lado)
 function worldPrecisaEstrada(itemId) {
     if (WORLD_PREDIOS_FABRICA.includes(itemId)) return true;
     // §62: a Farmácia é loja de rua — moradores chegam pela estrada
@@ -2305,8 +2312,7 @@ const WORLD_PRODUTO_CATEGORIA_COMERCIAL = {
     mel: 'emporio', geleia: 'emporio', suco: 'emporio', cera: 'emporio',
     vela: 'emporio', la: 'emporio', almofada_penas: 'emporio', calcados_couro: 'emporio',
     // Oficina e metal — Marcos (Oficina e Ferragens do Marcos)
-    aco: 'oficina', ferramentas: 'oficina', componentes: 'oficina', cobre: 'oficina',
-    aluminio: 'oficina', metal_nobre: 'oficina', quartzo: 'oficina', motor_eletrico: 'oficina',
+    aco: 'oficina', ferramentas: 'oficina', componentes: 'oficina', motor_eletrico: 'oficina', // §79: cobre/alumínio/quartzo/metais nobres foram p/ a Mineração da Dona Rita
     metal: 'oficina', energia: 'oficina',
     // Feira e colheita — Juliana (Feira Livre da Juliana)
     milho: 'feira', trigo: 'feira', cana: 'feira', soja: 'feira',
@@ -2330,11 +2336,14 @@ const WORLD_PRODUTO_CATEGORIA_COMERCIAL = {
     algodao: 'emporio', tecido: 'emporio', roupa: 'emporio', buque_flores: 'emporio',
     tomate: 'feira', flores: 'feira',
     pizza: 'restaurante', sorvete: 'restaurante',
-    // §78: petróleo/combustíveis/minérios p/ Marcos (Oficina); asfalto
-    // p/ Roberto (Construção). Entram sozinhos nas encomendas (§57).
-    petroleo_bruto: 'oficina', gasolina: 'oficina', diesel: 'oficina',
-    plastico_virgem: 'oficina', carvao: 'oficina', minerio_ferro: 'oficina',
-    ferro: 'oficina', ouro: 'oficina', asfalto: 'construcao'
+    // §79: petróleo/combustíveis p/ Seu Jorge (Distribuidora) e
+    // minérios p/ Dona Rita (Mineração) — ramos próprios; asfalto
+    // continua p/ Roberto (Construção) e o plástico virgem p/ o
+    // Marcos (Oficina, matéria-prima da indústria).
+    petroleo_bruto: 'combustiveis', gasolina: 'combustiveis', diesel: 'combustiveis',
+    plastico_virgem: 'oficina', carvao: 'mineracao', minerio_ferro: 'mineracao',
+    ferro: 'mineracao', ouro: 'mineracao', asfalto: 'construcao',
+    quartzo: 'mineracao', metal_nobre: 'mineracao', cobre: 'mineracao', aluminio: 'mineracao'
 };
 
 // =========================================================================
@@ -3231,6 +3240,133 @@ function worldTransporteInfo(celula, cells) {
 }
 function worldMensagemTransporte(nomeItem) {
     return `Sem estrada de transporte até a cidade: ${nomeItem} precisa de uma estrada conectada (estradas vizinhas formando caminho) até uma casa, mercado, banco ou outro prédio da cidade para transportar a produção. Construa as estradas que faltam (25 SC cada) e colete depois — a produção continua pronta esperando.`;
+}
+
+// =========================================================================
+// --- CARROS + IMPORTAÇÃO ENTRE USUÁRIOS (§79, 25/12/2026) ---
+// Pedido do Amaury: carros para TODOS os tipos de negócio consumindo
+// gasolina, e importação de itens de usuário para usuário — o usuário
+// oferece valor e quantidade que quer importar de outros usuários, com
+// tempo estimado de entrega, igual à vida real.
+//
+// DESENHO (vida real):
+// - Garagem (Incomum, 1.200 SC, nível 5, estrada ao lado) guarda até
+//   3 carros. Cada carro pertence a um TIPO DE NEGÓCIO da cidade do
+//   dono (padaria, frigorífico, mercado, farmácia... qualquer negócio
+//   construído) — é o carro de entrega daquele negócio.
+// - 3 veículos, raridade/preço pela vida real: Carro de Entrega
+//   (Incomum, 1.500 SC, nível 5, leva 20 un.), Caminhonete (Raro,
+//   3.500 SC, nível 7, leva 50 un.) e Caminhão (Épico, 7.000 SC,
+//   nível 9, leva 120 un.). Comprar carro debita o saldo e credita o
+//   admin, como as construções; CEO paga o triplo sem nível/garagem
+//   (§75 vale p/ a Garagem e p/ os carros).
+// - Gasolina: a viagem consome gasolina DE VERDADE do inventário do
+//   vendedor (refinada na Refinaria ou comprada de outros jogadores).
+//   Consumo por carga: carro 1 gasolina a cada 10 un., caminhonete 1
+//   a cada 15, caminhão 1 a cada 25 (mínimo 1/2/3 por viagem — sair
+//   da garagem já gasta). Sem gasolina, não entrega: recusa clara sem
+//   debitar nada. A cada 20 viagens o carro pede revisão (5% do preço,
+//   pago ao admin) — manutenção igual à vida real.
+// - Importação: o COMPRADOR publica o pedido (item, quantidade, valor
+//   oferecido por unidade) e o total fica RESERVADO do saldo dele na
+//   hora (escrow — quem importa paga adiantado). Outro usuário aceita
+//   com um carro livre: itens + gasolina saem do inventário dele e
+//   ficam na estrada pelo TEMPO ESTIMADO (mostrado antes de aceitar:
+//   base do veículo + tempo por unidade — carro 60min + 3min/un.,
+//   caminhonete 90 + 2, caminhão 120 + 1; teto 24h). Na chegada os
+//   itens creditam no comprador e o total reservado paga o vendedor
+//   (Transaction dos dois lados, registro no gráfico de velas).
+//   Pedido aberto pode ser cancelado pelo comprador e expira em 7 dias
+//   sem aceite — nos dois casos o reservado volta integral. Em
+//   trânsito não cancela (o carro já saiu). Nenhum SC é criado: é o
+//   dinheiro do comprador pagando o vendedor, menos a gasolina que o
+//   vendedor queimou na estrada.
+// - Conta do frete: gasolina vale 45 SC na cidade. Importar 20 un. de
+//   carro queima 2 gasolinas (90 SC de custo) em ~2h; 50 un. de
+//   caminhonete queima 4 (180 SC) em ~2h50; 120 un. de caminhão
+//   queima 5 (225 SC) em ~4h. Ou seja: o vendedor só aceita se o valor
+//   oferecido cobre o item + a gasolina — igual à vida real, e a tela
+//   mostra essa conta antes de aceitar.
+// =========================================================================
+const WORLD_CARROS = {
+    carro_entrega: { nome: 'Carro de Entrega', preco: 1500, nivelMin: 5, raridade: 'incomum', capacidade: 20, gasolinaPorUnidades: 10, gasolinaMinima: 1, tempoBaseMin: 60, tempoPorUnidadeMin: 3 },
+    caminhonete: { nome: 'Caminhonete', preco: 3500, nivelMin: 7, raridade: 'raro', capacidade: 50, gasolinaPorUnidades: 15, gasolinaMinima: 2, tempoBaseMin: 90, tempoPorUnidadeMin: 2 },
+    caminhao: { nome: 'Caminhão', preco: 7000, nivelMin: 9, raridade: 'epico', capacidade: 120, gasolinaPorUnidades: 25, gasolinaMinima: 3, tempoBaseMin: 120, tempoPorUnidadeMin: 1 }
+};
+const WORLD_GARAGEM_CARROS = 3;            // carros por garagem
+const WORLD_CARRO_REVISAO_VIAGENS = 20;    // viagens até pedir revisão
+const WORLD_IMPORTACAO_EXPIRA_DIAS = 7;    // pedido aberto sem aceite
+const WORLD_IMPORTACAO_MAX_ABERTOS = 5;    // pedidos abertos por comprador
+const WORLD_IMPORTACAO_TEMPO_MAX_MIN = 24 * 60;
+// Negócio = construção que trabalha/vende (fábrica, loja, serviço,
+// casa de animais, mina, posto...). Fora: estrada, água, planta,
+// animal solto, decoração e a própria garagem.
+const WORLD_NAO_NEGOCIO = ['estrada', 'rio', 'lago', 'parque', 'ponte', 'solar', 'eolica', 'garagem', 'torre_solidcoin'];
+function worldEhNegocio(itemId) {
+    const item = WORLD_ITEMS[itemId];
+    if (!item || WORLD_NAO_NEGOCIO.includes(itemId)) return false;
+    if (item.casaAnimal || WORLD_RESIDENCIAS[itemId]) return true;
+    if (WORLD_PREDIOS_FABRICA.includes(itemId)) return true;
+    return ['mercado', 'shopping', 'banco', 'escola', 'hospital', 'centro_comunitario', 'farmacia', 'loja_roupas', 'pet_shop', 'posto_combustivel'].includes(itemId);
+}
+function worldNegociosDaCidade(world) {
+    const porTipo = new Map();
+    for (const c of (world.cells || [])) {
+        if (!worldEhNegocio(c.itemId)) continue;
+        const atual = porTipo.get(c.itemId) || { itemId: c.itemId, nome: WORLD_ITEMS[c.itemId].nome, quantidade: 0, carros: 0 };
+        atual.quantidade += 1;
+        porTipo.set(c.itemId, atual);
+    }
+    for (const carro of (world.carros || [])) {
+        const negocio = porTipo.get(carro.negocioItemId);
+        if (negocio) negocio.carros += 1;
+    }
+    return [...porTipo.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+function worldGaragens(world) { return (world.cells || []).filter(c => c.itemId === 'garagem').length; }
+function worldCapacidadeGaragem(world) { return worldGaragens(world) * WORLD_GARAGEM_CARROS; }
+function worldGaragemInfo(celula, world) {
+    if (!celula || celula.itemId !== 'garagem') return null;
+    const carros = (world.carros || []).length;
+    const capacidade = worldCapacidadeGaragem(world);
+    return { carros, capacidade, vagas: Math.max(0, capacidade - carros), garagens: worldGaragens(world) };
+}
+function worldCarroGasolina(tipo, quantidade) {
+    const cfg = WORLD_CARROS[tipo];
+    if (!cfg) return null;
+    return Math.max(cfg.gasolinaMinima, Math.ceil(quantidade / cfg.gasolinaPorUnidades));
+}
+function worldCarroTempoMin(tipo, quantidade) {
+    const cfg = WORLD_CARROS[tipo];
+    if (!cfg) return null;
+    return Math.min(WORLD_IMPORTACAO_TEMPO_MAX_MIN, cfg.tempoBaseMin + quantidade * cfg.tempoPorUnidadeMin);
+}
+function worldFormatarTempoViagem(min) {
+    if (min < 60) return min + ' min';
+    const h = Math.floor(min / 60), m = min % 60;
+    return m ? h + 'h' + String(m).padStart(2, '0') : h + 'h';
+}
+function worldCarroSerializado(carro, agoraMs) {
+    const cfg = WORLD_CARROS[carro.tipo] || {};
+    const ocupadoAte = carro.ocupadoAte ? new Date(carro.ocupadoAte).getTime() : null;
+    return {
+        uid: carro.uid, tipo: carro.tipo, nome: cfg.nome || carro.tipo,
+        raridade: cfg.raridade || 'comum', capacidade: cfg.capacidade || 0,
+        negocioItemId: carro.negocioItemId,
+        negocioNome: (WORLD_ITEMS[carro.negocioItemId] || {}).nome || carro.negocioItemId,
+        viagens: carro.viagens || 0,
+        viagensDesdeRevisao: carro.viagensDesdeRevisao || 0,
+        precisaRevisao: (carro.viagensDesdeRevisao || 0) >= WORLD_CARRO_REVISAO_VIAGENS,
+        revisaoSC: Math.round((cfg.preco || 0) * 0.05),
+        precoRevisaoSC: Math.round((cfg.preco || 0) * 0.05),
+        revisaoACada: WORLD_CARRO_REVISAO_VIAGENS,
+        precoSC: cfg.preco || 0, nivelMin: cfg.nivelMin || 1,
+        gasolinaPorUnidades: cfg.gasolinaPorUnidades || 0,
+        gasolinaMinima: cfg.gasolinaMinima || 0,
+        ocupado: !!(ocupadoAte && ocupadoAte > agoraMs),
+        ocupadoAte,
+        ultimaEntrega: carro.ultimaEntrega || ''
+    };
 }
 
 // =========================================================================
@@ -5799,6 +5935,10 @@ function serializarMundo(world, saldo, req) {
         // §75: só para o CEO — tabela do triplo por construção (null
         // para jogador comum, que nem vê o botão).
         ceo: worldCeoSerializado(req),
+        // §79: frota de carros + garagens — FONTE ÚNICA no servidor.
+        carros: (world.carros || []).map(c => worldCarroSerializado(c, agora)),
+        catalogoCarros: Object.entries(WORLD_CARROS).map(([tipo, cfg]) => ({ tipo, nome: cfg.nome, precoSC: cfg.preco, nivelMin: cfg.nivelMin, raridade: cfg.raridade, capacidade: cfg.capacidade, gasolinaPorUnidades: cfg.gasolinaPorUnidades, gasolinaMinima: cfg.gasolinaMinima })),
+        garagemCapacidade: worldCapacidadeGaragem(world),
         // §45: consumo de energia/agua por predio e regra da estrada —
         // FONTE UNICA no servidor; o front (fase B) so exibe/valida visual.
         consumoPredios: WORLD_CONSUMO_PREDIO,
@@ -5887,7 +6027,7 @@ function serializarMundo(world, saldo, req) {
             const remedios = worldSaudeInfoCelula(c, world); // §62: farmácia/hospital
             const loja = worldLojaInfoCelula(c, world); // §63: lojas da vida real
             const banco = c.itemId === 'banco' ? worldBancoInfo(world, agora) : null; // §64
-            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, irrigacao: worldIrrigacaoInfo(c, world.cells, agora), represa: worldRepresaInfo(c, world.cells, agora), caixaAgua: worldCaixaInfo(c), transporte: worldTransporteInfo(c, world.cells), remedios, loja, banco, residuo: worldResiduoInfo(c, agora) };
+            return { x: c.x, y: c.y, itemId: c.itemId, estradaEmbaixo: !!c.estradaEmbaixo, precisaEstrada: worldPrecisaEstrada(c.itemId), temEstradaPerto: !!c.estradaEmbaixo || worldTemEstradaPerto(world.cells, c.x, c.y), producao: item.producao || 0, producaoRecurso: item.producaoRecurso || null, raridade: item.raridade || 'comum', pronto: casa ? casa.prontos > 0 : (chocadeira ? chocadeira.aguardandoVaga > 0 : worldCelulaPronta(c, agora)), prontoEm: (temCiclo && c.lastCollected) ? new Date(c.lastCollected).getTime() + WORLD_HARVEST_CYCLE_MS : null, plantaSemente, sementeId: plantaSemente ? 'semente_' + c.itemId : null, plantio, casa, animal, residencia, chocadeira, agua: aguaInfo, reservatorio, irrigacao: worldIrrigacaoInfo(c, world.cells, agora), represa: worldRepresaInfo(c, world.cells, agora), caixaAgua: worldCaixaInfo(c), garagem: worldGaragemInfo(c, world), transporte: worldTransporteInfo(c, world.cells), remedios, loja, banco, residuo: worldResiduoInfo(c, agora) };
         })
     };
 }
@@ -9333,14 +9473,20 @@ const WORLD_CATEGORIAS_COMERCIAIS = [
     { id: 'feira', nome: 'Feira e colheita', npcId: 'juliana_feira' },
     { id: 'reciclagem', nome: 'Reciclagem', npcId: 'rafael_reciclagem' },
     // §62: ramo novo (saúde) — NPC novo, como manda a regra da §57.
-    { id: 'saude', nome: 'Saúde e remédios', npcId: 'paula_farmacia' }
+    { id: 'saude', nome: 'Saúde e remédios', npcId: 'paula_farmacia' },
+    // §79: ramos novos do petróleo e da mina completa (§78) ganham
+    // comerciantes próprios — combustíveis e mineração são negócios
+    // grandes demais para ficar dentro da oficina do Marcos.
+    { id: 'combustiveis', nome: 'Combustíveis e petróleo', npcId: 'jorge_combustiveis' },
+    { id: 'mineracao', nome: 'Mineração e minérios', npcId: 'rita_mineracao' }
 ];
 const WORLD_CATEGORIA_COMERCIAL_PADRAO = 'mercado'; // Seu Carlos
 const WORLD_PREDIO_CATEGORIA_COMERCIAL = {
     padaria: 'padaria', frigorifico: 'carnes', queijaria: 'mercado',
     serraria: 'marcenaria', marcenaria: 'marcenaria',
     celeiro: 'racoes', fabrica_racoes: 'racoes', restaurante: 'restaurante',
-    mina_pedra: 'construcao', mina_metal: 'oficina', mina_profunda: 'oficina',
+    mina_pedra: 'construcao', mina_metal: 'mineracao', mina_profunda: 'mineracao',
+    refinaria: 'combustiveis', mina_completa: 'mineracao', // §79
     reciclagem: 'reciclagem', moinho: 'padaria', laboratorio_farmaceutico: 'saude',
     fabrica_textil: 'emporio', floricultura: 'emporio', pizzaria: 'restaurante', sorveteria: 'restaurante'
     // 'fabrica' (genérica) fora de propósito: não indica ramo.
@@ -9360,7 +9506,11 @@ const WORLD_NPCS_ENCOMENDA = [
     { id: 'juliana_feira', nome: 'Juliana', negocio: 'Feira Livre da Juliana', ramo: 'Grãos e hortaliças', sprite: 'npc_juliana', categoria: 'feira' },
     { id: 'rafael_reciclagem', nome: 'Rafael', negocio: 'Recicladora Verde', ramo: 'Reciclagem e adubo', sprite: 'npc_rafael', categoria: 'reciclagem' },
     // §62: 12ª comerciante — ervas medicinais e remédios em atacado.
-    { id: 'paula_farmacia', nome: 'Dra. Paula', negocio: 'Farmácia Vida Verde', ramo: 'Ervas medicinais e remédios', sprite: 'npc_paula', categoria: 'saude' }
+    { id: 'paula_farmacia', nome: 'Dra. Paula', negocio: 'Farmácia Vida Verde', ramo: 'Ervas medicinais e remédios', sprite: 'npc_paula', categoria: 'saude' },
+    // §79: 13º e 14º comerciantes — os ramos novos do §78 (petróleo/
+    // refinaria/posto e mina completa) com donos próprios.
+    { id: 'jorge_combustiveis', nome: 'Seu Jorge', negocio: 'Distribuidora de Combustíveis do Jorge', ramo: 'Petróleo, gasolina e diesel', sprite: 'npc_jorge', categoria: 'combustiveis' },
+    { id: 'rita_mineracao', nome: 'Dona Rita', negocio: 'Mineração Serra Rica', ramo: 'Minérios, ferro e ouro', sprite: 'npc_rita', categoria: 'mineracao' }
 ];
 function worldCategoriaComercialValida(categoria) {
     return WORLD_CATEGORIAS_COMERCIAIS.some(c => c.id === categoria);
@@ -12228,6 +12378,356 @@ app.post('/api/world/mercado/cancelar', checkAuthenticated, async (req, res) => 
 });
 
 // =========================================================================
+// --- CARROS + IMPORTAÇÃO ENTRE USUÁRIOS (§79): rotas ---
+// =========================================================================
+// Processa o que venceu: pedido aberto expirado devolve o reservado ao
+// comprador; entrega vencida credita os itens no comprador e paga o
+// vendedor com o total reservado. Reivindicação condicional de status
+// em cada documento: rodar duas vezes nunca paga/credita duas vezes.
+async function worldProcessarImportacoes(agoraMs) {
+    const agora = new Date(agoraMs);
+    const expirados = await WorldImportacao.find({ status: 'aberto', expiraEm: { $lte: agora } }).limit(50);
+    for (const pedido of expirados) {
+        const reivindicado = await WorldImportacao.findOneAndUpdate(
+            { _id: pedido._id, status: 'aberto' }, { $set: { status: 'expirado' } }, { new: true });
+        if (!reivindicado) continue;
+        await User.updateOne({ _id: reivindicado.compradorId }, { $inc: { saldo: reivindicado.totalSC } });
+        await new Transaction({ userId: reivindicado.compradorId, tipo: 'Importação SolidWorld', descricao: `Pedido de importação expirado sem aceite: ${reivindicado.quantidade}x ${worldNomeProdutoServidor(reivindicado.produto)} — ${reivindicado.totalSC} SC reservados devolvidos`, valor: reivindicado.totalSC }).save();
+    }
+    const vencidas = await WorldImportacao.find({ status: 'em_transito', entregaEm: { $lte: agora } }).limit(50);
+    for (const pedido of vencidas) {
+        const reivindicado = await WorldImportacao.findOneAndUpdate(
+            { _id: pedido._id, status: 'em_transito' },
+            { $set: { status: 'entregue', entregueEm: agora } }, { new: true });
+        if (!reivindicado) continue;
+        const bucket = reivindicado.categoria === 'produto' ? 'produtos' : 'recursos';
+        await obterInventarioMundo(reivindicado.compradorId);
+        await inventarioCreditar(reivindicado.compradorId, [{ inventario: bucket, chave: reivindicado.produto, quantidade: reivindicado.quantidade }]);
+        await User.updateOne({ _id: reivindicado.vendedorId }, { $inc: { saldo: reivindicado.totalSC } });
+        const comprador = await User.findById(reivindicado.compradorId);
+        const vendedor = await User.findById(reivindicado.vendedorId);
+        const nomeItem = worldNomeProdutoServidor(reivindicado.produto);
+        await new Transaction({ userId: reivindicado.compradorId, tipo: 'Importação SolidWorld', descricao: `Importação entregue: ${reivindicado.quantidade}x ${nomeItem} de ${vendedor ? vendedor.nome : 'jogador'} (${reivindicado.precoUnitarioSC} SC/un., pago do valor reservado)`, valor: 0 }).save();
+        await new Transaction({ userId: reivindicado.vendedorId, tipo: 'Importação SolidWorld', descricao: `Entregou importação: ${reivindicado.quantidade}x ${nomeItem} para ${comprador ? comprador.nome : 'jogador'} de ${reivindicado.carro ? reivindicado.carro.nome : 'carro'} (${reivindicado.gasolinaConsumida} gasolina na estrada)`, valor: reivindicado.totalSC }).save();
+        try {
+            await new WorldMarketTrade({ produto: reivindicado.produto, categoria: reivindicado.categoria, precoUnitarioSC: reivindicado.precoUnitarioSC, quantidade: reivindicado.quantidade, totalSC: reivindicado.totalSC, compradorId: reivindicado.compradorId, vendedorId: reivindicado.vendedorId, criadoEm: agora }).save();
+        } catch (eTrade) { console.error('Erro ao registrar negociação da importação:', eTrade.message); }
+        const worldVendedor = await WorldProfile.findOne({ userId: reivindicado.vendedorId });
+        if (worldVendedor) {
+            worldVendedor.totalVendasSC = (worldVendedor.totalVendasSC || 0) + reivindicado.totalSC;
+            worldVendedor.totalProdutosVendidos = (worldVendedor.totalProdutosVendidos || 0) + reivindicado.quantidade;
+            await worldVendedor.save();
+        }
+    }
+}
+function worldImportacaoSerializada(pedido, nomes, meuId, agoraMs) {
+    const info = worldPrecoSugerido(pedido.produto);
+    return {
+        id: String(pedido._id),
+        produto: pedido.produto, nome: worldNomeProdutoServidor(pedido.produto),
+        produtoNome: worldNomeProdutoServidor(pedido.produto),
+        categoria: pedido.categoria, quantidade: pedido.quantidade,
+        precoUnitarioSC: pedido.precoUnitarioSC, totalSC: pedido.totalSC,
+        precoCidadeSC: info.precoCidadeSC, precoSugeridoSC: info.precoSugeridoSC,
+        raridade: info.raridade,
+        status: pedido.status,
+        compradorId: String(pedido.compradorId), compradorNome: nomes[String(pedido.compradorId)] || 'Jogador',
+        vendedorId: pedido.vendedorId ? String(pedido.vendedorId) : null,
+        vendedorNome: pedido.vendedorId ? (nomes[String(pedido.vendedorId)] || 'Jogador') : null,
+        souComprador: String(pedido.compradorId) === String(meuId),
+        souVendedor: !!pedido.vendedorId && String(pedido.vendedorId) === String(meuId),
+        criadoEm: pedido.criadoEm, expiraEm: pedido.expiraEm,
+        aceitoEm: pedido.aceitoEm, entregaEm: pedido.entregaEm, entregueEm: pedido.entregueEm,
+        tempoEstimadoMin: pedido.tempoEstimadoMin,
+        tempoEstimadoTexto: pedido.tempoEstimadoMin ? worldFormatarTempoViagem(pedido.tempoEstimadoMin) : null,
+        tempoTexto: pedido.tempoEstimadoMin ? worldFormatarTempoViagem(pedido.tempoEstimadoMin) : null,
+        faltaMs: pedido.status === 'em_transito' && pedido.entregaEm ? Math.max(0, new Date(pedido.entregaEm).getTime() - agoraMs) : null,
+        gasolinaConsumida: pedido.gasolinaConsumida || 0,
+        carro: pedido.carro ? { tipo: pedido.carro.tipo, nome: pedido.carro.nome, negocioItemId: pedido.carro.negocioItemId, negocioNome: pedido.carro.negocioNome } : null
+    };
+}
+async function worldDadosImportacao(userId, req) {
+    const agoraMs = Date.now();
+    await worldProcessarImportacoes(agoraMs);
+    const world = await obterPerfilMundo(userId);
+    const inv = await obterInventarioMundo(userId);
+    const [abertos, meus, entregas] = await Promise.all([
+        WorldImportacao.find({ status: 'aberto', compradorId: { $ne: userId } }).sort({ criadoEm: -1 }).limit(60).lean(),
+        WorldImportacao.find({ compradorId: userId }).sort({ criadoEm: -1 }).limit(30).lean(),
+        WorldImportacao.find({ vendedorId: userId }).sort({ aceitoEm: -1 }).limit(30).lean()
+    ]);
+    const ids = new Set();
+    for (const p of [...abertos, ...meus, ...entregas]) { ids.add(String(p.compradorId)); if (p.vendedorId) ids.add(String(p.vendedorId)); }
+    const usuarios = await User.find({ _id: { $in: [...ids] } }).select('nome').lean();
+    const nomes = {}; for (const u of usuarios) nomes[String(u._id)] = u.nome;
+    const itens = [...WORLD_PRODUTO_KEYS, ...WORLD_RECURSO_KEYS].map(chave => {
+        const info = worldPrecoSugerido(chave);
+        const bucket = WORLD_PRODUTO_KEYS.includes(chave) ? 'produtos' : 'recursos';
+        return { chave, nome: worldNomeProdutoServidor(chave), categoria: bucket === 'produtos' ? 'produto' : 'recurso', precoCidadeSC: info.precoCidadeSC, precoSugeridoSC: info.precoSugeridoSC, raridade: info.raridade, tenho: (inv[bucket] && inv[bucket][chave]) || 0 };
+    }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const gasolinaTenho = (inv.produtos && inv.produtos.gasolina) || 0;
+    const pedidosAbertos = abertos.map(p => {
+        const base = worldImportacaoSerializada(p, nomes, userId, agoraMs);
+        const bucketP = p.categoria === 'produto' ? 'produtos' : 'recursos';
+        base.tenho = (inv[bucketP] && inv[bucketP][p.produto]) || 0;
+        base.estimativas = (world.carros || []).map(carro => {
+            const cfg = WORLD_CARROS[carro.tipo] || {};
+            const gasolina = worldCarroGasolina(carro.tipo, p.quantidade);
+            const tempoMin = worldCarroTempoMin(carro.tipo, p.quantidade);
+            let motivo = '';
+            if (p.quantidade > (cfg.capacidade || 0)) motivo = `leva até ${cfg.capacidade} un.`;
+            else if (carro.ocupadoAte && new Date(carro.ocupadoAte).getTime() > agoraMs) motivo = 'na estrada agora';
+            else if ((carro.viagensDesdeRevisao || 0) >= WORLD_CARRO_REVISAO_VIAGENS) motivo = 'precisa de revisão';
+            else if (base.tenho < p.quantidade) motivo = `faltam ${p.quantidade - base.tenho} no inventário`;
+            else if (gasolinaTenho < (p.produto === 'gasolina' ? p.quantidade + gasolina : gasolina)) motivo = `sem gasolina (viagem ${gasolina}${p.produto === 'gasolina' ? ' + carga ' + p.quantidade : ''}, tem ${gasolinaTenho})`;
+            return {
+                carroUid: carro.uid, tipo: carro.tipo, carroNome: cfg.nome || carro.tipo,
+                negocioNome: (WORLD_ITEMS[carro.negocioItemId] || {}).nome || carro.negocioItemId,
+                capacidade: cfg.capacidade || 0, gasolina, tempoMin,
+                tempoTexto: worldFormatarTempoViagem(tempoMin),
+                pode: !motivo, motivo
+            };
+        });
+        return base;
+    });
+    return {
+        pedidosAbertos,
+        meusPedidos: meus.map(p => worldImportacaoSerializada(p, nomes, userId, agoraMs)),
+        minhasEntregas: entregas.map(p => worldImportacaoSerializada(p, nomes, userId, agoraMs)),
+        carros: (world.carros || []).map(c => worldCarroSerializado(c, agoraMs)),
+        catalogoCarros: Object.entries(WORLD_CARROS).map(([tipo, cfg]) => ({ tipo, nome: cfg.nome, precoSC: cfg.preco, nivelMin: cfg.nivelMin, raridade: cfg.raridade, capacidade: cfg.capacidade, gasolinaPorUnidades: cfg.gasolinaPorUnidades, gasolinaMinima: cfg.gasolinaMinima })),
+        garagens: worldGaragens(world),
+        garagemCapacidade: worldCapacidadeGaragem(world),
+        negocios: worldNegociosDaCidade(world),
+        gasolina: (inv.produtos && inv.produtos.gasolina) || 0,
+        itens,
+        regras: { expiraDias: WORLD_IMPORTACAO_EXPIRA_DIAS, maxAbertos: WORLD_IMPORTACAO_MAX_ABERTOS, revisaoViagens: WORLD_CARRO_REVISAO_VIAGENS, carrosPorGaragem: WORLD_GARAGEM_CARROS, quantidadeMax: 1000, precoMaxSC: 10000 },
+        ceo: worldCeoSerializado(req),
+        nivel: world.level
+    };
+}
+
+app.get('/api/world/importacao', checkAuthenticated, async (req, res) => {
+    try {
+        res.json({ sucesso: true, importacao: await worldDadosImportacao(req.session.user.id, req) });
+    } catch (e) {
+        console.error('Erro ao carregar importação:', e.message);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao carregar a importação.' });
+    }
+});
+
+// POST /api/world/carros/comprar { tipo, negocioItemId, ceoTriplo? }
+app.post('/api/world/carros/comprar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const tipo = String(req.body.tipo || '');
+        const cfg = WORLD_CARROS[tipo];
+        if (!cfg) return res.status(400).json({ sucesso: false, mensagem: 'Veículo inválido. Escolha Carro de Entrega, Caminhonete ou Caminhão.' });
+        const negocioItemId = String(req.body.negocioItemId || '');
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const user = await User.findById(req.session.user.id);
+        const ehCeo = !!(user && user.email === ADMIN_EMAIL);
+        const usarTriplo = ehCeo && req.body.ceoTriplo === true;
+        if (req.body.ceoTriplo === true && !ehCeo) {
+            return res.status(403).json({ sucesso: false, codigo: 'so_ceo', mensagem: 'Comprar pagando o triplo é só para o CEO, dono do projeto. Nada foi debitado.' });
+        }
+        if (!worldEhNegocio(negocioItemId) || !(world.cells || []).some(c => c.itemId === negocioItemId)) {
+            return res.status(400).json({ sucesso: false, mensagem: `Escolha um negócio que você já tem na cidade para ser o dono do ${cfg.nome} (padaria, mercado, frigorífico...). Nada foi debitado.` });
+        }
+        if (!usarTriplo && world.level < cfg.nivelMin) {
+            return res.status(400).json({ sucesso: false, codigo: 'nivel_insuficiente', mensagem: `${cfg.nome} requer nível ${cfg.nivelMin}. Você está no nível ${world.level}.${ehCeo ? ` Como CEO, você pode comprar pagando o triplo: ${cfg.preco * 3} SC.` : ''} Nada foi debitado.` });
+        }
+        if (!usarTriplo && (world.carros || []).length >= worldCapacidadeGaragem(world)) {
+            return res.status(400).json({ sucesso: false, codigo: 'sem_garagem', mensagem: worldGaragens(world) === 0
+                ? `Você ainda não tem Garagem: construa uma Garagem (1.200 SC, nível 5, ao lado de uma estrada) para guardar os carros dos seus negócios. Nada foi debitado.`
+                : `Suas garagens estão cheias (${(world.carros || []).length}/${worldCapacidadeGaragem(world)} carros — ${WORLD_GARAGEM_CARROS} por garagem). Construa outra Garagem. Nada foi debitado.` });
+        }
+        const precoCobrado = usarTriplo ? cfg.preco * 3 : cfg.preco;
+        const debito = await User.updateOne({ _id: user._id, saldo: { $gte: precoCobrado } }, { $inc: { saldo: -precoCobrado } });
+        if (!debito.modifiedCount) {
+            return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! ${cfg.nome} custa ${precoCobrado} SC${usarTriplo ? ' (triplo do CEO: 3 x ' + cfg.preco + ' SC)' : ''}. Nada foi debitado.` });
+        }
+        const negocioNome = WORLD_ITEMS[negocioItemId].nome;
+        world.carros.push({ tipo, negocioItemId, compradoEm: new Date(), viagens: 0, viagensDesdeRevisao: 0, ocupadoAte: null, ultimaEntrega: '' });
+        world.xp += Math.round(cfg.preco / 5); processarSubidaDeNivelMundo(world);
+        world.updatedAt = new Date();
+        try { await world.save(); } catch (eSave) {
+            await User.updateOne({ _id: user._id }, { $inc: { saldo: precoCobrado } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao guardar o carro na garagem. Seu saldo foi estornado.' });
+        }
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        await new Transaction({ userId: user._id, tipo: usarTriplo ? 'Construção CEO SolidWorld' : 'Compra SolidWorld', descricao: `${cfg.nome} para o negócio ${negocioNome}${usarTriplo ? ` pagando o triplo: 3 x ${cfg.preco} SC — taxa sem retorno (sink)` : ''}`, valor: -precoCobrado }).save();
+        if (admin && !ehCeo) {
+            await User.updateOne({ _id: admin._id }, { $inc: { saldo: precoCobrado } });
+            await new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Venda: ${cfg.nome} (${user.nome})`, valor: precoCobrado }).save();
+        }
+        const userApos = await User.findById(user._id);
+        const dados = serializarMundo(world, userApos.saldo, req);
+        dados.inventario = serializarInventario(await obterInventarioMundo(user._id));
+        res.json({ sucesso: true, mensagem: `${cfg.nome} comprado para o negócio ${negocioNome} por ${precoCobrado} SC! Ele leva até ${cfg.capacidade} unidades por viagem e consome gasolina da estrada. Veja na aba Importação.`, mundo: dados, inventario: dados.inventario, novoSaldo: userApos.saldo, importacao: await worldDadosImportacao(user._id, req) });
+    } catch (e) {
+        console.error('Erro ao comprar carro:', e.message);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao comprar o carro.' });
+    }
+});
+
+// POST /api/world/carros/revisar { carroUid }
+app.post('/api/world/carros/revisar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const world = await obterPerfilMundo(req.session.user.id);
+        const carro = (world.carros || []).find(c => c.uid === String(req.body.carroUid || ''));
+        if (!carro) return res.status(404).json({ sucesso: false, mensagem: 'Carro não encontrado na sua garagem.' });
+        const cfg = WORLD_CARROS[carro.tipo];
+        const custo = Math.round(cfg.preco * 0.05);
+        const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: custo } }, { $inc: { saldo: -custo } });
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! A revisão do ${cfg.nome} custa ${custo} SC. Nada foi debitado.` });
+        carro.viagensDesdeRevisao = 0;
+        world.updatedAt = new Date();
+        await world.save();
+        const user = await User.findById(req.session.user.id);
+        const admin = await User.findOne({ email: ADMIN_EMAIL });
+        await new Transaction({ userId: user._id, tipo: 'Revisão de Carro SolidWorld', descricao: `Revisão do ${cfg.nome} do negócio ${WORLD_ITEMS[carro.negocioItemId].nome}`, valor: -custo }).save();
+        if (admin && user.email !== ADMIN_EMAIL) {
+            await User.updateOne({ _id: admin._id }, { $inc: { saldo: custo } });
+            await new Transaction({ userId: admin._id, tipo: 'Recebimento SolidWorld', descricao: `Revisão de carro (${user.nome})`, valor: custo }).save();
+        }
+        res.json({ sucesso: true, mensagem: `${cfg.nome} revisado por ${custo} SC — pronto para mais ${WORLD_CARRO_REVISAO_VIAGENS} viagens!`, novoSaldo: user.saldo, importacao: await worldDadosImportacao(user._id, req) });
+    } catch (e) {
+        console.error('Erro ao revisar carro:', e.message);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao revisar o carro.' });
+    }
+});
+
+// POST /api/world/importacao/criar { produto, quantidade, precoUnitarioSC }
+app.post('/api/world/importacao/criar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const produto = String(req.body.produto || '');
+        const ehProduto = WORLD_PRODUTO_KEYS.includes(produto);
+        const ehRecurso = WORLD_RECURSO_KEYS.includes(produto);
+        if (!ehProduto && !ehRecurso) return res.status(400).json({ sucesso: false, mensagem: 'Item inválido para importar. Escolha um produto ou recurso negociável.' });
+        const quantidade = parseInt(req.body.quantidade, 10);
+        const precoUnitarioSC = parseInt(req.body.precoUnitarioSC, 10);
+        if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1000) return res.status(400).json({ sucesso: false, mensagem: 'Quantidade inválida: peça de 1 a 1.000 unidades.' });
+        if (!Number.isInteger(precoUnitarioSC) || precoUnitarioSC < 1 || precoUnitarioSC > 10000) return res.status(400).json({ sucesso: false, mensagem: 'Valor oferecido inválido: de 1 a 10.000 SC por unidade.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        await worldProcessarImportacoes(Date.now());
+        const abertos = await WorldImportacao.countDocuments({ compradorId: req.session.user.id, status: 'aberto' });
+        if (abertos >= WORLD_IMPORTACAO_MAX_ABERTOS) return res.status(400).json({ sucesso: false, mensagem: `Você já tem ${WORLD_IMPORTACAO_MAX_ABERTOS} pedidos de importação abertos — cancele um ou espere a entrega antes de pedir outro. Nada foi debitado.` });
+        const totalSC = quantidade * precoUnitarioSC;
+        // Reserva (escrow): debita do comprador na criação; só libera
+        // para o vendedor na entrega, ou volta no cancelar/expirar.
+        const debito = await User.updateOne({ _id: req.session.user.id, saldo: { $gte: totalSC } }, { $inc: { saldo: -totalSC } });
+        if (!debito.modifiedCount) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente! Importar ${quantidade}x ${worldNomeProdutoServidor(produto)} a ${precoUnitarioSC} SC reserva ${totalSC} SC do seu saldo até a entrega. Nada foi debitado.` });
+        let pedido;
+        try {
+            pedido = await WorldImportacao.create({
+                compradorId: req.session.user.id, produto,
+                categoria: ehProduto ? 'produto' : 'recurso',
+                quantidade, precoUnitarioSC, totalSC, status: 'aberto',
+                expiraEm: new Date(Date.now() + WORLD_IMPORTACAO_EXPIRA_DIAS * 86400000)
+            });
+        } catch (eCreate) {
+            await User.updateOne({ _id: req.session.user.id }, { $inc: { saldo: totalSC } });
+            return res.status(500).json({ sucesso: false, mensagem: 'Erro ao publicar o pedido. O valor reservado foi devolvido.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        await new Transaction({ userId: user._id, tipo: 'Importação SolidWorld', descricao: `Pedido de importação publicado: ${quantidade}x ${worldNomeProdutoServidor(produto)} a ${precoUnitarioSC} SC/un. — ${totalSC} SC reservados até a entrega`, valor: -totalSC }).save();
+        res.json({ sucesso: true, mensagem: `Pedido publicado! Você quer importar ${quantidade}x ${worldNomeProdutoServidor(produto)} oferecendo ${precoUnitarioSC} SC por unidade (${totalSC} SC reservados do seu saldo). Quem aceitar entrega de carro, consumindo gasolina — o tempo estimado aparece para ele antes de aceitar. Sem aceite em ${WORLD_IMPORTACAO_EXPIRA_DIAS} dias, o reservado volta para você.`, pedidoId: String(pedido._id), novoSaldo: user.saldo, importacao: await worldDadosImportacao(user._id, req) });
+    } catch (e) {
+        console.error('Erro ao criar importação:', e.message);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao publicar o pedido de importação.' });
+    }
+});
+
+// POST /api/world/importacao/cancelar { pedidoId } — só aberto, só dono
+app.post('/api/world/importacao/cancelar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const pedidoId = String(req.body.pedidoId || '');
+        if (!mongoose.Types.ObjectId.isValid(pedidoId)) return res.status(400).json({ sucesso: false, mensagem: 'Pedido inválido.' });
+        const cancelado = await WorldImportacao.findOneAndUpdate(
+            { _id: pedidoId, compradorId: req.session.user.id, status: 'aberto' },
+            { $set: { status: 'cancelado' } }, { new: true });
+        if (!cancelado) {
+            const atual = await WorldImportacao.findById(pedidoId);
+            return res.status(400).json({ sucesso: false, mensagem: !atual ? 'Pedido não encontrado.'
+                : String(atual.compradorId) !== String(req.session.user.id) ? 'Só quem publicou pode cancelar este pedido.'
+                : atual.status === 'em_transito' ? 'O carro já saiu para entregar — pedido em trânsito não cancela, igual à vida real.'
+                : 'Este pedido já foi encerrado (' + atual.status + ').' });
+        }
+        await User.updateOne({ _id: cancelado.compradorId }, { $inc: { saldo: cancelado.totalSC } });
+        await new Transaction({ userId: cancelado.compradorId, tipo: 'Importação SolidWorld', descricao: `Pedido de importação cancelado: ${cancelado.quantidade}x ${worldNomeProdutoServidor(cancelado.produto)} — ${cancelado.totalSC} SC reservados devolvidos`, valor: cancelado.totalSC }).save();
+        const user = await User.findById(req.session.user.id);
+        res.json({ sucesso: true, mensagem: `Pedido cancelado e ${cancelado.totalSC} SC reservados devolvidos ao seu saldo.`, novoSaldo: user.saldo, importacao: await worldDadosImportacao(user._id, req) });
+    } catch (e) {
+        console.error('Erro ao cancelar importação:', e.message);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao cancelar o pedido.' });
+    }
+});
+
+// POST /api/world/importacao/aceitar { pedidoId, carroUid }
+app.post('/api/world/importacao/aceitar', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const pedidoId = String(req.body.pedidoId || '');
+        if (!mongoose.Types.ObjectId.isValid(pedidoId)) return res.status(400).json({ sucesso: false, mensagem: 'Pedido inválido.' });
+        await worldProcessarImportacoes(Date.now());
+        const pedido = await WorldImportacao.findById(pedidoId);
+        if (!pedido || pedido.status !== 'aberto') return res.status(400).json({ sucesso: false, mensagem: 'Este pedido já foi aceito, cancelado ou expirou. Atualize a lista. Nada foi debitado.' });
+        if (String(pedido.compradorId) === String(req.session.user.id)) return res.status(400).json({ sucesso: false, mensagem: 'Você não pode entregar o próprio pedido de importação.' });
+        const world = await obterPerfilMundo(req.session.user.id);
+        if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: 'Sua cidade está suspensa no SolidWorld.' });
+        const carros = world.carros || [];
+        if (!carros.length) return res.status(400).json({ sucesso: false, codigo: 'sem_carro', mensagem: 'Você ainda não tem carro de entrega: construa uma Garagem (1.200 SC, nível 5) e compre um carro para um dos seus negócios. Nada foi debitado.' });
+        const agoraMs = Date.now();
+        const carro = req.body.carroUid
+            ? carros.find(c => c.uid === String(req.body.carroUid))
+            : carros.find(c => !(c.ocupadoAte && new Date(c.ocupadoAte).getTime() > agoraMs) && (c.viagensDesdeRevisao || 0) < WORLD_CARRO_REVISAO_VIAGENS && WORLD_CARROS[c.tipo].capacidade >= pedido.quantidade);
+        if (!carro) return res.status(400).json({ sucesso: false, mensagem: 'Carro não encontrado na sua garagem. Nada foi debitado.' });
+        const cfg = WORLD_CARROS[carro.tipo];
+        if (pedido.quantidade > cfg.capacidade) return res.status(400).json({ sucesso: false, mensagem: `O ${cfg.nome} leva até ${cfg.capacidade} unidades e o pedido é de ${pedido.quantidade} — use um veículo maior (Caminhonete 50, Caminhão 120). Nada foi debitado.` });
+        if (carro.ocupadoAte && new Date(carro.ocupadoAte).getTime() > agoraMs) return res.status(400).json({ sucesso: false, mensagem: `O ${cfg.nome} do negócio ${WORLD_ITEMS[carro.negocioItemId].nome} está na estrada entregando outra importação — volta ${new Date(carro.ocupadoAte).toLocaleString('pt-BR')}. Nada foi debitado.` });
+        if ((carro.viagensDesdeRevisao || 0) >= WORLD_CARRO_REVISAO_VIAGENS) return res.status(400).json({ sucesso: false, codigo: 'precisa_revisao', mensagem: `O ${cfg.nome} já fez ${WORLD_CARRO_REVISAO_VIAGENS} viagens e precisa de revisão (${Math.round(cfg.preco * 0.05)} SC) antes de sair de novo. Revise na aba Importação. Nada foi debitado.` });
+        const gasolina = worldCarroGasolina(carro.tipo, pedido.quantidade);
+        const tempoMin = worldCarroTempoMin(carro.tipo, pedido.quantidade);
+        const bucket = pedido.categoria === 'produto' ? 'produtos' : 'recursos';
+        const inv = await obterInventarioMundo(req.session.user.id);
+        const tenhoItem = (inv[bucket] && inv[bucket][pedido.produto]) || 0;
+        const tenhoGasolina = (inv.produtos && inv.produtos.gasolina) || 0;
+        if (tenhoItem < pedido.quantidade) return res.status(400).json({ sucesso: false, mensagem: `Você tem ${tenhoItem}x ${worldNomeProdutoServidor(pedido.produto)} e o pedido é de ${pedido.quantidade} — produza ou compre o que falta antes de aceitar. Nada foi debitado.` });
+        const gasolinaNecessaria = pedido.produto === 'gasolina' ? pedido.quantidade + gasolina : gasolina;
+        if (tenhoGasolina < gasolinaNecessaria) return res.status(400).json({ sucesso: false, codigo: 'sem_gasolina', mensagem: `Sem gasolina o carro não sai: esta viagem consome ${gasolina} gasolina${pedido.produto === 'gasolina' ? ` além das ${pedido.quantidade} da carga` : ''} e você tem ${tenhoGasolina}. Refine na Refinaria ou compre gasolina de outros jogadores. Nada foi debitado.` });
+        // Reivindica o pedido (corrida de dois vendedores: só um vence)
+        const entregaEm = new Date(agoraMs + tempoMin * 60000);
+        const reivindicado = await WorldImportacao.findOneAndUpdate(
+            { _id: pedido._id, status: 'aberto' },
+            { $set: { status: 'em_transito', vendedorId: req.session.user.id, aceitoEm: new Date(agoraMs), entregaEm, tempoEstimadoMin: tempoMin, gasolinaConsumida: gasolina, carro: { uid: carro.uid, tipo: carro.tipo, nome: cfg.nome, negocioItemId: carro.negocioItemId, negocioNome: WORLD_ITEMS[carro.negocioItemId].nome } } },
+            { new: true });
+        if (!reivindicado) return res.status(400).json({ sucesso: false, mensagem: 'Outro jogador aceitou este pedido primeiro. Nada foi debitado.' });
+        // Debita itens + gasolina atomicamente; se falhar, reabre o pedido.
+        const needs = [{ inventario: bucket, chave: pedido.produto, quantidade: pedido.quantidade }];
+        if (pedido.produto === 'gasolina') needs[0].quantidade += gasolina;
+        else needs.push({ inventario: 'produtos', chave: 'gasolina', quantidade: gasolina });
+        const debitou = await inventarioDebitarCondicional(req.session.user.id, needs);
+        if (!debitou) {
+            await WorldImportacao.updateOne({ _id: reivindicado._id, status: 'em_transito' },
+                { $set: { status: 'aberto', vendedorId: null, aceitoEm: null, entregaEm: null, tempoEstimadoMin: null, gasolinaConsumida: 0, carro: null } });
+            return res.status(400).json({ sucesso: false, mensagem: 'Seu estoque mudou no meio do aceite (item ou gasolina insuficiente). Nada foi debitado — confira o inventário e tente de novo.' });
+        }
+        carro.ocupadoAte = entregaEm;
+        carro.viagens = (carro.viagens || 0) + 1;
+        carro.viagensDesdeRevisao = (carro.viagensDesdeRevisao || 0) + 1;
+        carro.ultimaEntrega = `${pedido.quantidade}x ${worldNomeProdutoServidor(pedido.produto)}`;
+        world.updatedAt = new Date();
+        await world.save();
+        const comprador = await User.findById(pedido.compradorId);
+        res.json({ sucesso: true, mensagem: `Entrega aceita! O ${cfg.nome} do negócio ${WORLD_ITEMS[carro.negocioItemId].nome} saiu com ${pedido.quantidade}x ${worldNomeProdutoServidor(pedido.produto)} para ${comprador ? comprador.nome : 'o comprador'}, queimando ${gasolina} gasolina. Tempo estimado de entrega: ${worldFormatarTempoViagem(tempoMin)} (chega ${entregaEm.toLocaleString('pt-BR')}). Na chegada você recebe os ${pedido.totalSC} SC reservados.`, entregaEm, tempoEstimadoMin: tempoMin, gasolinaConsumida: gasolina, importacao: await worldDadosImportacao(req.session.user.id, req) });
+    } catch (e) {
+        console.error('Erro ao aceitar importação:', e.message);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao aceitar a entrega.' });
+    }
+});
+
+// =========================================================================
 // --- EXPANSÃO SOLIDCOIN WORLD: painel do CEO (isAdmin) ---
 // =========================================================================
 
@@ -14060,6 +14560,11 @@ function solidBotResponderWorld(mensagem) {
     if (tem('expandir', 'expansao', 'comprar lote', 'campo maior', 'aumentar a cidade', 'aumentar o campo', 'mais lotes', 'gramado')) {
         return "🗺️ **Expansão do campo:** a partir do **nível 10**, sua cidade já ocupa o campo inteiro 12×12 — e aí você pode **comprar lotes verdes ao redor**, um a um, sempre encostados no seu campo. Toque num lote verde com o preço escrito nele e use **Comprar lote** no balão.\n\nO **1º lote custa 500 SC** e cada próximo sobe **100 SC**, até o teto de **5.000 SC** por lote (máximo de **1.000 lotes** de expansão). Depois de comprado, o lote verde vira terra livre normal: dá para plantar, construir e mover construções para lá. Bora deixar a cidade gigante?";
     }
+    // Carros + importação entre usuários (§79) — antes de petróleo
+    // (gasolina) e mercado: "importar de outro jogador" é importação.
+    if (tem('importacao', 'importar', 'carro', 'caminhonete', 'caminhao', 'garagem', 'entrega de carro', 'frete')) {
+        return "🚚 **Carros e importação no SolidWorld:** cada negócio da sua cidade pode ter **carro de entrega** — construa uma **Garagem** (1.200 SC, nível 5, guarda 3 carros) e compre o veículo do negócio: **Carro de Entrega** (1.500 SC, leva 20 un.), **Caminhonete** (3.500 SC, 50 un.) ou **Caminhão** (7.000 SC, 120 un.). Carro anda **consumindo gasolina** de verdade (refinada na Refinaria ou comprada de outros jogadores) e a cada 20 viagens pede revisão.\n\nNa aba **Importação** você publica o que quer importar de outros jogadores — item, quantidade e **valor que oferece** por unidade; o total fica reservado do seu saldo. Quem aceita entrega de carro: a tela mostra a **gasolina da viagem e o tempo estimado** antes, os itens ficam na estrada e, na chegada, caem no seu inventário e o vendedor recebe o reservado. Sem gasolina, o carro não sai! Também dá para aceitar pedidos dos outros e ganhar entregando com a frota dos seus negócios.";
+    }
     // Represa, petróleo e mina completa (§78) — antes de água/mercado
     if (tem('represa', 'tubulacao', 'caixa dagua', "caixa d'agua", 'comporta')) {
         return "🌊 **Represa (item Épico, 5.000 SC, nível 9):** guarda até **1.000 litros**, nasce com 500 e a **chuva enche 50 litros por dia**. Toque nela e libere até **100 litros por ciclo** (1 energia) — a água vai por **tubulação subterrânea** até o **rio/lago**, o **Reservatório com Bomba** ou a **Caixa d'Água** (800 SC, nível 5, guarda 200 litros para coletar quando quiser). É a reserva de água da cidade grande: rio secando e irrigação esperando nunca mais!";
@@ -14084,7 +14589,7 @@ function solidBotResponderWorld(mensagem) {
     }
     // Encomendas dos comerciantes
     if (tem('encomenda', 'comerciante', 'atacado', 'npc dono', 'jose do frigorifico', 'dona maria')) {
-        return "📦 **Encomendas dos comerciantes:** na aba **Encomendas**, donos de negócios da cidade (José do Frigorífico, Dona Maria da Padaria, Dra. Paula da Farmácia e outros) pedem produtos em atacado, pagando **acima do preço da cidade**. Aceite a encomenda e você tem **3 dias para entregar** o que ele pediu — pode produzir, comprar no mercado ou pedir ajuda de aliados e visitantes.\n\nAo entregar, o pagamento cai no seu saldo. Se não der tempo, a encomenda volta para a lista, sem multa. É um dos melhores jeitos de vender sua produção!";
+        return "📦 **Encomendas dos comerciantes:** na aba **Encomendas**, donos de negócios da cidade (José do Frigorífico, Dona Maria da Padaria, Dra. Paula da Farmácia, Seu Jorge dos Combustíveis, Dona Rita da Mineração e outros) pedem produtos em atacado, pagando **acima do preço da cidade**. Aceite a encomenda e você tem **3 dias para entregar** o que ele pediu — pode produzir, comprar no mercado ou pedir ajuda de aliados e visitantes.\n\nAo entregar, o pagamento cai no seu saldo. Se não der tempo, a encomenda volta para a lista, sem multa. É um dos melhores jeitos de vender sua produção!";
     }
     // Alianças e ajuda
     if (tem('alianca', 'ajudar', 'ajuda', 'visitar', 'visita')) {
@@ -14574,7 +15079,7 @@ const SOLIDBOT_CATEGORIAS = [
     { id: 'conta', icone: '👤', nome: 'Conta e saldo', perguntas: ['Como me cadastro e ganho 250 SC?', 'Onde vejo meu saldo e extrato?', 'Como pego o comprovante de uma transação?', 'Como transfiro SC para outra pessoa?', 'Como compro SolidCoins via Pix?', 'Como deposito SC de outra carteira?', 'Por que parte do meu saldo está bloqueada?'] },
     { id: 'ganhar', icone: '🪙', nome: 'Ganhar SC', perguntas: ['Quais são os jeitos de ganhar SC?', 'Como funciona o staking?', 'Como funciona NFT, avatar e farm?', 'Como funciona o mercado de FIIs e ações?', 'O que é a Pool de Liquidez?', 'O que são os Links & Parcerias?', 'Como resgato rendimento na Celo (MetaMask)?'] },
     { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'O que são as Cédulas SolidCoin?'] },
-    { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?'] },
+    { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?', 'Como funcionam os carros e a importação?'] },
     { id: 'cred', icone: '🏦', nome: 'SolidCred (empréstimo)', perguntas: ['Como funciona o SolidCred?', 'O que é o score e como ele sobe?', 'Como consigo limite no SolidCred?', 'Como pago ou quito as parcelas?', 'Empréstimo para MiniPay: como funciona?'] },
     { id: 'saques', icone: '💸', nome: 'Saques e carteiras', perguntas: ['Como saco via Pix?', 'Como saco para a MiniPay?', 'Como salvo minha carteira?', 'Onde vejo o histórico dos meus saques?'] },
     { id: 'clube', icone: '💎', nome: 'Clube de Sócios e indicações', perguntas: ['Como funciona o Clube de Sócios?', 'Como ganho indicando amigos?', 'Como jogo o SolidCrush Saga?'] },
