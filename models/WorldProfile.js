@@ -139,6 +139,14 @@ const WorldCellSchema = new mongoose.Schema({
     // Células existentes ganham false — nada muda para ninguém.
     estradaEmbaixo: { type: Boolean, default: false },
     ultimoBombeamento: { type: Date, default: null },
+    // Bomba enchendo até completar (28/12/2026, §54.1): ligada em
+    // bombaLigadaEm, processa trechos de 1h (10 L/hora, 1 energia/hora)
+    // a partir de bombaUltimoTrechoEm ao abrir o jogo/coletar; para ao
+    // completar 50 L, ao secar o rio/lago ou ao faltar energia
+    // (bombaParadaMotivo: 'cheio' | 'sem_agua' | 'sem_energia').
+    bombaLigadaEm: { type: Date, default: null },
+    bombaUltimoTrechoEm: { type: Date, default: null },
+    bombaParadaMotivo: { type: String, default: null },
     // Saúde (§62, 17/12/2026): estoque de remédios da Farmácia/Hospital
     // (só nessas células; capacidade 50/30 validada no servidor) e a
     // data do último consumo diário pelos moradores. Células existentes

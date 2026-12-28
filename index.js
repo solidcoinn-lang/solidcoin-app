@@ -2076,7 +2076,7 @@ function worldReceitasSerializadas() {
 }
 function worldDicaFaltaRecurso(chave) {
     if (chave === 'energia') return 'Consiga energia colhendo Energia Solar (nível 3) ou Usina Eólica (nível 7), ou compre energia no mercado entre jogadores.';
-    if (chave === 'agua') return 'Consiga água no bônus diário de 5 ao abrir o jogo, colhendo 1 por ciclo do Rio ou Lago, bombeando com um Reservatório com Bomba ao lado da água, ou compre água no mercado entre jogadores.';
+    if (chave === 'agua') return 'Consiga água no bônus diário de 5 ao abrir o jogo, colhendo 1 por ciclo do Rio ou Lago, ligando a bomba de um Reservatório com Bomba ao lado da água (enche até completar, 10 litros por hora), ou compre água no mercado entre jogadores.';
     return '';
 }
 
@@ -2904,10 +2904,14 @@ function worldChocadeiraInfo(celula, world, agoraMs) {
 // - Manual: 1 água/ciclo (24h) por lote, debitando 1 litro do lote.
 // - Reservatório com Bomba: nível 4, Incomum, capacidade 50 L (§55:
 //   fabricado com materiais + 250 SC de instalação; antes 600 SC pronto),
-//   ao lado da água (8 vizinhos) e de estrada (§45). Bombeia até
-//   10 L/ciclo com 1 energia do corpo vizinho (debita os lotes do corpo
-//   em rodízio, para secar por igual); a água guardada é coletada
-//   quando o jogador quiser. Vários reservatórios somam.
+//   ao lado da água (8 vizinhos) e de estrada (§45). §54.1 (28/12/2026):
+//   ligar a bomba puxa do corpo vizinho ATÉ COMPLETAR os 50 L, a
+//   10 L/hora com 1 energia por hora iniciada (do zero: ~5h e
+//   5 energia), debitando os lotes do corpo em rodízio; para ao
+//   completar, ao secar o rio/lago ou ao faltar energia, sem debitar
+//   trecho não bombeado. A água guardada é coletada quando o jogador
+//   quiser (inclusive parcial, com a bomba seguindo ligada).
+//   Vários reservatórios somam.
 // - Recarga: enche o corpo fundido inteiro; taxa 1 SC a cada 2 L que
 //   faltam (mínimo 1 SC), paga ao admin — sumidouro de SC, nada criado.
 // - Secou (0 L): o lote sai do mapa e volta a ser terra livre.
@@ -2921,8 +2925,9 @@ const WORLD_AGUA = {
     litrosPorLote: { rio: 100, lago: 150 },
     coletaManualPorCiclo: 1,
     reservatorioCapacidade: 50,
-    bombaLitrosPorCiclo: 10,
-    bombaEnergia: 1,
+    bombaLitrosPorHora: 10,
+    bombaEnergiaPorHora: 1,
+    bombaTrechoMs: 60 * 60 * 1000,
     recargaLitrosPorSC: 2
 };
 function worldEhAgua(itemId) { return itemId === 'rio' || itemId === 'lago'; }
@@ -3005,20 +3010,105 @@ function worldReservatorioInfo(celula, cells, agoraMs) {
     const guardado = Math.max(0, Math.min(WORLD_AGUA.reservatorioCapacidade, Math.floor(celula.reservatorioLitros || 0)));
     const corpo = worldCorpoVizinhoReservatorio(cells, celula);
     const livre = WORLD_AGUA.reservatorioCapacidade - guardado;
-    const ultimo = celula.ultimoBombeamento ? new Date(celula.ultimoBombeamento).getTime() : null;
-    const prontoEm = ultimo !== null ? ultimo + WORLD_HARVEST_CYCLE_MS : null;
-    const cicloPronto = prontoEm === null || agoraMs >= prontoEm;
+    const ligada = !!celula.bombaLigadaEm;
+    const ultimoTrecho = celula.bombaUltimoTrechoEm ? new Date(celula.bombaUltimoTrechoEm).getTime()
+        : (celula.bombaLigadaEm ? new Date(celula.bombaLigadaEm).getTime() : null);
+    const litrosAEncher = corpo ? Math.min(livre, corpo.litros) : 0;
+    const trechosRestantes = Math.ceil(litrosAEncher / WORLD_AGUA.bombaLitrosPorHora);
     return {
         guardado, capacidade: WORLD_AGUA.reservatorioCapacidade, livre,
-        bombaLitros: WORLD_AGUA.bombaLitrosPorCiclo, bombaEnergia: WORLD_AGUA.bombaEnergia,
+        bombaLitros: WORLD_AGUA.bombaLitrosPorHora, bombaEnergia: WORLD_AGUA.bombaEnergiaPorHora,
+        bombaLitrosPorHora: WORLD_AGUA.bombaLitrosPorHora, bombaEnergiaPorHora: WORLD_AGUA.bombaEnergiaPorHora,
+        bombaLigada: ligada,
+        bombaLigadaEm: celula.bombaLigadaEm ? new Date(celula.bombaLigadaEm).getTime() : null,
+        bombaParadaMotivo: ligada ? null : (celula.bombaParadaMotivo || null),
+        proximoTrechoEm: ligada && ultimoTrecho !== null ? ultimoTrecho + WORLD_AGUA.bombaTrechoMs : null,
+        completaEm: ligada && ultimoTrecho !== null && trechosRestantes > 0
+            ? ultimoTrecho + trechosRestantes * WORLD_AGUA.bombaTrechoMs : null,
+        trechosRestantes,
+        energiaEstimada: trechosRestantes * WORLD_AGUA.bombaEnergiaPorHora,
         temAguaAoLado: !!corpo,
         corpoNome: corpo ? corpo.nome : null,
         corpoLitros: corpo ? corpo.litros : 0,
         corpoCapacidade: corpo ? corpo.capacidade : 0,
         corpoLotes: corpo ? corpo.lotes.length : 0,
-        quantidadeBomba: corpo ? Math.min(WORLD_AGUA.bombaLitrosPorCiclo, corpo.litros, livre) : 0,
-        cicloPronto, prontoEm
+        quantidadeBomba: litrosAEncher,
+        cicloPronto: true, prontoEm: null
     };
+}
+// §54.1: processa os trechos de 1h já vencidos das bombas ligadas
+// (10 L/hora, 1 energia por hora iniciada). Chamado ao abrir o jogo
+// (/status), ao coletar e no Colher tudo — quem chama grava o mundo;
+// se a gravação falhar, devolve resultado.energiaDebitada. Para ao
+// completar, ao secar o corpo vizinho ou ao faltar energia, sem
+// debitar trecho não bombeado. Devolve { bombeado, energiaDebitada,
+// lotesSecos, avisos, mudou }.
+async function worldProcessarBombas(world, userId, agoraMs) {
+    const resultado = { bombeado: 0, energiaDebitada: 0, lotesSecos: [], avisos: [], mudou: false };
+    const reservatorios = (world.cells || []).filter(c => c.itemId === 'reservatorio_agua' && c.bombaLigadaEm);
+    if (!reservatorios.length) return resultado;
+    await obterInventarioMundo(userId);
+    for (const celula of reservatorios) {
+        let ultimoTrecho = celula.bombaUltimoTrechoEm ? new Date(celula.bombaUltimoTrechoEm).getTime()
+            : new Date(celula.bombaLigadaEm).getTime();
+        let guardado = Math.max(0, Math.min(WORLD_AGUA.reservatorioCapacidade, Math.floor(celula.reservatorioLitros || 0)));
+        let bombeadoAqui = 0;
+        while (agoraMs >= ultimoTrecho + WORLD_AGUA.bombaTrechoMs) {
+            const livre = WORLD_AGUA.reservatorioCapacidade - guardado;
+            if (livre <= 0) {
+                celula.bombaLigadaEm = null; celula.bombaParadaMotivo = 'cheio'; resultado.mudou = true;
+                break;
+            }
+            const corpo = worldCorpoVizinhoReservatorio(world.cells, celula);
+            if (!corpo || corpo.litros <= 0) {
+                celula.bombaLigadaEm = null; celula.bombaParadaMotivo = 'sem_agua'; resultado.mudou = true;
+                resultado.avisos.push(`A bomba do reservatório parou: o rio/lago ao lado ficou sem litros (${guardado}/${WORLD_AGUA.reservatorioCapacidade} L guardados). Recarregue a água e ligue a bomba de novo.`);
+                break;
+            }
+            const debitou = await inventarioDebitarCondicional(userId,
+                [{ inventario: 'recursos', chave: 'energia', quantidade: WORLD_AGUA.bombaEnergiaPorHora }]);
+            if (!debitou) {
+                celula.bombaLigadaEm = null; celula.bombaParadaMotivo = 'sem_energia'; resultado.mudou = true;
+                resultado.avisos.push(`A bomba do reservatório parou por falta de energia (${guardado}/${WORLD_AGUA.reservatorioCapacidade} L guardados). Gere energia e ligue a bomba de novo para completar.`);
+                break;
+            }
+            resultado.energiaDebitada += WORLD_AGUA.bombaEnergiaPorHora;
+            let restante = Math.min(WORLD_AGUA.bombaLitrosPorHora, livre, corpo.litros);
+            const alvo = restante;
+            const lotes = [...corpo.lotes];
+            while (restante > 0) {
+                let avancou = false;
+                for (const lote of lotes) {
+                    if (restante <= 0) break;
+                    const litros = worldLitrosCelula(lote);
+                    if (litros > 0) { lote.aguaLitros = litros - 1; restante--; avancou = true; }
+                }
+                if (!avancou) break;
+            }
+            const transferido = alvo - restante;
+            guardado += transferido; bombeadoAqui += transferido;
+            ultimoTrecho += WORLD_AGUA.bombaTrechoMs;
+            celula.bombaUltimoTrechoEm = new Date(ultimoTrecho);
+            celula.ultimoBombeamento = new Date(ultimoTrecho);
+            resultado.mudou = true;
+            if (guardado >= WORLD_AGUA.reservatorioCapacidade) {
+                celula.bombaLigadaEm = null; celula.bombaParadaMotivo = 'cheio';
+                resultado.avisos.push(`Reservatório cheio! A bomba completou os ${WORLD_AGUA.reservatorioCapacidade} litros — colete a água guardada quando quiser.`);
+                break;
+            }
+            if (transferido < WORLD_AGUA.bombaLitrosPorHora) {
+                // Corpo secou no meio do trecho: para sem debitar os
+                // trechos seguintes (este já bombeou o que tinha).
+                celula.bombaLigadaEm = null; celula.bombaParadaMotivo = 'sem_agua';
+                resultado.avisos.push(`A bomba do reservatório parou: o rio/lago ao lado secou (${guardado}/${WORLD_AGUA.reservatorioCapacidade} L guardados). Recarregue a água e ligue a bomba de novo.`);
+                break;
+            }
+        }
+        celula.reservatorioLitros = guardado;
+        resultado.bombeado += bombeadoAqui;
+    }
+    if (resultado.bombeado > 0 || resultado.mudou) resultado.lotesSecos = worldSecarLotesAgua(world);
+    return resultado;
 }
 // Migração preguiçosa: estoque cheio para rio/lago antigos.
 function worldMigrarAgua(world) {
@@ -3144,8 +3234,10 @@ function worldResumoAgua() {
         litrosPorLote: WORLD_AGUA.litrosPorLote,
         coletaManualPorCiclo: WORLD_AGUA.coletaManualPorCiclo,
         reservatorioCapacidade: WORLD_AGUA.reservatorioCapacidade,
-        bombaLitrosPorCiclo: WORLD_AGUA.bombaLitrosPorCiclo,
-        bombaEnergia: WORLD_AGUA.bombaEnergia,
+        bombaLitrosPorHora: WORLD_AGUA.bombaLitrosPorHora,
+        bombaEnergiaPorHora: WORLD_AGUA.bombaEnergiaPorHora,
+        bombaLitrosPorCiclo: WORLD_AGUA.bombaLitrosPorHora,
+        bombaEnergia: WORLD_AGUA.bombaEnergiaPorHora,
         recargaLitrosPorSC: WORLD_AGUA.recargaLitrosPorSC
     };
 }
@@ -6292,7 +6384,24 @@ app.get('/api/world/status', checkAuthenticated, async (req, res) => {
                 }
             }
         } catch (eIrr) { /* irrigação é opcional; não bloqueia o status */ }
+        // §54.1: bombas ligadas processam os trechos de 1h vencidos ao
+        // abrir o jogo (enche até completar; para sem água/energia).
+        let bombaAvisos = [];
+        try {
+            const processoBombas = await worldProcessarBombas(world, req.session.user.id, Date.now());
+            if (processoBombas.mudou) {
+                try {
+                    world.updatedAt = new Date();
+                    await world.save();
+                    bombaAvisos = processoBombas.avisos;
+                } catch (eSalvarBomba) {
+                    if (processoBombas.energiaDebitada) await inventarioCreditar(req.session.user.id,
+                        [{ inventario: 'recursos', chave: 'energia', quantidade: processoBombas.energiaDebitada }]);
+                }
+            }
+        } catch (eBomba) { /* bomba é opcional; não bloqueia o status */ }
         const dados = serializarMundo(world, user ? user.saldo : 0, req);
+        dados.bombaAvisos = bombaAvisos;
         dados.irrigacaoAvisos = irrigacaoAvisos;
         dados.remediosAvisos = remediosAvisos;
         dados.lojasAvisos = lojasAvisos;
@@ -7311,7 +7420,11 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
         }
         if (nProducoes) partes.push(`${nProducoes} ${nProducoes === 1 ? 'produção de fábrica' : 'produções de fábrica'}`);
 
-        // ---- 3) Água guardada dos reservatórios.
+        // ---- 3) Água guardada dos reservatórios. §54.1: trechos
+        // vencidos das bombas já ligadas entram antes; o Colher tudo
+        // NÃO liga bomba nenhuma sozinho.
+        const processoBombas = await worldProcessarBombas(world, req.session.user.id, agora);
+        if (processoBombas.avisos.length) ficaram.push(...processoBombas.avisos);
         let aguaReservatorio = 0;
         for (const c of world.cells) {
             if (c.itemId !== 'reservatorio_agua') continue;
@@ -7506,36 +7619,36 @@ app.post('/api/world/reservatorio/bombear', checkAuthenticated, worldTravaColhei
         const celula = world.cells.find(c => c.x === x && c.y === y);
         if (!celula || celula.itemId !== 'reservatorio_agua') return res.status(400).json({ sucesso: false, mensagem: 'Toque num Reservatório com Bomba para bombear.' });
         const agora = Date.now();
+        // Trechos vencidos de uma bomba já ligada entram antes de
+        // qualquer decisão (e de coletar o parcial).
+        const processo = await worldProcessarBombas(world, req.session.user.id, agora);
+        if (processo.mudou) {
+            try { world.updatedAt = new Date(); await world.save(); }
+            catch (eSalvar) {
+                if (processo.energiaDebitada) await inventarioCreditar(req.session.user.id,
+                    [{ inventario: 'recursos', chave: 'energia', quantidade: processo.energiaDebitada }]);
+                return res.status(500).json({ sucesso: false, mensagem: 'Erro ao bombear a água. Sua energia foi devolvida.' });
+            }
+        }
         const info = worldReservatorioInfo(celula, world.cells, agora);
+        if (info.bombaLigada) {
+            const user = await User.findById(req.session.user.id);
+            const dados = serializarMundo(world, user ? user.saldo : 0, req);
+            dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
+            return res.json({ sucesso: true, codigo: 'bomba_ja_ligada', mensagem: `A bomba já está ligada enchendo o reservatório (${info.guardado}/${info.capacidade} L) — puxa ${WORLD_AGUA.bombaLitrosPorHora} L por hora até completar, usando ${WORLD_AGUA.bombaEnergiaPorHora} energia por hora. Colete o que já encheu quando quiser.`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, bombeado: processo.bombeado });
+        }
         if (!info.temAguaAoLado) return res.status(400).json({ sucesso: false, codigo: 'sem_agua_ao_lado', mensagem: 'Este reservatório não tem rio nem lago ao lado para puxar a água — mova-o para um lote vizinho da água (vale na diagonal). Nada foi debitado.' });
         if (info.livre <= 0) return res.status(400).json({ sucesso: false, codigo: 'reservatorio_cheio', mensagem: `Reservatório cheio (${info.guardado}/${info.capacidade} litros) — colete a água guardada antes de bombear mais. Nada foi debitado.` });
-        if (!info.cicloPronto) {
-            const faltaH = Math.max(1, Math.ceil((info.prontoEm - agora) / 3600000));
-            return res.status(400).json({ sucesso: false, codigo: 'bomba_em_ciclo', mensagem: `A bomba já trabalhou neste ciclo — bombeia de novo em ${faltaH}h (1x por ciclo de 24h). Nada foi debitado.` });
-        }
         if (info.quantidadeBomba <= 0) return res.status(400).json({ sucesso: false, codigo: 'corpo_seco', mensagem: `O ${String(info.corpoNome || 'rio').toLowerCase()} ao lado está sem litros para bombear — recarregue a água pagando a taxa no balão dele. Nada foi debitado.` });
-        await obterInventarioMundo(req.session.user.id);
-        const debitou = await inventarioDebitarCondicional(req.session.user.id,
-            [{ inventario: 'recursos', chave: 'energia', quantidade: WORLD_AGUA.bombaEnergia }]);
-        if (!debitou) return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `Falta energia para a bomba: precisa de ${WORLD_AGUA.bombaEnergia} energia por bombeamento. ${worldDicaFaltaRecurso('energia')} Nada foi debitado.` });
-        // Debita os lotes do corpo em rodízio (1 L por vez), para o
-        // corpo secar por igual em vez de um lote sumir de uma vez.
-        const corpo = worldCorpoVizinhoReservatorio(world.cells, celula);
-        let restante = info.quantidadeBomba;
-        const lotes = [...corpo.lotes];
-        while (restante > 0) {
-            let avancou = false;
-            for (const lote of lotes) {
-                if (restante <= 0) break;
-                const litros = worldLitrosCelula(lote);
-                if (litros > 0) { lote.aguaLitros = litros - 1; restante--; avancou = true; }
-            }
-            if (!avancou) break;
-        }
-        const bombeado = info.quantidadeBomba - restante;
-        celula.reservatorioLitros = info.guardado + bombeado;
-        celula.ultimoBombeamento = new Date(agora);
-        const lotesSecos = worldSecarLotesAgua(world);
+        // Precisa de pelo menos 1 energia para a primeira hora; o
+        // débito de cada hora acontece quando o trecho vence, então
+        // trecho não bombeado nunca é debitado.
+        const inv = await obterInventarioMundo(req.session.user.id);
+        const energiaAtual = (inv.recursos && inv.recursos.energia) || 0;
+        if (energiaAtual < WORLD_AGUA.bombaEnergiaPorHora) return res.status(400).json({ sucesso: false, codigo: 'faltam_insumos', mensagem: `Falta energia para a bomba: precisa de ${WORLD_AGUA.bombaEnergiaPorHora} energia por hora de bombeamento. ${worldDicaFaltaRecurso('energia')} Nada foi debitado.` });
+        celula.bombaLigadaEm = new Date(agora);
+        celula.bombaUltimoTrechoEm = new Date(agora);
+        celula.bombaParadaMotivo = null;
         world.xp += WORLD_HARVEST_XP; world.xpTotal += WORLD_HARVEST_XP;
         processarSubidaDeNivelMundo(world);
         world.updatedAt = new Date();
@@ -7543,8 +7656,8 @@ app.post('/api/world/reservatorio/bombear', checkAuthenticated, worldTravaColhei
         const user = await User.findById(req.session.user.id);
         const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
-        const avisoSecos = lotesSecos.length ? ` ${lotesSecos.length === 1 ? 'Um lote de água secou e voltou a ser terra livre' : `${lotesSecos.length} lotes de água secaram e voltaram a ser terra livre`}.` : '';
-        res.json({ sucesso: true, mensagem: `Bomba ligada! +${bombeado} litros guardados no reservatório (${celula.reservatorioLitros}/${WORLD_AGUA.reservatorioCapacidade} L), usando ${WORLD_AGUA.bombaEnergia} energia. Colete a água guardada quando quiser.${avisoSecos}`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, bombeado, lotesSecos });
+        const horas = info.trechosRestantes;
+        res.json({ sucesso: true, mensagem: `Bomba ligada! Ela puxa ${WORLD_AGUA.bombaLitrosPorHora} litros por hora do ${String(info.corpoNome || 'rio').toLowerCase()} até completar o reservatório (${info.guardado}/${info.capacidade} L) — cerca de ${horas} ${horas === 1 ? 'hora' : 'horas'} e ${info.energiaEstimada} energia no total. Colete o que já encheu quando quiser; se faltar água ou energia, ela para sem debitar o que não bombeou.`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, bombeado: 0, bombaLigada: true });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao bombear a água.' });
     }
@@ -7557,8 +7670,16 @@ app.post('/api/world/reservatorio/coletar', checkAuthenticated, worldTravaColhei
         if (world.suspenso) return res.status(403).json({ sucesso: false, mensagem: `Sua cidade está suspensa no SolidWorld. Motivo: ${world.suspensoMotivo || 'decisão do CEO'}.` });
         const celula = world.cells.find(c => c.x === x && c.y === y);
         if (!celula || celula.itemId !== 'reservatorio_agua') return res.status(400).json({ sucesso: false, mensagem: 'Toque num Reservatório com Bomba para coletar a água guardada.' });
+        // §54.1: trechos vencidos da bomba entram antes da coleta —
+        // dá para coletar o parcial com ela seguindo ligada.
+        const processo = await worldProcessarBombas(world, req.session.user.id, Date.now());
         const guardado = Math.max(0, Math.floor(celula.reservatorioLitros || 0));
-        if (guardado <= 0) return res.status(400).json({ sucesso: false, mensagem: 'O reservatório está vazio — ligue a bomba para puxar água do rio/lago ao lado (1 energia, até 10 litros por ciclo).' });
+        if (guardado <= 0) {
+            if (processo.mudou) { world.updatedAt = new Date(); await world.save(); }
+            return res.status(400).json({ sucesso: false, mensagem: celula.bombaLigadaEm
+                ? `A bomba está ligada enchendo (${WORLD_AGUA.bombaLitrosPorHora} litros por hora) — o primeiro trecho fica pronto em até 1 hora. Nada foi debitado além da energia dos trechos já bombeados.`
+                : 'O reservatório está vazio — ligue a bomba para puxar água do rio/lago ao lado até completar (10 litros por hora, 1 energia por hora).' });
+        }
         celula.reservatorioLitros = 0;
         world.updatedAt = new Date();
         await world.save();
@@ -7567,7 +7688,7 @@ app.post('/api/world/reservatorio/coletar', checkAuthenticated, worldTravaColhei
         const user = await User.findById(req.session.user.id);
         const dados = serializarMundo(world, user ? user.saldo : 0, req);
         dados.inventario = serializarInventario(await obterInventarioMundo(req.session.user.id));
-        res.json({ sucesso: true, mensagem: `Você coletou ${guardado} águas do reservatório para o inventário!`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, recursosColhidos: [{ inventario: 'recursos', chave: 'agua', quantidade: guardado }] });
+        res.json({ sucesso: true, mensagem: `Você coletou ${guardado} águas do reservatório para o inventário!${celula.bombaLigadaEm ? ' A bomba continua ligada enchendo até completar.' : ''}`, mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0, recursosColhidos: [{ inventario: 'recursos', chave: 'agua', quantidade: guardado }] });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: 'Erro ao coletar a água guardada.' });
     }
@@ -14620,7 +14741,7 @@ function solidBotResponderWorld(mensagem) {
     }
     // Água: rio, lago, litros, reservatório
     if (tem('reservatorio', 'bomba', 'litro', 'rio secou', 'rio seco', 'lago', 'recarregar rio', 'agua do rio', 'coletar agua')) {
-        return "💧 **Água no SolidWorld:** cada lote de **rio guarda 100 litros** e o de **lago, 150 litros**. Coletar na mão rende **1 água por ciclo** de cada lote. Rios vizinhos se juntam num corpo só, e se secar, o lote volta a ser terra — dá para **recarregar** pagando uma taxa em SC.\n\nPara coletar mais, construa o **Reservatório com Bomba** ao lado do rio ou lago: ele é **fabricado com materiais** (plástico reciclado, canos de PVC, motor elétrico, vedação e tábuas, mais 250 SC de instalação), guarda **50 litros** e puxa até **10 litros por ciclo** gastando 1 de energia. E a **Represa** (Épica, nível 9) manda água por tubulação subterrânea para o rio, o reservatório ou a **Caixa d'Água** (200 litros). Água é vida na sua cidade: rega plantas, mata a sede dos animais e move as fábricas!";
+        return "💧 **Água no SolidWorld:** cada lote de **rio guarda 100 litros** e o de **lago, 150 litros**. Coletar na mão rende **1 água por ciclo** de cada lote. Rios vizinhos se juntam num corpo só, e se secar, o lote volta a ser terra — dá para **recarregar** pagando uma taxa em SC.\n\nPara coletar mais, construa o **Reservatório com Bomba** ao lado do rio ou lago: ele é **fabricado com materiais** (plástico reciclado, canos de PVC, motor elétrico, vedação e tábuas, mais 250 SC de instalação), guarda **50 litros** e, ao ligar a bomba, puxa **10 litros por hora até completar** (do zero: cerca de 5 horas), gastando **1 energia por hora** — dá para coletar o que já encheu no meio, e se faltar água no rio ou energia ela para sem debitar o que não bombeou. E a **Represa** (Épica, nível 9) manda água por tubulação subterrânea para o rio, o reservatório ou a **Caixa d'Água** (200 litros). Água é vida na sua cidade: rega plantas, mata a sede dos animais e move as fábricas!";
     }
     // Mercado entre jogadores
     if (tem('mercado entre jogadores', 'vender no mercado', 'vender produto', 'preco sugerido', 'grafico de velas', 'grafico', 'editar ordem', 'anunciar')) {
