@@ -1311,6 +1311,7 @@
             <div class="card" style="border-left: 5px solid #f39c12; background: linear-gradient(145deg, #1a1505, #2a200a);">
                 <h2 style="color: #f39c12; margin-top: 0;">📈 Mercado de Ativos</h2>
                 <p style="color: #ddd; font-size: 0.95em;">Compre cotas de Fundos Imobiliários e Ações usando seu saldo de SolidCoin. Receba dividendos mensais baseados no mundo real!</p>
+                <p style="color: #2ecc71; font-size: 0.95em; font-weight: bold; margin: 0 0 15px 0;">Cotação atual: <span id="cotacao-mercado-ativos">…</span> SC = R$ 1,00</p>
                 <div style="background-color: #111; padding: 15px; border-radius: 8px; border: 1px dashed #f39c12; margin-bottom: 20px;">
                     <h3 style="margin-top: 0; color: #f39c12; font-size: 1.1em;">Sua Carteira de FIIs/Ações</h3>
                     <div id="minha-carteira-ativos" style="margin-top: 10px; color: #fff;">Carregando carteira...</div>
@@ -11268,6 +11269,8 @@
                 const data = await res.json();
                 
                 if (data.sucesso) {
+                    const cotacaoEl = document.getElementById('cotacao-mercado-ativos');
+                    if (cotacaoEl && data.cotacaoSC) cotacaoEl.textContent = Number(data.cotacaoSC).toLocaleString('pt-BR');
                     const container = document.getElementById('lista-ativos-investimento');
                     const carteiraContainer = document.getElementById('minha-carteira-ativos');
                     container.innerHTML = ''; 
@@ -11295,7 +11298,7 @@
                             <h3 style="margin: 0 0 5px 0; color: #fff; font-size: 1.3em;">${ativo.simbolo}</h3>
                             <p style="margin: 0 0 10px 0; font-size: 0.85em; color: #aaa;">${ativo.nome}</p>
                             <p style="margin: 0 0 5px 0; font-weight: bold; color: #f39c12; font-size: 1.4em;">R$ ${ativo.precoBrl.toFixed(2)}</p>
-                            <p style="margin: 0 0 15px 0; font-size: 0.85em; color: #2ecc71;">Custo: ${(ativo.precoBrl * data.cotacaoSC).toFixed(2)} SC</p>
+                            <p style="margin: 0 0 15px 0; font-size: 0.85em; color: #2ecc71;">Custo: ${(ativo.precoBrl * data.cotacaoSC).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} SC</p>
                             
                             <div style="background: #0a0a0a; padding: 12px; border-radius: 6px; margin-bottom: 15px; border: 1px dashed #444; display: flex; justify-content: space-between; align-items: center;">
                                 <span style="font-size: 0.9em; color: #aaa;">Suas Cotas:</span>
@@ -11315,7 +11318,7 @@
                             </div>
                             <div>
                                 <p style="margin: 0; font-size: 0.9em; color: #aaa;">Patrimônio Estimado:</p>
-                                <p style="margin: 5px 0 0 0; font-size: 1.2em; font-weight: bold; color: #f39c12;">${patrimonioSC.toFixed(2)} SC</p>
+                                <p style="margin: 5px 0 0 0; font-size: 1.2em; font-weight: bold; color: #f39c12;">${patrimonioSC.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} SC</p>
                             </div>
                             <div>
                                 <p style="margin: 0; font-size: 0.9em; color: #aaa;">Equivalente em BRL:</p>
@@ -11331,7 +11334,7 @@
 
         window.abrirModalNegociacao = function(simbolo, nome, precoSC) {
             document.getElementById('modal-ativo-titulo').innerText = `Negociar ${simbolo}`;
-            document.getElementById('modal-ativo-preco').innerText = `Valor da Cota: ${precoSC.toFixed(2)} SC`;
+            document.getElementById('modal-ativo-preco').innerText = `Valor da Cota: ${Number(precoSC).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})} SC`;
             document.getElementById('modal-ativo-simbolo').value = simbolo;
             document.getElementById('modal-quantidade').value = '';
             document.getElementById('modal-negociacao').style.display = 'flex';

@@ -16,7 +16,21 @@ const AtivoSchema = new mongoose.Schema({
 });
 const Ativo = mongoose.models.Ativo || mongoose.model('Ativo', AtivoSchema);
 
-const COTACAO_SC = 500; // 500 SC = R$ 1,00
+// Cotação oficial da plataforma (SC por R$ 1,00): vive em
+// SystemSettings.scPorReal e é alterada pelo CEO no Painel
+// (/api/admin/atualizar-cotacao). O mercado acompanha essa cotação;
+// 500 é só o padrão inicial quando ainda não há configuração salva.
+async function obterCotacaoSC() {
+    try {
+        const SysSettings = mongoose.models.SystemSettings;
+        if (SysSettings) {
+            const settings = await SysSettings.findOne();
+            const cotacao = parseFloat(settings && settings.scPorReal);
+            if (cotacao > 0) return cotacao;
+        }
+    } catch (e) { /* cai no padrão inicial abaixo */ }
+    return 500;
+}
 const LIMITE_MAXIMO_COTAS = 1000;
 
 const getUserId = (req) => {
@@ -46,7 +60,7 @@ const listarAtivosLogica = async (req, res) => {
 
         return res.json({
             sucesso: true,
-            cotacaoSC: COTACAO_SC,
+            cotacaoSC: await obterCotacaoSC(),
             ativos: ativosDoBanco.map(a => ({
                 id: a._id.toString(),
                 simbolo: a.simbolo,
@@ -151,7 +165,8 @@ router.post(['/comprar', '/investimentos/comprar'], async (req, res) => {
             return res.status(400).json({ sucesso: false, mensagem: `Limite de ${LIMITE_MAXIMO_COTAS} cotas excedido.` });
         }
 
-        const valorTotalSC = ativo.precoBrl * qtd * COTACAO_SC;
+        const cotacaoSC = await obterCotacaoSC();
+        const valorTotalSC = parseFloat((ativo.precoBrl * qtd * cotacaoSC).toFixed(2));
 
         if (formaPagamento === 'solidcoin') {
             if ((user.saldo || 0) < valorTotalSC) return res.status(400).json({ sucesso: false, mensagem: 'Saldo SC insuficiente.' });
@@ -186,7 +201,8 @@ router.post(['/vender', '/investimentos/vender'], async (req, res) => {
 
         if (qtd > cotasAtuais) return res.status(400).json({ sucesso: false, mensagem: 'Não possui cotas suficientes.' });
 
-        const valorTotalSC = ativo.precoBrl * qtd * COTACAO_SC;
+        const cotacaoSC = await obterCotacaoSC();
+        const valorTotalSC = parseFloat((ativo.precoBrl * qtd * cotacaoSC).toFixed(2));
 
         if (formaRecebimento === 'solidcoin') {
             user.saldo = (user.saldo || 0) + valorTotalSC;
@@ -231,7 +247,8 @@ router.post(['/admin/pagar-dividendos', '/investimentos/admin/pagar-dividendos']
         if (!simboloAtivo || isNaN(valorPorCota) || valorPorCota <= 0) return res.status(400).json({ sucesso: false, mensagem: 'Valor inválido.' });
 
         const simboloUpper = simboloAtivo.toUpperCase();
-        const valorPorCotaSC = valorPorCota * COTACAO_SC;
+        const cotacaoSC = await obterCotacaoSC();
+        const valorPorCotaSC = parseFloat((valorPorCota * cotacaoSC).toFixed(2));
         const users = await User.find({ [`carteiraInvestimentos.${simboloUpper}`]: { $gt: 0 } });
 
         for (const u of users) {

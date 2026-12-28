@@ -146,7 +146,16 @@ const dbService = {
             const qtd = cart.cotas.get(simbolo.toUpperCase()) || 0;
             if (qtd > 0) {
                 const totalDividendoBrl = qtd * valorPorCota;
-                const totalDividendoSC = totalDividendoBrl * 500; // Cotação SC
+                // Cotação oficial (SystemSettings.scPorReal, Painel do CEO);
+                // 500 é só o padrão inicial sem configuração salva.
+                let cotacaoSC = 500;
+                try {
+                    const SysSettings = mongoose.models.SystemSettings;
+                    const settings = SysSettings ? await SysSettings.findOne() : null;
+                    const cot = parseFloat(settings && settings.scPorReal);
+                    if (cot > 0) cotacaoSC = cot;
+                } catch (e) { /* mantém o padrão inicial */ }
+                const totalDividendoSC = parseFloat((totalDividendoBrl * cotacaoSC).toFixed(2));
                 await User.findByIdAndUpdate(cart.userId, { $inc: { saldo: totalDividendoSC } });
             }
         }
