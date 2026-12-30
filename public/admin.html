@@ -200,7 +200,7 @@
                     </div>
                     <div>
                         <span style="color: #aaa; font-size: 0.8em;">Cotação CELO (Vivo):</span><br>
-                        <strong id="adm-pool-cotacao-celo" style="color: #3498db; font-size: 1.2em;">R$ 0,37</strong>
+                        <strong id="adm-pool-cotacao-celo" style="color: #3498db; font-size: 1.2em;">Atualizando…</strong><br><small id="adm-pool-cotacao-info" style="color:#aaa;"></small>
                     </div>
                     <div>
                         <span style="color: #aaa; font-size: 0.8em;">Metas Concluídas / Pagas:</span><br>
@@ -1780,12 +1780,16 @@
                 if (!d.sucesso || !d.pool) return;
 
                 const p = d.pool;
-                const cot = d.cotacaoCelo || { brl: 0.37, usd: 0.065 };
+                const cot = d.cotacaoCelo || { brl: null, usd: null, desatualizada: true };
 
                 document.getElementById('adm-pool-celo-atual').innerText = `${parseFloat(p.celoAtual || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} CELO`;
                 document.getElementById('adm-pool-slc-atual').innerText = `${parseFloat(p.slcAtual || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SLC`;
                 document.getElementById('adm-pool-meta-atual').innerText = `${parseFloat(p.metaCelo || 10000).toLocaleString('pt-BR')} CELO`;
-                document.getElementById('adm-pool-cotacao-celo').innerText = `R$ ${parseFloat(cot.brl || 0).toFixed(4)} ($${parseFloat(cot.usd || 0).toFixed(3)})`;
+                document.getElementById('adm-pool-cotacao-celo').innerText = cot.brl ? `R$ ${parseFloat(cot.brl).toFixed(4)} ($${parseFloat(cot.usd || 0).toFixed(3)})` : 'Indisponível agora';
+                const cotInfo = document.getElementById('adm-pool-cotacao-info');
+                if (cotInfo) cotInfo.innerText = cot.atualizadoEm
+                    ? ((cot.desatualizada ? 'Última conhecida ' : 'Atualizada ') + new Date(cot.atualizadoEm).toLocaleTimeString('pt-BR') + (cot.fonte ? ' • ' + cot.fonte : ''))
+                    : 'Tentando de novo automaticamente';
                 document.getElementById('adm-pool-metas-concluidas').innerText = `${p.metasConcluidas || 0} Meta(s) (${parseFloat(p.totalRecompensasPagasSC || 0).toLocaleString('pt-BR')} SC pagos)`;
 
                 document.getElementById('adm-definir-celo').value = p.celoAtual;

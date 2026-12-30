@@ -538,7 +538,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (!isUpdate) { 
                     if(nomeUsuarioEl) nomeUsuarioEl.textContent = data.usuario.nome;
-                    if(document.getElementById('solana-wallet')) document.getElementById('solana-wallet').value = data.usuario.solanaWallet || '';
+                    if (typeof window.aplicarCarteirasSalvas === 'function') {
+                        window.aplicarCarteirasSalvas(data.usuario);
+                    } else {
+                        if(document.getElementById('minipay-wallet')) document.getElementById('minipay-wallet').value = data.usuario.minipayWallet || '';
+                        if(document.getElementById('solana-wallet')) document.getElementById('solana-wallet').value = data.usuario.solanaWallet || '';
+                    }
                     if(document.getElementById('tron-wallet')) document.getElementById('tron-wallet').value = data.usuario.tronWallet || '';
                     if (data.usuario.isAdmin && adminBtn) { adminBtn.style.display = 'inline-block'; }
                     carregarExtrato(); carregarHistoricoSaques();
@@ -602,34 +607,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) { console.error("Erro ao carregar o dashboard:", error); }
     };
 
-    const carteiraForm = document.getElementById('carteira-form');
-    if(carteiraForm) {
-        carteiraForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const dados = { solanaWallet: document.getElementById('solana-wallet').value, tronWallet: document.getElementById('tron-wallet').value };
-            const response = await fetch('/api/salvar-carteira', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
-            const data = await response.json(); alert(data.mensagem);
-        });
-    }
-
-    const saqueForm = document.getElementById('saque-form');
-    if(saqueForm) {
-        saqueForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const valor = document.getElementById('valor-saque').value;
-            const sol = document.getElementById('solana-wallet').value;
-            const tron = document.getElementById('tron-wallet').value;
-            
-            if (parseFloat(valor) > ultimoLimiteSaqueSC) {
-                return alert(`Saque Bloqueado!\n\nSeu limite de saque disponível no momento é de ${ultimoLimiteSaqueSC.toFixed(2)} SC.`);
-            }
-            
-            if (!sol && !tron) return alert('Salve pelo menos uma carteira primeiro.');
-            const response = await fetch('/api/solicitar-saque', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor }) });
-            const data = await response.json(); alert(data.mensagem);
-            if (data.sucesso) { saqueForm.reset(); carregarHistoricoSaques(); carregarDashboard(true); }
-        });
-    }
+    // §81: salvar carteira e solicitar saque são tratados uma única vez no
+    // script do dashboard.html. Os handlers antigos daqui duplicavam o envio
+    // e o de carteira não mandava minipayWallet, apagando a carteira salva.
 
     const depositoForm = document.getElementById('deposito-form');
     const depositoRede = document.getElementById('deposito-rede');

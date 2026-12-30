@@ -684,13 +684,14 @@
                     <div class="pool-top-info-grid">
                         <div class="pool-mini-card">
                             <span>🌐 Cotação CELO (Tempo Real)</span>
-                            <strong id="pool-celo-brl" style="color: #fcff52;">R$ 0,3675 ($0.066)</strong>
+                            <strong id="pool-celo-brl" style="color: #fcff52;">Atualizando…</strong>
                         </div>
                         <div class="pool-mini-card">
                             <span>⚖️ Paridade na Plataforma</span>
-                            <strong id="pool-celo-slc-ratio" style="color: #00ff88;">1 CELO = 55,48 SLC</strong>
+                            <strong id="pool-celo-slc-ratio" style="color: #00ff88;">Atualizando…</strong>
                         </div>
                     </div>
+                    <div id="pool-celo-atualizacao" style="font-size:0.72em;color:#9fb3a8;text-align:center;margin:-2px 0 8px;">Cotação atualiza automaticamente a cada 30 segundos.</div>
 
                     <!-- LINHA 2: PROPORÇÃO E PROGRESSO DA META 10.000 CELO -->
                     <div class="pool-section-box">
@@ -1541,12 +1542,14 @@
                             
                             <div id="div-minipay" style="display: none;">
                                 <label style="color: #aaa; font-size: 0.8em; margin-bottom: 2px; display: block;">Endereço MiniPay / Celo (0x...)</label>
-                                <input type="text" id="minipay-wallet" class="input-web3" placeholder="Ex: 0x..." style="margin-bottom: 10px;">
+                                <input type="text" id="minipay-wallet" class="input-web3" placeholder="Ex: 0x..." style="margin-bottom: 6px;" autocomplete="off" spellcheck="false">
+                                <div id="minipay-wallet-salva" style="display:none;color:#00ff88;font-size:0.8em;word-break:break-all;margin-bottom:10px;"></div>
                             </div>
                             
                             <div id="div-solana" style="display: none;">
                                 <label style="color: #aaa; font-size: 0.8em; margin-bottom: 2px; display: block;">Endereço Solana</label>
-                                <input type="text" id="solana-wallet" class="input-web3" placeholder="Ex: SOL..." style="margin-bottom: 10px;">
+                                <input type="text" id="solana-wallet" class="input-web3" placeholder="Ex: SOL..." style="margin-bottom: 6px;" autocomplete="off" spellcheck="false">
+                                <div id="solana-wallet-salva" style="display:none;color:#00ff88;font-size:0.8em;word-break:break-all;margin-bottom:10px;"></div>
                             </div>
                             
                             <input type="hidden" id="tron-wallet" value="">
@@ -1835,6 +1838,36 @@
 
     <!-- 2º SCRIPT COM LÓGICA DINÂMICA INJETADO NO FINAL -->
     <script>
+        // §81: carteira salva visível e sem ser apagada pela atualização
+        // automática de 3s enquanto o usuário digita.
+        window.aplicarCarteirasSalvas = function(carteiras) {
+            if (!carteiras) return;
+            const pares = [
+                ['minipay-wallet', 'minipay-wallet-salva', carteiras.minipayWallet, 'Carteira MiniPay salva: '],
+                ['solana-wallet', 'solana-wallet-salva', carteiras.solanaWallet, 'Carteira Solana salva: ']
+            ];
+            pares.forEach(([inputId, statusId, valorSalvo, rotulo]) => {
+                if (valorSalvo === undefined) return;
+                const input = document.getElementById(inputId);
+                const status = document.getElementById(statusId);
+                const valor = String(valorSalvo || '').trim();
+                if (input && document.activeElement !== input && input.dataset.editando !== '1') {
+                    input.value = valor;
+                }
+                if (status) {
+                    status.style.display = valor ? 'block' : 'none';
+                    status.textContent = valor ? '✅ ' + rotulo + valor : '';
+                }
+                if (inputId === 'minipay-wallet') {
+                    const campoCred = document.getElementById('solidcred-carteira');
+                    if (campoCred && valor && document.activeElement !== campoCred &&
+                        (!campoCred.value.trim() || campoCred.value.trim() === window.solidCredCarteiraSalvaValor)) {
+                        campoCred.value = valor;
+                    }
+                    window.solidCredCarteiraSalvaValor = valor;
+                }
+            });
+        };
         // =========================================================================
         // --- FUNÇÃO PARA ABRIR / FECHAR A POOL DE LIQUIDEZ COM A SETINHA ---
         // =========================================================================
@@ -1859,9 +1892,14 @@
         // =========================================================================
         const CARTEIRA_PROJETO_POOL = "0x414589C91d29AAe97402885Ce9D8977eF0b9F67B";
         let dadosPoolCache = {
-            celoPrecoBrl: 0.37,
-            slcPorCelo: 55.96,
-            scRate: 151,
+            celoPrecoBrl: null,
+            celoPrecoUsd: null,
+            celoAtualizadoEm: null,
+            celoFonte: null,
+            celoDesatualizada: true,
+            celoIndisponivel: true,
+            slcPorCelo: null,
+            scRate: null,
             percentualRecompensaMeta: 15,
             bonusTop1: 1000,
             bonusTop2: 500,
@@ -1907,8 +1945,25 @@
 
                 if (posBrlEl) posBrlEl.innerText = `Posição Total: R$ ${parseFloat(p.posicaoTotalBrl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                 if (estadoEl) estadoEl.innerText = p.estadoPool || 'Ativa';
-                if (celoBrlEl) celoBrlEl.innerText = `R$ ${parseFloat(p.celoPrecoBrl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ($${parseFloat(p.celoPrecoUsd || 0).toFixed(3)})`;
-                if (ratioEl) ratioEl.innerText = `1 CELO = ${parseFloat(p.slcPorCelo || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SLC`;
+                if (celoBrlEl) celoBrlEl.innerText = p.celoPrecoBrl
+                    ? `R$ ${parseFloat(p.celoPrecoBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ($${parseFloat(p.celoPrecoUsd || 0).toFixed(3)})`
+                    : 'Indisponível agora';
+                if (ratioEl) ratioEl.innerText = p.slcPorCelo
+                    ? `1 CELO = ${parseFloat(p.slcPorCelo).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} SLC`
+                    : 'Aguardando cotação';
+                const celoAtualizacaoEl = document.getElementById('pool-celo-atualizacao');
+                if (celoAtualizacaoEl) {
+                    if (p.celoAtualizadoEm) {
+                        const hora = new Date(p.celoAtualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                        celoAtualizacaoEl.innerText = (p.celoDesatualizada ? '⚠️ Última cotação conhecida' : 'Atualizada automaticamente') +
+                            ' às ' + hora + (p.celoFonte ? ' • Fonte: ' + p.celoFonte : '') + ' • renova a cada 30s';
+                        celoAtualizacaoEl.style.color = p.celoDesatualizada ? '#ffd32a' : '#9fb3a8';
+                    } else {
+                        celoAtualizacaoEl.innerText = '⚠️ Cotação indisponível agora; tentando de novo automaticamente a cada 30s.';
+                        celoAtualizacaoEl.style.color = '#ffd32a';
+                    }
+                }
+                atualizarPreviewContribuicaoPool();
 
                 const pctC = parseFloat(p.pctCeloComposicao || 50).toFixed(2);
                 const pctS = parseFloat(p.pctSlcComposicao || 50).toFixed(2);
@@ -1973,7 +2028,8 @@
                 return;
             }
 
-            const slcPorCelo = parseFloat(dadosPoolCache.slcPorCelo) || 55.96;
+            const slcPorCelo = parseFloat(dadosPoolCache.slcPorCelo) || 0;
+            if (!slcPorCelo) { previewEl.style.color = '#ffd32a'; previewEl.innerText = 'Aguardando a cotação atual do CELO para calcular.'; return; }
             const pctBonus = parseFloat(dadosPoolCache.percentualRecompensaMeta) || 15;
             const parteCeloEmSC = qtdCelo * slcPorCelo;
             const parteSlcPar = qtdCelo * slcPorCelo;
@@ -1993,7 +2049,8 @@
                 return alert('Digite primeiro a quantidade de CELO que deseja adicionar à Pool!');
             }
 
-            const slcPorCelo = parseFloat(dadosPoolCache.slcPorCelo) || 55.96;
+            const slcPorCelo = parseFloat(dadosPoolCache.slcPorCelo) || 0;
+            if (!slcPorCelo) { previewEl.style.color = '#ffd32a'; previewEl.innerText = 'Aguardando a cotação atual do CELO para calcular.'; return; }
             const pctBonus = parseFloat(dadosPoolCache.percentualRecompensaMeta) || 15;
             const parteSC = (quantidadeCelo * slcPorCelo).toFixed(2);
             const totalSC = (quantidadeCelo * slcPorCelo * 2).toFixed(2);
@@ -2650,8 +2707,9 @@
                 const campoCarteira = document.getElementById('solidcred-carteira');
                 if (campoCarteira && d.minipayWallet && (!campoCarteira.value.trim() || campoCarteira.value.trim() === solidCredCarteiraSalva)) campoCarteira.value = d.minipayWallet;
                 solidCredCarteiraSalva = d.minipayWallet || '';
-                const campoCarteiras = document.getElementById('minipay-wallet');
-                if (campoCarteiras && solidCredCarteiraSalva) campoCarteiras.value = solidCredCarteiraSalva;
+                if (typeof window.aplicarCarteirasSalvas === 'function') {
+                    window.aplicarCarteirasSalvas({ minipayWallet: solidCredCarteiraSalva });
+                }
                 solidCredAtualizarCarteira();
                 const pct = Math.min(100, d.score / 10);
                 el.innerHTML =
@@ -11535,10 +11593,9 @@
                         if (data.planosImagens) window.planosConfigDB = data.planosImagens;
 
                         if (data.usuario) {
-                            const minipayInput = document.getElementById('minipay-wallet');
-                            if(minipayInput) minipayInput.value = data.usuario.minipayWallet || '';
-                            const solanaInput = document.getElementById('solana-wallet');
-                            if(solanaInput) solanaInput.value = data.usuario.solanaWallet || '';
+                            if (typeof window.aplicarCarteirasSalvas === 'function') {
+                                window.aplicarCarteirasSalvas(data.usuario);
+                            }
 
                             const avatarEl = document.getElementById('user-avatar-header');
                             if (avatarEl) {
@@ -11570,7 +11627,7 @@
             carregarDadosPoolLiquidez();
             worldPreencherIconesComRetry();
             setInterval(fetchDashboardData, 3000);
-            setInterval(carregarDadosPoolLiquidez, 8000);
+            setInterval(carregarDadosPoolLiquidez, 30000);
         });
 
         // Garante os ícones do jogo (globo do botão e do título) mesmo que
@@ -11655,6 +11712,11 @@
                 });
             }
 
+            ['minipay-wallet', 'solana-wallet'].forEach(id => {
+                const input = document.getElementById(id);
+                if (input) input.addEventListener('input', () => { input.dataset.editando = '1'; });
+            });
+
             const selector = document.getElementById('metodo-saque-cripto');
             const areaOperacao = document.getElementById('area-operacao-cripto');
             const tituloRede = document.getElementById('titulo-rede-selecionada');
@@ -11685,16 +11747,33 @@
             if (carteiraForm) {
                 carteiraForm.onsubmit = async function(e) {
                     e.preventDefault();
+                    const metodo = document.getElementById('metodo-saque-cripto').value;
+                    const dados = {};
+                    if (metodo === 'MiniPay') {
+                        const valor = document.getElementById('minipay-wallet').value.trim();
+                        if (!/^0x[0-9a-fA-F]{40}$/.test(valor)) {
+                            return alert('Endereço MiniPay / Celo inválido: ele começa com 0x e tem 42 caracteres.');
+                        }
+                        dados.minipayWallet = valor;
+                    } else if (metodo === 'Solana') {
+                        dados.solanaWallet = document.getElementById('solana-wallet').value.trim();
+                    } else {
+                        return alert('Escolha a rede de destino primeiro.');
+                    }
                     try {
                         const res = await fetch('/api/salvar-carteira', {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ 
-                                solanaWallet: document.getElementById('solana-wallet').value, 
-                                tronWallet: '',
-                                minipayWallet: document.getElementById('minipay-wallet').value
-                            })
+                            body: JSON.stringify(dados)
                         });
                         const data = await res.json();
+                        if (data.sucesso && data.carteiras) {
+                            ['minipay-wallet', 'solana-wallet'].forEach(id => {
+                                const input = document.getElementById(id);
+                                if (input) delete input.dataset.editando;
+                            });
+                            if (document.activeElement) document.activeElement.blur();
+                            window.aplicarCarteirasSalvas(data.carteiras);
+                        }
                         alert(data.mensagem);
                     } catch(err) { alert('Erro ao salvar carteiras.'); }
                 }

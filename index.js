@@ -4417,63 +4417,153 @@ if(mongoose.models.SystemSettings) delete mongoose.models.SystemSettings;
 const SysSettings = mongoose.model('SystemSettings', SystemSettingsSchema);
 
 // =========================================================================
-// --- COTAÇÃO DO CELO EM TEMPO REAL (COM CACHE INTELIGENTE DE 45 SEGUNDOS) ---
+// --- COTAÇÃO DO CELO AUTOMÁTICA (fontes reais, cache curto e fallback) ---
 // =========================================================================
+// §81: antes o cache nascia com R$ 0,369/$0,065 e, se CoinGecko/Binance
+// falhassem, esse valor inventado era devolvido para sempre como se fosse
+// tempo real. Agora só entra valor vindo de uma fonte; a tela recebe fonte,
+// horário e se está desatualizado. O servidor atualiza sozinho em segundo
+// plano e a tela aberta consulta /api/pool/status periodicamente.
+const CELO_CACHE_MS = Math.max(1000, parseInt(process.env.CELO_PRICE_CACHE_MS || '30000', 10) || 30000);
+const CELO_REFRESH_MS = Math.max(1000, parseInt(process.env.CELO_PRICE_REFRESH_MS || '30000', 10) || 30000);
+const CELO_TIMEOUT_MS = Math.max(250, parseInt(process.env.CELO_PRICE_TIMEOUT_MS || '3500', 10) || 3500);
+const CELO_STALE_MS = Math.max(250, parseInt(process.env.CELO_PRICE_STALE_MS || '', 10) || Math.max(CELO_CACHE_MS * 2, 120000));
+const CELO_MAX_IDADE_OPERACAO_MS = 10 * 60 * 1000;
 let cacheCotacaoCelo = {
-    brl: 0.369,
-    usd: 0.065,
-    ultimaAtualizacao: 0
+    brl: null,
+    usd: null,
+    ultimaAtualizacao: 0,
+    atualizadoEm: null,
+    fonte: null,
+    desatualizada: true,
+    indisponivel: true
 };
+let atualizacaoCotacaoCeloEmAndamento = null;
+
+function snapshotCotacaoCelo() {
+    const idade = cacheCotacaoCelo.ultimaAtualizacao ? Date.now() - cacheCotacaoCelo.ultimaAtualizacao : Infinity;
+    return {
+        ...cacheCotacaoCelo,
+        idadeMs: Number.isFinite(idade) ? idade : null,
+        desatualizada: !cacheCotacaoCelo.brl || idade > CELO_STALE_MS,
+        indisponivel: !cacheCotacaoCelo.brl
+    };
+}
+
+async function fetchJsonComTimeout(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CELO_TIMEOUT_MS);
+    try {
+        const res = await fetch(url, { signal: controller.signal, headers: { accept: 'application/json' } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function cotacaoCeloValida(brl, usd) {
+    return Number.isFinite(brl) && Number.isFinite(usd) && brl > 0.001 && brl < 1000 && usd > 0.0001 && usd < 1000;
+}
+
+async function buscarUsdBrl() {
+    const url = process.env.USD_BRL_PRICE_URL || 'https://economia.awesomeapi.com.br/json/last/USD-BRL';
+    const d = await fetchJsonComTimeout(url);
+    const valor = parseFloat(d && d.USDBRL && (d.USDBRL.ask || d.USDBRL.bid));
+    if (!(valor > 1 && valor < 20)) throw new Error('USD-BRL inválido');
+    return valor;
+}
+
+async function tentarFontesCotacaoCelo() {
+    const fontes = [
+        {
+            nome: 'CoinGecko',
+            buscar: async () => {
+                const url = process.env.CELO_COINGECKO_URL || 'https://api.coingecko.com/api/v3/simple/price?ids=celo&vs_currencies=brl,usd';
+                const d = await fetchJsonComTimeout(url);
+                return { brl: parseFloat(d && d.celo && d.celo.brl), usd: parseFloat(d && d.celo && d.celo.usd) };
+            }
+        },
+        {
+            nome: 'Binance + AwesomeAPI',
+            buscar: async () => {
+                const url = process.env.CELO_BINANCE_URL || 'https://api.binance.com/api/v3/ticker/price?symbol=CELOUSDT';
+                const [d, usdBrl] = await Promise.all([fetchJsonComTimeout(url), buscarUsdBrl()]);
+                const usd = parseFloat(d && d.price);
+                return { brl: usd * usdBrl, usd };
+            }
+        },
+        {
+            nome: 'Coinbase + AwesomeAPI',
+            buscar: async () => {
+                const url = process.env.CELO_COINBASE_URL || 'https://api.coinbase.com/v2/prices/CELO-USD/spot';
+                const [d, usdBrl] = await Promise.all([fetchJsonComTimeout(url), buscarUsdBrl()]);
+                const usd = parseFloat(d && d.data && d.data.amount);
+                return { brl: usd * usdBrl, usd };
+            }
+        },
+        {
+            nome: 'Kraken + AwesomeAPI',
+            buscar: async () => {
+                const url = process.env.CELO_KRAKEN_URL || 'https://api.kraken.com/0/public/Ticker?pair=CELOUSD';
+                const [d, usdBrl] = await Promise.all([fetchJsonComTimeout(url), buscarUsdBrl()]);
+                const pares = d && d.result ? Object.values(d.result) : [];
+                const usd = parseFloat(pares[0] && pares[0].c && pares[0].c[0]);
+                return { brl: usd * usdBrl, usd };
+            }
+        }
+    ];
+
+    let ultimoErro = null;
+    for (const fonte of fontes) {
+        try {
+            const valor = await fonte.buscar();
+            if (!cotacaoCeloValida(valor.brl, valor.usd)) throw new Error('valor inválido');
+            const agora = Date.now();
+            cacheCotacaoCelo = {
+                brl: parseFloat(valor.brl.toFixed(6)),
+                usd: parseFloat(valor.usd.toFixed(6)),
+                ultimaAtualizacao: agora,
+                atualizadoEm: new Date(agora).toISOString(),
+                fonte: fonte.nome,
+                desatualizada: false,
+                indisponivel: false
+            };
+            return snapshotCotacaoCelo();
+        } catch (e) {
+            ultimoErro = e;
+        }
+    }
+    // Fallback honesto: mantém o último valor real (se houver) e marca a
+    // idade; nunca fabrica um preço novo.
+    if (ultimoErro) console.warn('Cotação CELO: fontes indisponíveis no momento (' + ultimoErro.message + ').');
+    return snapshotCotacaoCelo();
+}
+
+function atualizarCotacaoCelo(forcar) {
+    const idade = cacheCotacaoCelo.ultimaAtualizacao ? Date.now() - cacheCotacaoCelo.ultimaAtualizacao : Infinity;
+    if (!forcar && cacheCotacaoCelo.brl && idade < CELO_CACHE_MS) return Promise.resolve(snapshotCotacaoCelo());
+    if (!atualizacaoCotacaoCeloEmAndamento) {
+        atualizacaoCotacaoCeloEmAndamento = tentarFontesCotacaoCelo()
+            .catch(() => snapshotCotacaoCelo())
+            .finally(() => { atualizacaoCotacaoCeloEmAndamento = null; });
+    }
+    return atualizacaoCotacaoCeloEmAndamento;
+}
 
 async function obterCotacaoCeloTempoReal() {
-    const agora = Date.now();
-    if (agora - cacheCotacaoCelo.ultimaAtualizacao < 45000 && cacheCotacaoCelo.brl > 0) {
-        return cacheCotacaoCelo;
-    }
-
-    try {
-        const resCg = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=celo&vs_currencies=brl,usd');
-        if (resCg.ok) {
-            const dados = await resCg.json();
-            if (dados && dados.celo && dados.celo.brl) {
-                cacheCotacaoCelo = {
-                    brl: parseFloat(dados.celo.brl),
-                    usd: parseFloat(dados.celo.usd || (dados.celo.brl / 5.75)),
-                    ultimaAtualizacao: agora
-                };
-                return cacheCotacaoCelo;
-            }
-        }
-    } catch (e) {}
-
-    try {
-        const [resBin, resUsd] = await Promise.all([
-            fetch('https://api.binance.com/api/v3/ticker/price?symbol=CELOUSDT'),
-            fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL')
-        ]);
-        if (resBin.ok) {
-            const dBin = await resBin.json();
-            const celoUsd = parseFloat(dBin.price);
-            let usdBrl = 5.75;
-            if (resUsd.ok) {
-                const dUsd = await resUsd.json();
-                if (dUsd && dUsd.USDBRL && dUsd.USDBRL.ask) {
-                    usdBrl = parseFloat(dUsd.USDBRL.ask);
-                }
-            }
-            if (celoUsd > 0) {
-                cacheCotacaoCelo = {
-                    brl: parseFloat((celoUsd * usdBrl).toFixed(4)),
-                    usd: parseFloat(celoUsd.toFixed(4)),
-                    ultimaAtualizacao: agora
-                };
-                return cacheCotacaoCelo;
-            }
-        }
-    } catch (e) {}
-
-    return cacheCotacaoCelo;
+    return atualizarCotacaoCelo(false);
 }
+
+function cotacaoCeloServeParaOperacao(cotacao) {
+    return !!(cotacao && cotacao.brl > 0 && cotacao.ultimaAtualizacao &&
+        Date.now() - cotacao.ultimaAtualizacao <= CELO_MAX_IDADE_OPERACAO_MS);
+}
+
+// Atualização automática no servidor, mesmo sem ninguém abrir a tela.
+atualizarCotacaoCelo(true).catch(() => {});
+const timerCotacaoCelo = setInterval(() => { atualizarCotacaoCelo(true).catch(() => {}); }, CELO_REFRESH_MS);
+if (timerCotacaoCelo.unref) timerCotacaoCelo.unref();
 
 async function obterOuCriarPool() {
     let pool = await LiquidityPool.findOne();
@@ -4937,8 +5027,8 @@ app.get('/api/pool/status', checkAuthenticated, async (req, res) => {
 
         const ranking = await montarRankingPoolLiquidez(pool);
 
-        const slcPorCelo = parseFloat((cotacaoCelo.brl * scRate).toFixed(4));
-        const valorCeloPoolBrl = pool.celoAtual * cotacaoCelo.brl;
+        const slcPorCelo = cotacaoCelo.brl ? parseFloat((cotacaoCelo.brl * scRate).toFixed(4)) : null;
+        const valorCeloPoolBrl = cotacaoCelo.brl ? pool.celoAtual * cotacaoCelo.brl : 0;
         const valorSlcPoolBrl = pool.slcAtual / scRate;
         const posicaoTotalBrl = valorCeloPoolBrl + valorSlcPoolBrl;
 
@@ -4970,6 +5060,10 @@ app.get('/api/pool/status', checkAuthenticated, async (req, res) => {
                 carteiraProjeto: pool.carteiraProjeto || CARTEIRA_PROJETO_LIQUIDEZ,
                 celoPrecoBrl: cotacaoCelo.brl,
                 celoPrecoUsd: cotacaoCelo.usd,
+                celoAtualizadoEm: cotacaoCelo.atualizadoEm,
+                celoFonte: cotacaoCelo.fonte,
+                celoDesatualizada: cotacaoCelo.desatualizada,
+                celoIndisponivel: cotacaoCelo.indisponivel,
                 slcPorCelo: slcPorCelo,
                 scRate: scRate
             },
@@ -4996,6 +5090,9 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, async (req, res) => {
             User.findOne({ email: ADMIN_EMAIL })
         ]);
 
+        if (!cotacaoCeloServeParaOperacao(cotacaoCelo)) {
+            return res.status(503).json({ sucesso: false, mensagem: "A cotação do CELO está indisponível ou desatualizada agora. Tente de novo em alguns instantes; nada foi debitado." });
+        }
         const slcPorCelo = cotacaoCelo.brl * scRate;
         const custoCeloEmSC = parseFloat((qtdCelo * slcPorCelo).toFixed(2));
         const parteSlcPool = parseFloat((qtdCelo * slcPorCelo).toFixed(2));
@@ -5090,6 +5187,9 @@ app.post('/api/pool/contribuir-metamask', checkAuthenticated, async (req, res) =
             User.findById(req.session.user.id)
         ]);
 
+        if (!cotacaoCeloServeParaOperacao(cotacaoCelo)) {
+            return res.status(503).json({ sucesso: false, mensagem: "A cotação do CELO está indisponível ou desatualizada agora. Tente registrar de novo em alguns instantes; nada foi somado à Pool." });
+        }
         const slcEquivalente = parseFloat((qtdCelo * cotacaoCelo.brl * scRate).toFixed(2));
 
         pool.celoAtual = parseFloat((pool.celoAtual + qtdCelo).toFixed(4));
@@ -14186,10 +14286,39 @@ app.post('/api/depositar', checkAuthenticated, async (req, res) => {
 
 app.post('/api/salvar-carteira', checkAuthenticated, async (req, res) => {
     try {
-        await User.findByIdAndUpdate(req.session.user.id, { 
-            solanaWallet: req.body.solanaWallet || '', tronWallet: '', minipayWallet: req.body.minipayWallet || '' 
+        // §81: atualização parcial. Antes, um handler antigo em scripts.js
+        // enviava só Solana/Tron e esta rota gravava minipayWallet='' por
+        // cima da carteira recém-salva — por isso ela "não aparecia".
+        // Campo ausente = não mexe; campo presente vazio = limpa de propósito.
+        const atualizacao = {};
+        if (Object.prototype.hasOwnProperty.call(req.body || {}, 'minipayWallet')) {
+            const minipay = String(req.body.minipayWallet || '').trim();
+            if (minipay && !/^0x[0-9a-fA-F]{40}$/.test(minipay)) {
+                return res.status(400).json({ sucesso: false, mensagem: "Endereço MiniPay / Celo inválido: ele começa com 0x e tem 42 caracteres. Nada foi alterado." });
+            }
+            atualizacao.minipayWallet = minipay;
+        }
+        if (Object.prototype.hasOwnProperty.call(req.body || {}, 'solanaWallet')) {
+            atualizacao.solanaWallet = String(req.body.solanaWallet || '').trim();
+        }
+        if (Object.prototype.hasOwnProperty.call(req.body || {}, 'tronWallet')) {
+            atualizacao.tronWallet = '';
+        }
+        const user = await User.findByIdAndUpdate(
+            req.session.user.id,
+            { $set: atualizacao },
+            { new: true }
+        ).select('solanaWallet tronWallet minipayWallet').lean();
+        if (!user) return res.status(404).json({ sucesso: false, mensagem: "Usuário não encontrado." });
+        res.json({
+            sucesso: true,
+            mensagem: "Carteiras atualizadas com sucesso!",
+            carteiras: {
+                minipayWallet: user.minipayWallet || '',
+                solanaWallet: user.solanaWallet || '',
+                tronWallet: user.tronWallet || ''
+            }
         });
-        res.json({ sucesso: true, mensagem: "Carteiras atualizadas com sucesso!" });
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao salvar carteiras." }); }
 });
 
