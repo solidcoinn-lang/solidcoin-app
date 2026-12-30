@@ -7113,7 +7113,7 @@ app.post('/api/world/animais/comprar', checkAuthenticated, worldTravaColheita, a
 //   insumo é devolvido. O servidor é a fonte da verdade — nunca confie
 //   no cliente. A comida/água é debitada AQUI, não na colheita.
 // =========================================================================
-app.post('/api/world/animais/cuidar', checkAuthenticated, async (req, res) => {
+app.post('/api/world/animais/cuidar', checkAuthenticated, worldTravaColheita, async (req, res) => {
     try {
         const acao = String(req.body.acao || '');
         const x = parseInt(req.body.x, 10);
@@ -8268,7 +8268,7 @@ app.post('/api/world/remedios/estoque', checkAuthenticated, worldTravaColheita, 
     }
 });
 
-app.post('/api/world/aluguel', checkAuthenticated, async (req, res) => {
+app.post('/api/world/aluguel', checkAuthenticated, worldTravaColheita, async (req, res) => {
     try {
         const x = parseInt(req.body.x, 10);
         const y = parseInt(req.body.y, 10);
@@ -9662,7 +9662,7 @@ app.post('/api/world/produzir', checkAuthenticated, async (req, res) => {
     }
 });
 
-app.post('/api/world/coletar-producao', checkAuthenticated, async (req, res) => {
+app.post('/api/world/coletar-producao', checkAuthenticated, worldTravaColheita, async (req, res) => {
     try {
         const producaoId = String(req.body.producaoId || '');
         const prod = await WorldProduction.findById(producaoId);

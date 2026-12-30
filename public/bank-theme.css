@@ -2887,3 +2887,123 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-garagem-carro{display:flex;gap:8px;align-items:center;margin:6px 0;text-align:left}
 #sec-solidworld .world-carro-card,#sec-solidworld .world-imp-card{flex-wrap:wrap}
 @media (max-width:520px){#sec-solidworld .world-imp-form label{flex:1 1 100%}#sec-solidworld .world-imp-form .world-btn-action{width:100%}}
+
+/* ==========================================================================
+   §82 CIDADE ORGANIZADA + LOJA DO MUNDO AO LADO DO MAPA (29/12/2026)
+   Pedido de Amaury: a loja ficava lá embaixo. Agora: PC = mapa à esquerda
+   (protagonista) e loja em painel fixo à direita com rolagem própria;
+   celular = botão grande "Loja do Mundo" na barra da cidade abrindo o
+   painel logo abaixo dela. Céu fininho, guia em passos, busca na loja.
+   Só apresentação: nenhuma regra/preço/validação muda.
+   ========================================================================== */
+/* Abas principais sem encostar: roláveis até telas largas de verdade. */
+@media (min-width: 768px) and (max-width: 1199px) {
+    #sec-solidworld .world-tabs-principais { justify-content: flex-start; overflow-x: auto; }
+    #sec-solidworld .world-tabs-principais .world-tab { flex: 0 0 auto; padding: 8px 14px 8px 10px; font-size: .92em; }
+}
+@media (min-width: 1200px) {
+    #sec-solidworld .world-tabs-principais .world-tab { font-size: .9em; padding: 8px 4px; gap: 5px; }
+}
+/* Céu decorativo fininho: não rouba espaço do mapa. */
+#sec-solidworld .world-sky { height: 34px; margin-bottom: 8px; border-radius: 12px; }
+#sec-solidworld .world-sun { top: 2px; }
+#sec-solidworld .world-cloud { top: 2px; }
+#sec-solidworld .world-cloud-2 { top: 14px; }
+#sec-solidworld .world-bird { top: 4px; }
+#sec-solidworld .world-butterfly { bottom: 1px; }
+#sec-solidworld .world-bee { bottom: 4px; }
+@media (max-width: 480px) { #sec-solidworld .world-sky { height: 30px; } }
+
+/* Barra da cidade + botão grande da loja */
+#sec-solidworld .world-iso-toolbar { flex-wrap: wrap; }
+#sec-solidworld .world-btn-loja {
+    width: auto; display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(180deg, #e6bd58, #c9a13b); color: #1a1405;
+    border: 1px solid #f3d27a; border-radius: 999px; padding: 10px 18px;
+    font-weight: bold; font-size: .98em; cursor: pointer; min-height: 46px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.35);
+}
+#sec-solidworld .world-btn-loja:active { transform: scale(.96); }
+#sec-solidworld .world-cidade-comeco {
+    margin: 0 0 10px; padding: 10px 12px; border-radius: 12px;
+    background: rgba(61,112,72,.22); border: 1px solid #3d7048;
+    color: #eaffef; font-size: .92em; line-height: 1.5;
+}
+/* Guia rápido recolhível (substitui o textão embaixo do mapa) */
+#sec-solidworld .world-guia {
+    margin: 0 0 12px; padding: 10px 14px; border-radius: 12px;
+    background: rgba(16,23,19,.65); border: 1px solid #354538; color: #d8e2d8;
+}
+#sec-solidworld .world-guia summary { cursor: pointer; font-weight: bold; color: #e6bd58; min-height: 28px; }
+#sec-solidworld .world-guia ol { margin: 8px 0 2px; padding-left: 20px; line-height: 1.55; font-size: .92em; }
+#sec-solidworld .world-guia li { margin-bottom: 6px; }
+
+/* Painel da loja */
+#sec-solidworld .world-loja-painel {
+    background: rgba(16,23,19,.72); border: 1px solid #354538;
+    border-radius: 16px; padding: 14px 12px 6px; margin-bottom: 16px;
+    min-width: 0;
+}
+#sec-solidworld .world-loja-cabecalho { display: flex; align-items: center; gap: 8px; }
+#sec-solidworld .world-loja-cabecalho .world-shop-title { margin: 0; text-align: left; flex: 1; }
+#sec-solidworld .world-loja-fechar {
+    width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%;
+    background: #2a3345; color: #fff; border: 1px solid #354538;
+    font-size: 1.25em; line-height: 1; cursor: pointer;
+}
+#sec-solidworld .world-loja-ajuda { color: #cfe8d4; font-size: .9em; line-height: 1.5; margin: 8px 0 6px; }
+#sec-solidworld .world-loja-painel .world-shop-selected {
+    display: block; color: #f3c623; font-size: .9em; font-weight: bold; margin: 0 0 10px;
+}
+#sec-solidworld .world-loja-busca { position: relative; margin-bottom: 10px; }
+#sec-solidworld .world-loja-busca .world-input {
+    width: 100%; box-sizing: border-box; min-height: 48px; font-size: 1em;
+    background: #0d2b1a; color: #eaffef; border: 1px solid #2f5d3a;
+    border-radius: 12px; padding: 11px 42px 11px 14px;
+}
+#sec-solidworld .world-loja-busca-limpar {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 36px; height: 36px; border-radius: 50%; border: none;
+    background: #2a3345; color: #fff; font-size: 1.15em; cursor: pointer;
+}
+#sec-solidworld .world-loja-vazia { color: #a9b7aa; text-align: center; grid-column: 1 / -1; padding: 14px 8px; line-height: 1.5; }
+#sec-solidworld .world-shop-tabs { justify-content: flex-start; }
+#sec-solidworld .world-shop-tab { min-height: 40px; }
+
+/* Celular/tablet: uma coluna; loja fechada até tocar no botão, e quando
+   abre entra logo abaixo da barra da cidade (order com display:contents). */
+@media (max-width: 1099px) {
+    #sec-solidworld .world-cidade-layout { display: flex; flex-direction: column; }
+    #sec-solidworld .world-cidade-main { display: contents; }
+    #sec-solidworld .world-sky { order: 1; }
+    #sec-solidworld .world-iso-toolbar { order: 2; }
+    #sec-solidworld .world-cidade-comeco { order: 3; }
+    #sec-solidworld .world-loja-painel { order: 4; display: none; }
+    #sec-solidworld .world-cidade-layout.world-loja-aberta .world-loja-painel { display: block; }
+    #sec-solidworld .world-iso-viewport { order: 5; }
+    #sec-solidworld .world-guia { order: 6; }
+    #sec-solidworld .world-inspector { order: 7; }
+    #sec-solidworld .world-actions-row { order: 8; }
+    #sec-solidworld .world-moradores-resumo { order: 9; }
+    #sec-solidworld .world-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* PC: mapa protagonista + loja fixa ao lado com rolagem própria. */
+@media (min-width: 1100px) {
+    #sec-solidworld .world-cidade-layout {
+        display: grid; grid-template-columns: minmax(0, 1fr) 400px;
+        gap: 16px; align-items: start;
+    }
+    #sec-solidworld .world-cidade-main { min-width: 0; }
+    #sec-solidworld .world-iso-viewport { height: 620px; }
+    #sec-solidworld .world-loja-painel {
+        position: sticky; top: 76px; margin-bottom: 0;
+        max-height: calc(100vh - 92px); overflow-y: auto;
+        scrollbar-width: thin; scrollbar-color: #9a7629 #101b14;
+    }
+    #sec-solidworld .world-loja-fechar { display: none; }
+    #sec-solidworld .world-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+    #sec-solidworld .world-tabs-principais .world-tab { font-size: .84em; gap: 4px; }
+    #sec-solidworld .world-tab-icone svg { width: 16px; height: 16px; }
+}

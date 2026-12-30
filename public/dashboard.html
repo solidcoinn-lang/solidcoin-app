@@ -1036,6 +1036,11 @@
                 </div>
 
                 <div id="world-tab-cidade" class="world-tab-pane">
+                <!-- §82: Cidade organizada — mapa protagonista e Loja do
+                     Mundo ao lado (PC) ou em painel que abre logo abaixo
+                     da barra da cidade (celular), sem rolar até embaixo. -->
+                <div class="world-cidade-layout" id="world-cidade-layout">
+                <div class="world-cidade-main">
                 <div class="world-sky" aria-hidden="true">
                     <span class="world-sun world-sky-sprite" data-world-sprite="sol" data-world-sprite-size="34"></span>
                     <span class="world-cloud world-cloud-1 world-sky-sprite" data-world-sprite="nuvem" data-world-sprite-size="40"></span>
@@ -1052,7 +1057,9 @@
                 <div class="world-iso-toolbar">
                     <span class="world-iso-toolbar-label"><span class="world-icon" data-world-sprite="cidade" data-world-sprite-size="20"></span> Sua Cidade</span>
                     <span class="world-iso-toolbar-spacer"></span>
+                    <button type="button" class="world-btn-loja" id="world-btn-loja" aria-expanded="false" aria-controls="world-loja-painel" onclick="worldAlternarLoja()"><span class="world-icon" data-world-sprite="carrinho" data-world-sprite-size="20"></span> Loja do Mundo</button>
                 </div>
+                <p class="world-cidade-comeco"><strong>Comece aqui:</strong> 1) toque num <strong>lote livre</strong> (terra) e escolha <strong>Plantar</strong> ou <strong>Construir</strong>; 2) ou abra a <strong>Loja do Mundo</strong>, toque numa carta e depois num lote livre; 3) toque em qualquer construção, planta ou animal para fazer tudo no <strong>balão</strong> que aparece no local.</p>
                 <div class="world-iso-viewport" id="world-viewport">
                     <div id="world-grid" class="world-grid world-iso-world"></div>
                     <div id="world-float-layer" class="world-float-layer"></div>
@@ -1085,7 +1092,16 @@
                         <button type="button" class="world-zoom-btn world-girar-btn" id="world-girar" onclick="worldGirarMapa(1)" title="Girar o mapa (ou segure o mapa e arraste para os lados)" aria-label="Girar o mapa">↻</button>
                     </div>
                 </div>
-                <p class="world-hint">Toque num lote livre e escolha Plantar ou Construir • ou escolha uma carta na loja e toque num lote livre • Toque numa construção, animal ou planta e faça tudo no balão que aparece no local • No balão, "Mover de lugar" reorganiza a cidade de graça: toque num lote livre aceso em verde • Arraste para passear pela cidade • Segure o mapa e arraste para os lados para girar a cidade (ou toque no botão ↻) • Use os botões ＋/－ no canto do mapa para o zoom • Os lotes com cadeado desbloqueiam ao subir de nível • A partir do nível 10, toque num lote verde ao redor com o preço escrito nele para comprar e expandir sua cidade (depois de comprado, vira terra).</p>
+                <details class="world-guia">
+                    <summary>Como jogar — toque para ver o guia rápido</summary>
+                    <ol>
+                        <li><strong>Plantar:</strong> toque num lote livre → Plantar → toque na semente. Regue com o Regador da loja (1 água por planta por dia) e colha quando estiver pronto.</li>
+                        <li><strong>Construir:</strong> toque num lote livre → Construir, ou escolha a carta na Loja do Mundo e toque num lote livre. Fábricas, lojas e casas precisam de <strong>estrada ao lado</strong> (vale na diagonal) ou vão em cima do asfalto — os lotes certos acendem em verde.</li>
+                        <li><strong>Cuidar:</strong> toque numa construção, planta ou animal e faça tudo no balão do local (coletar, alimentar, produzir, mover de lugar de graça).</li>
+                        <li><strong>Mapa:</strong> arraste para passear; segure e arraste para os lados (ou botão ↻) para girar; zoom só nos botões ＋/－ do canto do mapa.</li>
+                        <li><strong>Crescer:</strong> lotes com cadeado abrem ao subir de nível. Do nível 10 em diante, toque num lote verde ao redor com o preço escrito nele para comprar e expandir a cidade.</li>
+                    </ol>
+                </details>
 
                 <!-- Painel da construção tocada (produção, coleta, remoção) -->
                 <div id="world-inspector" class="world-inspector" hidden></div>
@@ -1099,15 +1115,28 @@
                      moradores, aluguel do dia, satisfação e serviços que faltam. -->
                 <div id="world-moradores-resumo" class="world-moradores-resumo"></div>
 
-                <h3 class="world-shop-title"><span class="world-icon" data-world-sprite="carrinho" data-world-sprite-size="22"></span> Loja do Mundo <span id="world-shop-selected" class="world-shop-selected"></span></h3>
-                <!-- §68: barra do lote mirado (Construir/Plantar a partir
-                     do lote livre) — Cancelar volta sem fazer nada. -->
-                <div id="world-lote-alvo-barra" class="world-lote-alvo-barra" hidden>
-                    <span id="world-lote-alvo-texto" class="world-lote-alvo-texto"></span>
-                    <button type="button" class="world-lote-alvo-cancelar" onclick="worldCancelarLoteAlvo()">Cancelar</button>
-                </div>
-                <div id="world-shop-tabs" class="world-shop-tabs" role="tablist" aria-label="Categorias da loja"></div>
-                <div id="world-shop" class="world-shop"></div>
+                </div><!-- /.world-cidade-main -->
+                <aside class="world-loja-painel" id="world-loja-painel" aria-label="Loja do Mundo">
+                    <div class="world-loja-cabecalho">
+                        <h3 class="world-shop-title"><span class="world-icon" data-world-sprite="carrinho" data-world-sprite-size="22"></span> Loja do Mundo</h3>
+                        <button type="button" class="world-loja-fechar" aria-label="Fechar a loja" onclick="worldAlternarLoja(false)">×</button>
+                    </div>
+                    <p class="world-loja-ajuda">Toque numa <strong>carta</strong> e depois num <strong>lote livre</strong> do mapa. Cada carta mostra o preço, o que você ganha, o nível e o que ela precisa (lote livre, estrada ao lado, materiais). Sementes: compre a quantidade e plante. Animais moram na casa deles — compre a casa e toque nela.</p>
+                    <p class="world-shop-selected" id="world-shop-selected"></p>
+                    <!-- §68: barra do lote mirado (Construir/Plantar a partir
+                         do lote livre) — Cancelar volta sem fazer nada. -->
+                    <div id="world-lote-alvo-barra" class="world-lote-alvo-barra" hidden>
+                        <span id="world-lote-alvo-texto" class="world-lote-alvo-texto"></span>
+                        <button type="button" class="world-lote-alvo-cancelar" onclick="worldCancelarLoteAlvo()">Cancelar</button>
+                    </div>
+                    <div class="world-loja-busca" role="search">
+                        <input id="world-loja-busca" type="search" class="world-input" placeholder="Buscar na loja... ex.: milho, moinho, galinha" aria-label="Buscar item na Loja do Mundo" autocomplete="off" oninput="worldBuscarLoja(this.value)">
+                        <button type="button" id="world-loja-busca-limpar" class="world-loja-busca-limpar" aria-label="Limpar busca da loja" title="Limpar busca" hidden onclick="worldLimparBuscaLoja()">×</button>
+                    </div>
+                    <div id="world-shop-tabs" class="world-shop-tabs" role="tablist" aria-label="Categorias da loja"></div>
+                    <div id="world-shop" class="world-shop"></div>
+                </aside>
+                </div><!-- /.world-cidade-layout -->
                 </div><!-- /#world-tab-cidade -->
 
                 <!-- Produção: receitas, produções em andamento e venda à cidade -->
@@ -3298,6 +3327,7 @@
         let worldSelectedSeed = null;  // sementeId escolhido na loja (plantar)
         let worldRegadorAtivo = false; // ferramenta regador selecionada (regar)
         let worldLojaCategoria = 'todas'; // aba/filtro da loja de cartas
+        let worldLojaBusca = '';       // §82: busca da loja (sem acento/caixa)
         // §68: lote livre mirado — tocar no lote pergunta Plantar ou
         // Construir; Construir abre a loja de construções mirando ESTE
         // lote (tocar na carta constrói aqui) e comprar sementes abre
@@ -7479,9 +7509,50 @@
             worldDesenharLoja();
             worldMostrarMsg('Cancelado — nada foi construído nem comprado.');
         }
+        // §82: painel da loja — no PC fica sempre ao lado do mapa; no
+        // celular abre logo abaixo da barra da cidade pelo botão grande
+        // "Loja do Mundo" (e fecha ao escolher uma carta, voltando ao mapa).
+        function worldLojaAberta() {
+            const layout = document.getElementById('world-cidade-layout');
+            return !!(layout && layout.classList.contains('world-loja-aberta'));
+        }
+        function worldAlternarLoja(abrir) {
+            const layout = document.getElementById('world-cidade-layout');
+            const btn = document.getElementById('world-btn-loja');
+            if (!layout) return;
+            const vaiAbrir = abrir === undefined ? !worldLojaAberta() : !!abrir;
+            layout.classList.toggle('world-loja-aberta', vaiAbrir);
+            if (btn) btn.setAttribute('aria-expanded', vaiAbrir ? 'true' : 'false');
+            if (vaiAbrir) {
+                const painel = document.getElementById('world-loja-painel');
+                if (painel && window.innerWidth < 1100) painel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+        }
+        function worldFecharLojaVoltarMapa() {
+            if (window.innerWidth < 1100 && worldLojaAberta()) {
+                worldAlternarLoja(false);
+                const vp = document.getElementById('world-viewport');
+                if (vp) vp.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
+        }
+        function worldNormalizarBuscaLoja(texto) {
+            return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+        function worldBuscarLoja(valor) {
+            worldLojaBusca = worldNormalizarBuscaLoja(valor);
+            const limpar = document.getElementById('world-loja-busca-limpar');
+            if (limpar) limpar.hidden = !worldLojaBusca;
+            worldDesenharLoja();
+        }
+        function worldLimparBuscaLoja() {
+            const input = document.getElementById('world-loja-busca');
+            if (input) input.value = '';
+            worldBuscarLoja('');
+        }
         function worldRolarParaLoja() {
-            const titulo = document.querySelector('#sec-solidworld .world-shop-title');
-            if (titulo) titulo.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            worldAlternarLoja(true);
+            const painel = document.getElementById('world-loja-painel');
+            if (painel && window.innerWidth < 1100) painel.scrollIntoView({ block: 'start', behavior: 'smooth' });
         }
         // Construir: abre a página das construções mirando o lote.
         function worldLoteLivreConstruir(x, y) {
@@ -7986,8 +8057,10 @@
             const cadeado = (typeof worldSprite === 'function') ? worldSprite('cadeado', 13) : '';
             const cartas = [];
             const mostrar = (cat) => worldLojaCategoria === 'todas' || worldLojaCategoria === cat;
+            // §82: busca por nome (sem acento/caixa) dentro da categoria.
+            const casaBusca = (nome) => !worldLojaBusca || worldNormalizarBuscaLoja(nome).includes(worldLojaBusca);
             // Regador (ferramenta gratuita, na aba Plantas e Sementes).
-            if (mostrar('plantas')) {
+            if (mostrar('plantas') && casaBusca('Regador')) {
                 const selReg = worldRegadorAtivo ? ' world-shop-item-selected' : '';
                 cartas.push(`<button class="world-shop-item world-shop-ferramenta${selReg}" onclick="worldSelecionarRegador()">
                     <span class="world-shop-sprite">${worldSprite('regador', 46)}</span>
@@ -8000,7 +8073,7 @@
             // Cartas de semente (plantas e árvores): comprar + selecionar p/ plantar.
             const sementes = (worldData && worldData.sementes) || {};
             Object.entries(sementes).forEach(([sementeId, info]) => {
-                if (!mostrar('plantas')) return;
+                if (!mostrar('plantas') || !casaBusca(info.nome)) return;
                 const item = worldData.catalogo[info.itemId] || {};
                 const bloqueado = worldData.level < info.nivelMin;
                 const semSaldo = info.preco > worldSaldoAtual();
@@ -8030,7 +8103,7 @@
             const itens = Object.entries(worldData.catalogo).sort((a, b) => a[1].preco - b[1].preco);
             itens.forEach(([id, item]) => {
                 if (worldData.especies && worldData.especies[id]) return; // planta: só como semente
-                if (!mostrar(worldCategoriaItem(id))) return;
+                if (!mostrar(worldCategoriaItem(id)) || !casaBusca(item.nome)) return;
                 const bloqueado = worldData.level < item.nivelMin;
                 const semSaldo = item.preco > worldSaldoAtual();
                 const sel = worldSelectedItem === id ? ' world-shop-item-selected' : '';
@@ -8138,19 +8211,19 @@
                     <span class="world-shop-meta">+${item.xp} XP • Nível ${item.nivelMin}${bloqueado ? ' ' + cadeado : ''}</span>
                 </button>`);
             });
-            shop.innerHTML = cartas.join('') || '<p style="color:#aaa;text-align:center;">Nenhuma carta nesta categoria.</p>';
+            shop.innerHTML = cartas.join('') || `<p class="world-loja-vazia">${worldLojaBusca ? 'Nada encontrado com esse nome nesta categoria. Limpe a busca ou toque em outra categoria acima.' : 'Nenhuma carta nesta categoria.'}</p>`;
             const selEl = document.getElementById('world-shop-selected');
             if (selEl) {
                 if (worldSelectedSeed && worldData.sementes && worldData.sementes[worldSelectedSeed]) {
-                    selEl.textContent = `— plantando: ${worldData.sementes[worldSelectedSeed].nome} (toque num lote livre)`;
+                    selEl.textContent = `Plantando: ${worldData.sementes[worldSelectedSeed].nome} (toque num lote livre)`;
                 } else if (worldRegadorAtivo) {
-                    selEl.textContent = `— regando: toque numa planta da cidade (1 água por rega)`;
+                    selEl.textContent = `Regando: toque numa planta da cidade (1 água por rega)`;
                 } else if (worldSelectedItem) {
                     selEl.textContent = worldPrecisaEstradaItem(worldSelectedItem)
-                        ? `— construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre aceso em verde, ao lado de uma estrada)`
-                        : `— construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre)`;
+                        ? `Construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre aceso em verde, ao lado de uma estrada)`
+                        : `Construindo: ${worldData.catalogo[worldSelectedItem].nome} (toque num lote livre)`;
                 } else {
-                    selEl.textContent = '— toque numa carta para construir, plantar ou regar';
+                    selEl.textContent = 'Toque numa carta para construir, plantar ou regar';
                 }
             }
         }
@@ -8191,6 +8264,7 @@
                 }
                 const construiu = await worldConstruirNoLote(itemId, alvo.x, alvo.y, sobreEstrada);
                 if (construiu) {
+                    if (window.innerWidth < 1100) worldAlternarLoja(false);
                     worldLoteAlvo = null;
                     worldAtualizarBarraLoteAlvo();
                     worldDesenharLoja();
@@ -8219,6 +8293,7 @@
                         ? `Você escolheu ${item.nome} (${item.preco} SC${cfgMat ? ' de instalação + materiais' : ''}). Toque num lote livre aceso em verde — ao lado de uma estrada (vale na diagonal).`
                         : `Você escolheu ${item.nome} (${item.preco} SC). Toque num lote livre para construir.`);
                 }
+                worldFecharLojaVoltarMapa();
             }
             else worldMostrarMsg('');
         }
@@ -8243,7 +8318,7 @@
             worldFecharInspetor();
             worldDesenharLoja();
             worldDesenharCidade();
-            if (worldSelectedSeed) worldMostrarMsg(`Você escolheu ${info.nome}. Toque num lote livre para plantar.`);
+            if (worldSelectedSeed) { worldMostrarMsg(`Você escolheu ${info.nome}. Toque num lote livre para plantar.`); worldFecharLojaVoltarMapa(); }
             else worldMostrarMsg('');
         }
 
@@ -8256,7 +8331,7 @@
             worldFecharInspetor();
             worldDesenharLoja();
             worldDesenharCidade();
-            if (worldRegadorAtivo) worldMostrarMsg(`Regador na mão (sua água: ${worldQtdAgua()}). Toque numa planta para regar.`);
+            if (worldRegadorAtivo) { worldMostrarMsg(`Regador na mão (sua água: ${worldQtdAgua()}). Toque numa planta para regar.`); worldFecharLojaVoltarMapa(); }
             else worldMostrarMsg('');
         }
 
