@@ -77,6 +77,10 @@
             </div>
         </div>
 
+        <button type="button" id="btn-minipay" onclick="entrarComCarteiraMiniPay()" style="background:#0b3d2e;color:#fff;border:1px solid #2ecc71;">📱 Entrar com a carteira MiniPay</button>
+        <p style="font-size:0.82em;color:#aaa;line-height:1.45;margin-top:8px;">Dentro do MiniPay você entra direto, sem e-mail e sem senha, na sua cidade do SolidWorld. Já tem conta? Entre com e-mail/senha e ligue a carteira depois — as duas portas levam à mesma conta.</p>
+        <p id="minipay-msg" style="display:none;font-size:0.9em;color:#f1c40f;font-weight:bold;"></p>
+
         <p id="status-auth-msg">Autenticando na plataforma, aguarde...</p>
 
         <button class="toggle-btn" onclick="toggleAuth('register')">Ainda não tem conta? Cadastre-se</button>
@@ -147,6 +151,40 @@
                     toggleAuth('register');
                 }
             }
+        });
+
+        // §83 MiniPay: entrada pela carteira. Dentro do MiniPay conecta
+        // sozinho ao abrir (sem botão, sem assinatura); fora, o botão
+        // usa a carteira injetada se houver, senão explica o caminho.
+        let minipayEntrando = false;
+        async function entrarComCarteiraMiniPay() {
+            if (minipayEntrando) return;
+            const msg = document.getElementById('minipay-msg');
+            const mostrar = (t) => { if (msg) { msg.textContent = t; msg.style.display = 'block'; } };
+            const provedor = window.ethereum;
+            if (!provedor || !provedor.request) {
+                mostrar('Nenhuma carteira encontrada aqui. Abra o SolidWorld dentro do MiniPay para entrar direto, ou use e-mail e senha acima.');
+                return;
+            }
+            minipayEntrando = true;
+            mostrar('Conectando sua carteira MiniPay...');
+            try {
+                const contas = await provedor.request({ method: 'eth_requestAccounts' });
+                const endereco = contas && contas[0];
+                if (!endereco) throw new Error('sem-conta');
+                const res = await fetch('/api/minipay/entrar', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include', body: JSON.stringify({ endereco })
+                });
+                const data = await res.json();
+                if (data.sucesso) { window.location.href = data.redirecionar || '/dashboard.html#/solidworld'; return; }
+                mostrar(data.mensagem || 'Não foi possível entrar pela carteira. Tente e-mail e senha.');
+            } catch (e) {
+                mostrar('A carteira não conectou. Confira o MiniPay e tente de novo, ou entre com e-mail e senha.');
+            } finally { minipayEntrando = false; }
+        }
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.ethereum && window.ethereum.isMiniPay) entrarComCarteiraMiniPay();
         });
 
         // FUNÇÃO QUE COMUNICA COM O BACKEND AO CLICAR NO BOTÃO DO GOOGLE

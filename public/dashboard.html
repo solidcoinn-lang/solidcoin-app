@@ -623,6 +623,7 @@
         </div>
 
         <div id="aviso-vencimento-socio" class="alerta-vencimento"></div>
+        <div id="aviso-minipay" style="display:none;margin:10px;padding:12px 14px;border-radius:12px;background:#0b3d2e;border:1px solid #2ecc71;color:#eafff3;font-size:0.92em;line-height:1.5;"></div>
 
         <!-- ========================================================= -->
         <!-- CARD SEU SALDO + COMPRA PIX + POOL DE LIQUIDEZ RETRÁTIL -->
@@ -11660,6 +11661,31 @@
                                 avisoEl.style.display = 'block';
                             }
                         }
+
+                        // §83 MiniPay: aviso da sessão-carteira / botão de ligar
+                        (function () {
+                            const aviso = document.getElementById('aviso-minipay');
+                            if (!aviso || aviso.dataset.pronto) return;
+                            if (data.usuario.viaCarteira) {
+                                aviso.dataset.pronto = '1';
+                                aviso.innerHTML = '📱 Você entrou pela <strong>carteira MiniPay</strong>: pode jogar tudo na sua cidade. Saque, SolidCred e dados da conta pedem <a href="/index.html" style="color:#ffd75e;font-weight:bold;">login completo com e-mail e senha</a>, para proteger seu saldo.';
+                                aviso.style.display = 'block';
+                            } else if (window.ethereum && window.ethereum.isMiniPay && !data.usuario.minipayWallet) {
+                                aviso.dataset.pronto = '1';
+                                aviso.innerHTML = '📱 Você está no MiniPay com sua conta do site. <button type="button" id="btn-ligar-minipay" style="background:#d4af37;color:#000;border:none;border-radius:8px;padding:6px 12px;font-weight:bold;cursor:pointer;">Ligar esta carteira à minha conta</button> <span id="ligar-minipay-msg"></span>';
+                                aviso.style.display = 'block';
+                                document.getElementById('btn-ligar-minipay').addEventListener('click', async () => {
+                                    const m = document.getElementById('ligar-minipay-msg');
+                                    try {
+                                        const contas = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                                        const r = await fetch('/api/minipay/ligar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ endereco: contas && contas[0] }) });
+                                        const d = await r.json();
+                                        m.textContent = d.mensagem || '';
+                                        if (d.sucesso) document.getElementById('btn-ligar-minipay').style.display = 'none';
+                                    } catch (e) { m.textContent = 'A carteira não conectou. Tente de novo.'; }
+                                });
+                            }
+                        })();
 
                         if (!data.usuario.jaUsouCodigo) {
                             const bloco = document.getElementById('bloco-resgatar-indicacao');

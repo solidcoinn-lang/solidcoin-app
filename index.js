@@ -4925,6 +4925,20 @@ function checkAuthenticated(req, res, next) {
     res.status(401).json({ sucesso: false, mensagem: "Acesso não autorizado." });
 }
 
+// §83 MiniPay incremento 1: sessão aberta só pelo endereço da carteira
+// (público) serve para JOGAR. Dinheiro sensível exige login completo.
+function exigirLoginCompleto(req, res, next) {
+    if (req.session && req.session.user && req.session.user.viaCarteira) {
+        return res.status(403).json({ sucesso: false, codigo: 'login-completo', mensagem: "Você entrou pela carteira MiniPay: dá para jogar tudo, mas saque, SolidCred e dados da conta pedem login completo com e-mail e senha no site. É para proteger seu saldo." });
+    }
+    return next();
+}
+const minipayTravasEntrada = new Map();
+function minipayEnderecoValido(e) { return /^0x[0-9a-fA-F]{40}$/.test(String(e || '').trim()); }
+async function minipayBuscarUsuario(endereco) {
+    return User.findOne({ minipayWallet: new RegExp('^' + endereco + '$', 'i') });
+}
+
 function isAdmin(req, res, next) {
     if (req.session && req.session.user && req.session.user.email === ADMIN_EMAIL) return next();
     res.status(403).send('Acesso negado.');
@@ -5208,7 +5222,7 @@ app.get('/api/pool/status', checkAuthenticated, async (req, res) => {
 });
 
 // Opção 1: Usuário adiciona liquidez na Pool pagando o valor total em SolidCoins pela plataforma (Celo + SLC)
-app.post('/api/pool/contribuir-saldo', checkAuthenticated, async (req, res) => {
+app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const qtdCelo = parseFloat(req.body.quantidadeCelo);
         if (isNaN(qtdCelo) || qtdCelo <= 0) {
@@ -5304,7 +5318,7 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, async (req, res) => {
 });
 
 // Opção 2: Usuário transfere CELO diretamente via MetaMask para a carteira do projeto (0x414589C91d29AAe97402885Ce9D8977eF0b9F67B)
-app.post('/api/pool/contribuir-metamask', checkAuthenticated, async (req, res) => {
+app.post('/api/pool/contribuir-metamask', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { quantidadeCelo, txHash } = req.body;
         const qtdCelo = parseFloat(quantidadeCelo);
@@ -5487,6 +5501,53 @@ app.post('/cadastrar', async (req, res) => {
     } catch (error) { res.status(500).send("Erro."); }
 });
 
+
+// §83 MiniPay incremento 1: entrada pela carteira, sem login/senha.
+// Carteira ligada entra na conta dela; carteira nova cria conta de jogo
+// (nome gerado editável, kit inicial do jogo, SEM os 250 SC automáticos).
+app.post('/api/minipay/entrar', async (req, res) => {
+    const endereco = String((req.body || {}).endereco || '').trim();
+    if (!minipayEnderecoValido(endereco)) return res.status(400).json({ sucesso: false, mensagem: "Carteira não reconhecida. Abra o SolidWorld dentro do MiniPay ou entre com e-mail e senha." });
+    const chave = endereco.toLowerCase();
+    // fila por endereço: entrar 2x ao mesmo tempo não duplica conta
+    const anterior = minipayTravasEntrada.get(chave) || Promise.resolve();
+    let liberar; const minha = new Promise(r => { liberar = r; });
+    minipayTravasEntrada.set(chave, anterior.then(() => minha));
+    await anterior;
+    try {
+        let user = await minipayBuscarUsuario(endereco);
+        let novo = false;
+        if (!user) {
+            let codigo; let unico = false;
+            while (!unico) { codigo = crypto.randomBytes(3).toString('hex').toUpperCase(); unico = !(await User.findOne({ codigoIndicacao: codigo })); }
+            const senhaHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+            user = new User({
+                nome: 'Jogador ' + endereco.slice(0, 6) + '…' + endereco.slice(-2),
+                email: 'minipay+' + chave + '@carteira.solidcoin',
+                senha: senhaHash, saldo: 0, codigoIndicacao: codigo, minipayWallet: endereco
+            });
+            await user.save(); novo = true;
+        }
+        req.session.user = { id: user._id, nome: user.nome, email: user.email, viaCarteira: true, carteira: endereco };
+        res.json({ sucesso: true, novo, nome: user.nome, redirecionar: '/dashboard.html#/solidworld' });
+    } catch (e) { res.status(500).json({ sucesso: false, mensagem: "Não foi possível entrar pela carteira agora. Tente de novo ou entre com e-mail e senha." }); }
+    finally { liberar(); if (minipayTravasEntrada.get(chave) === minha) minipayTravasEntrada.delete(chave); }
+});
+
+// Ligar a carteira à conta existente (logado com e-mail/senha). Opcional.
+app.post('/api/minipay/ligar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
+    const endereco = String((req.body || {}).endereco || '').trim();
+    if (!minipayEnderecoValido(endereco)) return res.status(400).json({ sucesso: false, mensagem: "Endereço de carteira inválido (precisa começar com 0x e ter 42 caracteres)." });
+    try {
+        const dono = await minipayBuscarUsuario(endereco);
+        if (dono && String(dono._id) !== String(req.session.user.id)) {
+            return res.status(409).json({ sucesso: false, mensagem: "Essa carteira já está ligada a outra conta SolidCoin. Para não misturar saldo nem cidade, ela continua na conta atual." });
+        }
+        await User.updateOne({ _id: req.session.user.id }, { $set: { minipayWallet: endereco } });
+        res.json({ sucesso: true, mensagem: "Carteira MiniPay ligada à sua conta! Da próxima vez, você entra direto pelo MiniPay, na mesma cidade." });
+    } catch (e) { res.status(500).json({ sucesso: false, mensagem: "Não foi possível ligar a carteira agora. Tente de novo." }); }
+});
+
 app.post('/login', async (req, res) => {
     const { email, senha } = req.body;
     try {
@@ -5561,7 +5622,7 @@ app.post('/api/auth/google', async (req, res) => {
     } catch (error) { res.status(401).json({ sucesso: false, mensagem: "Erro Auth." }); }
 });
 
-app.use('/api/investimentos', checkAuthenticated, investimentosRoutes);
+app.use('/api/investimentos', checkAuthenticated, exigirLoginCompleto, investimentosRoutes);
 
 app.get('/api/dados-dashboard', checkAuthenticated, async (req, res) => {
     try {
@@ -5661,7 +5722,7 @@ app.get('/api/dados-dashboard', checkAuthenticated, async (req, res) => {
                 isAdmin: user.email === ADMIN_EMAIL, statusSocio: user.statusSocio, planoSocio: user.planoSocio, 
                 vencimentoSocio: user.vencimentoSocio, codigoIndicacao: user.codigoIndicacao, 
                 limiteDeSaque: await calcularLimiteSaque(user._id, user.saldo, user.email), nfcToken: user.nfcToken || '',
-                jaUsouCodigo: !!user.indicadoPor,
+                jaUsouCodigo: !!user.indicadoPor, viaCarteira: !!(req.session.user && req.session.user.viaCarteira),
                 equippedNft: equippedNftData
             },
             marketplace: produtos.map(p => ({ id: p._id, nome: p.nome, preco: p.preco, imagemUrl: p.imagemUrl, categoria: p.categoria || 'Cédulas' }))
@@ -5673,7 +5734,7 @@ app.get('/api/dados-dashboard', checkAuthenticated, async (req, res) => {
 // --- ROTAS PIX EFÍ: COMPRA DE SOLIDCOIN (MÍN R$ 1) E VERIFICAÇÃO ---
 // =========================================================================
 
-app.post('/api/comprar-sc/pix', checkAuthenticated, async (req, res) => {
+app.post('/api/comprar-sc/pix', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const valorNum = parseFloat(req.body.valorReais);
         if (isNaN(valorNum) || valorNum < 1) {
@@ -13644,7 +13705,7 @@ app.get('/api/nfts/disponiveis', checkAuthenticated, async (req, res) => {
     } catch(e) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/nfts/mintar', checkAuthenticated, async (req, res) => {
+app.post('/api/nfts/mintar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { templateId } = req.body;
         const template = await NftTemplate.findById(templateId);
@@ -13706,7 +13767,7 @@ app.post('/api/nfts/mintar', checkAuthenticated, async (req, res) => {
     } catch(e) { res.status(500).json({ sucesso: false, mensagem: "Erro ao mintar NFT." }); }
 });
 
-app.post('/api/nfts/mintar-pix', checkAuthenticated, async (req, res) => {
+app.post('/api/nfts/mintar-pix', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { templateId } = req.body;
         const template = await NftTemplate.findById(templateId);
@@ -13772,7 +13833,7 @@ app.post('/api/nfts/mintar-pix', checkAuthenticated, async (req, res) => {
     }
 });
 
-app.post('/api/nfts/mintar-blockchain', checkAuthenticated, async (req, res) => {
+app.post('/api/nfts/mintar-blockchain', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { nftId, walletAddress } = req.body;
         if (!walletAddress) {
@@ -13955,7 +14016,7 @@ app.post('/api/nfts/desequipar', checkAuthenticated, async (req, res) => {
     } catch(e) { res.status(500).json({ sucesso: false, mensagem: "Erro ao desequipar NFT." }); }
 });
 
-app.post('/api/nfts/vender', checkAuthenticated, async (req, res) => {
+app.post('/api/nfts/vender', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { nftId, price } = req.body;
         const priceNum = parseFloat(price);
@@ -13974,7 +14035,7 @@ app.post('/api/nfts/vender', checkAuthenticated, async (req, res) => {
     } catch(e) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/nfts/cancelar-venda', checkAuthenticated, async (req, res) => {
+app.post('/api/nfts/cancelar-venda', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const nft = await NftItem.findOne({ _id: req.body.nftId, ownerId: req.session.user.id });
         if (!nft) return res.status(404).json({ sucesso: false });
@@ -13990,7 +14051,7 @@ app.get('/api/nfts/marketplace', checkAuthenticated, async (req, res) => {
     } catch(e) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/nfts/comprar', checkAuthenticated, async (req, res) => {
+app.post('/api/nfts/comprar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { nftId } = req.body;
         const nft = await NftItem.findById(nftId);
@@ -14021,7 +14082,7 @@ app.post('/api/nfts/comprar', checkAuthenticated, async (req, res) => {
     } catch(e) { res.status(500).json({ sucesso: false, mensagem: "Erro na compra." }); }
 });
 
-app.post('/api/nfts/recarregar', checkAuthenticated, async (req, res) => {
+app.post('/api/nfts/recarregar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { nftId } = req.body;
         const nft = await NftItem.findOne({ _id: nftId, ownerId: req.session.user.id });
@@ -14066,7 +14127,7 @@ app.post('/api/nfts/recarregar', checkAuthenticated, async (req, res) => {
 
 // =========================================================================
 
-app.post('/api/links-referencia/acessar', checkAuthenticated, async (req, res) => {
+app.post('/api/links-referencia/acessar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const TAXA_ACESSO = 10;
         const user = await User.findById(req.session.user.id);
@@ -14116,7 +14177,7 @@ app.delete('/api/admin/links-referencia/excluir/:id', isAdmin, async (req, res) 
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao remover link." }); }
 });
 
-app.post('/api/indicacao/resgatar', checkAuthenticated, async (req, res) => {
+app.post('/api/indicacao/resgatar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { codigo } = req.body;
         const user = await User.findById(req.session.user.id);
@@ -14157,7 +14218,7 @@ app.post('/api/indicacao/resgatar', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/nfc/gerar-meu-token', checkAuthenticated, async (req, res) => {
+app.post('/api/nfc/gerar-meu-token', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const user = await User.findById(req.session.user.id);
         if (!user.nfcToken || user.nfcToken === '') {
@@ -14168,7 +14229,7 @@ app.post('/api/nfc/gerar-meu-token', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/nfc/solicitar-cartao', checkAuthenticated, async (req, res) => {
+app.post('/api/nfc/solicitar-cartao', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { endereco } = req.body;
         if (!endereco || endereco.trim().length < 5) return res.status(400).json({ sucesso: false, mensagem: "Endereço inválido." });
@@ -14193,7 +14254,7 @@ app.post('/api/nfc/solicitar-cartao', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/nfc/transferir-aproximacao', checkAuthenticated, async (req, res) => {
+app.post('/api/nfc/transferir-aproximacao', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { nfcTokenDestino, valor } = req.body;
         const valorNum = parseFloat(valor);
@@ -14219,7 +14280,7 @@ app.post('/api/nfc/transferir-aproximacao', checkAuthenticated, async (req, res)
     } catch (error) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/nfc/cobrar-aproximacao', checkAuthenticated, async (req, res) => {
+app.post('/api/nfc/cobrar-aproximacao', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { nfcTokenPagador, valor } = req.body;
         const valorNum = parseFloat(valor);
@@ -14245,7 +14306,7 @@ app.post('/api/nfc/cobrar-aproximacao', checkAuthenticated, async (req, res) => 
     } catch (error) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/socio/assinar', checkAuthenticated, async (req, res) => {
+app.post('/api/socio/assinar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { plano, metodoPagamento } = req.body;
         if (!PLANOS_SOCIO[plano] || !metodoPagamento) return res.status(400).json({ sucesso: false, mensagem: "Dados inválidos." });
@@ -14289,7 +14350,7 @@ app.post('/api/socio/assinar', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao gerar cobrança Pix na conta PF." }); }
 });
 
-app.post('/api/solicitar-saque-pix', checkAuthenticated, async (req, res) => {
+app.post('/api/solicitar-saque-pix', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { valorSC, tipoChave, chavePix } = req.body;
         const valorNum = parseFloat(valorSC);
@@ -14405,7 +14466,7 @@ app.post('/api/admin/ativar-webhook-efi', isAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: `A Efí PF recusou o cadastro do webhook.` }); }
 });
 
-app.post('/api/depositar', checkAuthenticated, async (req, res) => {
+app.post('/api/depositar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { rede, linkTransacao, valor } = req.body;
         const valorNum = parseFloat(valor);
@@ -14417,7 +14478,7 @@ app.post('/api/depositar', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao registrar depósito." }); }
 });
 
-app.post('/api/salvar-carteira', checkAuthenticated, async (req, res) => {
+app.post('/api/salvar-carteira', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         // §81: atualização parcial. Antes, um handler antigo em scripts.js
         // enviava só Solana/Tron e esta rota gravava minipayWallet='' por
@@ -14455,7 +14516,7 @@ app.post('/api/salvar-carteira', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao salvar carteiras." }); }
 });
 
-app.post('/api/solicitar-saque', checkAuthenticated, async (req, res) => {
+app.post('/api/solicitar-saque', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const valor = parseFloat(req.body.valor);
         const metodo = req.body.metodo; 
@@ -14501,7 +14562,7 @@ app.get('/api/meus-saques', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao buscar saques." }); }
 });
 
-app.post('/api/staking/stake', checkAuthenticated, async (req, res) => {
+app.post('/api/staking/stake', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const valor = parseFloat(req.body.valor);
         const user = await User.findById(req.session.user.id);
@@ -14515,7 +14576,7 @@ app.post('/api/staking/stake', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao fazer staking." }); }
 });
 
-app.post('/api/staking/unstake', checkAuthenticated, async (req, res) => {
+app.post('/api/staking/unstake', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const user = await User.findById(req.session.user.id);
         const admin = await User.findOne({ email: ADMIN_EMAIL });
@@ -14546,7 +14607,7 @@ app.post('/api/staking/unstake', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao resgatar staking." }); }
 });
 
-app.post('/api/staking/claim-rewards', checkAuthenticated, async (req, res) => {
+app.post('/api/staking/claim-rewards', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const user = await User.findById(req.session.user.id);
         const admin = await User.findOne({ email: ADMIN_EMAIL });
@@ -14577,7 +14638,7 @@ app.post('/api/staking/claim-rewards', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao reivindicar." }); }
 });
 
-app.post('/api/giftcard/comprar', checkAuthenticated, async (req, res) => {
+app.post('/api/giftcard/comprar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { tipo, valorReais } = req.body;
         const valorR = parseFloat(valorReais);
@@ -14595,7 +14656,7 @@ app.post('/api/giftcard/comprar', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro compra Gift Card." }); }
 });
 
-app.post('/api/recharge/comprar', checkAuthenticated, async (req, res) => {
+app.post('/api/recharge/comprar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const { operadora, valorReais, numeroCelular } = req.body;
         const scRate = await getSCRate();
@@ -14612,7 +14673,7 @@ app.post('/api/recharge/comprar', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao pedir Recarga." }); }
 });
 
-app.post('/api/transferir', checkAuthenticated, async (req, res) => {
+app.post('/api/transferir', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     const { emailDestinatario, valor } = req.body;
     const valorNum = parseFloat(valor);
     if (!emailDestinatario || !valorNum || valorNum <= 0) return res.status(400).json({ sucesso: false, mensagem: "Inválido." });
@@ -14630,7 +14691,7 @@ app.post('/api/transferir', checkAuthenticated, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro." }); }
 });
 
-app.post('/api/comprar', checkAuthenticated, async (req, res) => {
+app.post('/api/comprar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const [comprador, admin, produto] = await Promise.all([ User.findById(req.session.user.id), User.findOne({ email: ADMIN_EMAIL }), Product.findById(req.body.produtoId) ]);
         if (!produto || comprador.saldo < produto.preco) return res.status(400).json({ sucesso: false, mensagem: "Inválido/Insuficiente." });
@@ -15257,7 +15318,7 @@ app.post('/api/solidcred/simular', checkAuthenticated, async (req, res) => {
     } catch (e) { res.status(500).json({ sucesso: false, mensagem: 'Erro ao simular.' }); }
 });
 
-app.post('/api/solidcred/contratar', checkAuthenticated, async (req, res) => {
+app.post('/api/solidcred/contratar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const resultado = await solidCredNaFila(req.session.user.id, async () => {
             const valor = sc2(parseFloat(req.body.valor));
@@ -15335,7 +15396,7 @@ app.post('/api/solidcred/contratar', checkAuthenticated, async (req, res) => {
     } catch (e) { console.error('SolidCred contratar:', e); res.status(500).json({ sucesso: false, mensagem: 'Erro ao contratar. Nada foi debitado.' }); }
 });
 
-app.post('/api/solidcred/pagar', checkAuthenticated, async (req, res) => {
+app.post('/api/solidcred/pagar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const resultado = await solidCredNaFila(req.session.user.id, async () => {
             const e = await SolidCredEmprestimo.findOne({ _id: req.body.emprestimoId, userId: req.session.user.id, status: 'ativo' });
@@ -15475,7 +15536,7 @@ const SOLIDBOT_CATEGORIAS = [
     { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'O que são as Cédulas SolidCoin?'] },
     { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?', "Como funciona a represa e a caixa d'água?", 'Como extraio petróleo e refino gasolina?', 'O que é a Mina de Todos os Minérios?', 'Como funcionam os carros e a garagem?', 'Como importo itens de outros jogadores?', 'Quem são os comerciantes das encomendas?'] },
     { id: 'cred', icone: '🏦', nome: 'SolidCred (empréstimo)', perguntas: ['Como funciona o SolidCred?', 'O que é o score e como ele sobe?', 'Como consigo limite no SolidCred?', 'Como pago ou quito as parcelas?', 'Empréstimo para MiniPay: como funciona?'] },
-    { id: 'saques', icone: '💸', nome: 'Saques e carteiras', perguntas: ['Como saco via Pix?', 'Como saco para a MiniPay?', 'Como salvo minha carteira?', 'Onde vejo o histórico dos meus saques?'] },
+    { id: 'saques', icone: '💸', nome: 'Saques e carteiras', perguntas: ['Como saco via Pix?', 'Como saco para a MiniPay?', 'Como salvo minha carteira?', 'Como entro pelo MiniPay?', 'Onde vejo o histórico dos meus saques?'] },
     { id: 'clube', icone: '💎', nome: 'Clube de Sócios e indicações', perguntas: ['Como funciona o Clube de Sócios?', 'Como ganho indicando amigos?', 'Como jogo o SolidCrush Saga?'] },
     { id: 'ajuda', icone: '🆘', nome: 'Ajuda e suporte', perguntas: ['Ver todas as categorias', 'Como falo com o suporte?', 'Esqueci minha senha, e agora?'] }
 ];
@@ -15538,6 +15599,11 @@ function solidBotResponderPlataforma(mensagem) {
     // --- SolidCrush (antes do jogo genérico) ---
     if (tem('solidcrush', 'crush', 'joias', 'combinar')) {
         return R("🍬 **SolidCrush Saga:** no menu inicial, toque em **SolidCrush Saga** e combine **3 ou mais joias iguais** para bater a meta da fase dentro dos movimentos. Vencendo, você avança de nível sem perder vida; são **5 vidas por dia**.\n\nOs pontos vão para o **Cofre de Prêmios**: a cada **1.000.000 de pontos** acumulados, o prêmio é de **1.000 SC**. Se precisar, dá para recarregar vidas ou comprar movimentos extras com SC na própria tela. Bora jogar?", 'clube');
+    }
+
+    // --- Entrada pelo MiniPay (§83) ---
+    if (tem('entrar pelo minipay', 'entro pelo minipay', 'entrar com a carteira', 'dentro do minipay', 'mini app', 'miniapp', 'sem login', 'sem senha')) {
+        return R("📱 **Entrar pelo MiniPay:** abrindo o SolidWorld dentro do MiniPay, você entra **direto pela sua carteira**, sem e-mail e sem senha — na sua cidade de sempre. Carteira nova cria uma conta de jogo na hora, com nome gerado que dá para editar depois (sem os 250 SC automáticos do código de indicação).\n\nJá tem conta no site? Salve sua carteira MiniPay na seção **Carteiras** (ou ligue pelo botão na tela de entrada) e as duas portas levam à mesma conta e à mesma cidade.\n\nEntrando só pela carteira dá para **jogar tudo**; saque, SolidCred e dados da conta continuam pedindo login completo com e-mail e senha no site, para proteger seu saldo.", 'saques');
     }
 
     // --- Conta e saldo ---
@@ -15753,7 +15819,7 @@ app.get('/api/admin/listar-giftcards-solidcoin', isAdmin, async (req, res) => {
     } catch (error) { res.status(500).json({ sucesso: false }); }
 });
 
-app.post('/api/resgatar-giftcard-solidcoin', checkAuthenticated, async (req, res) => {
+app.post('/api/resgatar-giftcard-solidcoin', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const giftCard = await SolidCoinGiftCard.findOne({ codigo: req.body.codigo.toUpperCase() });
         if (!giftCard || giftCard.isUsed || giftCard.status !== 'Disponivel') return res.status(400).json({ sucesso: false, mensagem: "Código inválido, já utilizado ou expirado." });
