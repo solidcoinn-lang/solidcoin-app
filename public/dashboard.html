@@ -11678,7 +11678,7 @@
                             if (!aviso || aviso.dataset.pronto) return;
                             if (data.usuario.viaCarteira) {
                                 aviso.dataset.pronto = '1';
-                                aviso.innerHTML = '📱 Você entrou pela <strong>carteira MiniPay</strong>: pode jogar tudo na sua cidade. Saque, SolidCred e dados da conta pedem <a href="/index.html" style="color:#ffd75e;font-weight:bold;">login completo com e-mail e senha</a>, para proteger seu saldo.';
+                                aviso.innerHTML = '📱 Você entrou pela <strong>carteira MiniPay</strong>: pode jogar tudo na sua cidade. A <strong>SC é a moeda interna</strong> do jogo — aqui dentro do app não há compra nem saque; saque, SolidCred e dados da conta pedem <a href="/index.html" style="color:#ffd75e;font-weight:bold;">login completo com e-mail e senha</a> no site, para proteger seu saldo.';
                                 aviso.style.display = 'block';
                             } else if (window.ethereum && window.ethereum.isMiniPay && !data.usuario.minipayWallet) {
                                 aviso.dataset.pronto = '1';
