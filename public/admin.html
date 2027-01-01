@@ -98,7 +98,7 @@
 
         <div id="menu-botoes" class="feature-grid">
             <button class="feature-btn btn-pool-adm" onclick="abrirSecaoPainel('sec-pool-liquidez')">
-                <span class="icon">💧</span><span class="text">Pool Liquidez (CELO/SLC)</span>
+                <span class="icon">💧</span><span class="text">Pools Liquidez (CELO/SLC + SLC/USDC)</span>
             </button>
             <button class="feature-btn btn-comprasscpix" onclick="abrirSecaoPainel('sec-compras-sc-pix')">
                 <span id="badge-compras-sc" class="badge-count-adm">0</span>
@@ -176,7 +176,7 @@
             <div class="section-card" style="border-left: 5px solid #fcff52;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                     <div>
-                        <h2 style="margin-top: 0; color: #fcff52;">💧 Gestão da Pool de Liquidez Oficial (CELO / SLC) & Recompensas</h2>
+                        <h2 style="margin-top: 0; color: #fcff52;">💧 Gestão das Pools de Liquidez Oficiais (CELO / SLC e SLC / USDC) & Recompensas</h2>
                         <p style="color: #aaa; font-size: 0.9em; margin-top: -8px;">
                             Assim que a Pool atinge o objetivo de CELO, o sistema debita automaticamente do saldo do CEO e paga a recompensa a todos os apoiadores!
                         </p>
@@ -314,6 +314,124 @@
                         </thead>
                         <tbody id="tabela-pool-contribuicoes">
                             <tr><td colspan="7" style="text-align: center; color: #888;">Carregando contribuições...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- §90 POOL SLC / USDC (espelho da Pool CELO, meta 500 USDC) -->
+                <h3 style="color: #7db8f0; margin-top: 34px;">💧 Pool SLC / USDC</h3>
+                <p style="color: #aaa; font-size: 0.9em; margin-top: -6px;">
+                    Meta de <strong>500 USDC</strong> (equivalente a 10.000 CELO × US$ 0,05). Ao bater a meta, o sistema paga os apoiadores desta pool automaticamente, igual à Pool CELO.
+                </p>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 15px 0; background: #111; padding: 15px; border-radius: 10px; border: 1px solid #2775ca;">
+                    <div>
+                        <span style="color: #aaa; font-size: 0.8em;">Saldo Atual de USDC:</span><br>
+                        <strong id="adm-pool-usdc-atual" style="color: #7db8f0; font-size: 1.25em;">10,00 USDC</strong>
+                    </div>
+                    <div>
+                        <span style="color: #aaa; font-size: 0.8em;">Saldo Atual de SLC:</span><br>
+                        <strong id="adm-pool-usdc-slc-atual" style="color: #00ff88; font-size: 1.25em;">11.415,54 SLC</strong>
+                    </div>
+                    <div>
+                        <span style="color: #aaa; font-size: 0.8em;">Objetivo Atual (Meta):</span><br>
+                        <strong id="adm-pool-usdc-meta-atual" style="color: #d4af37; font-size: 1.25em;">500 USDC</strong>
+                    </div>
+                    <div>
+                        <span style="color: #aaa; font-size: 0.8em;">Metas Concluídas / Pagas:</span><br>
+                        <strong id="adm-pool-usdc-metas-concluidas" style="color: #00ff88; font-size: 1.2em;">0 Metas (0 SC)</strong>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-top: 20px;">
+                    <div style="background: #111; padding: 18px; border-radius: 10px; border: 1px solid #00ff88;">
+                        <h3 style="color: #00ff88; margin-top: 0;">➕ 1. Adicionar Liquidez USDC (Somar à Pool)</h3>
+                        <p style="font-size: 0.85em; color: #aaa;">Use quando você colocar mais USDC e SLC na Pool SLC/USDC. Se atingir a meta, as recompensas são pagas na hora!</p>
+                        <label style="color: #ccc; font-size: 0.82em;">Quantidade de USDC para somar (+):</label>
+                        <input type="number" id="adm-somar-usdc" class="input-admin" placeholder="Ex: 10" step="0.01" style="margin-bottom: 10px;">
+                        <label style="color: #ccc; font-size: 0.82em;">Quantidade de SLC para somar (+):</label>
+                        <input type="number" id="adm-somar-usdc-slc" class="input-admin" placeholder="Ex: 11415" step="0.01" style="margin-bottom: 12px;">
+                        <button onclick="somarLiquidezPoolUsdcAdmin()" class="btn-admin" style="background: #00ff88; color: #000; width: 100%;">➕ Somar Liquidez na Pool USDC</button>
+                    </div>
+
+                    <div style="background: #111; padding: 18px; border-radius: 10px; border: 1px solid #2775ca;">
+                        <h3 style="color: #7db8f0; margin-top: 0;">🎯 2. Objetivo, Posição e Recompensas USDC</h3>
+                        <p style="font-size: 0.85em; color: #aaa;">Ajuste a meta de USDC, os saldos exatos e as recompensas desta pool:</p>
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <div style="flex: 1;">
+                                <label style="color: #ccc; font-size: 0.8em;">Total Exato USDC:</label>
+                                <input type="number" id="adm-definir-usdc" class="input-admin" step="0.01">
+                            </div>
+                            <div style="flex: 1;">
+                                <label style="color: #ccc; font-size: 0.8em;">Total Exato SLC:</label>
+                                <input type="number" id="adm-definir-usdc-slc" class="input-admin" step="0.01">
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <div style="flex: 1;">
+                                <label style="color: #d4af37; font-size: 0.8em; font-weight: bold;">🎯 Objetivo / Meta (USDC):</label>
+                                <input type="number" id="adm-definir-meta-usdc" class="input-admin" step="1" placeholder="500">
+                            </div>
+                            <div style="flex: 1;">
+                                <label style="color: #00ff88; font-size: 0.8em; font-weight: bold;">🎁 Bónus Todos (%):</label>
+                                <input type="number" id="adm-definir-usdc-pct-bonus" class="input-admin" step="1" placeholder="15">
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                            <div style="flex: 1;">
+                                <label style="color: #ffd32a; font-size: 0.78em;">🥇 1º Lugar (SC):</label>
+                                <input type="number" id="adm-definir-usdc-top1" class="input-admin" step="1" placeholder="1000">
+                            </div>
+                            <div style="flex: 1;">
+                                <label style="color: #e0e0e0; font-size: 0.78em;">🥈 2º Lugar (SC):</label>
+                                <input type="number" id="adm-definir-usdc-top2" class="input-admin" step="1" placeholder="500">
+                            </div>
+                            <div style="flex: 1;">
+                                <label style="color: #ff9f43; font-size: 0.78em;">🥉 3º Lugar (SC):</label>
+                                <input type="number" id="adm-definir-usdc-top3" class="input-admin" step="1" placeholder="250">
+                            </div>
+                        </div>
+                        <div style="margin-bottom: 12px;">
+                            <label style="color: #ccc; font-size: 0.8em;">Estado da Pool:</label>
+                            <input type="text" id="adm-definir-usdc-estado" class="input-admin" placeholder="Dentro do intervalo">
+                        </div>
+                        <button onclick="definirConfigPoolUsdcAdmin()" class="btn-admin" style="background: #2775ca; color: #fff; width: 100%;">💾 Salvar Configuração USDC</button>
+                    </div>
+                </div>
+
+                <h3 style="color: #ffd32a; margin-top: 30px;">🏅 Ranking Atual dos Apoiadores da Pool SLC/USDC</h3>
+                <div style="max-height: 350px; overflow-y: auto; border: 1px solid #333; border-radius: 6px;">
+                    <table>
+                        <thead style="position: sticky; top: 0; z-index: 10;">
+                            <tr>
+                                <th>Posição</th>
+                                <th>Apoiador</th>
+                                <th>Total +USDC</th>
+                                <th>Total +SLC</th>
+                                <th>Recompensa Automática na Meta</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-adm-pool-usdc-ranking">
+                            <tr><td colspan="5" style="text-align: center; color: #888;">Carregando ranking da Pool USDC...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 style="color: #7db8f0; margin-top: 30px;">🤝 Histórico de Contribuições na Pool SLC/USDC</h3>
+                <div style="max-height: 400px; overflow-y: auto; border: 1px solid #333; border-radius: 6px;">
+                    <table>
+                        <thead style="position: sticky; top: 0; z-index: 10;">
+                            <tr>
+                                <th>Data</th>
+                                <th>Investidor</th>
+                                <th>Método Utilizado</th>
+                                <th>+ USDC Adicionado</th>
+                                <th>+ SLC Adicionado</th>
+                                <th>Total SC Pago / Comprovante</th>
+                                <th>Status Recompensa</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-pool-usdc-contribuicoes">
+                            <tr><td colspan="7" style="text-align: center; color: #888;">Carregando contribuições USDC...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1866,6 +1984,52 @@
                         });
                     }
                 }
+                // §90 Pool SLC/USDC no painel
+                const pu = d.poolUsdc;
+                if (pu) {
+                    const fmtU = (v, dec = 2) => parseFloat(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+                    document.getElementById('adm-pool-usdc-atual').innerText = `${fmtU(pu.usdcAtual, 4)} USDC`;
+                    document.getElementById('adm-pool-usdc-slc-atual').innerText = `${fmtU(pu.slcAtual)} SLC`;
+                    document.getElementById('adm-pool-usdc-meta-atual').innerText = `${parseFloat(pu.metaUsdc || 500).toLocaleString('pt-BR')} USDC`;
+                    document.getElementById('adm-pool-usdc-metas-concluidas').innerText = `${pu.metasConcluidas || 0} Meta(s) (${fmtU(pu.totalRecompensasPagasSC)} SC pagos)`;
+                    document.getElementById('adm-definir-usdc').value = pu.usdcAtual;
+                    document.getElementById('adm-definir-usdc-slc').value = pu.slcAtual;
+                    document.getElementById('adm-definir-meta-usdc').value = pu.metaUsdc || 500;
+                    document.getElementById('adm-definir-usdc-pct-bonus').value = pu.percentualRecompensaMeta !== undefined ? pu.percentualRecompensaMeta : 15;
+                    document.getElementById('adm-definir-usdc-top1').value = pu.bonusTop1 !== undefined ? pu.bonusTop1 : 1000;
+                    document.getElementById('adm-definir-usdc-top2').value = pu.bonusTop2 !== undefined ? pu.bonusTop2 : 500;
+                    document.getElementById('adm-definir-usdc-top3').value = pu.bonusTop3 !== undefined ? pu.bonusTop3 : 250;
+                    document.getElementById('adm-definir-usdc-estado').value = pu.estadoPool || 'Dentro do intervalo';
+
+                    const tbodyRkU = document.getElementById('tabela-adm-pool-usdc-ranking');
+                    if (tbodyRkU) {
+                        const rkU = d.rankingUsdc || [];
+                        tbodyRkU.innerHTML = rkU.length === 0
+                            ? '<tr><td colspan="5" style="text-align: center; color: #888;">Nenhum apoiador no ranking ainda.</td></tr>'
+                            : rkU.map(item => {
+                                const medalha = item.posicao === 1 ? '🥇 1º' : item.posicao === 2 ? '🥈 2º' : item.posicao === 3 ? '🥉 3º' : `${item.posicao}º`;
+                                const statusPremio = item.jaPago
+                                    ? `<span style="color:#3498db; font-weight:bold;">✅ Pago (+${item.recompensaJaRecebidaSC.toLocaleString('pt-BR')} SC)</span>`
+                                    : `<span style="color:#00ff88; font-weight:bold;">⏳ Vai receber +${item.recompensaEstimadaSC.toLocaleString('pt-BR')} SC ao bater a meta</span>`;
+                                return `<tr><td><strong>${medalha}</strong></td><td><strong>${item.nome}</strong></td><td style="color:#7db8f0; font-weight:bold;">+${(item.totalUsdc || 0).toLocaleString('pt-BR')} USDC</td><td style="color:#00ff88; font-weight:bold;">+${item.totalSlc.toLocaleString('pt-BR')} SLC</td><td>${statusPremio}</td></tr>`;
+                            }).join('');
+                    }
+                    const tbodyU = document.getElementById('tabela-pool-usdc-contribuicoes');
+                    if (tbodyU) {
+                        const listaU = d.contribuicoesUsdc || [];
+                        tbodyU.innerHTML = listaU.length === 0
+                            ? '<tr><td colspan="7" style="text-align: center; color: #888;">Nenhuma contribuição de usuário registrada ainda.</td></tr>'
+                            : listaU.map(item => {
+                                const detalhe = (item.txHash && item.txHash.startsWith('0x'))
+                                    ? `<a href="https://celoscan.io/tx/${item.txHash}" target="_blank" style="color: #7db8f0; text-decoration: underline;">🔗 Ver no CeloScan (${item.txHash.slice(0, 10)}...)</a>`
+                                    : `<strong style="color: #d4af37;">${fmtU(item.totalScPagoPlataforma)} SC</strong> (Saldo Interno)`;
+                                const status = item.recompensaPaga
+                                    ? `<span style="color: #2ecc71; font-weight: bold;">✅ Paga (+${fmtU(item.recompensaRecebidaSC)} SC)</span>`
+                                    : `<span style="color: #f1c40f; font-weight: bold;">⏳ Aguarda Meta</span>`;
+                                return `<tr><td>${new Date(item.data).toLocaleString('pt-BR')}</td><td><strong>${item.nomeUsuario || 'Investidor'}</strong><br><small style="color: #888;">${item.emailUsuario || ''}</small></td><td><span style="color: #00ff88; font-weight: bold;">${item.metodo}</span></td><td><strong style="color: #7db8f0;">+${fmtU(item.qtdUsdcAdicionada, 4)} USDC</strong></td><td><strong style="color: #00ff88;">+${fmtU(item.qtdSlcAdicionada)} SLC</strong></td><td>${detalhe}</td><td>${status}</td></tr>`;
+                            }).join('');
+                    }
+                }
             } catch (e) {
                 console.error("Erro ao carregar detalhes da Pool ADM:", e);
             }
@@ -1935,6 +2099,49 @@
             } catch (e) {
                 alert("Erro ao salvar configuração da Pool.");
             }
+        };
+
+        window.somarLiquidezPoolUsdcAdmin = async function() {
+            const usdc = parseFloat(document.getElementById('adm-somar-usdc').value) || 0;
+            const slc = parseFloat(document.getElementById('adm-somar-usdc-slc').value) || 0;
+            if (usdc <= 0 && slc <= 0) return alert("Digite a quantidade de USDC e/ou SLC que deseja somar à Pool SLC/USDC!");
+            if (!confirm(`Confirma a adição de +${usdc} USDC e +${slc} SLC ao saldo atual da Pool SLC/USDC?\n(Se atingir a meta atual, as recompensas dos apoiadores serão pagas automaticamente!)`)) return;
+            try {
+                const res = await fetch('/api/admin/pool-atualizar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ par: 'USDC', modo: 'somar', usdc, slc })
+                });
+                const data = await res.json();
+                alert(data.mensagem);
+                if (data.sucesso) {
+                    document.getElementById('adm-somar-usdc').value = '';
+                    document.getElementById('adm-somar-usdc-slc').value = '';
+                    carregarDetalhesPoolAdmin();
+                }
+            } catch (e) { alert("Erro ao somar liquidez na Pool USDC."); }
+        };
+
+        window.definirConfigPoolUsdcAdmin = async function() {
+            const usdc = document.getElementById('adm-definir-usdc').value;
+            const slc = document.getElementById('adm-definir-usdc-slc').value;
+            const metaUsdc = document.getElementById('adm-definir-meta-usdc').value;
+            const percentualRecompensaMeta = document.getElementById('adm-definir-usdc-pct-bonus').value;
+            const bonusTop1 = document.getElementById('adm-definir-usdc-top1').value;
+            const bonusTop2 = document.getElementById('adm-definir-usdc-top2').value;
+            const bonusTop3 = document.getElementById('adm-definir-usdc-top3').value;
+            const estadoPool = document.getElementById('adm-definir-usdc-estado').value;
+            if (!confirm(`Deseja atualizar a Pool SLC/USDC para:\n• Total USDC: ${usdc}\n• Total SLC: ${slc}\n• Objetivo (Meta): ${metaUsdc} USDC\n• Bónus Todos Apoiadores: ${percentualRecompensaMeta}%\n• Bónus Pódio: 1º (${bonusTop1} SC) | 2º (${bonusTop2} SC) | 3º (${bonusTop3} SC)?`)) return;
+            try {
+                const res = await fetch('/api/admin/pool-atualizar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ par: 'USDC', modo: 'definir', usdc, slc, metaUsdc, percentualRecompensaMeta, bonusTop1, bonusTop2, bonusTop3, estadoPool })
+                });
+                const data = await res.json();
+                alert(data.mensagem);
+                if (data.sucesso) carregarDetalhesPoolAdmin();
+            } catch (e) { alert("Erro ao salvar configuração da Pool USDC."); }
         };
 
         // =========================================================================

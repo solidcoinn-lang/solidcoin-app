@@ -224,6 +224,11 @@
             height: 100%;
             transition: width 0.4s ease;
         }
+        .pool-split-usdc {
+            background: #2775ca;
+            height: 100%;
+            transition: width 0.4s ease;
+        }
         .pool-split-slc {
             background: #00ff88;
             height: 100%;
@@ -754,6 +759,114 @@
                                     </tr>
                                 </thead>
                                 <tbody id="pool-ranking-body">
+                                    <tr><td colspan="5" style="color: #888;">Seja o 1º a apoiar a Pool e liderar o Ranking!</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 3. PAINEL COMPACTO E RETRÁTIL DA POOL DE LIQUIDEZ SLC / USDC (§90) -->
+            <div class="pool-liquidez-box">
+                <!-- CABEÇALHO CLICÁVEL COM A SETINHA -->
+                <div class="pool-toggle-header" onclick="togglePoolUsdc()">
+                    <div class="pool-pair-badge">
+                        <div class="pool-icons-dual">S/$</div>
+                        <div>
+                            <div style="font-weight: bold; font-size: 0.96em; color: #fff; display: flex; align-items: center; gap: 6px;">
+                                Pool SLC / USDC <span style="font-size: 0.72em; color: #00ff88; background: rgba(0,255,136,0.12); padding: 2px 6px; border-radius: 4px;" id="pool-usdc-estado-badge">Ativa</span>
+                            </div>
+                            <div style="font-size: 0.78em; color: #fcff52; font-weight: bold;" id="pool-usdc-posicao-brl">
+                                Posição Total: R$ 117,84
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pool-header-right">
+                        <span id="pool-usdc-resumo-header-pct" class="pool-mini-meta-pill">🎯 Meta: 2,00%</span>
+                        <div id="pool-usdc-arrow-icon" class="pool-arrow-btn" title="Abrir / Fechar detalhes da Pool">▼</div>
+                    </div>
+                </div>
+
+                <!-- CONTEÚDO INTERNO (ABRE AO CLICAR NA SETINHA) -->
+                <div id="pool-usdc-collapsible-content" class="pool-collapsible-body">
+                    
+                    <!-- LINHA 1: COTAÇÃO AO VIVO EM CARTÕES COMPACTOS -->
+                    <div class="pool-top-info-grid">
+                        <div class="pool-mini-card">
+                            <span>🌐 Cotação USDC (Dólar)</span>
+                            <strong id="pool-usdc-brl" style="color: #fcff52;">Atualizando…</strong>
+                        </div>
+                        <div class="pool-mini-card">
+                            <span>⚖️ Paridade na Plataforma</span>
+                            <strong id="pool-usdc-slc-ratio" style="color: #00ff88;">Atualizando…</strong>
+                        </div>
+                    </div>
+                    <div id="pool-usdc-atualizacao" style="font-size:0.72em;color:#9fb3a8;text-align:center;margin:-2px 0 8px;">USDC vale US$ 1; o dólar atualiza automaticamente.</div>
+
+                    <!-- LINHA 2: PROPORÇÃO E PROGRESSO DA META 500 USDC -->
+                    <div class="pool-section-box">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.78em; font-weight: bold;">
+                            <span style="color: #7db8f0;">🔵 <span id="pool-usdc-qtd">10,00 USDC</span> (<span id="pool-usdc-pct">48,47%</span>)</span>
+                            <span style="color: #00ff88;">🟢 <span id="pool-usdc-qtd-slc">11.415,54 SLC</span> (<span id="pool-usdc-pct-slc">51,53%</span>)</span>
+                        </div>
+                        <div class="pool-split-bar">
+                            <div id="pool-usdc-bar-split" class="pool-split-usdc" style="width: 48.47%;"></div>
+                            <div id="pool-usdc-bar-split-slc" class="pool-split-slc" style="width: 51.53%;"></div>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78em; margin-top: 10px;">
+                            <span style="color: #d4af37; font-weight: bold;">🎯 1º Objetivo: <strong id="pool-usdc-meta-alvo">500</strong> USDC</span>
+                            <span style="color: #bbb;">Faltam: <strong id="pool-usdc-falta" style="color: #7db8f0;">490,00 USDC</strong></span>
+                        </div>
+                        <div class="pool-meta-bar-bg">
+                            <div id="pool-usdc-meta-bar-fill" class="pool-meta-bar-fill" style="width: 2%;"></div>
+                            <div id="pool-usdc-meta-bar-text" class="pool-meta-bar-text">10,00 / 500 USDC (2,00%)</div>
+                        </div>
+                        <div style="font-size:0.72em;color:#9fb3a8;text-align:center;margin-top:6px;">Meta equivalente à da Pool CELO: 10.000 CELO × US$ 0,05 ≈ 500 USDC.</div>
+                    </div>
+
+                    <!-- LINHA 3: RECOMPENSA E BOTÕES PARA APOIAR A POOL -->
+                    <div class="pool-reward-compact">
+                        🏆 <strong>Prêmio Automático na Meta:</strong> <strong style="color: #00ff88;">+<span id="pool-usdc-bonus-pct-label">15</span>% em SC</strong> para todos + Pódio (<strong style="color: #ffd32a;">🥇+<span id="pool-usdc-top1-label">1000</span></strong> • <strong style="color: #e0e0e0;">🥈+<span id="pool-usdc-top2-label">500</span></strong> • <strong style="color: #ff9f43;">🥉+<span id="pool-usdc-top3-label">250</span> SC</strong>)
+                    </div>
+
+                    <div class="pool-section-box" style="margin-bottom: 10px;">
+                        <input type="number" id="input-pool-qtd-usdc" placeholder="Quantos USDC deseja adicionar na Pool? (Ex: 10)" min="0.1" step="0.1" oninput="atualizarPreviewContribuicaoPoolUsdc()" style="margin: 0 !important; background: #05070a; border: 1px solid #fcff52; color: #fff; padding: 9px 12px; border-radius: 8px; text-align: center; font-weight: bold; font-size: 0.9em; width: 100%; box-sizing: border-box;">
+                        
+                        <div id="preview-contribuicao-pool-usdc" style="font-size: 0.76em; color: #aaa; text-align: center; margin-top: 6px; line-height: 1.35;">
+                            Digite a quantidade de USDC acima para calcular o valor em SC e sua recompensa!
+                        </div>
+
+                        <div class="pool-btn-row">
+                            <button type="button" class="btn-pool-sc" onclick="contribuirPoolUsdcComSaldo()">
+                                🪙 Com Saldo SC (USDC + SLC)
+                            </button>
+                            <button type="button" class="btn-pool-metamask" onclick="contribuirPoolUsdcViaMetaMask()">
+                                🦊 Enviar USDC (MetaMask)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- LINHA 4: RANKING TOP 10 APOIADORES -->
+                    <div class="pool-section-box" style="margin-bottom: 0;">
+                        <div style="font-size: 0.82em; font-weight: bold; color: #fcff52; text-align: center;">
+                            🏅 Ranking Top 10 Apoiadores da Pool
+                        </div>
+                        <div style="overflow-x: auto;">
+                            <table class="pool-ranking-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Apoiador</th>
+                                        <th>+ USDC</th>
+                                        <th>+ SLC</th>
+                                        <th>Prêmio Meta</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pool-usdc-ranking-body">
                                     <tr><td colspan="5" style="color: #888;">Seja o 1º a apoiar a Pool e liderar o Ranking!</td></tr>
                                 </tbody>
                             </table>
@@ -2053,6 +2166,7 @@
                         });
                     }
                 }
+                renderizarPoolUsdc(d.poolUsdc, d.rankingUsdc);
             } catch (e) {}
         }
 
@@ -2170,6 +2284,197 @@
             } catch (err) {
                 console.error(err);
                 alert('Transação de CELO cancelada na MetaMask ou saldo de CELO insuficiente.');
+            }
+        };
+
+
+        // =========================================================================
+        // --- §90 POOL SLC / USDC (espelho da Pool CELO, ranking e meta próprios) ---
+        // =========================================================================
+        const USDC_CELO_ADDRESS_POOL = "0xcebA9300f2b948710d2653dD7B07f33A8B32118C";
+        let dadosPoolUsdcCache = { slcPorUsdc: null, usdBrl: null, percentualRecompensaMeta: 15 };
+
+        window.togglePoolUsdc = function() {
+            const content = document.getElementById('pool-usdc-collapsible-content');
+            const arrow = document.getElementById('pool-usdc-arrow-icon');
+            if (!content || !arrow) return;
+            const isOpen = content.classList.contains('aberta');
+            if (isOpen) {
+                content.classList.remove('aberta');
+                arrow.classList.remove('aberta');
+            } else {
+                content.classList.add('aberta');
+                arrow.classList.add('aberta');
+                carregarDadosPoolLiquidez();
+            }
+        };
+
+        function renderizarPoolUsdc(p, ranking) {
+            if (!p) return;
+            dadosPoolUsdcCache = p;
+            const fmt = (v, d = 2) => parseFloat(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+            const set = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
+
+            set('pool-usdc-bonus-pct-label', p.percentualRecompensaMeta || 15);
+            set('pool-usdc-top1-label', p.bonusTop1 || 1000);
+            set('pool-usdc-top2-label', p.bonusTop2 || 500);
+            set('pool-usdc-top3-label', p.bonusTop3 || 250);
+            set('pool-usdc-posicao-brl', `Posição Total: R$ ${fmt(p.posicaoTotalBrl)}`);
+            set('pool-usdc-estado-badge', p.estadoPool || 'Ativa');
+            set('pool-usdc-brl', p.usdBrl ? `R$ ${fmt(p.usdBrl, 4)} ($1.000)` : 'Indisponível agora');
+            set('pool-usdc-slc-ratio', p.slcPorUsdc ? `1 USDC = ${fmt(p.slcPorUsdc)} SLC` : 'Aguardando cotação');
+            set('pool-usdc-atualizacao', p.usdBrl
+                ? 'USDC vale US$ 1; paridade pela cotação oficial da plataforma.'
+                : '⚠️ Cotação do dólar indisponível agora; tentando de novo automaticamente.');
+
+            const pctU = parseFloat(p.pctUsdcComposicao || 50).toFixed(2);
+            const pctS = parseFloat(p.pctSlcComposicao || 50).toFixed(2);
+            set('pool-usdc-pct', `${pctU.replace('.', ',')}%`);
+            set('pool-usdc-pct-slc', `${pctS.replace('.', ',')}%`);
+            const barU = document.getElementById('pool-usdc-bar-split');
+            const barS = document.getElementById('pool-usdc-bar-split-slc');
+            if (barU) barU.style.width = `${pctU}%`;
+            if (barS) barS.style.width = `${pctS}%`;
+
+            set('pool-usdc-qtd', `${fmt(p.usdcAtual)} USDC`);
+            set('pool-usdc-qtd-slc', `${fmt(p.slcAtual)} SLC`);
+            set('pool-usdc-meta-alvo', parseFloat(p.metaUsdc || 500).toLocaleString('pt-BR'));
+            set('pool-usdc-falta', `${fmt(p.faltaUsdc)} USDC`);
+
+            const progPct = Math.min(100, parseFloat(p.progressoMetaPct || 0));
+            set('pool-usdc-resumo-header-pct', `🎯 Meta: ${progPct.toFixed(2).replace('.', ',')}%`);
+            const fill = document.getElementById('pool-usdc-meta-bar-fill');
+            if (fill) fill.style.width = `${Math.max(2, progPct)}%`;
+            set('pool-usdc-meta-bar-text', `${fmt(p.usdcAtual)} / ${parseFloat(p.metaUsdc || 500).toLocaleString('pt-BR')} USDC (${progPct.toFixed(2).replace('.', ',')}%)`);
+
+            const rankingBody = document.getElementById('pool-usdc-ranking-body');
+            if (rankingBody && Array.isArray(ranking)) {
+                if (ranking.length === 0) {
+                    rankingBody.innerHTML = '<tr><td colspan="5" style="color: #888;">Seja o 1º a apoiar a Pool e liderar o Ranking!</td></tr>';
+                } else {
+                    rankingBody.innerHTML = '';
+                    ranking.forEach(item => {
+                        let medalha = `${item.posicao}º`;
+                        if (item.posicao === 1) medalha = '🥇 1º';
+                        else if (item.posicao === 2) medalha = '🥈 2º';
+                        else if (item.posicao === 3) medalha = '🥉 3º';
+                        const textoPremio = item.jaPago
+                            ? `<span style="color:#3498db;">✅ Pago (+${item.recompensaJaRecebidaSC.toLocaleString('pt-BR')} SC)</span>`
+                            : `<span style="color:#00ff88; font-weight:bold;">+${item.recompensaEstimadaSC.toLocaleString('pt-BR')} SC</span>`;
+                        rankingBody.innerHTML += `
+                            <tr>
+                                <td>${medalha}</td>
+                                <td>${item.nome}</td>
+                                <td style="color:#7db8f0;">+${(item.totalUsdc || 0).toLocaleString('pt-BR')}</td>
+                                <td>+${item.totalSlc.toLocaleString('pt-BR')}</td>
+                                <td>${textoPremio}</td>
+                            </tr>
+                        `;
+                    });
+                }
+            }
+            atualizarPreviewContribuicaoPoolUsdc();
+        }
+
+        window.atualizarPreviewContribuicaoPoolUsdc = function() {
+            const inputEl = document.getElementById('input-pool-qtd-usdc');
+            const previewEl = document.getElementById('preview-contribuicao-pool-usdc');
+            if (!inputEl || !previewEl) return;
+            const qtdUsdc = parseFloat(inputEl.value);
+            if (isNaN(qtdUsdc) || qtdUsdc <= 0) {
+                previewEl.style.color = '#aaa';
+                previewEl.innerText = 'Digite a quantidade de USDC acima para calcular o valor em SC e sua recompensa!';
+                return;
+            }
+            const slcPorUsdc = parseFloat(dadosPoolUsdcCache.slcPorUsdc) || 0;
+            if (!slcPorUsdc) { previewEl.style.color = '#ffd32a'; previewEl.innerText = 'Aguardando a cotação atual do dólar para calcular.'; return; }
+            const pctBonus = parseFloat(dadosPoolUsdcCache.percentualRecompensaMeta) || 15;
+            const parteUsdcEmSC = qtdUsdc * slcPorUsdc;
+            const totalSomaSC = parteUsdcEmSC * 2;
+            const recompensaEstimada = Math.max(10, totalSomaSC * (pctBonus / 100));
+            previewEl.style.color = '#ffd32a';
+            previewEl.innerHTML = `🪙 <strong>Com Saldo:</strong> ${totalSomaSC.toFixed(2)} SC (${parteUsdcEmSC.toFixed(2)} SC USDC + ${parteUsdcEmSC.toFixed(2)} SLC) • 🦊 <strong>MetaMask:</strong> ${qtdUsdc} USDC<br>` +
+                                  `🎁 <strong style="color:#00ff88;">Sua Recompensa na Meta: +${recompensaEstimada.toFixed(2)} SC (+ Bónus Pódio Top 3)</strong>`;
+        };
+
+        window.contribuirPoolUsdcComSaldo = async function() {
+            const inputEl = document.getElementById('input-pool-qtd-usdc');
+            const quantidadeUsdc = parseFloat(inputEl ? inputEl.value : 0);
+            if (isNaN(quantidadeUsdc) || quantidadeUsdc <= 0) {
+                return alert('Digite primeiro a quantidade de USDC que deseja adicionar à Pool!');
+            }
+            const slcPorUsdc = parseFloat(dadosPoolUsdcCache.slcPorUsdc) || 0;
+            if (!slcPorUsdc) return alert('Aguardando a cotação atual do dólar para calcular.');
+            const pctBonus = parseFloat(dadosPoolUsdcCache.percentualRecompensaMeta) || 15;
+            const parteSC = (quantidadeUsdc * slcPorUsdc).toFixed(2);
+            const totalSC = (quantidadeUsdc * slcPorUsdc * 2).toFixed(2);
+            const premioSC = Math.max(10, (quantidadeUsdc * slcPorUsdc * 2) * (pctBonus / 100)).toFixed(2);
+            if (!confirm(`💧 APOIAR POOL SLC/USDC (SALDO PLATAFORMA)\n\nVocê vai adicionar:\n• +${quantidadeUsdc} USDC (${parteSC} SC)\n• +${parteSC} SLC do par\n• Total descontado do saldo livre: ${totalSC} SC\n\n🏆 Recompensa garantida ao bater a meta: +${premioSC} SC (+ Bónus Pódio Top 3)!\n\nDeseja confirmar?`)) {
+                return;
+            }
+            try {
+                const res = await fetch('/api/pool/contribuir-saldo', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ par: 'USDC', quantidadeUsdc })
+                });
+                const data = await res.json();
+                alert(data.mensagem);
+                if (data.sucesso) {
+                    if (inputEl) inputEl.value = '';
+                    atualizarPreviewContribuicaoPoolUsdc();
+                    carregarDadosPoolLiquidez();
+                    fetchDashboardData();
+                }
+            } catch (e) {
+                alert('Erro de conexão ao enviar contribuição para a Pool.');
+            }
+        };
+
+        window.contribuirPoolUsdcViaMetaMask = async function() {
+            const inputEl = document.getElementById('input-pool-qtd-usdc');
+            const quantidadeUsdc = parseFloat(inputEl ? inputEl.value : 0);
+            if (isNaN(quantidadeUsdc) || quantidadeUsdc <= 0) {
+                return alert('Digite primeiro a quantidade de USDC que deseja transferir para a Pool via MetaMask!');
+            }
+            const carteiraConectada = await window.conectarMetaMaskCelo();
+            if (!carteiraConectada) return;
+            try {
+                const currentChain = await window.ethereum.request({ method: 'eth_chainId' });
+                if (currentChain.toLowerCase() !== CELO_MAINNET_PARAMS.chainId.toLowerCase()) {
+                    await window.ethereum.request({
+                        method: 'wallet_switchEthereumChain',
+                        params: [{ chainId: CELO_MAINNET_PARAMS.chainId }]
+                    });
+                }
+                // USDC na Celo é ERC-20 com 6 casas: transfer(carteiraProjeto, valor)
+                const microUsdc = BigInt(Math.round(quantidadeUsdc * 1e6));
+                const destino = CARTEIRA_PROJETO_POOL.toLowerCase().replace('0x', '').padStart(64, '0');
+                const valorHex = microUsdc.toString(16).padStart(64, '0');
+                const txHash = await window.ethereum.request({
+                    method: 'eth_sendTransaction',
+                    params: [{
+                        from: carteiraConectada,
+                        to: USDC_CELO_ADDRESS_POOL,
+                        data: '0xa9059cbb' + destino + valorHex
+                    }]
+                });
+                const res = await fetch('/api/pool/contribuir-metamask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ par: 'USDC', quantidadeUsdc, txHash })
+                });
+                const data = await res.json();
+                alert(data.mensagem);
+                if (data.sucesso) {
+                    if (inputEl) inputEl.value = '';
+                    atualizarPreviewContribuicaoPoolUsdc();
+                    carregarDadosPoolLiquidez();
+                    fetchDashboardData();
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Transação de USDC cancelada na MetaMask ou saldo de USDC/CELO (gás) insuficiente.');
             }
         };
 

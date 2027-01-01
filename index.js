@@ -4358,9 +4358,15 @@ const NftPixOrder = mongoose.models.NftPixOrder || mongoose.model('NftPixOrder',
 // --- SCHEMAS: POOL DE LIQUIDEZ OFICIAL CELO / SLC + RANKING & RECOMPENSAS ---
 // =========================================================================
 const LiquidityPoolSchema = new mongoose.Schema({
+    // §90: duas pools oficiais, uma por par ('CELO' = CELO/SLC, 'USDC' = SLC/USDC).
+    // Documento antigo sem 'par' é a pool CELO (migração em obterOuCriarPool).
+    par: { type: String, default: 'CELO' },
     celoAtual: { type: Number, default: 129.74 },
+    usdcAtual: { type: Number, default: 0 },
     slcAtual: { type: Number, default: 6938.72 },
     metaCelo: { type: Number, default: 10000 },
+    // Meta USDC proporcional à meta CELO: 10.000 CELO × US$ 0,05 ≈ 500 USDC.
+    metaUsdc: { type: Number, default: 500 },
     percentualRecompensaMeta: { type: Number, default: 15 }, // 15% de bônus saudável sobre a liquidez apoiada
     bonusTop1: { type: Number, default: 1000 },              // 🥇 1º Lugar do Ranking: +1.000 SC
     bonusTop2: { type: Number, default: 500 },               // 🥈 2º Lugar do Ranking: +500 SC
@@ -4380,8 +4386,10 @@ const PoolContributionSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     nomeUsuario: String,
     emailUsuario: String,
-    metodo: String, // 'Saldo Plataforma (SC)' ou 'MetaMask (CELO On-Chain)'
+    metodo: String, // 'Saldo Plataforma (SC)' ou 'MetaMask (CELO/USDC On-Chain)'
+    par: { type: String, default: 'CELO' }, // §90: contribuição antiga sem par = CELO
     qtdCeloAdicionada: Number,
+    qtdUsdcAdicionada: { type: Number, default: 0 },
     qtdSlcAdicionada: Number,
     totalScPagoPlataforma: { type: Number, default: 0 },
     txHash: { type: String, default: '' },
@@ -4690,6 +4698,22 @@ function cotacaoCeloServeParaOperacao(cotacao) {
         Date.now() - cotacao.ultimaAtualizacao <= CELO_MAX_IDADE_OPERACAO_MS);
 }
 
+// §90 Pool SLC/USDC: USDC vale US$ 1; a paridade usa o dólar real (USD-BRL
+// das mesmas fontes da cotação CELO) × cotação oficial SC/R$. Para operar,
+// o dólar precisa estar fresco (mesma janela de 10 min da Pool CELO):
+// buscarUsdBrl renova o cache quando consegue; se só restar valor velho,
+// a operação recusa sem debitar.
+async function obterUsdBrlParaOperacao() {
+    try {
+        const valor = await buscarUsdBrl();
+        if (valor > 0 && cacheUsdBrl.em && Date.now() - cacheUsdBrl.em <= CELO_MAX_IDADE_OPERACAO_MS) return valor;
+    } catch (e) { /* cai para null abaixo */ }
+    return null;
+}
+async function obterUsdBrlParaExibir() {
+    try { return await buscarUsdBrl(); } catch (e) { return cacheUsdBrl.valor || null; }
+}
+
 // Atualização automática no servidor, mesmo sem ninguém abrir a tela.
 // Na subida, primeiro o último valor real do banco, depois a busca ao vivo.
 mongoose.connection.once('connected', () => { carregarCotacaoCeloPersistida().catch(() => {}); });
@@ -4698,13 +4722,37 @@ atualizarCotacaoCelo(true).catch(() => {});
 const timerCotacaoCelo = setInterval(() => { atualizarCotacaoCelo(true).catch(() => {}); }, CELO_REFRESH_MS);
 if (timerCotacaoCelo.unref) timerCotacaoCelo.unref();
 
-async function obterOuCriarPool() {
-    let pool = await LiquidityPool.findOne();
+async function obterOuCriarPool(par = 'CELO') {
+    par = par === 'USDC' ? 'USDC' : 'CELO';
+    // Pool CELO antiga não tem campo 'par': adota o documento existente.
+    let pool = par === 'CELO'
+        ? await LiquidityPool.findOne({ $or: [{ par: 'CELO' }, { par: { $exists: false } }, { par: null }] })
+        : await LiquidityPool.findOne({ par: 'USDC' });
     if (!pool) {
-        pool = await new LiquidityPool({
+        pool = await new LiquidityPool(par === 'USDC' ? {
+            // §90: posição inicial real da pool SLC/USDC criada pelo CEO na
+            // Uniswap (Celo, v4 0,25%) em 01/01/2027: 10 USDC + 11.415,54 SLC
+            // (preço 0,000876 USDC/SLC). Meta 500 USDC ≈ 10.000 CELO × US$ 0,05.
+            par: 'USDC',
+            celoAtual: 0,
+            usdcAtual: 10,
+            slcAtual: 11415.54,
+            metaCelo: 0,
+            metaUsdc: 500,
+            percentualRecompensaMeta: 15,
+            bonusTop1: 1000,
+            bonusTop2: 500,
+            bonusTop3: 250,
+            tarifasGanhasBrl: 0,
+            estadoPool: 'Dentro do intervalo',
+            carteiraProjeto: CARTEIRA_PROJETO_LIQUIDEZ
+        } : {
+            par: 'CELO',
             celoAtual: 129.74,
+            usdcAtual: 0,
             slcAtual: 6938.72,
             metaCelo: 10000,
+            metaUsdc: 500,
             percentualRecompensaMeta: 15,
             bonusTop1: 1000,
             bonusTop2: 500,
@@ -4715,6 +4763,9 @@ async function obterOuCriarPool() {
         }).save();
     } else {
         let precisaSalvar = false;
+        if (!pool.par) { pool.par = par; precisaSalvar = true; }
+        if (pool.usdcAtual === undefined) { pool.usdcAtual = 0; precisaSalvar = true; }
+        if (pool.metaUsdc === undefined) { pool.metaUsdc = 500; precisaSalvar = true; }
         if (pool.percentualRecompensaMeta === undefined) { pool.percentualRecompensaMeta = 15; precisaSalvar = true; }
         if (pool.bonusTop1 === undefined) { pool.bonusTop1 = 1000; precisaSalvar = true; }
         if (pool.bonusTop2 === undefined) { pool.bonusTop2 = 500; precisaSalvar = true; }
@@ -4724,18 +4775,26 @@ async function obterOuCriarPool() {
     return pool;
 }
 
+// Filtro de contribuições de um par (antigas, sem par, são da Pool CELO).
+function filtroContribuicoesPool(par) {
+    return par === 'USDC' ? { par: 'USDC' } : { $or: [{ par: 'CELO' }, { par: { $exists: false } }, { par: null }] };
+}
+
 // =========================================================================
 // --- PAGAMENTO AUTOMÁTICO DOS APOIADORES ASSIM QUE BATER A META DA POOL ---
 // =========================================================================
-async function verificarEPagarMetaPoolLiquidez() {
+async function verificarEPagarMetaPoolLiquidez(par = 'CELO') {
     try {
-        const pool = await obterOuCriarPool();
-        if (pool.celoAtual < pool.metaCelo) {
+        par = par === 'USDC' ? 'USDC' : 'CELO';
+        const pool = await obterOuCriarPool(par);
+        const ativoAtual = par === 'USDC' ? (pool.usdcAtual || 0) : pool.celoAtual;
+        const metaAtivo = par === 'USDC' ? (pool.metaUsdc || 500) : pool.metaCelo;
+        if (ativoAtual < metaAtivo) {
             return { metaBatidaAgora: false };
         }
 
-        // Busca todas as contribuições que ainda não receberam a recompensa desta meta
-        const contribuicoesPendentes = await PoolContribution.find({ recompensaPaga: { $ne: true } });
+        // Busca as contribuições DESTE par que ainda não receberam a recompensa
+        const contribuicoesPendentes = await PoolContribution.find({ ...filtroContribuicoesPool(par), recompensaPaga: { $ne: true } });
         if (!contribuicoesPendentes || contribuicoesPendentes.length === 0) {
             return { metaBatidaAgora: false };
         }
@@ -4759,6 +4818,7 @@ async function verificarEPagarMetaPoolLiquidez() {
                     userId: c.userId,
                     nomeUsuario: c.nomeUsuario || 'Apoiador',
                     totalCelo: 0,
+                    totalUsdc: 0,
                     totalSlc: 0,
                     baseVolumeSC: 0,
                     idsContribuicoes: []
@@ -4770,12 +4830,13 @@ async function verificarEPagarMetaPoolLiquidez() {
                 : parseFloat((c.qtdSlcAdicionada || 0) * 2);
 
             mapaApoiadores[uid].totalCelo += (parseFloat(c.qtdCeloAdicionada) || 0);
+            mapaApoiadores[uid].totalUsdc += (parseFloat(c.qtdUsdcAdicionada) || 0);
             mapaApoiadores[uid].totalSlc += (parseFloat(c.qtdSlcAdicionada) || 0);
             mapaApoiadores[uid].baseVolumeSC += volumeEquivalenteSC;
             mapaApoiadores[uid].idsContribuicoes.push(c._id);
         }
 
-        const rankingLista = Object.values(mapaApoiadores).sort((a, b) => b.totalCelo - a.totalCelo);
+        const rankingLista = Object.values(mapaApoiadores).sort((a, b) => (par === 'USDC' ? b.totalUsdc - a.totalUsdc : b.totalCelo - a.totalCelo));
         let totalGeralPagoSC = 0;
         let totalPremiados = 0;
 
@@ -4791,10 +4852,12 @@ async function verificarEPagarMetaPoolLiquidez() {
 
             const recompensaTotalUsuario = parseFloat((bonusProporcional + bonusPodio).toFixed(2));
             const userDoc = await User.findById(ap.userId);
+            let recompensaLiquidada = false;
 
             if (userDoc && recompensaTotalUsuario > 0) {
                 if (userDoc.email !== ADMIN_EMAIL) {
                     if (admin.saldo >= recompensaTotalUsuario) {
+                        recompensaLiquidada = true;
                         admin.saldo -= recompensaTotalUsuario;
                         userDoc.saldo += recompensaTotalUsuario;
                         totalGeralPagoSC += recompensaTotalUsuario;
@@ -4805,8 +4868,8 @@ async function verificarEPagarMetaPoolLiquidez() {
                             userDoc.save(),
                             new Transaction({
                                 userId: userDoc._id,
-                                tipo: 'Prêmio Meta Pool CELO/SLC',
-                                descricao: `Meta ${pool.metaCelo} CELO batida! (${pctBonus}% Bônus${descPodio})`,
+                                tipo: par === 'USDC' ? 'Prêmio Meta Pool SLC/USDC' : 'Prêmio Meta Pool CELO/SLC',
+                                descricao: `Meta ${metaAtivo} ${par} batida! (${pctBonus}% Bônus${descPodio})`,
                                 valor: recompensaTotalUsuario
                             }).save(),
                             new Transaction({
@@ -4819,12 +4882,15 @@ async function verificarEPagarMetaPoolLiquidez() {
                     }
                 } else {
                     totalPremiados++;
+                    recompensaLiquidada = true;
                 }
 
-                await PoolContribution.updateMany(
-                    { _id: { $in: ap.idsContribuicoes } },
-                    { $set: { recompensaPaga: true, recompensaRecebidaSC: recompensaTotalUsuario } }
-                );
+                if (recompensaLiquidada) {
+                    await PoolContribution.updateMany(
+                        { _id: { $in: ap.idsContribuicoes } },
+                        { $set: { recompensaPaga: true, recompensaRecebidaSC: recompensaTotalUsuario } }
+                    );
+                }
             }
         }
 
@@ -4847,7 +4913,8 @@ async function verificarEPagarMetaPoolLiquidez() {
 }
 
 async function montarRankingPoolLiquidez(pool) {
-    const todasContribuicoes = await PoolContribution.find({}).lean();
+    const par = pool && pool.par === 'USDC' ? 'USDC' : 'CELO';
+    const todasContribuicoes = await PoolContribution.find(filtroContribuicoesPool(par)).lean();
     const pctBonus = parseFloat(pool.percentualRecompensaMeta) || 15;
     const bTop1 = parseFloat(pool.bonusTop1) || 1000;
     const bTop2 = parseFloat(pool.bonusTop2) || 500;
@@ -4862,6 +4929,7 @@ async function montarRankingPoolLiquidez(pool) {
             mapa[uid] = {
                 nome: c.nomeUsuario || 'Investidor',
                 totalCelo: 0,
+                totalUsdc: 0,
                 totalSlc: 0,
                 baseVolumePendenteSC: 0,
                 recompensaJaRecebidaSC: 0
@@ -4873,6 +4941,7 @@ async function montarRankingPoolLiquidez(pool) {
             : parseFloat((c.qtdSlcAdicionada || 0) * 2);
 
         mapa[uid].totalCelo += (parseFloat(c.qtdCeloAdicionada) || 0);
+        mapa[uid].totalUsdc += (parseFloat(c.qtdUsdcAdicionada) || 0);
         mapa[uid].totalSlc += (parseFloat(c.qtdSlcAdicionada) || 0);
 
         if (c.recompensaPaga) {
@@ -4883,7 +4952,7 @@ async function montarRankingPoolLiquidez(pool) {
     }
 
     const ordenado = Object.values(mapa)
-        .sort((a, b) => b.totalCelo - a.totalCelo)
+        .sort((a, b) => (par === 'USDC' ? b.totalUsdc - a.totalUsdc : b.totalCelo - a.totalCelo))
         .slice(0, 10);
 
     return ordenado.map((item, idx) => {
@@ -4905,6 +4974,8 @@ async function montarRankingPoolLiquidez(pool) {
             posicao,
             nome: item.nome,
             totalCelo: parseFloat(item.totalCelo.toFixed(4)),
+            totalUsdc: parseFloat(item.totalUsdc.toFixed(4)),
+            totalAtivo: parseFloat((par === 'USDC' ? item.totalUsdc : item.totalCelo).toFixed(4)),
             totalSlc: parseFloat(item.totalSlc.toFixed(2)),
             recompensaEstimadaSC: recompensaEstimadaMeta,
             recompensaJaRecebidaSC: parseFloat(item.recompensaJaRecebidaSC.toFixed(2)),
@@ -5170,13 +5241,18 @@ app.get('/api/nfts/metadata/:id', async (req, res) => {
 
 app.get('/api/pool/status', checkAuthenticated, async (req, res) => {
     try {
-        const [pool, cotacaoCelo, scRate] = await Promise.all([
-            obterOuCriarPool(),
+        const [pool, poolUsdc, cotacaoCelo, scRate, usdBrl] = await Promise.all([
+            obterOuCriarPool('CELO'),
+            obterOuCriarPool('USDC'),
             obterCotacaoCeloTempoReal(),
-            getSCRate()
+            getSCRate(),
+            obterUsdBrlParaExibir()
         ]);
 
-        const ranking = await montarRankingPoolLiquidez(pool);
+        const [ranking, rankingUsdc] = await Promise.all([
+            montarRankingPoolLiquidez(pool),
+            montarRankingPoolLiquidez(poolUsdc)
+        ]);
 
         const slcPorCelo = cotacaoCelo.brl ? parseFloat((cotacaoCelo.brl * scRate).toFixed(4)) : null;
         const valorCeloPoolBrl = cotacaoCelo.brl ? pool.celoAtual * cotacaoCelo.brl : 0;
@@ -5189,9 +5265,21 @@ app.get('/api/pool/status', checkAuthenticated, async (req, res) => {
         const faltaCelo = Math.max(0, pool.metaCelo - pool.celoAtual);
         const progressoMetaPct = pool.metaCelo > 0 ? Math.min(100, (pool.celoAtual / pool.metaCelo) * 100) : 0;
 
+        // §90 Pool SLC/USDC: USDC = US$ 1; paridade pela cotação oficial
+        // (dólar real × SC/R$), mesma lógica da Pool CELO.
+        const slcPorUsdc = usdBrl ? parseFloat((usdBrl * scRate).toFixed(4)) : null;
+        const valorUsdcPoolBrl = usdBrl ? (poolUsdc.usdcAtual || 0) * usdBrl : 0;
+        const valorSlcPoolUsdcBrl = poolUsdc.slcAtual / scRate;
+        const posicaoTotalUsdcBrl = valorUsdcPoolBrl + valorSlcPoolUsdcBrl;
+        const pctUsdcComposicao = posicaoTotalUsdcBrl > 0 ? ((valorUsdcPoolBrl / posicaoTotalUsdcBrl) * 100) : 50;
+        const metaUsdc = poolUsdc.metaUsdc || 500;
+        const faltaUsdc = Math.max(0, metaUsdc - (poolUsdc.usdcAtual || 0));
+        const progressoMetaUsdcPct = metaUsdc > 0 ? Math.min(100, ((poolUsdc.usdcAtual || 0) / metaUsdc) * 100) : 0;
+
         res.json({
             sucesso: true,
             pool: {
+                par: 'CELO',
                 celoAtual: pool.celoAtual,
                 slcAtual: pool.slcAtual,
                 metaCelo: pool.metaCelo,
@@ -5218,42 +5306,81 @@ app.get('/api/pool/status', checkAuthenticated, async (req, res) => {
                 slcPorCelo: slcPorCelo,
                 scRate: scRate
             },
-            ranking
+            ranking,
+            poolUsdc: {
+                par: 'USDC',
+                usdcAtual: poolUsdc.usdcAtual || 0,
+                slcAtual: poolUsdc.slcAtual,
+                metaUsdc: metaUsdc,
+                faltaUsdc: faltaUsdc,
+                progressoMetaPct: progressoMetaUsdcPct,
+                posicaoTotalBrl: posicaoTotalUsdcBrl,
+                pctUsdcComposicao: pctUsdcComposicao,
+                pctSlcComposicao: posicaoTotalUsdcBrl > 0 ? (100 - pctUsdcComposicao) : 50,
+                percentualRecompensaMeta: poolUsdc.percentualRecompensaMeta || 15,
+                bonusTop1: poolUsdc.bonusTop1 || 1000,
+                bonusTop2: poolUsdc.bonusTop2 || 500,
+                bonusTop3: poolUsdc.bonusTop3 || 250,
+                metasConcluidas: poolUsdc.metasConcluidas || 0,
+                totalRecompensasPagasSC: poolUsdc.totalRecompensasPagasSC || 0,
+                tarifasGanhasBrl: poolUsdc.tarifasGanhasBrl || 0,
+                estadoPool: poolUsdc.estadoPool || 'Dentro do intervalo',
+                carteiraProjeto: poolUsdc.carteiraProjeto || CARTEIRA_PROJETO_LIQUIDEZ,
+                usdBrl: usdBrl,
+                slcPorUsdc: slcPorUsdc,
+                // Preço implícito da posição (10 USDC / 11.415,54 SLC = 0,000876)
+                precoSlcUsdc: poolUsdc.slcAtual > 0 ? (poolUsdc.usdcAtual || 0) / poolUsdc.slcAtual : null,
+                scRate: scRate
+            },
+            rankingUsdc
         });
     } catch (e) {
         res.status(500).json({ sucesso: false, mensagem: "Erro ao carregar dados da Pool de Liquidez." });
     }
 });
 
-// Opção 1: Usuário adiciona liquidez na Pool pagando o valor total em SolidCoins pela plataforma (Celo + SLC)
+// Opção 1: Usuário adiciona liquidez na Pool pagando o valor total em SolidCoins
+// pela plataforma (ativo + SLC). §90: body.par = 'CELO' (padrão) ou 'USDC'.
 app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
-        const qtdCelo = parseFloat(req.body.quantidadeCelo);
-        if (isNaN(qtdCelo) || qtdCelo <= 0) {
-            return res.status(400).json({ sucesso: false, mensagem: "Digite uma quantidade válida de CELO para adicionar à Pool." });
+        const par = req.body.par === 'USDC' ? 'USDC' : 'CELO';
+        const qtdAtivo = parseFloat(par === 'USDC'
+            ? (req.body.quantidadeUsdc !== undefined ? req.body.quantidadeUsdc : req.body.quantidade)
+            : req.body.quantidadeCelo);
+        if (isNaN(qtdAtivo) || qtdAtivo <= 0) {
+            return res.status(400).json({ sucesso: false, mensagem: `Digite uma quantidade válida de ${par} para adicionar à Pool.` });
         }
 
         const [pool, cotacaoCelo, scRate, user, admin] = await Promise.all([
-            obterOuCriarPool(),
+            obterOuCriarPool(par),
             obterCotacaoCeloTempoReal(),
             getSCRate(),
             User.findById(req.session.user.id),
             User.findOne({ email: ADMIN_EMAIL })
         ]);
 
-        if (!cotacaoCeloServeParaOperacao(cotacaoCelo)) {
-            return res.status(503).json({ sucesso: false, mensagem: "A cotação do CELO está indisponível ou desatualizada agora. Tente de novo em alguns instantes; nada foi debitado." });
+        let slcPorAtivo;
+        if (par === 'USDC') {
+            const usdBrl = await obterUsdBrlParaOperacao();
+            if (!usdBrl) {
+                return res.status(503).json({ sucesso: false, mensagem: "A cotação do dólar está indisponível ou desatualizada agora. Tente de novo em alguns instantes; nada foi debitado." });
+            }
+            slcPorAtivo = usdBrl * scRate;
+        } else {
+            if (!cotacaoCeloServeParaOperacao(cotacaoCelo)) {
+                return res.status(503).json({ sucesso: false, mensagem: "A cotação do CELO está indisponível ou desatualizada agora. Tente de novo em alguns instantes; nada foi debitado." });
+            }
+            slcPorAtivo = cotacaoCelo.brl * scRate;
         }
-        const slcPorCelo = cotacaoCelo.brl * scRate;
-        const custoCeloEmSC = parseFloat((qtdCelo * slcPorCelo).toFixed(2));
-        const parteSlcPool = parseFloat((qtdCelo * slcPorCelo).toFixed(2));
-        const custoTotalSC = parseFloat((custoCeloEmSC + parteSlcPool).toFixed(2));
+        const custoAtivoEmSC = parseFloat((qtdAtivo * slcPorAtivo).toFixed(2));
+        const parteSlcPool = parseFloat((qtdAtivo * slcPorAtivo).toFixed(2));
+        const custoTotalSC = parseFloat((custoAtivoEmSC + parteSlcPool).toFixed(2));
 
         const limiteDisponivel = await calcularLimiteSaque(user._id, user.saldo, user.email);
         if (custoTotalSC > limiteDisponivel) {
             return res.status(400).json({
                 sucesso: false,
-                mensagem: `Saldo livre insuficiente! Para adicionar ${qtdCelo} CELO + ${parteSlcPool.toFixed(2)} SLC na Pool, são necessários ${custoTotalSC.toFixed(2)} SC livres (Disponível: ${limiteDisponivel.toFixed(2)} SC).`
+                mensagem: `Saldo livre insuficiente! Para adicionar ${qtdAtivo} ${par} + ${parteSlcPool.toFixed(2)} SLC na Pool, são necessários ${custoTotalSC.toFixed(2)} SC livres (Disponível: ${limiteDisponivel.toFixed(2)} SC).`
             });
         }
 
@@ -5262,7 +5389,8 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, 
             admin.saldo += custoTotalSC;
         }
 
-        pool.celoAtual = parseFloat((pool.celoAtual + qtdCelo).toFixed(4));
+        if (par === 'USDC') pool.usdcAtual = parseFloat(((pool.usdcAtual || 0) + qtdAtivo).toFixed(4));
+        else pool.celoAtual = parseFloat((pool.celoAtual + qtdAtivo).toFixed(4));
         pool.slcAtual = parseFloat((pool.slcAtual + parteSlcPool).toFixed(2));
         pool.atualizadoEm = Date.now();
 
@@ -5271,7 +5399,9 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, 
             nomeUsuario: user.nome,
             emailUsuario: user.email,
             metodo: 'Saldo Plataforma (SC)',
-            qtdCeloAdicionada: qtdCelo,
+            par,
+            qtdCeloAdicionada: par === 'CELO' ? qtdAtivo : 0,
+            qtdUsdcAdicionada: par === 'USDC' ? qtdAtivo : 0,
             qtdSlcAdicionada: parteSlcPool,
             totalScPagoPlataforma: custoTotalSC,
             txHash: 'Saldo Interno',
@@ -5284,8 +5414,8 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, 
             novaContribuicao.save(),
             new Transaction({
                 userId: user._id,
-                tipo: 'Liquidez Pool CELO/SLC',
-                descricao: `Adicionou +${qtdCelo} CELO e +${parteSlcPool.toFixed(2)} SLC na Pool`,
+                tipo: par === 'USDC' ? 'Liquidez Pool SLC/USDC' : 'Liquidez Pool CELO/SLC',
+                descricao: `Adicionou +${qtdAtivo} ${par} e +${parteSlcPool.toFixed(2)} SLC na Pool`,
                 valor: -custoTotalSC
             }).save()
         ];
@@ -5295,7 +5425,7 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, 
             promessas.push(new Transaction({
                 userId: admin._id,
                 tipo: 'Apoio Liquidez Pool (Recebido)',
-                descricao: `De ${user.nome} (+${qtdCelo} CELO / +${parteSlcPool.toFixed(2)} SLC)`,
+                descricao: `De ${user.nome} (+${qtdAtivo} ${par} / +${parteSlcPool.toFixed(2)} SLC)`,
                 valor: custoTotalSC
             }).save());
         }
@@ -5303,10 +5433,10 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, 
         await Promise.all(promessas);
 
         // Verifica imediatamente se essa contribuição fez a Pool bater a Meta para pagar todos os apoiadores automaticamente!
-        const resultadoMeta = await verificarEPagarMetaPoolLiquidez();
+        const resultadoMeta = await verificarEPagarMetaPoolLiquidez(par);
         const userAtualizado = await User.findById(user._id);
 
-        let msgSucesso = `🎉 Muito obrigado por fortalecer a Pool da SolidCoin! Você adicionou +${qtdCelo} CELO e +${parteSlcPool.toFixed(2)} SLC (Total: ${custoTotalSC.toFixed(2)} SC) e subiu no Ranking!`;
+        let msgSucesso = `🎉 Muito obrigado por fortalecer a Pool da SolidCoin! Você adicionou +${qtdAtivo} ${par} e +${parteSlcPool.toFixed(2)} SLC (Total: ${custoTotalSC.toFixed(2)} SC) e subiu no Ranking!`;
         if (resultadoMeta.metaBatidaAgora) {
             msgSucesso += `\n\n🏆 META ATINGIDA! O sistema acabou de pagar automaticamente ${resultadoMeta.totalPagoSC.toFixed(2)} SC em recompensas para todos os ${resultadoMeta.totalApoiadoresPremiados} apoiadores da Pool!`;
         }
@@ -5321,29 +5451,45 @@ app.post('/api/pool/contribuir-saldo', checkAuthenticated, exigirLoginCompleto, 
     }
 });
 
-// Opção 2: Usuário transfere CELO diretamente via MetaMask para a carteira do projeto (0x414589C91d29AAe97402885Ce9D8977eF0b9F67B)
+// Opção 2: Usuário transfere CELO ou USDC (rede Celo) via MetaMask para a
+// carteira do projeto (0x414589C91d29AAe97402885Ce9D8977eF0b9F67B).
+// §90: body.par = 'CELO' (padrão) ou 'USDC'.
 app.post('/api/pool/contribuir-metamask', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
-        const { quantidadeCelo, txHash } = req.body;
-        const qtdCelo = parseFloat(quantidadeCelo);
+        const par = req.body.par === 'USDC' ? 'USDC' : 'CELO';
+        const { txHash } = req.body;
+        const qtdAtivo = parseFloat(par === 'USDC'
+            ? (req.body.quantidadeUsdc !== undefined ? req.body.quantidadeUsdc : req.body.quantidade)
+            : req.body.quantidadeCelo);
 
-        if (isNaN(qtdCelo) || qtdCelo <= 0 || !txHash) {
+        if (isNaN(qtdAtivo) || qtdAtivo <= 0 || !txHash) {
             return res.status(400).json({ sucesso: false, mensagem: "Dados da transação MetaMask inválidos." });
         }
 
         const [pool, cotacaoCelo, scRate, user] = await Promise.all([
-            obterOuCriarPool(),
+            obterOuCriarPool(par),
             obterCotacaoCeloTempoReal(),
             getSCRate(),
             User.findById(req.session.user.id)
         ]);
 
-        if (!cotacaoCeloServeParaOperacao(cotacaoCelo)) {
-            return res.status(503).json({ sucesso: false, mensagem: "A cotação do CELO está indisponível ou desatualizada agora. Tente registrar de novo em alguns instantes; nada foi somado à Pool." });
+        let slcPorAtivo;
+        if (par === 'USDC') {
+            const usdBrl = await obterUsdBrlParaOperacao();
+            if (!usdBrl) {
+                return res.status(503).json({ sucesso: false, mensagem: "A cotação do dólar está indisponível ou desatualizada agora. Tente registrar de novo em alguns instantes; nada foi somado à Pool." });
+            }
+            slcPorAtivo = usdBrl * scRate;
+        } else {
+            if (!cotacaoCeloServeParaOperacao(cotacaoCelo)) {
+                return res.status(503).json({ sucesso: false, mensagem: "A cotação do CELO está indisponível ou desatualizada agora. Tente registrar de novo em alguns instantes; nada foi somado à Pool." });
+            }
+            slcPorAtivo = cotacaoCelo.brl * scRate;
         }
-        const slcEquivalente = parseFloat((qtdCelo * cotacaoCelo.brl * scRate).toFixed(2));
+        const slcEquivalente = parseFloat((qtdAtivo * slcPorAtivo).toFixed(2));
 
-        pool.celoAtual = parseFloat((pool.celoAtual + qtdCelo).toFixed(4));
+        if (par === 'USDC') pool.usdcAtual = parseFloat(((pool.usdcAtual || 0) + qtdAtivo).toFixed(4));
+        else pool.celoAtual = parseFloat((pool.celoAtual + qtdAtivo).toFixed(4));
         pool.slcAtual = parseFloat((pool.slcAtual + slcEquivalente).toFixed(2));
         pool.atualizadoEm = Date.now();
 
@@ -5351,8 +5497,10 @@ app.post('/api/pool/contribuir-metamask', checkAuthenticated, exigirLoginComplet
             userId: user._id,
             nomeUsuario: user.nome,
             emailUsuario: user.email,
-            metodo: 'MetaMask (CELO On-Chain)',
-            qtdCeloAdicionada: qtdCelo,
+            metodo: par === 'USDC' ? 'MetaMask (USDC On-Chain)' : 'MetaMask (CELO On-Chain)',
+            par,
+            qtdCeloAdicionada: par === 'CELO' ? qtdAtivo : 0,
+            qtdUsdcAdicionada: par === 'USDC' ? qtdAtivo : 0,
             qtdSlcAdicionada: slcEquivalente,
             totalScPagoPlataforma: slcEquivalente * 2,
             txHash: txHash,
@@ -5364,16 +5512,16 @@ app.post('/api/pool/contribuir-metamask', checkAuthenticated, exigirLoginComplet
             novaContribuicao.save(),
             new Transaction({
                 userId: user._id,
-                tipo: 'Liquidez Pool (MetaMask CELO)',
-                descricao: `Enviou +${qtdCelo} CELO para a Pool (Hash: ${txHash.slice(0, 10)}...)`,
+                tipo: par === 'USDC' ? 'Liquidez Pool (MetaMask USDC)' : 'Liquidez Pool (MetaMask CELO)',
+                descricao: `Enviou +${qtdAtivo} ${par} para a Pool (Hash: ${txHash.slice(0, 10)}...)`,
                 valor: 0
             }).save()
         ]);
 
         // Verifica imediatamente se essa contribuição via MetaMask fez a Pool bater a Meta!
-        const resultadoMeta = await verificarEPagarMetaPoolLiquidez();
+        const resultadoMeta = await verificarEPagarMetaPoolLiquidez(par);
 
-        let msgSucesso = `🎉 Transação confirmada! Seus +${qtdCelo} CELO foram somados à Pool de Liquidez Oficial e você entrou no Ranking de Apoiadores!`;
+        let msgSucesso = `🎉 Transação confirmada! Seus +${qtdAtivo} ${par} foram somados à Pool de Liquidez Oficial e você entrou no Ranking de Apoiadores!`;
         if (resultadoMeta.metaBatidaAgora) {
             msgSucesso += `\n\n🏆 META ATINGIDA! O sistema acabou de pagar automaticamente ${resultadoMeta.totalPagoSC.toFixed(2)} SC em recompensas para todos os ${resultadoMeta.totalApoiadoresPremiados} apoiadores da Pool!`;
         }
@@ -5387,16 +5535,22 @@ app.post('/api/pool/contribuir-metamask', checkAuthenticated, exigirLoginComplet
     }
 });
 
-// Rotas do Painel ADM para o CEO gerenciar a Pool, os Bônus de Recompensa e atualizar o Objetivo
+// Rotas do Painel ADM para o CEO gerenciar as Pools, os Bônus de Recompensa e
+// atualizar os Objetivos (§90: as duas pools, CELO/SLC e SLC/USDC)
 app.get('/api/admin/pool-detalhes', isAdmin, async (req, res) => {
     try {
-        const [pool, contribuicoes, cotacaoCelo] = await Promise.all([
-            obterOuCriarPool(),
-            PoolContribution.find({}).sort({ data: -1 }).limit(50),
+        const [pool, poolUsdc, contribuicoes, contribuicoesUsdc, cotacaoCelo] = await Promise.all([
+            obterOuCriarPool('CELO'),
+            obterOuCriarPool('USDC'),
+            PoolContribution.find(filtroContribuicoesPool('CELO')).sort({ data: -1 }).limit(50),
+            PoolContribution.find(filtroContribuicoesPool('USDC')).sort({ data: -1 }).limit(50),
             obterCotacaoCeloTempoReal()
         ]);
-        const ranking = await montarRankingPoolLiquidez(pool);
-        res.json({ sucesso: true, pool, contribuicoes, cotacaoCelo, ranking });
+        const [ranking, rankingUsdc] = await Promise.all([
+            montarRankingPoolLiquidez(pool),
+            montarRankingPoolLiquidez(poolUsdc)
+        ]);
+        res.json({ sucesso: true, pool, contribuicoes, cotacaoCelo, ranking, poolUsdc, contribuicoesUsdc, rankingUsdc });
     } catch (e) {
         res.status(500).json({ sucesso: false });
     }
@@ -5404,20 +5558,25 @@ app.get('/api/admin/pool-detalhes', isAdmin, async (req, res) => {
 
 app.post('/api/admin/pool-atualizar', isAdmin, async (req, res) => {
     try {
-        const { modo, celo, slc, metaCelo, estadoPool, tarifasGanhasBrl, percentualRecompensaMeta, bonusTop1, bonusTop2, bonusTop3 } = req.body;
-        const pool = await obterOuCriarPool();
+        const { modo, celo, usdc, slc, metaCelo, metaUsdc, estadoPool, tarifasGanhasBrl, percentualRecompensaMeta, bonusTop1, bonusTop2, bonusTop3 } = req.body;
+        const par = req.body.par === 'USDC' ? 'USDC' : 'CELO';
+        const pool = await obterOuCriarPool(par);
 
         if (modo === 'somar') {
-            const addCelo = parseFloat(celo) || 0;
+            const addAtivo = parseFloat(par === 'USDC' ? usdc : celo) || 0;
             const addSlc = parseFloat(slc) || 0;
-            pool.celoAtual = parseFloat((pool.celoAtual + addCelo).toFixed(4));
+            if (par === 'USDC') pool.usdcAtual = parseFloat(((pool.usdcAtual || 0) + addAtivo).toFixed(4));
+            else pool.celoAtual = parseFloat((pool.celoAtual + addAtivo).toFixed(4));
             pool.slcAtual = parseFloat((pool.slcAtual + addSlc).toFixed(2));
         } else if (modo === 'definir') {
-            if (celo !== undefined && celo !== '') pool.celoAtual = parseFloat(celo);
+            if (par === 'USDC') { if (usdc !== undefined && usdc !== '') pool.usdcAtual = parseFloat(usdc); }
+            else if (celo !== undefined && celo !== '') pool.celoAtual = parseFloat(celo);
             if (slc !== undefined && slc !== '') pool.slcAtual = parseFloat(slc);
         }
 
-        if (metaCelo !== undefined && metaCelo !== '' && parseFloat(metaCelo) > 0) {
+        if (par === 'USDC') {
+            if (metaUsdc !== undefined && metaUsdc !== '' && parseFloat(metaUsdc) > 0) pool.metaUsdc = parseFloat(metaUsdc);
+        } else if (metaCelo !== undefined && metaCelo !== '' && parseFloat(metaCelo) > 0) {
             pool.metaCelo = parseFloat(metaCelo);
         }
         if (percentualRecompensaMeta !== undefined && percentualRecompensaMeta !== '' && parseFloat(percentualRecompensaMeta) >= 0) {
@@ -5438,9 +5597,11 @@ app.post('/api/admin/pool-atualizar', isAdmin, async (req, res) => {
         await pool.save();
 
         // Caso o CEO tenha somado liquidez e atingido a meta, dispara o pagamento automático dos apoiadores!
-        const resultadoMeta = await verificarEPagarMetaPoolLiquidez();
+        const resultadoMeta = await verificarEPagarMetaPoolLiquidez(par);
 
-        let msgRetorno = "✅ Dados, recompensas e objetivos da Pool de Liquidez CELO / SLC atualizados com sucesso!";
+        let msgRetorno = par === 'USDC'
+            ? "✅ Dados, recompensas e objetivos da Pool de Liquidez SLC / USDC atualizados com sucesso!"
+            : "✅ Dados, recompensas e objetivos da Pool de Liquidez CELO / SLC atualizados com sucesso!";
         if (resultadoMeta.metaBatidaAgora) {
             msgRetorno += `\n\n🏆 META BATIDA! Foram pagos automaticamente ${resultadoMeta.totalPagoSC.toFixed(2)} SC do saldo do CEO para ${resultadoMeta.totalApoiadoresPremiados} apoiador(es)!`;
         }
@@ -15650,7 +15811,7 @@ function solidBotResponderPlataforma(mensagem) {
         return R("📈 **Mercado (FIIs & Ações):** na seção **Mercado (FIIs & Ações)** você compra cotas de fundos imobiliários e ações usando seu saldo SC. O preço da cota em reais é convertido pela **cotação atual da SolidCoin** (mostrada na própria tela, em SC = R$ 1,00), então o custo em SC acompanha a cotação do momento. Sua carteira fica listada na própria seção.\n\nDividendos, quando distribuídos pela administração, caem no seu saldo e aparecem no extrato. É investimento: valores podem variar, sem garantia de retorno.", 'ganhar');
     }
     if (tem('pool', 'liquidez')) {
-        return R("💧 **Pool de Liquidez CELO / SLC:** no card **Seu Saldo**, a Pool mostra a meta de **10.000 CELO**, a cotação e o **Ranking Top 10** de apoiadores. Você pode apoiar com saldo SC ou enviando CELO pela MetaMask.\n\nNa meta, a tela indica bônus de **+15% em SC** para os apoiadores e prêmios extras para o Top 3. Confira as condições exibidas na Pool antes de apoiar.", 'ganhar');
+        return R("💧 **Pools de Liquidez:** no card **Seu Saldo** há duas pools oficiais, cada uma com cotação, meta e **Ranking Top 10** próprios: **CELO / SLC** (meta de **10.000 CELO**) e **SLC / USDC** (meta de **500 USDC**, para quem já tem stablecoin na carteira). Você pode apoiar qualquer uma com saldo SC ou enviando o ativo pela MetaMask.\n\nNa meta de cada pool, a tela indica bônus de **+15% em SC** para os apoiadores dela e prêmios extras para o Top 3. Confira as condições exibidas na Pool antes de apoiar.", 'ganhar');
     }
     if (tem('links', 'parceria', 'parceiros', 'oportunidades')) {
         return R("🔗 **Links & Parcerias:** plataformas parceiras selecionadas pela administração, para você se cadastrar e aproveitar as vantagens de cada uma. O acesso à página de links custa **10 SC** (taxa única exibida na tela).\n\nToque em **Links & Parcerias (10 SC)**, pague a taxa e abra os links oficiais de cadastro.", 'ganhar');
@@ -16319,7 +16480,7 @@ async function setupInicial() {
                 await ceo.save();
             }
 
-            console.log("✅ Ecossistema SolidCoin + Pool de Liquidez CELO/SLC + Ranking e Recompensas Automáticas ativo!");
+            console.log("✅ Ecossistema SolidCoin + Pools de Liquidez CELO/SLC e SLC/USDC + Ranking e Recompensas Automáticas ativo!");
         }
     } catch (e) { console.error("Erro no setup inicial:", e); }
 }
