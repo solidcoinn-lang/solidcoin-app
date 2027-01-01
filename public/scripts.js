@@ -369,6 +369,44 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => { btn.textContent = '📋 Copiar código'; }, 2500);
         });
     });
+    // §93: arte do cartão (frente + verso) com nome e QR pessoal do dono.
+    const btnArteCartao = document.getElementById('btn-baixar-arte-cartao');
+    if (btnArteCartao) btnArteCartao.addEventListener('click', async () => {
+        const status = document.getElementById('arte-cartao-status');
+        const mostrar = (msg, erro) => {
+            if (!status) return;
+            status.textContent = msg;
+            status.style.color = erro ? '#ff6b6b' : '#00ff88';
+            status.style.display = 'block';
+        };
+        btnArteCartao.disabled = true;
+        mostrar('Gerando a arte do seu cartão…');
+        try {
+            for (const lado of ['frente', 'verso']) {
+                const res = await fetch('/api/nfc/cartao-arte/' + lado + '.png');
+                if (!res.ok) {
+                    let msg = 'Não foi possível gerar a arte do cartão.';
+                    try { const j = await res.json(); if (j.mensagem) msg = j.mensagem; } catch (e) {}
+                    throw new Error(msg);
+                }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'cartao-solidcoin-' + lado + '.png';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+                await new Promise(r => setTimeout(r, 600));
+            }
+            mostrar('✅ Frente e verso baixados! É só plotar ou imprimir no tamanho padrão de cartão.');
+        } catch (error) {
+            mostrar(error.message || 'Não foi possível gerar a arte do cartão.', true);
+        } finally {
+            btnArteCartao.disabled = false;
+        }
+    });
     const btnMeuQrValor = document.getElementById('btn-meu-qr-valor');
     if (btnMeuQrValor) btnMeuQrValor.addEventListener('click', () => {
         const valor = lerValorNfc(document.getElementById('meu-qr-valor')?.value);

@@ -1588,6 +1588,17 @@
                     <p class="meu-qr-status" role="status" aria-live="polite" style="color: #00ff88; font-weight: bold; margin: 10px 0 0; display: none;"></p>
                 </div>
 
+                <div class="card-box" style="background: linear-gradient(135deg, #141a10, #1d2413); border: 2px solid #d4af37; padding: 20px; border-radius: 12px; margin-top: 20px; text-align: center;">
+                    <h3 style="color: #d4af37; margin-top: 0;">🖨️ Arte do seu cartão para plotar</h3>
+                    <p style="color: #ccc; line-height: 1.55;">Baixe a <strong>frente e o verso</strong> do cartão já com o <strong>seu nome</strong> e o <strong>seu QR pessoal</strong> encaixados automaticamente, em tamanho padrão de cartão e alta resolução, prontos para plotar ou imprimir. O QR da arte é o seu de verdade: quem lê paga para a sua conta.</p>
+                    <button type="button" id="btn-baixar-arte-cartao" style="background: #d4af37; color: #000; border: none; padding: 14px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; min-height: 52px; font-size: 1.05em; width: 100%;">⬇️ Baixar arte do meu cartão (frente + verso)</button>
+                    <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
+                        <a href="/api/nfc/cartao-arte/frente.png" download style="flex: 1 1 140px; background: #222; color: #fff; border: 1px solid #777; padding: 12px; border-radius: 8px; text-decoration: none; font-weight: bold; min-height: 24px;">Baixar só a frente</a>
+                        <a href="/api/nfc/cartao-arte/verso.png" download style="flex: 1 1 140px; background: #222; color: #fff; border: 1px solid #777; padding: 12px; border-radius: 8px; text-decoration: none; font-weight: bold; min-height: 24px;">Baixar só o verso</a>
+                    </div>
+                    <p id="arte-cartao-status" role="status" aria-live="polite" style="color: #00ff88; font-weight: bold; margin: 10px 0 0; display: none;"></p>
+                </div>
+
                 <div style="background: #101820; border: 1px solid #335; border-radius: 12px; padding: 16px 18px; margin-top: 18px;">
                     <h3 style="color: #fff; margin-top: 0;">🔒 Segurança e limites</h3>
                     <ul style="color: #ccc; line-height: 1.55; padding-left: 22px; margin-bottom: 0;">

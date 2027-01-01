@@ -14509,6 +14509,431 @@ app.post('/api/qr/transferir', checkAuthenticated, exigirLoginCompleto, async (r
     }
 });
 
+
+// =========================================================================
+// §93 ARTE DO CARTÃO GERADA NA PLATAFORMA — frente e verso CR80 em PNG
+// 300 DPI (85,6 x 53,98 mm + sangria de 3 mm = 1082 x 708 px), já com o
+// nome do usuário e o QR pessoal REAL dele (§92) encaixados, prontos para
+// plotar/imprimir. Desenhado no servidor próprio, sem biblioteca de imagem
+// e sem serviço externo: rasterizador PNG mínimo + atlas de glifos Noto Sans
+// (services/cartaoFonte.js) + logo oficial (public/images/solidcoin-logo.png).
+// Só o dono baixa a própria arte (usuário vem da sessão, sem parâmetro de
+// id); sessão só-carteira recusada igual às outras rotas de dinheiro.
+// =========================================================================
+const zlibCartao = require('zlib');
+let cartaoFonteCache = null;
+let cartaoLogoCache = null;
+
+function decodificarPngCartao(buf) {
+    let pos = 8, largura = 0, altura = 0, bits = 8, tipoCor = 6, entrelacado = 0;
+    const idats = []; let paleta = null, trns = null;
+    while (pos + 8 <= buf.length) {
+        const tam = buf.readUInt32BE(pos), tipo = buf.toString('ascii', pos + 4, pos + 8);
+        const dados = buf.subarray(pos + 8, pos + 8 + tam);
+        if (tipo === 'IHDR') { largura = dados.readUInt32BE(0); altura = dados.readUInt32BE(4); bits = dados[8]; tipoCor = dados[9]; entrelacado = dados[12]; }
+        else if (tipo === 'IDAT') idats.push(dados);
+        else if (tipo === 'PLTE') paleta = dados;
+        else if (tipo === 'tRNS') trns = dados;
+        else if (tipo === 'IEND') break;
+        pos += 12 + tam;
+    }
+    if (!largura || bits !== 8 || entrelacado !== 0) return null;
+    const canais = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[tipoCor];
+    if (!canais) return null;
+    const bruto = zlibCartao.inflateSync(Buffer.concat(idats));
+    const passo = largura * canais;
+    const pixels = Buffer.alloc(passo * altura);
+    for (let y = 0; y < altura; y++) {
+        const filtro = bruto[y * (passo + 1)];
+        const linha = bruto.subarray(y * (passo + 1) + 1, (y + 1) * (passo + 1));
+        const saida = pixels.subarray(y * passo, (y + 1) * passo);
+        const anterior = y > 0 ? pixels.subarray((y - 1) * passo, y * passo) : null;
+        for (let x = 0; x < passo; x++) {
+            const a = x >= canais ? saida[x - canais] : 0;
+            const b = anterior ? anterior[x] : 0;
+            const c = (x >= canais && anterior) ? anterior[x - canais] : 0;
+            let v = linha[x];
+            if (filtro === 1) v = (v + a) & 255;
+            else if (filtro === 2) v = (v + b) & 255;
+            else if (filtro === 3) v = (v + ((a + b) >> 1)) & 255;
+            else if (filtro === 4) {
+                const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+                v = (v + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+            }
+            saida[x] = v;
+        }
+    }
+    const rgba = Buffer.alloc(largura * altura * 4);
+    for (let i = 0; i < largura * altura; i++) {
+        const s = i * canais, o = i * 4;
+        if (tipoCor === 6) { rgba[o] = pixels[s]; rgba[o + 1] = pixels[s + 1]; rgba[o + 2] = pixels[s + 2]; rgba[o + 3] = pixels[s + 3]; }
+        else if (tipoCor === 2) { rgba[o] = pixels[s]; rgba[o + 1] = pixels[s + 1]; rgba[o + 2] = pixels[s + 2]; rgba[o + 3] = 255; }
+        else if (tipoCor === 4) { rgba[o] = rgba[o + 1] = rgba[o + 2] = pixels[s]; rgba[o + 3] = pixels[s + 1]; }
+        else if (tipoCor === 3 && paleta) { const j = pixels[s] * 3; rgba[o] = paleta[j]; rgba[o + 1] = paleta[j + 1]; rgba[o + 2] = paleta[j + 2]; rgba[o + 3] = trns && pixels[s] < trns.length ? trns[pixels[s]] : 255; }
+        else { rgba[o] = rgba[o + 1] = rgba[o + 2] = pixels[s]; rgba[o + 3] = 255; }
+    }
+    return { largura, altura, rgba };
+}
+
+function carregarFonteCartao() {
+    if (cartaoFonteCache) return cartaoFonteCache;
+    const bruto = require('./services/cartaoFonte');
+    const fonte = {};
+    for (const peso of Object.keys(bruto)) {
+        const img = decodificarPngCartao(Buffer.from(bruto[peso].png, 'base64'));
+        fonte[peso] = { ...bruto[peso], alfa: img.rgba, atlasLargura: img.largura };
+    }
+    cartaoFonteCache = fonte;
+    return fonte;
+}
+
+function carregarLogoCartao() {
+    if (cartaoLogoCache) return cartaoLogoCache;
+    const img = decodificarPngCartao(fs.readFileSync(path.join(__dirname, 'public', 'images', 'solidcoin-logo.png')));
+    if (!img) return null;
+    let x0 = img.largura, y0 = img.altura, x1 = -1, y1 = -1;
+    for (let y = 0; y < img.altura; y++) for (let x = 0; x < img.largura; x++) {
+        if (img.rgba[(y * img.largura + x) * 4 + 3] > 8) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+    }
+    if (x1 < 0) { x0 = 0; y0 = 0; x1 = img.largura - 1; y1 = img.altura - 1; }
+    cartaoLogoCache = { ...img, x0, y0, recW: x1 - x0 + 1, recH: y1 - y0 + 1 };
+    return cartaoLogoCache;
+}
+
+const CARTAO_W = 1082, CARTAO_H = 708, CARTAO_BLEED = 35, CARTAO_SAFE = 71;
+const CARTAO_CORES = {
+    escuro: [4, 38, 26], escuro2: [8, 74, 46], ouro: [212, 175, 55],
+    ouroClaro: [240, 210, 110], creme: [248, 243, 222], suave: [190, 214, 196],
+    branco: [255, 255, 255], tintaQr: [10, 40, 28]
+};
+
+function novaTelaCartao() {
+    return { w: CARTAO_W, h: CARTAO_H, px: Buffer.alloc(CARTAO_W * CARTAO_H * 4, 255) };
+}
+function misturarCartao(tela, x, y, cor, alfa) {
+    if (x < 0 || y < 0 || x >= tela.w || y >= tela.h || alfa <= 0) return;
+    const o = (y * tela.w + x) * 4, a = Math.min(1, alfa);
+    tela.px[o] = Math.round(cor[0] * a + tela.px[o] * (1 - a));
+    tela.px[o + 1] = Math.round(cor[1] * a + tela.px[o + 1] * (1 - a));
+    tela.px[o + 2] = Math.round(cor[2] * a + tela.px[o + 2] * (1 - a));
+    tela.px[o + 3] = 255;
+}
+function fundoCartao(tela, c1, c2) {
+    for (let y = 0; y < tela.h; y++) {
+        const t = y / (tela.h - 1);
+        const cor = [0, 1, 2].map(i => Math.round(c1[i] + (c2[i] - c1[i]) * t));
+        for (let x = 0; x < tela.w; x++) {
+            const o = (y * tela.w + x) * 4;
+            tela.px[o] = cor[0]; tela.px[o + 1] = cor[1]; tela.px[o + 2] = cor[2]; tela.px[o + 3] = 255;
+        }
+    }
+    // brilho suave no canto superior direito + círculos concêntricos discretos
+    for (let y = 0; y < tela.h; y++) for (let x = 0; x < tela.w; x++) {
+        const dx = (x - tela.w * 0.85) / (tela.w * 0.55), dy = (y + tela.h * 0.25) / (tela.h * 0.8);
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 1) misturarCartao(tela, x, y, [58, 92, 52], 0.28 * (1 - d2));
+    }
+    const circulos = (cx, cy, r0, r1, passo, alfa) => {
+        for (let r = r0; r < r1; r += passo) {
+            const passos = Math.max(64, Math.floor(2 * Math.PI * r));
+            for (let i = 0; i < passos; i++) {
+                const ang = i / passos * 2 * Math.PI;
+                misturarCartao(tela, Math.round(cx + r * Math.cos(ang)), Math.round(cy + r * Math.sin(ang)), CARTAO_CORES.ouro, alfa);
+                misturarCartao(tela, Math.round(cx + (r + 1) * Math.cos(ang)), Math.round(cy + (r + 1) * Math.sin(ang)), CARTAO_CORES.ouro, alfa);
+            }
+        }
+    };
+    circulos(tela.w * 0.88, tela.h * 0.98, 120, 560, 72, 34 / 255);
+    circulos(tela.w * 0.02, tela.h * -0.05, 90, 420, 68, 26 / 255);
+}
+function distanciaSegmentoCartao(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1, comp2 = dx * dx + dy * dy || 1;
+    let t = ((px - x1) * dx + (py - y1) * dy) / comp2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function linhaCartao(tela, x1, y1, x2, y2, cor, espessura = 2, alfa = 1) {
+    const minX = Math.floor(Math.min(x1, x2) - espessura - 1), maxX = Math.ceil(Math.max(x1, x2) + espessura + 1);
+    const minY = Math.floor(Math.min(y1, y2) - espessura - 1), maxY = Math.ceil(Math.max(y1, y2) + espessura + 1);
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+        const d = distanciaSegmentoCartao(x, y, x1, y1, x2, y2);
+        const cobertura = Math.max(0, Math.min(1, espessura / 2 + 0.5 - d));
+        if (cobertura > 0) misturarCartao(tela, x, y, cor, alfa * cobertura);
+    }
+}
+function retanguloArredondadoCartao(tela, x0, y0, x1, y1, raio, cor, alfa = 1, contorno = 0) {
+    for (let y = Math.floor(y0) - 1; y <= Math.ceil(y1) + 1; y++) {
+        for (let x = Math.floor(x0) - 1; x <= Math.ceil(x1) + 1; x++) {
+            const qx = Math.max(x0 + raio - x, 0, x - (x1 - raio));
+            const qy = Math.max(y0 + raio - y, 0, y - (y1 - raio));
+            const fora = Math.hypot(qx, qy) - raio;
+            let cobertura;
+            if (contorno > 0) cobertura = Math.max(0, Math.min(1, contorno / 2 + 0.5 - Math.abs(fora + contorno / 2)));
+            else cobertura = Math.max(0, Math.min(1, 0.5 - fora));
+            if (cobertura > 0) misturarCartao(tela, x, y, cor, alfa * cobertura);
+        }
+    }
+}
+function circuloCartao(tela, cx, cy, r, cor, alfa = 1) {
+    for (let y = Math.floor(cy - r) - 1; y <= Math.ceil(cy + r) + 1; y++) {
+        for (let x = Math.floor(cx - r) - 1; x <= Math.ceil(cx + r) + 1; x++) {
+            const cobertura = Math.max(0, Math.min(1, r + 0.5 - Math.hypot(x - cx, y - cy)));
+            if (cobertura > 0) misturarCartao(tela, x, y, cor, alfa * cobertura);
+        }
+    }
+}
+function simboloNfcCartao(tela, cx, cy, escala = 1) {
+    circuloCartao(tela, cx, cy, 6 * escala, CARTAO_CORES.ouroClaro);
+    for (const r of [22, 40, 58]) {
+        const rr = r * escala, esp = Math.max(2, 7 * escala);
+        const passos = Math.max(32, Math.floor(rr * 2));
+        for (let i = 0; i <= passos; i++) {
+            const ang = (-52 + 104 * i / passos) * Math.PI / 180;
+            circuloCartao(tela, cx + rr * Math.cos(ang), cy + rr * Math.sin(ang), esp / 2, CARTAO_CORES.ouroClaro);
+        }
+    }
+}
+function larguraTextoCartao(texto, peso, tamanho, tracking = 0) {
+    const fonte = carregarFonteCartao()[peso];
+    const escala = tamanho / fonte.size;
+    let largura = 0;
+    for (const ch of texto) {
+        const g = fonte.glyphs[ch] || fonte.glyphs[' '];
+        largura += g.adv * escala + tracking;
+    }
+    return texto.length ? largura - tracking : 0;
+}
+function textoCartao(tela, texto, x, yBase, peso, tamanho, cor, opcoes = {}) {
+    const fonte = carregarFonteCartao()[peso];
+    const escala = tamanho / fonte.size;
+    const tracking = opcoes.tracking || 0;
+    let cursor = x;
+    const largura = larguraTextoCartao(texto, peso, tamanho, tracking);
+    if (opcoes.ancora === 'centro') cursor = x - largura / 2;
+    else if (opcoes.ancora === 'direita') cursor = x - largura;
+    for (const ch of texto) {
+        const g = fonte.glyphs[ch] || fonte.glyphs[' '];
+        if (ch !== ' ' && g.aw > 0 && g.ah > 0) {
+            const destinoX = cursor + g.x0 * escala, destinoY = yBase + g.y0 * escala;
+            const destinoW = g.aw * escala, destinoH = g.ah * escala;
+            for (let dy = 0; dy < Math.ceil(destinoH); dy++) {
+                for (let dx = 0; dx < Math.ceil(destinoW); dx++) {
+                    // amostragem bilinear do alfa do glifo
+                    const sx = g.ax + (dx + 0.5) / escala - 0.5;
+                    const sy = g.ay + (dy + 0.5) / escala - 0.5;
+                    const x0 = Math.floor(sx), y0 = Math.floor(sy);
+                    const fx = sx - x0, fy = sy - y0;
+                    let alfa = 0;
+                    for (const [ox, oy, pesoAmostra] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
+                        const ax = Math.max(g.ax, Math.min(g.ax + g.aw - 1, x0 + ox));
+                        const ay = Math.max(g.ay, Math.min(g.ay + g.ah - 1, y0 + oy));
+                        alfa += fonte.alfa[(ay * fonte.atlasLargura + ax) * 4] * pesoAmostra;
+                    }
+                    if (alfa > 2) misturarCartao(tela, Math.round(destinoX + dx), Math.round(destinoY + dy), cor, alfa / 255);
+                }
+            }
+        }
+        cursor += g.adv * escala + tracking;
+    }
+    return largura;
+}
+function textoAjustadoCartao(tela, texto, x, yBase, peso, tamanho, cor, larguraMax, opcoes = {}) {
+    let tam = tamanho;
+    while (tam > 11 && larguraTextoCartao(texto, peso, tam, opcoes.tracking || 0) > larguraMax) tam -= 1;
+    return textoCartao(tela, texto, x, yBase, peso, tam, cor, opcoes);
+}
+function desenharLogoCartao(tela, cx, cy, tamanho) {
+    const logo = carregarLogoCartao();
+    if (!logo) return;
+    const escala = Math.min(tamanho / logo.recW, tamanho / logo.recH);
+    const destinoW = Math.round(logo.recW * escala), destinoH = Math.round(logo.recH * escala);
+    const inicioX = Math.round(cx - destinoW / 2), inicioY = Math.round(cy - destinoH / 2);
+    for (let dy = 0; dy < destinoH; dy++) {
+        for (let dx = 0; dx < destinoW; dx++) {
+            // média da caixa de origem (redução) com alfa
+            const sx0 = logo.x0 + Math.floor(dx / escala), sx1 = Math.max(sx0 + 1, logo.x0 + Math.floor((dx + 1) / escala));
+            const sy0 = logo.y0 + Math.floor(dy / escala), sy1 = Math.max(sy0 + 1, logo.y0 + Math.floor((dy + 1) / escala));
+            let r = 0, g = 0, b = 0, a = 0, n = 0;
+            for (let sy = sy0; sy < Math.min(sy1, logo.y0 + logo.recH); sy++) {
+                for (let sx = sx0; sx < Math.min(sx1, logo.x0 + logo.recW); sx++) {
+                    const o = (sy * logo.largura + sx) * 4, alfa = logo.rgba[o + 3] / 255;
+                    r += logo.rgba[o] * alfa; g += logo.rgba[o + 1] * alfa; b += logo.rgba[o + 2] * alfa; a += alfa; n++;
+                }
+            }
+            if (n && a > 0.01) misturarCartao(tela, inicioX + dx, inicioY + dy, [r / a, g / a, b / a], a / n);
+        }
+    }
+}
+function molduraCartao(tela) {
+    retanguloArredondadoCartao(tela, CARTAO_SAFE - 14, CARTAO_SAFE - 14,
+        CARTAO_W - CARTAO_SAFE + 14, CARTAO_H - CARTAO_SAFE + 14, 26, CARTAO_CORES.ouro, 1, 2);
+    // marcas de corte discretas na sangria
+    const cor = [235, 225, 190], x0 = CARTAO_BLEED, y0 = CARTAO_BLEED;
+    const x1 = CARTAO_BLEED + 1011, y1 = CARTAO_BLEED + 638, comp = 22, vao = 7;
+    for (const [x, y, dx, dy] of [[x0, y0, -1, -1], [x1, y0, 1, -1], [x0, y1, -1, 1], [x1, y1, 1, 1]]) {
+        linhaCartao(tela, x + dx * vao, y, x + dx * (vao + comp), y, cor, 2);
+        linhaCartao(tela, x, y + dy * vao, x, y + dy * (vao + comp), cor, 2);
+    }
+}
+function nomeCartaoSeguro(nome) {
+    const fonte = carregarFonteCartao().bold;
+    return String(nome || 'SolidCoin').toUpperCase()
+        .split('').map(ch => fonte.glyphs[ch] ? ch : ' ').join('')
+        .replace(/\s+/g, ' ').trim() || 'SOLIDCOIN';
+}
+function desenharFrenteCartao(tela, nome, tokenQr) {
+    const C = CARTAO_CORES, SAFE = CARTAO_SAFE, W = CARTAO_W, H = CARTAO_H;
+    fundoCartao(tela, C.escuro2, C.escuro);
+    textoCartao(tela, 'SOLIDCOIN', SAFE + 6, SAFE + 46, 'extra', 52, C.ouroClaro, { tracking: 7 });
+    textoCartao(tela, 'CARTÃO FÍSICO OFICIAL', SAFE + 8, SAFE + 88, 'bold', 21, C.suave, { tracking: 5 });
+    simboloNfcCartao(tela, W - SAFE - 190, SAFE + 20, 0.85);
+    textoCartao(tela, 'NFC', W - SAFE - 6, SAFE + 36, 'extra', 34, C.ouroClaro, { tracking: 3, ancora: 'direita' });
+    textoCartao(tela, 'encoste para receber', W - SAFE - 6, SAFE + 80, 'regular', 19, C.suave, { ancora: 'direita' });
+
+    // halo dourado + logo original grande
+    for (let y = 150; y < 530; y++) for (let x = SAFE; x < SAFE + 380; x++) {
+        const d = Math.hypot(x - (SAFE + 188), y - 338) / 190;
+        if (d < 1) misturarCartao(tela, x, y, C.ouro, 0.16 * (1 - d));
+    }
+    desenharLogoCartao(tela, SAFE + 188, 338, 330);
+
+    // QR pessoal REAL do usuário, módulos inteiros para ler bem na câmera
+    const payload = montarPayloadQr(tokenQr, null);
+    const qr = QRCode.create(payload, { errorCorrectionLevel: 'M' });
+    const modulos = qr.modules.size, margem = 2;
+    const celula = Math.max(4, Math.floor(232 / (modulos + margem * 2)));
+    const qrTam = celula * (modulos + margem * 2);
+    const caixaW = qrTam + 20, caixaX = W - SAFE - caixaW, caixaY = 156;
+    retanguloArredondadoCartao(tela, caixaX, caixaY, caixaX + caixaW, caixaY + qrTam + 58, 20, C.branco);
+    const qrX = caixaX + 10, qrY = caixaY + 10;
+    for (let my = 0; my < modulos; my++) for (let mx = 0; mx < modulos; mx++) {
+        if (!qr.modules.data[my * modulos + mx]) continue;
+        const px0 = qrX + (mx + margem) * celula, py0 = qrY + (my + margem) * celula;
+        for (let y = py0; y < py0 + celula; y++) for (let x = px0; x < px0 + celula; x++) {
+            misturarCartao(tela, x, y, C.tintaQr, 1);
+        }
+    }
+    textoCartao(tela, 'QR PESSOAL', caixaX + caixaW / 2, caixaY + qrTam + 38, 'bold', 17, [10, 60, 40], { tracking: 1, ancora: 'centro' });
+    textoCartao(tela, 'aponte a câmera para pagar', caixaX + caixaW / 2, caixaY + qrTam + 84, 'regular', 18, C.suave, { ancora: 'centro' });
+
+    // nome real do usuário
+    const ny = 516;
+    textoCartao(tela, 'NOME DO USUÁRIO', SAFE + 8, ny + 18, 'bold', 18, C.ouro, { tracking: 4 });
+    textoAjustadoCartao(tela, nomeCartaoSeguro(nome), SAFE + 8, ny + 52, 'extra', 30, C.creme, 560, { tracking: 1 });
+    linhaCartao(tela, SAFE + 8, ny + 66, SAFE + 568, ny + 66, C.ouro, 2);
+
+    textoCartao(tela, 'CONSTRUA SEU MUNDO · MOVIMENTE A ECONOMIA · TRANSFORME VIDAS',
+        W / 2, H - SAFE - 8, 'bold', 19, C.ouroClaro, { tracking: 2, ancora: 'centro' });
+    molduraCartao(tela);
+}
+function desenharVersoCartao(tela) {
+    const C = CARTAO_CORES, SAFE = CARTAO_SAFE, W = CARTAO_W, H = CARTAO_H;
+    fundoCartao(tela, C.escuro, C.escuro2);
+    desenharLogoCartao(tela, SAFE + 40, SAFE + 22, 72);
+    textoCartao(tela, 'SOLIDCOIN', SAFE + 92, SAFE + 36, 'extra', 36, C.ouroClaro, { tracking: 5 });
+    simboloNfcCartao(tela, W - SAFE - 148, SAFE + 24, 0.72);
+    textoCartao(tela, 'NFC', W - SAFE - 6, SAFE + 32, 'extra', 28, C.ouroClaro, { tracking: 2, ancora: 'direita' });
+
+    let y = CARTAO_BLEED + 112;
+    textoCartao(tela, 'COMO USAR', SAFE + 6, y + 30, 'extra', 30, C.creme, { tracking: 4 });
+    const passos = [
+        ['1', 'Encoste o cartão no celular de quem vai pagar', 'ou mostre seu QR pessoal para a câmera.'],
+        ['2', 'Quem paga confere nome e valor na tela', 'e confirma o pagamento. Nada sai sem confirmação.'],
+        ['3', 'Pronto: o valor cai na sua conta SolidCoin', 'e aparece no extrato, com comprovante.']
+    ];
+    y += 56;
+    for (const [num, titulo, sub] of passos) {
+        circuloCartao(tela, SAFE + 29, y + 23, 23, C.ouro);
+        textoCartao(tela, num, SAFE + 29, y + 32, 'extra', 26, [8, 48, 32], { ancora: 'centro' });
+        textoAjustadoCartao(tela, titulo, SAFE + 72, y + 26, 'bold', 25, C.creme, W - SAFE * 2 - 84);
+        textoAjustadoCartao(tela, sub, SAFE + 72, y + 56, 'regular', 21, C.suave, W - SAFE * 2 - 84);
+        y += 72;
+    }
+    y += 6;
+    retanguloArredondadoCartao(tela, SAFE + 6, y, W - SAFE - 6, y + 92, 16, C.ouro, 1, 2);
+    textoAjustadoCartao(tela, 'Segurança: nunca compartilhe seu código NFC.', SAFE + 28, y + 38, 'bold', 22, C.ouroClaro, W - SAFE * 2 - 56);
+    textoAjustadoCartao(tela, 'O cartão só identifica quem recebe — quem paga sempre confirma antes.', SAFE + 28, y + 70, 'regular', 20, C.suave, W - SAFE * 2 - 56);
+
+    const fy = H - SAFE - 74;
+    textoCartao(tela, 'solidcoincommunity.com', SAFE + 6, fy + 24, 'bold', 24, C.creme);
+    textoCartao(tela, 'Telegram: t.me/comunidadesolidcoin', SAFE + 6, fy + 58, 'regular', 21, C.suave);
+    textoCartao(tela, '@solidcoinn', W - SAFE - 6, fy + 24, 'bold', 24, C.creme, { ancora: 'direita' });
+    textoCartao(tela, 'Código CEO123 = 250 SC', W - SAFE - 6, fy + 58, 'regular', 21, C.ouroClaro, { ancora: 'direita' });
+    molduraCartao(tela);
+}
+const CRC32_CARTAO = (() => {
+    const tabela = [];
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        tabela[n] = c >>> 0;
+    }
+    return buf => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < buf.length; i++) c = tabela[(c ^ buf[i]) & 255] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+    };
+})();
+function codificarPngCartao(tela) {
+    const bruto = Buffer.alloc((tela.w * 4 + 1) * tela.h);
+    for (let y = 0; y < tela.h; y++) {
+        bruto[y * (tela.w * 4 + 1)] = 0;
+        tela.px.copy(bruto, y * (tela.w * 4 + 1) + 1, y * tela.w * 4, (y + 1) * tela.w * 4);
+    }
+    const pedaco = (tipo, dados) => {
+        const cab = Buffer.alloc(8);
+        cab.writeUInt32BE(dados.length, 0); cab.write(tipo, 4, 'ascii');
+        const crc = Buffer.alloc(4);
+        crc.writeUInt32BE(CRC32_CARTAO(Buffer.concat([cab.subarray(4), dados])), 0);
+        return Buffer.concat([cab, dados, crc]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(tela.w, 0); ihdr.writeUInt32BE(tela.h, 4);
+    ihdr[8] = 8; ihdr[9] = 6; // 8 bits, RGBA
+    const phys = Buffer.alloc(9);
+    phys.writeUInt32BE(11811, 0); phys.writeUInt32BE(11811, 4); phys[8] = 1; // 300 DPI
+    return Buffer.concat([
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        pedaco('IHDR', ihdr), pedaco('pHYs', phys),
+        pedaco('IDAT', zlibCartao.deflateSync(bruto, { level: 9 })),
+        pedaco('IEND', Buffer.alloc(0))
+    ]);
+}
+async function gerarArteCartaoPng(lado, user) {
+    const tela = novaTelaCartao();
+    if (lado === 'frente') {
+        const token = await garantirCodigoQr(user);
+        desenharFrenteCartao(tela, user.nome, token);
+    } else {
+        desenharVersoCartao(tela);
+    }
+    return codificarPngCartao(tela);
+}
+
+app.get('/api/nfc/cartao-arte/:lado.png', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
+    try {
+        const lado = req.params.lado;
+        if (lado !== 'frente' && lado !== 'verso') {
+            return res.status(404).json({ sucesso: false, mensagem: 'Arte não encontrada. Baixe a frente ou o verso do seu cartão.' });
+        }
+        // Só a própria arte: o usuário vem da sessão, sem parâmetro de id.
+        const user = await User.findById(req.session.user.id);
+        if (!user) return res.status(404).json({ sucesso: false, mensagem: 'Conta não encontrada.' });
+        const png = await gerarArteCartaoPng(lado, user);
+        res.set({
+            'Content-Type': 'image/png',
+            'Content-Disposition': `attachment; filename="cartao-solidcoin-${lado}.png"`,
+            'Cache-Control': 'private, no-store'
+        });
+        res.send(png);
+    } catch (error) {
+        console.error('Arte do cartão:', error);
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao gerar a arte do seu cartão. Tente de novo.' });
+    }
+});
+
 app.post('/api/nfc/gerar-meu-token', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const user = await User.findById(req.session.user.id);
@@ -15857,7 +16282,7 @@ app.post('/api/admin/solidcred/limite', isAdmin, async (req, res) => {
 const SOLIDBOT_CATEGORIAS = [
     { id: 'conta', icone: '👤', nome: 'Conta e saldo', perguntas: ['Como me cadastro e ganho 250 SC?', 'Onde vejo meu saldo e extrato?', 'Como pego o comprovante de uma transação?', 'Como transfiro SC para outra pessoa?', 'Como recebo pelo meu QR pessoal?', 'Como compro SolidCoins via Pix?', 'Como deposito SC de outra carteira?', 'Por que parte do meu saldo está bloqueada?'] },
     { id: 'ganhar', icone: '🪙', nome: 'Ganhar SC', perguntas: ['Quais são os jeitos de ganhar SC?', 'Como funciona o staking?', 'Como funciona NFT, avatar e farm?', 'Como funciona o mercado de FIIs e ações?', 'O que é a Pool de Liquidez?', 'Como funciona a Pool SLC/USDC?', 'O que são os Links & Parcerias?', 'Como resgato rendimento na Celo (MetaMask)?'] },
-    { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'Como peço o cartão físico oficial?', 'O que são as Cédulas SolidCoin?'] },
+    { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'Como peço o cartão físico oficial?', 'Como baixo a arte do meu cartão?', 'O que são as Cédulas SolidCoin?'] },
     { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?', "Como funciona a represa e a caixa d'água?", 'Como extraio petróleo e refino gasolina?', 'O que é a Mina de Todos os Minérios?', 'Como funcionam os carros e a garagem?', 'Como importo itens de outros jogadores?', 'Quem são os comerciantes das encomendas?'] },
     { id: 'cred', icone: '🏦', nome: 'SolidCred (empréstimo)', perguntas: ['Como funciona o SolidCred?', 'O que é o score e como ele sobe?', 'Como consigo limite no SolidCred?', 'Como pago ou quito as parcelas?', 'Empréstimo para MiniPay: como funciona?'] },
     { id: 'saques', icone: '💸', nome: 'Saques e carteiras', perguntas: ['Como saco via Pix?', 'Como saco para a MiniPay?', 'Como salvo minha carteira?', 'Como entro pelo MiniPay?', 'Onde vejo o histórico dos meus saques?'] },
@@ -16001,9 +16426,12 @@ function solidBotResponderPlataforma(mensagem) {
     if (tem('resgatar gift', 'codigo gift', 'gift sc', 'codigo promocional', 'resgatar codigo')) {
         return R("🎟️ **Resgatar Gift SC:** ganhou um código promocional? No menu, toque em **Resgatar Gift SC**, cole o código e confirme: as moedas caem no seu saldo e aparecem no extrato.\n\nCódigo já usado ou inválido é recusado na hora, sem debitar nada.", 'usar');
     }
+    if (tem('arte do cartao', 'arte do meu cartao', 'baixar arte', 'baixo a arte', 'plotar', 'imprimir o cartao', 'imprimir cartao')) {
+        return R("🖨️ **Arte do seu cartão:** na seção **Tecnologia NFC**, toque em **Baixar arte do meu cartão (frente + verso)**. A plataforma gera as duas imagens já com o **seu nome** e o **seu QR pessoal** encaixados automaticamente, em tamanho padrão de cartão e alta resolução, prontas para plotar ou imprimir.\n\nTambém dá para baixar **só a frente** ou **só o verso** nos botões logo abaixo. O QR da arte é o seu de verdade: quem lê com a câmera paga para a sua conta, conferindo nome + valor antes de confirmar. Cada usuário só baixa a arte da própria conta.", 'usar');
+    }
     if (tem('nfc', 'maquininha', 'aproximacao', 'cartao fisico', 'cartao oficial', 'pedir cartao', 'peco o cartao', 'peço o cartão', 'status do pedido', 'codigo de recebimento', 'token de recebimento')) {
         if (tem('cartao', 'pedido') && !tem('pagar', 'cobrar', 'receber', 'ler')) {
-            return R("💳 **Cartão físico oficial:** na seção **Tecnologia NFC**, toque em pedir o cartão, confira o endereço de entrega e confirme: são **1.600 SC** descontados do seu saldo livre na hora. Nós gravamos e enviamos o cartão SolidCoin para a sua casa.\n\nO **status do pedido** fica visível na própria seção (pendente, depois concluído) — enquanto houver um pedido pendente, outro pedido é recusado **sem debitar nada**. Não há prazo fixo prometido de entrega; se o pedido for cancelado pela administração, o valor é estornado.\n\nO cartão é gravado com o **código atual da sua conta**, então sua tag/código de hoje continua valendo enquanto o cartão não chega. Guarde o cartão como dinheiro: quem aproxima o cartão pode receber da sua conta.", 'usar');
+            return R("💳 **Cartão físico oficial:** na seção **Tecnologia NFC**, toque em pedir o cartão, confira o endereço de entrega e confirme: são **1.600 SC** descontados do seu saldo livre na hora. Nós gravamos e enviamos o cartão SolidCoin para a sua casa.\n\nO **status do pedido** fica visível na própria seção (pendente, depois concluído) — enquanto houver um pedido pendente, outro pedido é recusado **sem debitar nada**. Não há prazo fixo prometido de entrega; se o pedido for cancelado pela administração, o valor é estornado.\n\nO cartão é gravado com o **código atual da sua conta**, então sua tag/código de hoje continua valendo enquanto o cartão não chega. Guarde o cartão como dinheiro: quem aproxima o cartão pode receber da sua conta.\n\nQuer plotar você mesmo? Na mesma seção, **Baixar arte do meu cartão** gera frente e verso já com seu nome e seu QR pessoal.", 'usar');
         }
         return R("💳 **Tecnologia NFC:** na seção **Tecnologia NFC** você paga e recebe SC por aproximação, usando seu **saldo livre** (o que está em liberação gradual não entra), com registro no extrato.\n\n**Receber:** digite o valor, toque em **Cobrar por Aproximação**, mostre o valor para quem vai pagar e aproxime o cartão/tag da pessoa do seu celular. A tela mostra **nome + valor** para você conferir antes de confirmar. **Pagar:** toque em **Ler Cartão e Enviar**, aproxime o cartão de quem recebe, digite o valor e confirme o **nome + valor** na tela. A leitura é uma vez só, com trava contra clique duplo.\n\nA leitura funciona no **Chrome de celular Android com NFC ligado**; no iPhone ou no computador você ainda gera seu **código de recebimento** grátis (com botão **Copiar**, para gravar numa tag própria — não compartilhe o código publicamente) e pede o **cartão físico oficial** por **1.600 SC**, com status do pedido visível na seção. Na mesma seção fica também o seu **QR pessoal de recebimento** (só para receber, sem e-mail/saldo): quem paga lê com a câmera ou cola o código e confirma nome + valor. Pergunte 'cartão físico' para os detalhes do pedido.", 'usar');
     }
