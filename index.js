@@ -5121,6 +5121,10 @@ async function processarAprovacaoPixPorTxId(txid_pago) {
 
 app.get('/', (req, res) => { res.sendFile(path.join(__dirname, 'public', 'index.html')); });
 
+// §85 MiniPay incremento 3: Termos + Privacidade dentro do app
+app.get('/termos', (req, res) => { res.sendFile(path.join(__dirname, 'public', 'termos.html')); });
+app.get('/privacidade', (req, res) => { res.sendFile(path.join(__dirname, 'public', 'privacidade.html')); });
+
 // =========================================================================
 // --- ROTA PÚBLICA QUE ENTREGA O JSON + IMAGEM DO BANCO PARA A BLOCKCHAIN ---
 // =========================================================================

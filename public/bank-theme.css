@@ -3024,6 +3024,8 @@ label { font-weight: 600; color: var(--bank-muted); }
 }
 #sec-solidworld .world-rodape-marca img { width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto; }
 #sec-solidworld .world-rodape-marca strong { color: #e6bd58; }
+#sec-solidworld .world-rodape-links { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; }
+#sec-solidworld .world-rodape-links a { color: #e6bd58; font-weight: bold; text-decoration: none; padding: 10px 2px; }
 #sec-solidworld .world-rodape-suporte {
     margin-left: auto; display: inline-flex; align-items: center;
     min-height: 44px; padding: 8px 16px; border-radius: 999px;
