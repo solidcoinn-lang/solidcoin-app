@@ -1503,45 +1503,89 @@
             <button class="voltar-btn" onclick="voltarMenu()">🔙 Voltar ao Menu Inicial</button>
             <div class="card" style="border-left: 5px solid #00cec9; background: linear-gradient(145deg, #0d1a1a, #1a2a24);">
                 <h2 style="color: #00cec9; margin-top: 0;">Tecnologia NFC SolidCoin</h2>
+                <p style="color: #ddd; line-height: 1.55; margin-top: 0;">Pague e receba <strong>SC por aproximação</strong>, usando o cartão ou a tag NFC de outro usuário da SolidCoin. O saldo não fica guardado no cartão: ele só identifica a conta, e o valor sai do <strong>saldo livre</strong> da plataforma, com registro no extrato dos dois.</p>
+                <div id="nfc-compatibilidade" style="background: #10251f; border: 1px solid #00cec9; border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; color: #d9fff8; line-height: 1.5;">
+                    <strong>Para ler um cartão:</strong> use um celular Android com NFC ligado e o Google Chrome. No iPhone ou no computador você ainda pode gerar seu código e pedir o cartão físico, mas a leitura por aproximação não funciona.
+                </div>
+
                 <div class="card-box" style="background: linear-gradient(135deg, #0f201d, #16302b); border: 2px solid #00cec9; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
-                    <h3 style="color: #00cec9; margin-top: 0; display: flex; align-items: center; gap: 8px;">
+                    <h3 style="color: #00cec9; margin-top: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         📥 Receber via NFC <span style="font-size: 0.6em; background: #00cec9; color: #000; padding: 2px 8px; border-radius: 4px;">Modo Maquininha</span>
                     </h3>
-                    <p style="font-size: 0.9em; color: #ccc;">Digite o valor da venda ou cobrança abaixo e encoste o Cartão NFC do cliente no seu celular para receber:</p>
+                    <ol style="color: #ccc; line-height: 1.55; padding-left: 22px; margin: 8px 0 14px;">
+                        <li>Digite o valor da venda ou cobrança.</li>
+                        <li>Toque em <strong>Cobrar por Aproximação</strong> e mostre o valor para quem vai pagar.</li>
+                        <li>A pessoa aproxima o cartão ou a tag dela do seu celular.</li>
+                        <li>Confira o <strong>nome e o valor</strong> na confirmação antes de concluir.</li>
+                    </ol>
+                    <label for="valor-cobrar-nfc" style="display: block; color: #d9fff8; font-weight: bold; margin-bottom: 6px;">Valor a cobrar (SC)</label>
                     <div style="display: flex; gap: 10px; margin-bottom: 10px;">
-                        <input type="number" id="valor-cobrar-nfc" placeholder="Valor a cobrar (Ex: 50 SC)" step="0.01" style="background: #081210; border: 1px solid #00cec9; color: #fff; padding: 12px; border-radius: 8px; width: 100%; font-size: 1.1em; font-weight: bold;">
+                        <input type="number" id="valor-cobrar-nfc" placeholder="Ex.: 50" min="0.01" step="0.01" inputmode="decimal" style="box-sizing: border-box; background: #081210; border: 1px solid #00cec9; color: #fff; padding: 12px; border-radius: 8px; width: 100%; font-size: 1.1em; font-weight: bold;">
                     </div>
-                    <button id="btn-cobrar-nfc" style="background: #00cec9; color: #000; font-weight: bold; border: none; padding: 14px 20px; border-radius: 8px; cursor: pointer; width: 100%; font-size: 1.05em; transition: 0.3s;">
+                    <button id="btn-cobrar-nfc" style="background: #00cec9; color: #000; font-weight: bold; border: none; padding: 14px 20px; border-radius: 8px; cursor: pointer; width: 100%; min-height: 48px; font-size: 1.05em; transition: 0.3s;">
                         📲 Cobrar por Aproximação
                     </button>
-                    <p id="status-cobrar-nfc" style="color: #00ff88; font-weight: bold; text-align: center; margin-top: 10px; display: none;"></p>
+                    <p id="status-cobrar-nfc" role="status" aria-live="polite" style="color: #00ff88; font-weight: bold; text-align: center; margin-top: 10px; display: none;"></p>
+                    <p style="color: #9fb8b2; font-size: 0.86em; line-height: 1.5; margin-bottom: 0;">Quem paga deve aproximar o cartão somente depois de ver e aceitar o valor. A confirmação final aparece nesta tela, na conta de quem está recebendo.</p>
                 </div>
+
                 <div class="card-box" style="background: linear-gradient(135deg, #111, #1a1a1a); border: 1px solid #d4af37; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
                     <h3 style="color: #d4af37; margin-top: 0;">💸 Pagar via NFC (Aproximar)</h3>
-                    <p style="font-size: 0.9em; color: #ccc;">Encoste seu celular no cartão ou tag de outro usuário para transferir SolidCoins livremente.</p>
-                    <button id="btn-ler-nfc" style="background: #d4af37; color: #000; font-weight: bold; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; width: 100%; font-size: 1em;">
+                    <ol style="color: #ccc; line-height: 1.55; padding-left: 22px; margin: 8px 0 14px;">
+                        <li>Toque em <strong>Ler Cartão e Enviar</strong>.</li>
+                        <li>Aproxime seu celular do cartão ou da tag de quem vai receber.</li>
+                        <li>Digite o valor e confira o <strong>nome de quem recebe</strong> antes de confirmar.</li>
+                    </ol>
+                    <button id="btn-ler-nfc" style="background: #d4af37; color: #000; font-weight: bold; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; width: 100%; min-height: 48px; font-size: 1em;">
                         📲 Ler Cartão e Enviar
                     </button>
-                    <p id="status-nfc" style="color: #00ff88; font-weight: bold; text-align: center; margin-top: 10px; display: none;"></p>
+                    <p id="status-nfc" role="status" aria-live="polite" style="color: #00ff88; font-weight: bold; text-align: center; margin-top: 10px; display: none;"></p>
                 </div>
+
                 <div class="card-box" style="background: #151515; border: 1px solid #333; padding: 20px; border-radius: 12px; margin-bottom: 10px;">
-                    <h3 style="color: #fff; margin-top: 0;">🏷️ Seu Token de Recebimento NFC</h3>
-                    <p style="font-size: 0.9em; color: #aaa;">Este é o seu código exclusivo. Você pode gravá-lo no app <strong>NFC Tools</strong> em qualquer adesivo ou tag NFC própria:</p>
-                    <div style="background: #0a0a0a; padding: 12px; border-radius: 8px; border: 1px dashed #555; text-align: center; margin-bottom: 15px;">
-                        <strong id="meu-token-nfc" style="color: #00cec9; font-size: 1.3em; letter-spacing: 2px;">Não gerado</strong>
-                        <button id="btn-gerar-token-nfc" style="display: none; background: #333; color: #fff; border: 1px solid #777; padding: 6px 12px; border-radius: 4px; margin: 10px auto 0 auto; cursor: pointer; font-size: 0.85em;">
-                            ⚡ Gerar Meu Token Grátis
-                        </button>
+                    <h3 style="color: #fff; margin-top: 0;">🏷️ Seu código NFC para receber</h3>
+                    <p style="font-size: 0.9em; color: #ccc; line-height: 1.55;">Este código identifica a sua conta. Você pode gravá-lo com o app <strong>NFC Tools</strong> em um adesivo ou tag NFC própria. Gerar o código é <strong>grátis</strong>.</p>
+                    <div style="background: #0a0a0a; padding: 12px; border-radius: 8px; border: 1px dashed #555; text-align: center; margin-bottom: 12px;">
+                        <strong id="meu-token-nfc" style="color: #00cec9; font-size: 1.3em; letter-spacing: 2px; overflow-wrap: anywhere;">Não gerado</strong>
+                        <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px;">
+                            <button id="btn-gerar-token-nfc" style="display: none; background: #00cec9; color: #000; border: none; padding: 10px 14px; border-radius: 6px; cursor: pointer; font-size: 0.9em; font-weight: bold; min-height: 44px;">
+                                ⚡ Gerar Meu Código Grátis
+                            </button>
+                            <button id="btn-copiar-token-nfc" type="button" style="display: none; background: #333; color: #fff; border: 1px solid #777; padding: 10px 14px; border-radius: 6px; cursor: pointer; font-size: 0.9em; min-height: 44px;">
+                                📋 Copiar código
+                            </button>
+                        </div>
                     </div>
-                    <hr style="border: 0; border-top: 1px solid #222; margin: 15px 0;">
-                    <h4 style="color: #d4af37; margin: 0 0 5px 0;">💳 Prefere o Cartão Black Exclusivo?</h4>
-                    <p style="font-size: 0.85em; color: #888; margin-bottom: 10px;">Nós gravamos e enviamos o cartão de PVC oficial para sua casa. <strong style="color: #d4af37;">Emissão: 1.600 SC</strong></p>
+                    <p style="background: #2a2110; border: 1px solid #d4af37; border-radius: 8px; color: #ffe9a8; font-size: 0.88em; line-height: 1.5; padding: 10px 12px;"><strong>Cuide do seu código e do seu cartão:</strong> não publique foto do código nem compartilhe o código com desconhecidos. Ele é a identificação da sua conta nas cobranças por aproximação.</p>
+                    <hr style="border: 0; border-top: 1px solid #222; margin: 18px 0;">
+                    <h4 style="color: #d4af37; margin: 0 0 5px 0; font-size: 1.05em;">💳 Prefere o cartão físico oficial?</h4>
+                    <p style="font-size: 0.92em; color: #ccc; line-height: 1.55; margin-bottom: 10px;">Nós gravamos e enviamos o cartão SolidCoin para a sua casa. <strong style="color: #d4af37;">Emissão: 1.600 SC</strong>, descontados do seu saldo ao confirmar o pedido.</p>
+                    <ol style="color: #aaa; font-size: 0.9em; line-height: 1.55; padding-left: 22px; margin: 8px 0 14px;">
+                        <li>Preencha o endereço completo de entrega, com CEP.</li>
+                        <li>Confirme o pedido: os <strong>1.600 SC</strong> são descontados na hora e o pedido fica <strong>pendente</strong>.</li>
+                        <li>A equipe grava seu código no cartão e marca o pedido como enviado. A plataforma não informa um prazo fixo de entrega.</li>
+                        <li>Seu código atual continua valendo; o cartão chega gravado com ele.</li>
+                    </ol>
+                    <p id="nfc-pedido-status" role="status" aria-live="polite" style="display: none; background: #10251f; border: 1px solid #00cec9; border-radius: 8px; color: #d9fff8; line-height: 1.5; padding: 10px 12px;"></p>
                     <form id="form-solicitar-cartao">
-                        <textarea id="nfc-endereco" placeholder="Digite seu endereço completo com CEP para entrega..." required style="width: 100%; height: 60px; background: #222; border: 1px solid #444; color: #fff; padding: 10px; border-radius: 6px; margin-bottom: 10px;"></textarea>
-                        <button type="submit" style="background: #fff; color: #000; font-weight: bold; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; width: 100%;">
+                        <label for="nfc-endereco" style="display: block; color: #ddd; font-weight: bold; margin-bottom: 6px;">Endereço completo para entrega</label>
+                        <textarea id="nfc-endereco" placeholder="Rua, número, complemento, bairro, cidade, estado e CEP" required minlength="10" autocomplete="street-address" style="box-sizing: border-box; width: 100%; height: 72px; background: #222; border: 1px solid #444; color: #fff; padding: 10px; border-radius: 6px; margin-bottom: 10px;"></textarea>
+                        <button id="btn-solicitar-cartao" type="submit" style="background: #fff; color: #000; font-weight: bold; border: none; padding: 12px 15px; border-radius: 6px; cursor: pointer; width: 100%; min-height: 48px;">
                             Solicitar Cartão Oficial (Descontar 1.600 SC)
                         </button>
                     </form>
+                    <p style="color: #888; font-size: 0.85em; line-height: 1.5; margin-bottom: 0;">Confira o endereço antes de confirmar. Se o pedido for cancelado pela equipe, os 1.600 SC são estornados para a sua conta.</p>
+                </div>
+
+                <div style="background: #101820; border: 1px solid #335; border-radius: 12px; padding: 16px 18px; margin-top: 18px;">
+                    <h3 style="color: #fff; margin-top: 0;">🔒 Segurança e limites</h3>
+                    <ul style="color: #ccc; line-height: 1.55; padding-left: 22px; margin-bottom: 0;">
+                        <li>Confira <strong>nome e valor</strong> antes de confirmar qualquer pagamento ou cobrança.</li>
+                        <li>O NFC usa o <strong>saldo livre</strong>; a parte bloqueada pelo vesting de Sócio não entra no pagamento.</li>
+                        <li>Não há um limite próprio do NFC além do saldo livre disponível.</li>
+                        <li>Toda operação concluída aparece no extrato de quem pagou e de quem recebeu.</li>
+                        <li>Perdeu o cartão ou a tag? Fale com o suporte pelo Telegram o quanto antes.</li>
+                    </ul>
                 </div>
             </div>
         </div>

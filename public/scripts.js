@@ -67,118 +67,151 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnCobrarNfc = document.getElementById('btn-cobrar-nfc');
     const statusCobrarNfc = document.getElementById('status-cobrar-nfc');
     const btnGerarTokenNfc = document.getElementById('btn-gerar-token-nfc');
+    const btnCopiarTokenNfc = document.getElementById('btn-copiar-token-nfc');
+    const compatibilidadeNfc = document.getElementById('nfc-compatibilidade');
+    let leituraNfcEmAndamento = false;
+
+    const formatarScNfc = valor => Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const lerValorNfc = valor => {
+        const numero = Number(String(valor ?? '').trim().replace(',', '.'));
+        if (!Number.isFinite(numero) || numero <= 0 || Math.abs(numero * 100 - Math.round(numero * 100)) > 0.000001) return null;
+        return Math.round(numero * 100) / 100;
+    };
+    const mostrarStatusNfc = (elemento, texto, erro = false) => {
+        if (!elemento) return;
+        elemento.style.display = 'block';
+        elemento.style.color = erro ? '#ff8a8a' : '#00ff88';
+        elemento.textContent = texto;
+    };
+    const esconderStatusNfc = elemento => { if (elemento) elemento.style.display = 'none'; };
+
+    if (compatibilidadeNfc) {
+        if ('NDEFReader' in window) {
+            compatibilidadeNfc.innerHTML = '<strong>Leitura NFC disponível neste navegador.</strong> Mantenha o NFC do celular ligado e aproxime o cartão ou a tag quando a tela pedir.';
+        } else {
+            compatibilidadeNfc.innerHTML = '<strong>Para ler um cartão:</strong> use um celular Android com NFC ligado e o Google Chrome. Neste aparelho/navegador a leitura não está disponível, mas você ainda pode gerar seu código e pedir o cartão físico.';
+        }
+    }
+
+    async function identificarTokenNfc(token) {
+        const res = await fetch('/api/nfc/identificar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nfcToken: token })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'Cartão NFC não reconhecido.');
+        return data;
+    }
+
+    async function lerTokenNfcUmaVez(statusEl) {
+        if (!('NDEFReader' in window)) {
+            throw new Error('Seu navegador não suporta leitura NFC. Use o Google Chrome no Android e ligue o NFC.');
+        }
+        const ndef = new NDEFReader();
+        await ndef.scan();
+        mostrarStatusNfc(statusEl, 'Aguardando aproximação do cartão ou da tag...');
+        return await new Promise((resolve, reject) => {
+            const aoLer = ({ message }) => {
+                const decoder = new TextDecoder();
+                let tokenLido = '';
+                for (const record of message.records) {
+                    if (record.recordType === 'text') tokenLido = decoder.decode(record.data).trim().toUpperCase();
+                }
+                ndef.removeEventListener?.('reading', aoLer);
+                if (!tokenLido.startsWith('SOLID-')) reject(new Error('Cartão inválido! Este chip não pertence à SolidCoin.'));
+                else resolve(tokenLido);
+            };
+            ndef.addEventListener('reading', aoLer);
+        });
+    }
 
     if (btnCobrarNfc) {
         btnCobrarNfc.addEventListener('click', async () => {
-            const valorCobrar = document.getElementById('valor-cobrar-nfc').value;
-            if (!valorCobrar || isNaN(valorCobrar) || parseFloat(valorCobrar) <= 0) {
-                return alert("⚠️ Digite o valor que deseja cobrar antes de aproximar o cartão!");
-            }
+            if (leituraNfcEmAndamento) return;
+            const campoValor = document.getElementById('valor-cobrar-nfc');
+            const valorCobrar = lerValorNfc(campoValor?.value);
+            if (!valorCobrar) return alert('⚠️ Digite um valor válido, maior que zero e com no máximo duas casas decimais, antes de aproximar o cartão!');
 
-            if (!("NDEFReader" in window)) {
-                return alert("⚠️ Seu navegador não suporta leitura NFC. Use o Google Chrome no Android e ligue o NFC.");
-            }
-
+            leituraNfcEmAndamento = true;
+            btnCobrarNfc.disabled = true;
+            btnCobrarNfc.style.background = '#00ff88';
+            btnCobrarNfc.textContent = `⌛ Cobrando ${formatarScNfc(valorCobrar)} SC... Aproxime o cartão do cliente!`;
             try {
-                const ndef = new NDEFReader();
-                await ndef.scan();
-                
-                btnCobrarNfc.style.background = "#00ff88";
-                btnCobrarNfc.textContent = `⌛ Cobrando ${valorCobrar} SC... Aproxime o cartão do cliente!`;
-                if(statusCobrarNfc) {
-                    statusCobrarNfc.style.display = 'block';
-                    statusCobrarNfc.textContent = "Aguardando aproximação do cartão ou celular...";
+                const tokenLido = await lerTokenNfcUmaVez(statusCobrarNfc);
+                const identificado = await identificarTokenNfc(tokenLido);
+                if (identificado.proprio) throw new Error('Este é o seu próprio cartão. Aproxime o cartão de quem vai pagar.');
+                mostrarStatusNfc(statusCobrarNfc, `Cartão identificado: ${identificado.nome}. Confira a confirmação.`);
+                if (!confirm(`Confirmar cobrança de ${formatarScNfc(valorCobrar)} SC de ${identificado.nome}?\n\nConfira se a pessoa viu e aceitou este valor antes de aproximar o cartão.`)) {
+                    mostrarStatusNfc(statusCobrarNfc, 'Cobrança cancelada. Nada foi debitado.');
+                    return;
                 }
-
-                ndef.addEventListener("reading", async ({ message }) => {
-                    const decoder = new TextDecoder();
-                    let tokenLido = "";
-                    for (const record of message.records) {
-                        if (record.recordType === "text") tokenLido = decoder.decode(record.data);
-                    }
-
-                    if (!tokenLido.startsWith("SOLID-")) {
-                        alert("❌ Cartão inválido! Este chip não pertence à SolidCoin.");
-                        return;
-                    }
-
-                    btnCobrarNfc.textContent = "📲 Cobrar por Aproximação";
-                    btnCobrarNfc.style.background = "#00cec9";
-                    if(statusCobrarNfc) statusCobrarNfc.style.display = 'none';
-
-                    if (confirm(`Confirmar cobrança de ${valorCobrar} SC do cartão [${tokenLido}]?`)) {
-                        const res = await fetch('/api/nfc/cobrar-aproximacao', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ nfcTokenPagador: tokenLido, valor: valorCobrar })
-                        });
-                        const data = await res.json();
-                        alert(data.mensagem);
-                        if (data.sucesso) {
-                            document.getElementById('valor-cobrar-nfc').value = '';
-                            carregarDashboard(true);
-                            carregarExtrato();
-                        }
-                    }
+                const res = await fetch('/api/nfc/cobrar-aproximacao', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nfcTokenPagador: tokenLido, valor: valorCobrar })
                 });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'Não foi possível concluir a cobrança.');
+                mostrarStatusNfc(statusCobrarNfc, data.mensagem);
+                alert(data.mensagem);
+                if (campoValor) campoValor.value = '';
+                carregarDashboard(true);
+                carregarExtrato();
             } catch (error) {
-                alert("Erro ao ativar leitor NFC. Verifique as permissões do navegador.");
+                mostrarStatusNfc(statusCobrarNfc, error.message || 'Erro ao ativar o leitor NFC. Verifique o NFC e as permissões do navegador.', true);
+                alert(`❌ ${error.message || 'Erro ao ativar o leitor NFC. Verifique o NFC e as permissões do navegador.'}`);
+            } finally {
+                leituraNfcEmAndamento = false;
+                btnCobrarNfc.disabled = false;
+                btnCobrarNfc.style.background = '#00cec9';
+                btnCobrarNfc.textContent = '📲 Cobrar por Aproximação';
             }
         });
     }
 
     if (btnLerNfc) {
         btnLerNfc.addEventListener('click', async () => {
-            if (!("NDEFReader" in window)) {
-                return alert("⚠️ Seu navegador não suporta leitura NFC. Use o Google Chrome no Android.");
-            }
-
+            if (leituraNfcEmAndamento) return;
+            leituraNfcEmAndamento = true;
+            btnLerNfc.disabled = true;
+            btnLerNfc.style.background = '#00ff88';
+            btnLerNfc.textContent = '⌛ Aproxime o cartão SolidCoin de quem vai receber...';
             try {
-                const ndef = new NDEFReader();
-                await ndef.scan();
-                
-                btnLerNfc.style.background = "#00ff88";
-                btnLerNfc.textContent = "⌛ Aproxime o Cartão SolidCoin de quem vai receber...";
-                if(statusNfc) {
-                    statusNfc.style.display = 'block';
-                    statusNfc.textContent = "Buscando sinal NFC...";
+                const tokenLido = await lerTokenNfcUmaVez(statusNfc);
+                const identificado = await identificarTokenNfc(tokenLido);
+                if (identificado.proprio) throw new Error('Este é o seu próprio cartão. Aproxime o cartão de quem vai receber.');
+                mostrarStatusNfc(statusNfc, `Cartão identificado: ${identificado.nome}.`);
+                const valorDigitado = prompt(`✅ Cartão de ${identificado.nome} identificado!\n\nQuanto em SolidCoins (SC) você deseja transferir?`);
+                if (valorDigitado === null) {
+                    mostrarStatusNfc(statusNfc, 'Pagamento cancelado. Nada foi debitado.');
+                    return;
                 }
-
-                ndef.addEventListener("reading", async ({ message }) => {
-                    const decoder = new TextDecoder();
-                    let tokenLido = "";
-                    for (const record of message.records) {
-                        if (record.recordType === "text") tokenLido = decoder.decode(record.data);
-                    }
-
-                    if (!tokenLido.startsWith("SOLID-")) {
-                        alert("❌ Cartão inválido! Este chip não pertence ao ecossistema SolidCoin.");
-                        return;
-                    }
-
-                    btnLerNfc.textContent = "📲 Ler Cartão e Enviar";
-                    btnLerNfc.style.background = "#d4af37";
-                    if(statusNfc) statusNfc.style.display = 'none';
-
-                    const valor = prompt(`✅ Cartão SolidCoin Identificado (${tokenLido})!\n\nQuanto em SolidCoins (SC) você deseja transferir para este usuário?`);
-                    if (!valor || isNaN(valor) || parseFloat(valor) <= 0) return;
-
-                    if (confirm(`Confirmar transferência de ${valor} SC por aproximação?`)) {
-                        const res = await fetch('/api/nfc/transferir-aproximacao', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ nfcTokenDestino: tokenLido, valor: valor })
-                        });
-                        const data = await res.json();
-                        alert(data.mensagem);
-                        if (data.sucesso) {
-                            carregarDashboard(true);
-                            carregarExtrato();
-                        }
-                    }
+                const valor = lerValorNfc(valorDigitado);
+                if (!valor) throw new Error('Digite um valor válido, maior que zero e com no máximo duas casas decimais.');
+                if (!confirm(`Confirmar transferência de ${formatarScNfc(valor)} SC para ${identificado.nome}?`)) {
+                    mostrarStatusNfc(statusNfc, 'Pagamento cancelado. Nada foi debitado.');
+                    return;
+                }
+                const res = await fetch('/api/nfc/transferir-aproximacao', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nfcTokenDestino: tokenLido, valor })
                 });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'Não foi possível concluir o pagamento.');
+                mostrarStatusNfc(statusNfc, data.mensagem);
+                alert(data.mensagem);
+                carregarDashboard(true);
+                carregarExtrato();
             } catch (error) {
-                alert("Erro ao ativar o leitor NFC.");
+                mostrarStatusNfc(statusNfc, error.message || 'Erro ao ativar o leitor NFC. Verifique o NFC e as permissões do navegador.', true);
+                alert(`❌ ${error.message || 'Erro ao ativar o leitor NFC. Verifique o NFC e as permissões do navegador.'}`);
+            } finally {
+                leituraNfcEmAndamento = false;
+                btnLerNfc.disabled = false;
+                btnLerNfc.style.background = '#d4af37';
+                btnLerNfc.textContent = '📲 Ler Cartão e Enviar';
             }
         });
     }
@@ -186,45 +219,92 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnGerarTokenNfc) {
         btnGerarTokenNfc.addEventListener('click', async () => {
             try {
-                btnGerarTokenNfc.textContent = "⏳ Gerando...";
+                btnGerarTokenNfc.textContent = '⏳ Gerando...';
                 btnGerarTokenNfc.disabled = true;
-
                 const res = await fetch('/api/nfc/gerar-meu-token', { method: 'POST' });
-                const data = await res.json();
-                
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'Não foi possível gerar o código.');
                 alert(data.mensagem);
-                if (data.sucesso) {
-                    carregarDashboard(true);
-                } else {
-                    btnGerarTokenNfc.textContent = "⚡ Gerar Meu Token Grátis";
-                    btnGerarTokenNfc.disabled = false;
-                }
+                carregarDashboard(true);
             } catch (error) {
-                console.error("Erro no clique:", error);
-                alert("❌ Erro de conexão ao tentar gerar o token. Verifique o servidor.");
-                btnGerarTokenNfc.textContent = "⚡ Gerar Meu Token Grátis";
+                alert(`❌ ${error.message || 'Erro de conexão ao tentar gerar o código.'}`);
+            } finally {
+                btnGerarTokenNfc.textContent = '⚡ Gerar Meu Código Grátis';
                 btnGerarTokenNfc.disabled = false;
             }
         });
     }
 
+    if (btnCopiarTokenNfc) {
+        btnCopiarTokenNfc.addEventListener('click', async () => {
+            const token = document.getElementById('meu-token-nfc')?.textContent?.trim();
+            if (!token || token === 'Não gerado') return;
+            try {
+                await navigator.clipboard.writeText(token);
+                btnCopiarTokenNfc.textContent = '✅ Código copiado';
+            } catch (error) {
+                btnCopiarTokenNfc.textContent = 'Selecione e copie o código';
+            }
+            setTimeout(() => { btnCopiarTokenNfc.textContent = '📋 Copiar código'; }, 2500);
+        });
+    }
+
+    const atualizarStatusPedidoNfc = async () => {
+        const statusEl = document.getElementById('nfc-pedido-status');
+        const btnSolicitar = document.getElementById('btn-solicitar-cartao');
+        if (!statusEl) return;
+        try {
+            const res = await fetch('/api/nfc/meu-pedido');
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.sucesso || !data.pedido) {
+                statusEl.style.display = 'none';
+                if (btnSolicitar) btnSolicitar.disabled = false;
+                return;
+            }
+            const dataPedido = new Date(data.pedido.data).toLocaleDateString('pt-BR');
+            const textos = {
+                Pendente: `⏳ Pedido do cartão físico pendente desde ${dataPedido}. A equipe ainda vai gravar e enviar. Seu código atual continua valendo.`,
+                Concluido: `✅ Pedido do cartão físico marcado como gravado e enviado em ${dataPedido}.`,
+                Rejeitado: `Pedido anterior cancelado em ${dataPedido}. Se houve desconto, os 1.600 SC foram estornados.`
+            };
+            statusEl.textContent = textos[data.pedido.status] || `Status do pedido do cartão: ${data.pedido.status}.`;
+            statusEl.style.display = 'block';
+            if (btnSolicitar) {
+                btnSolicitar.disabled = data.pedido.status === 'Pendente';
+                btnSolicitar.textContent = data.pedido.status === 'Pendente'
+                    ? 'Pedido já pendente — aguarde o envio'
+                    : 'Solicitar Cartão Oficial (Descontar 1.600 SC)';
+            }
+        } catch (error) {
+            statusEl.style.display = 'none';
+        }
+    };
+
     const formNfc = document.getElementById('form-solicitar-cartao');
     if (formNfc) {
         formNfc.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const endereco = document.getElementById('nfc-endereco').value;
-            if (!confirm("Atenção: A emissão do Cartão NFC Exclusivo custa 1.600 SolidCoins, que serão descontados do seu saldo agora. Confirmar pedido?")) return;
-
-            const res = await fetch('/api/nfc/solicitar-cartao', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ endereco })
-            });
-            const data = await res.json();
-            alert(data.mensagem);
-            if (data.sucesso) {
+            const campoEndereco = document.getElementById('nfc-endereco');
+            const endereco = campoEndereco?.value?.trim() || '';
+            const btnSolicitar = document.getElementById('btn-solicitar-cartao');
+            if (endereco.length < 10) return alert('⚠️ Digite o endereço completo de entrega, com CEP.');
+            if (!confirm(`Confirmar o pedido do cartão físico oficial?\n\nEmissão: 1.600 SC, descontados do seu saldo agora.\nEndereço: ${endereco}\n\nO pedido ficará pendente até a equipe gravar e enviar o cartão.`)) return;
+            try {
+                if (btnSolicitar) { btnSolicitar.disabled = true; btnSolicitar.textContent = '⏳ Registrando pedido...'; }
+                const res = await fetch('/api/nfc/solicitar-cartao', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ endereco })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'Não foi possível registrar o pedido.');
+                alert(data.mensagem);
                 formNfc.reset();
                 carregarDashboard(true);
+                atualizarStatusPedidoNfc();
+            } catch (error) {
+                alert(`❌ ${error.message || 'Erro de conexão ao solicitar o cartão.'}`);
+                if (btnSolicitar) { btnSolicitar.disabled = false; btnSolicitar.textContent = 'Solicitar Cartão Oficial (Descontar 1.600 SC)'; }
             }
         });
     }
@@ -505,15 +585,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const meuTokenEl = document.getElementById('meu-token-nfc');
                 const btnGerarTokenEl = document.getElementById('btn-gerar-token-nfc');
+                const btnCopiarTokenEl = document.getElementById('btn-copiar-token-nfc');
                 if (meuTokenEl) {
                     if (data.usuario.nfcToken && data.usuario.nfcToken !== '') {
                         meuTokenEl.textContent = data.usuario.nfcToken;
                         if (btnGerarTokenEl) btnGerarTokenEl.style.display = 'none';
+                        if (btnCopiarTokenEl) btnCopiarTokenEl.style.display = 'inline-block';
                     } else {
                         meuTokenEl.textContent = "Não gerado";
                         if (btnGerarTokenEl) btnGerarTokenEl.style.display = 'inline-block';
+                        if (btnCopiarTokenEl) btnCopiarTokenEl.style.display = 'none';
                     }
                 }
+                atualizarStatusPedidoNfc();
 
                 if(data.usuario.codigoIndicacao && codigoIndicacaoEl) {
                     codigoIndicacaoEl.textContent = data.usuario.codigoIndicacao;

@@ -14383,56 +14383,93 @@ app.post('/api/indicacao/resgatar', checkAuthenticated, exigirLoginCompleto, asy
     } catch (error) { res.status(500).json({ sucesso: false }); }
 });
 
+const normalizarTokenNfc = token => String(token || '').trim().toUpperCase();
+const valorNfcValido = valor => {
+    const numero = Number(valor);
+    return Number.isFinite(numero) && numero > 0 && Math.abs(numero * 100 - Math.round(numero * 100)) < 0.000001
+        ? Math.round(numero * 100) / 100
+        : null;
+};
+const formatarScNfc = valor => Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 app.post('/api/nfc/gerar-meu-token', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const user = await User.findById(req.session.user.id);
         if (!user.nfcToken || user.nfcToken === '') {
             user.nfcToken = 'SOLID-' + crypto.randomBytes(4).toString('hex').toUpperCase();
             await user.save();
+            return res.json({ sucesso: true, token: user.nfcToken, mensagem: "Seu código NFC foi gerado! Guarde-o com cuidado e não compartilhe publicamente." });
         }
-        res.json({ sucesso: true, token: user.nfcToken, mensagem: "Seu Token NFC foi gerado!" });
-    } catch (error) { res.status(500).json({ sucesso: false }); }
+        res.json({ sucesso: true, token: user.nfcToken, mensagem: "Você já tem um código NFC. Ele continua o mesmo." });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao gerar o código NFC." }); }
+});
+
+app.post('/api/nfc/identificar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
+    try {
+        const token = normalizarTokenNfc(req.body?.nfcToken);
+        if (!token.startsWith('SOLID-')) return res.status(400).json({ sucesso: false, mensagem: "Cartão inválido! Este chip não pertence à SolidCoin." });
+        const dono = await User.findOne({ nfcToken: token }).select('nome');
+        if (!dono) return res.status(404).json({ sucesso: false, mensagem: "Cartão NFC não reconhecido." });
+        res.json({ sucesso: true, nome: dono.nome, proprio: dono._id.toString() === req.session.user.id.toString() });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao identificar o cartão NFC." }); }
+});
+
+app.get('/api/nfc/meu-pedido', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
+    try {
+        const pedido = await NfcOrder.findOne({ userId: req.session.user.id }).sort({ data: -1 }).select('status data').lean();
+        res.json({ sucesso: true, pedido: pedido ? { status: pedido.status, data: pedido.data } : null });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao consultar o pedido do cartão." }); }
 });
 
 app.post('/api/nfc/solicitar-cartao', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
-        const { endereco } = req.body;
-        if (!endereco || endereco.trim().length < 5) return res.status(400).json({ sucesso: false, mensagem: "Endereço inválido." });
+        const endereco = String(req.body?.endereco || '').trim();
+        if (endereco.length < 10) return res.status(400).json({ sucesso: false, mensagem: "Digite o endereço completo de entrega, com CEP." });
 
         const CUSTO_CARTAO = 1600;
         const user = await User.findById(req.session.user.id);
         const admin = await User.findOne({ email: ADMIN_EMAIL });
+        if (!admin) return res.status(500).json({ sucesso: false, mensagem: "Não foi possível registrar o pedido agora." });
 
-        if (user.saldo < CUSTO_CARTAO) return res.status(400).json({ sucesso: false, mensagem: "Saldo insuficiente." });
+        const pedidoPendente = await NfcOrder.findOne({ userId: user._id, status: 'Pendente' }).select('_id').lean();
+        if (pedidoPendente) return res.status(400).json({ sucesso: false, mensagem: "Você já tem um pedido de cartão físico pendente. Aguarde o envio antes de pedir outro; nada foi debitado." });
+        if (user.saldo < CUSTO_CARTAO) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente. A emissão custa ${formatarScNfc(CUSTO_CARTAO)} SC.` });
 
-        const tokenExclusivo = 'SOLID-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-        user.saldo -= CUSTO_CARTAO; admin.saldo += CUSTO_CARTAO; user.nfcToken = tokenExclusivo; 
+        // O cartão físico carrega o código que a conta já usa. Assim, uma tag
+        // atual não para de funcionar enquanto o pedido aguarda gravação/envio.
+        const tokenCartao = user.nfcToken || ('SOLID-' + crypto.randomBytes(4).toString('hex').toUpperCase());
+        user.saldo -= CUSTO_CARTAO; admin.saldo += CUSTO_CARTAO; user.nfcToken = tokenCartao;
 
-        const novoPedido = new NfcOrder({ userId: user._id, nomeUsuario: user.nome, emailUsuario: user.email, enderecoEntrega: endereco, nfcToken: tokenExclusivo, status: 'Pendente' });
+        const novoPedido = new NfcOrder({ userId: user._id, nomeUsuario: user.nome, emailUsuario: user.email, enderecoEntrega: endereco, nfcToken: tokenCartao, status: 'Pendente' });
 
         await Promise.all([
             user.save(), admin.save(), novoPedido.save(),
-            new Transaction({ userId: user._id, tipo: 'Emissão Cartão NFC', descricao: `Cartão SolidCoin Exclusivo`, valor: -CUSTO_CARTAO }).save(),
+            new Transaction({ userId: user._id, tipo: 'Emissão Cartão NFC', descricao: 'Cartão físico oficial SolidCoin', valor: -CUSTO_CARTAO }).save(),
             new Transaction({ userId: admin._id, tipo: 'Venda Cartão NFC', descricao: `Para ${user.nome}`, valor: CUSTO_CARTAO }).save()
         ]);
-        res.json({ sucesso: true, mensagem: "Cartão Solicitado com Sucesso!", novoSaldo: user.saldo });
-    } catch (error) { res.status(500).json({ sucesso: false }); }
+        res.json({ sucesso: true, mensagem: "Pedido registrado! Os 1.600 SC foram descontados e o pedido ficou pendente para gravação e envio. Seu código atual continua valendo.", novoSaldo: user.saldo });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao registrar o pedido do cartão." }); }
 });
 
 app.post('/api/nfc/transferir-aproximacao', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
-        const { nfcTokenDestino, valor } = req.body;
-        const valorNum = parseFloat(valor);
-        if (!nfcTokenDestino || !valorNum || valorNum <= 0) return res.status(400).json({ sucesso: false, mensagem: "Inválido." });
+        const tokenDestino = normalizarTokenNfc(req.body?.nfcTokenDestino);
+        const valorNum = valorNfcValido(req.body?.valor);
+        if (!tokenDestino.startsWith('SOLID-') || !valorNum) return res.status(400).json({ sucesso: false, mensagem: "Valor ou cartão inválido. Use um valor maior que zero, com no máximo duas casas decimais." });
 
         const remetente = await User.findById(req.session.user.id);
-        const destinatario = await User.findOne({ nfcToken: nfcTokenDestino });
+        const destinatario = await User.findOne({ nfcToken: tokenDestino });
 
         if (!destinatario) return res.status(404).json({ sucesso: false, mensagem: "Cartão NFC não reconhecido." });
-        if (remetente._id.toString() === destinatario._id.toString()) return res.status(400).json({ sucesso: false, mensagem: "Não pode enviar para si mesmo." });
-        
+        if (remetente._id.toString() === destinatario._id.toString()) return res.status(400).json({ sucesso: false, mensagem: "Este é o seu próprio cartão. Aproxime o cartão de quem vai receber." });
+
         const limiteDisponivel = await calcularLimiteSaque(remetente._id, remetente.saldo, remetente.email);
-        if (valorNum > limiteDisponivel) return res.status(400).json({ sucesso: false, mensagem: `Saldo bloqueado pelo vesting de Sócio. Disponível: ${limiteDisponivel.toFixed(2)} SC.` });
+        if (valorNum > limiteDisponivel) {
+            const mensagem = valorNum > remetente.saldo
+                ? `Saldo insuficiente. Seu saldo é ${formatarScNfc(remetente.saldo)} SC.`
+                : `Saldo livre insuficiente. Disponível para NFC: ${formatarScNfc(limiteDisponivel)} SC; a parte bloqueada pelo vesting não entra.`;
+            return res.status(400).json({ sucesso: false, mensagem });
+        }
 
         remetente.saldo -= valorNum; destinatario.saldo += valorNum;
 
@@ -14441,24 +14478,29 @@ app.post('/api/nfc/transferir-aproximacao', checkAuthenticated, exigirLoginCompl
             new Transaction({ userId: remetente._id, tipo: 'Pagamento NFC (Enviado)', descricao: `Aproximação para ${destinatario.nome}`, valor: -valorNum }).save(),
             new Transaction({ userId: destinatario._id, tipo: 'Recebimento NFC (Lido)', descricao: `Aproximação de ${remetente.nome}`, valor: valorNum }).save()
         ]);
-        res.json({ sucesso: true, mensagem: `Pagamento Concluído!`, novoSaldo: remetente.saldo });
-    } catch (error) { res.status(500).json({ sucesso: false }); }
+        res.json({ sucesso: true, mensagem: `Pagamento de ${formatarScNfc(valorNum)} SC para ${destinatario.nome} concluído!`, novoSaldo: remetente.saldo });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao concluir o pagamento NFC." }); }
 });
 
 app.post('/api/nfc/cobrar-aproximacao', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
-        const { nfcTokenPagador, valor } = req.body;
-        const valorNum = parseFloat(valor);
-        if (!nfcTokenPagador || !valorNum || valorNum <= 0) return res.status(400).json({ sucesso: false, mensagem: "Inválido." });
+        const tokenPagador = normalizarTokenNfc(req.body?.nfcTokenPagador);
+        const valorNum = valorNfcValido(req.body?.valor);
+        if (!tokenPagador.startsWith('SOLID-') || !valorNum) return res.status(400).json({ sucesso: false, mensagem: "Valor ou cartão inválido. Use um valor maior que zero, com no máximo duas casas decimais." });
 
         const recebedor = await User.findById(req.session.user.id);
-        const pagador = await User.findOne({ nfcToken: nfcTokenPagador });
+        const pagador = await User.findOne({ nfcToken: tokenPagador });
 
         if (!pagador) return res.status(404).json({ sucesso: false, mensagem: "Cartão NFC não reconhecido." });
-        if (recebedor._id.toString() === pagador._id.toString()) return res.status(400).json({ sucesso: false, mensagem: "Inválido." });
-        
+        if (recebedor._id.toString() === pagador._id.toString()) return res.status(400).json({ sucesso: false, mensagem: "Este é o seu próprio cartão. Aproxime o cartão de quem vai pagar." });
+
         const limiteDisponivel = await calcularLimiteSaque(pagador._id, pagador.saldo, pagador.email);
-        if (valorNum > limiteDisponivel) return res.status(400).json({ sucesso: false, mensagem: `Saldo insuficiente no cartão de ${pagador.nome} (moedas bloqueadas).` });
+        if (valorNum > limiteDisponivel) {
+            const mensagem = valorNum > pagador.saldo
+                ? `Saldo insuficiente no cartão de ${pagador.nome}.`
+                : `Saldo livre insuficiente no cartão de ${pagador.nome}. Disponível para NFC: ${formatarScNfc(limiteDisponivel)} SC.`;
+            return res.status(400).json({ sucesso: false, mensagem });
+        }
 
         pagador.saldo -= valorNum; recebedor.saldo += valorNum;
 
@@ -14467,8 +14509,8 @@ app.post('/api/nfc/cobrar-aproximacao', checkAuthenticated, exigirLoginCompleto,
             new Transaction({ userId: pagador._id, tipo: 'Pagamento NFC (Cobrado)', descricao: `Maquininha de ${recebedor.nome}`, valor: -valorNum }).save(),
             new Transaction({ userId: recebedor._id, tipo: 'Venda NFC (Recebido)', descricao: `De ${pagador.nome}`, valor: valorNum }).save()
         ]);
-        res.json({ sucesso: true, mensagem: `Venda Aprovada!`, novoSaldo: recebedor.saldo });
-    } catch (error) { res.status(500).json({ sucesso: false }); }
+        res.json({ sucesso: true, mensagem: `Venda aprovada! ${formatarScNfc(valorNum)} SC recebidos de ${pagador.nome}.`, novoSaldo: recebedor.saldo });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: "Erro ao concluir a cobrança NFC." }); }
 });
 
 app.post('/api/socio/assinar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
@@ -15697,13 +15739,13 @@ app.post('/api/admin/solidcred/limite', isAdmin, async (req, res) => {
 // na função própria (§66), sem mudança nas respostas do jogo.
 const SOLIDBOT_CATEGORIAS = [
     { id: 'conta', icone: '👤', nome: 'Conta e saldo', perguntas: ['Como me cadastro e ganho 250 SC?', 'Onde vejo meu saldo e extrato?', 'Como pego o comprovante de uma transação?', 'Como transfiro SC para outra pessoa?', 'Como compro SolidCoins via Pix?', 'Como deposito SC de outra carteira?', 'Por que parte do meu saldo está bloqueada?'] },
-    { id: 'ganhar', icone: '🪙', nome: 'Ganhar SC', perguntas: ['Quais são os jeitos de ganhar SC?', 'Como funciona o staking?', 'Como funciona NFT, avatar e farm?', 'Como funciona o mercado de FIIs e ações?', 'O que é a Pool de Liquidez?', 'O que são os Links & Parcerias?', 'Como resgato rendimento na Celo (MetaMask)?'] },
-    { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'O que são as Cédulas SolidCoin?'] },
+    { id: 'ganhar', icone: '🪙', nome: 'Ganhar SC', perguntas: ['Quais são os jeitos de ganhar SC?', 'Como funciona o staking?', 'Como funciona NFT, avatar e farm?', 'Como funciona o mercado de FIIs e ações?', 'O que é a Pool de Liquidez?', 'Como funciona a Pool SLC/USDC?', 'O que são os Links & Parcerias?', 'Como resgato rendimento na Celo (MetaMask)?'] },
+    { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'Como peço o cartão físico oficial?', 'O que são as Cédulas SolidCoin?'] },
     { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?', "Como funciona a represa e a caixa d'água?", 'Como extraio petróleo e refino gasolina?', 'O que é a Mina de Todos os Minérios?', 'Como funcionam os carros e a garagem?', 'Como importo itens de outros jogadores?', 'Quem são os comerciantes das encomendas?'] },
     { id: 'cred', icone: '🏦', nome: 'SolidCred (empréstimo)', perguntas: ['Como funciona o SolidCred?', 'O que é o score e como ele sobe?', 'Como consigo limite no SolidCred?', 'Como pago ou quito as parcelas?', 'Empréstimo para MiniPay: como funciona?'] },
     { id: 'saques', icone: '💸', nome: 'Saques e carteiras', perguntas: ['Como saco via Pix?', 'Como saco para a MiniPay?', 'Como salvo minha carteira?', 'Como entro pelo MiniPay?', 'Onde vejo o histórico dos meus saques?'] },
     { id: 'clube', icone: '💎', nome: 'Clube de Sócios e indicações', perguntas: ['Como funciona o Clube de Sócios?', 'Como ganho indicando amigos?', 'Como jogo o SolidCrush Saga?'] },
-    { id: 'ajuda', icone: '🆘', nome: 'Ajuda e suporte', perguntas: ['Ver todas as categorias', 'Como falo com o suporte?', 'Esqueci minha senha, e agora?'] }
+    { id: 'ajuda', icone: '🆘', nome: 'Ajuda e suporte', perguntas: ['Ver todas as categorias', 'Como falo com o suporte?', 'Esqueci minha senha, e agora?', 'Onde ficam os Termos e a Privacidade?'] }
 ];
 function solidBotMenuCategorias() {
     return {
@@ -15811,7 +15853,13 @@ function solidBotResponderPlataforma(mensagem) {
         return R("📈 **Mercado (FIIs & Ações):** na seção **Mercado (FIIs & Ações)** você compra cotas de fundos imobiliários e ações usando seu saldo SC. O preço da cota em reais é convertido pela **cotação atual da SolidCoin** (mostrada na própria tela, em SC = R$ 1,00), então o custo em SC acompanha a cotação do momento. Sua carteira fica listada na própria seção.\n\nDividendos, quando distribuídos pela administração, caem no seu saldo e aparecem no extrato. É investimento: valores podem variar, sem garantia de retorno.", 'ganhar');
     }
     if (tem('pool', 'liquidez')) {
-        return R("💧 **Pools de Liquidez:** no card **Seu Saldo** há duas pools oficiais, cada uma com cotação, meta e **Ranking Top 10** próprios: **CELO / SLC** (meta de **10.000 CELO**) e **SLC / USDC** (meta de **500 USDC**, para quem já tem stablecoin na carteira). Você pode apoiar qualquer uma com saldo SC ou enviando o ativo pela MetaMask.\n\nNa meta de cada pool, a tela indica bônus de **+15% em SC** para os apoiadores dela e prêmios extras para o Top 3. Confira as condições exibidas na Pool antes de apoiar.", 'ganhar');
+        if (tem('usdc', 'stablecoin', 'dolar', 'dólar')) {
+            return R("💧 **Pool SLC / USDC:** é a pool oficial para quem já tem **stablecoin** na carteira, ao lado da Pool CELO / SLC no card **Seu Saldo**. A meta dela é **500 USDC**, com **Ranking Top 10** próprio. A paridade segue a cotação oficial da plataforma (dólar do dia × SC por real), mostrada na tela.\n\nPara apoiar: digite quantos **USDC** quer colocar e escolha **Com Saldo SC (USDC + SLC)** — debita o equivalente em SC das duas partes — ou **Enviar USDC (MetaMask)**, enviando USDC da sua carteira na rede Celo. Se a cotação do dólar estiver indisponível ou velha, a operação é recusada **sem debitar nada**.\n\nAo bater a meta de 500 USDC, os apoiadores **desta pool** recebem bônus de **+15% em SC** e o Top 3 leva prêmios extras (1.000 / 500 / 250 SC). Apoiar a Pool CELO não conta para esta meta, e vice-versa. Confira as condições na tela antes de apoiar: prêmio só é pago ao bater a meta, sem garantia de ganho.", 'ganhar');
+        }
+        if (tem('celo')) {
+            return R("💧 **Pool CELO / SLC:** é a pool oficial no card **Seu Saldo**, com cotação do CELO em tempo real, paridade com a SLC e **Ranking Top 10** próprio. A meta dela é **10.000 CELO**.\n\nPara apoiar: digite quantos **CELO** quer colocar e escolha **Com Saldo SC (Celo + SLC)** — debita o equivalente em SC das duas partes — ou **Enviar CELO (MetaMask)**. Se a cotação estiver indisponível ou velha, a operação é recusada **sem debitar nada**.\n\nAo bater a meta de 10.000 CELO, os apoiadores **desta pool** recebem bônus de **+15% em SC** e o Top 3 leva prêmios extras (1.000 / 500 / 250 SC). A Pool SLC / USDC tem meta e ranking separados. Confira as condições na tela antes de apoiar: prêmio só é pago ao bater a meta, sem garantia de ganho.", 'ganhar');
+        }
+        return R("💧 **Pools de Liquidez:** no card **Seu Saldo** há duas pools oficiais, cada uma com cotação, meta e **Ranking Top 10** próprios: **CELO / SLC** (meta de **10.000 CELO**) e **SLC / USDC** (meta de **500 USDC**, para quem já tem stablecoin na carteira). Você pode apoiar qualquer uma com saldo SC ou enviando o ativo pela MetaMask.\n\nNa meta de cada pool, os apoiadores **daquela pool** recebem bônus de **+15% em SC** e o Top 3 leva prêmios extras (1.000 / 500 / 250 SC). Pergunte 'pool usdc' ou 'pool celo' para o passo a passo de cada uma. Confira as condições exibidas na Pool antes de apoiar: prêmio só é pago ao bater a meta, sem garantia de ganho.", 'ganhar');
     }
     if (tem('links', 'parceria', 'parceiros', 'oportunidades')) {
         return R("🔗 **Links & Parcerias:** plataformas parceiras selecionadas pela administração, para você se cadastrar e aproveitar as vantagens de cada uma. O acesso à página de links custa **10 SC** (taxa única exibida na tela).\n\nToque em **Links & Parcerias (10 SC)**, pague a taxa e abra os links oficiais de cadastro.", 'ganhar');
@@ -15833,8 +15881,11 @@ function solidBotResponderPlataforma(mensagem) {
     if (tem('resgatar gift', 'codigo gift', 'gift sc', 'codigo promocional', 'resgatar codigo')) {
         return R("🎟️ **Resgatar Gift SC:** ganhou um código promocional? No menu, toque em **Resgatar Gift SC**, cole o código e confirme: as moedas caem no seu saldo e aparecem no extrato.\n\nCódigo já usado ou inválido é recusado na hora, sem debitar nada.", 'usar');
     }
-    if (tem('nfc', 'maquininha', 'aproximacao', 'cartao black', 'token de recebimento')) {
-        return R("💳 **Tecnologia NFC:** na seção **Tecnologia NFC** seu celular vira maquininha: digite o valor e encoste o cartão/tag do cliente para **receber**, ou encoste seu celular no cartão de outro usuário para **pagar**.\n\nVocê também gera seu **token de recebimento** grátis (para gravar numa tag NFC própria) ou solicita o **Cartão Black** físico oficial por **1.600 SC**, enviado para sua casa.", 'usar');
+    if (tem('nfc', 'maquininha', 'aproximacao', 'cartao fisico', 'cartao oficial', 'pedir cartao', 'peco o cartao', 'peço o cartão', 'status do pedido', 'codigo de recebimento', 'token de recebimento')) {
+        if (tem('cartao', 'pedido') && !tem('pagar', 'cobrar', 'receber', 'ler')) {
+            return R("💳 **Cartão físico oficial:** na seção **Tecnologia NFC**, toque em pedir o cartão, confira o endereço de entrega e confirme: são **1.600 SC** descontados do seu saldo livre na hora. Nós gravamos e enviamos o cartão SolidCoin para a sua casa.\n\nO **status do pedido** fica visível na própria seção (pendente, depois concluído) — enquanto houver um pedido pendente, outro pedido é recusado **sem debitar nada**. Não há prazo fixo prometido de entrega; se o pedido for cancelado pela administração, o valor é estornado.\n\nO cartão é gravado com o **código atual da sua conta**, então sua tag/código de hoje continua valendo enquanto o cartão não chega. Guarde o cartão como dinheiro: quem aproxima o cartão pode receber da sua conta.", 'usar');
+        }
+        return R("💳 **Tecnologia NFC:** na seção **Tecnologia NFC** você paga e recebe SC por aproximação, usando seu **saldo livre** (o que está em liberação gradual não entra), com registro no extrato.\n\n**Receber:** digite o valor, toque em **Cobrar por Aproximação**, mostre o valor para quem vai pagar e aproxime o cartão/tag da pessoa do seu celular. A tela mostra **nome + valor** para você conferir antes de confirmar. **Pagar:** toque em **Ler Cartão e Enviar**, aproxime o cartão de quem recebe, digite o valor e confirme o **nome + valor** na tela. A leitura é uma vez só, com trava contra clique duplo.\n\nA leitura funciona no **Chrome de celular Android com NFC ligado**; no iPhone ou no computador você ainda gera seu **código de recebimento** grátis (com botão **Copiar**, para gravar numa tag própria — não compartilhe o código publicamente) e pede o **cartão físico oficial** por **1.600 SC**, com status do pedido visível na seção. Pergunte 'cartão físico' para os detalhes do pedido.", 'usar');
     }
     if (tem('cedula', 'marketplace')) {
         return R("💵 **Cédulas SolidCoin:** na seção **Cédulas SolidCoin** fica o marketplace de produtos da plataforma, organizado por categorias. Escolha o item, confira o preço em SC e confirme a compra com seu saldo.\n\nA compra aparece no seu extrato. Se o item que você procura não estiver listado, volte depois: o catálogo é atualizado pela administração.", 'usar');
@@ -15863,6 +15914,11 @@ function solidBotResponderPlataforma(mensagem) {
     }
     if (tem('indica', 'convid', 'amigo', 'meu codigo')) {
         return R("🤝 **Programa de Indicação:** na seção **Programa Indicação** fica seu código único. Quando um amigo se cadastra com ele, **vocês dois ganham 250 SC**. Se ele assinar um plano de sócio, você ainda ganha **5% de comissão** do plano.\n\nCompartilhe seu código ou o link de cadastro. Esqueceu de usar o código de alguém? Dá para inserir depois na mesma seção e os dois ganham.", 'clube');
+    }
+
+    // --- Termos e Privacidade ---
+    if (tem('termos', 'privacidade', 'politica de privacidade', 'regras da plataforma', 'dados pessoais', 'meus dados')) {
+        return R("📄 **Termos e Privacidade:** ficam no rodapé do jogo e da tela de entrada, e também direto nos endereços **solidcoincommunity.com/termos** e **solidcoincommunity.com/privacidade** — abrem sem precisar de login.\n\nOs **Termos de Uso** explicam em português simples as regras da plataforma e do SolidWorld: SC como moeda interna, saques, SolidCred, NFC e o cartão físico. A **Política de Privacidade** explica quais dados a SolidCoin guarda (nome, e-mail, carteira, saldo/extrato e progresso do jogo), para quê, e que **não vendemos dados**. O responsável pelo projeto está identificado nas duas páginas.", 'ajuda');
     }
 
     // --- Ajuda ---
@@ -16325,7 +16381,12 @@ app.post('/api/admin/processar-nfc', isAdmin, async (req, res) => {
         if (!order || order.status !== 'Pendente') return res.status(404).json({ sucesso: false });
 
         if (acao === 'aprovar') {
-            order.status = 'Concluido'; 
+            order.status = 'Concluido';
+            const donoCartao = await User.findById(order.userId);
+            if (donoCartao && donoCartao.nfcToken !== order.nfcToken) {
+                donoCartao.nfcToken = order.nfcToken;
+                await donoCartao.save();
+            }
             await order.save();
             res.json({ sucesso: true, mensagem: "Cartão marcado como Gravado e Enviado!" });
         } else {
