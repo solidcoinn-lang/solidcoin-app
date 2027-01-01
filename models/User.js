@@ -23,7 +23,13 @@ const UserSchema = new mongoose.Schema({
     indicadoPor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }, 
 
     // --- CAMPO: TECNOLOGIA NFC ---
-    nfcToken: { type: String, default: '' }, 
+    nfcToken: { type: String, default: '' },
+
+    // --- CAMPO: QR PESSOAL DE RECEBIMENTO (§92) ---
+    // Código separado do NFC: só identifica quem RECEBE. Quem lê o QR
+    // confirma nome + valor na própria conta; conhecer este código não
+    // permite debitar o dono (diferente do código NFC de cobrança).
+    qrRecebimentoToken: { type: String, unique: true, sparse: true, default: null },
 
     // --- CARTEIRA DE INVESTIMENTOS (FIIs e Ações) ---
     // Usamos o tipo 'Object' para permitir que o Mongoose aceite 

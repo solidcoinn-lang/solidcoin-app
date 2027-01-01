@@ -309,6 +309,224 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+
+    // --- LÓGICA: QR PESSOAL DE RECEBIMENTO (§92) ---
+    let meuQrPayload = '';
+    let qrDestinatario = null;
+    let qrPagamentoEmAndamento = false;
+    let qrCameraStream = null;
+    let qrCameraFrame = null;
+
+    const mostrarStatusMeuQr = (texto, erro = false) => {
+        document.querySelectorAll('.meu-qr-status').forEach(el => {
+            el.style.display = texto ? 'block' : 'none';
+            el.style.color = erro ? '#ff8a8a' : '#00ff88';
+            el.textContent = texto || '';
+        });
+    };
+    const mostrarStatusQrPagar = (texto, erro = false) => {
+        const el = document.getElementById('qr-pagar-status');
+        if (!el) return;
+        el.style.display = texto ? 'block' : 'none';
+        el.style.color = erro ? '#ff8a8a' : '#00ff88';
+        el.textContent = texto || '';
+    };
+    const carregarMeuQr = async (valor = null) => {
+        if (!document.querySelector('.meu-qr-svg')) return;
+        try {
+            const rota = valor ? `/api/qr/meu?valor=${encodeURIComponent(valor)}` : '/api/qr/meu';
+            const res = await fetch(rota);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'Não foi possível gerar seu QR pessoal.');
+            meuQrPayload = data.payload;
+            document.querySelectorAll('.meu-qr-svg').forEach(el => {
+                el.innerHTML = data.qrSvg;
+                const svg = el.querySelector('svg');
+                if (svg) { svg.style.width = '100%'; svg.style.height = 'auto'; svg.style.display = 'block'; }
+            });
+            document.querySelectorAll('.meu-qr-nome').forEach(el => { el.textContent = data.nome; });
+            document.querySelectorAll('.meu-qr-codigo').forEach(el => { el.textContent = data.codigo; });
+            document.querySelectorAll('.meu-qr-valor-info').forEach(el => {
+                el.textContent = data.valor ? `Cobrança de ${formatarScNfc(data.valor)} SC` : 'Valor livre — quem paga digita o valor';
+            });
+            mostrarStatusMeuQr(data.valor
+                ? `QR de cobrança pronto: ${formatarScNfc(data.valor)} SC. Mostre para quem vai pagar.`
+                : 'Seu QR pessoal está pronto para receber.');
+        } catch (error) {
+            mostrarStatusMeuQr(error.message || 'Não foi possível gerar seu QR pessoal.', true);
+        }
+    };
+
+    document.querySelectorAll('.btn-copiar-meu-qr').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (!meuQrPayload) return;
+            try {
+                await navigator.clipboard.writeText(meuQrPayload);
+                btn.textContent = '✅ Código copiado';
+            } catch (error) {
+                btn.textContent = 'Selecione e copie o código';
+            }
+            setTimeout(() => { btn.textContent = '📋 Copiar código'; }, 2500);
+        });
+    });
+    const btnMeuQrValor = document.getElementById('btn-meu-qr-valor');
+    if (btnMeuQrValor) btnMeuQrValor.addEventListener('click', () => {
+        const valor = lerValorNfc(document.getElementById('meu-qr-valor')?.value);
+        if (!valor) return mostrarStatusMeuQr('Digite um valor válido, maior que zero e com no máximo duas casas decimais.', true);
+        carregarMeuQr(valor);
+    });
+    const btnMeuQrSemValor = document.getElementById('btn-meu-qr-sem-valor');
+    if (btnMeuQrSemValor) btnMeuQrSemValor.addEventListener('click', () => {
+        const campo = document.getElementById('meu-qr-valor');
+        if (campo) campo.value = '';
+        carregarMeuQr();
+    });
+
+    const limparDestinatarioQr = () => {
+        qrDestinatario = null;
+        const box = document.getElementById('qr-destinatario-box');
+        if (box) box.style.display = 'none';
+    };
+    const campoCodigoQr = document.getElementById('qr-codigo-pagar');
+    if (campoCodigoQr) campoCodigoQr.addEventListener('input', limparDestinatarioQr);
+
+    async function identificarQrParaPagar(codigoBruto) {
+        const codigo = String(codigoBruto || '').trim();
+        if (!codigo) throw new Error('Leia o QR com a câmera ou cole o código de quem vai receber.');
+        const res = await fetch('/api/qr/identificar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codigo })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'QR não reconhecido.');
+        if (data.proprio) throw new Error('Este é o seu próprio QR. Leia o QR de quem vai receber; nada foi debitado.');
+        qrDestinatario = { codigo: data.codigo, nome: data.nome, valorEmbutido: data.valor || null };
+        const nomeEl = document.getElementById('qr-destinatario-nome');
+        const valorEl = document.getElementById('qr-valor-pagar');
+        const box = document.getElementById('qr-destinatario-box');
+        if (nomeEl) nomeEl.textContent = data.nome;
+        if (valorEl) {
+            valorEl.value = data.valor ? Number(data.valor).toFixed(2) : '';
+            valorEl.readOnly = !!data.valor;
+            valorEl.title = data.valor ? 'Valor já incluído neste QR de cobrança' : '';
+        }
+        if (box) box.style.display = 'block';
+        mostrarStatusQrPagar(data.valor
+            ? `QR identificado: ${data.nome}, cobrança de ${formatarScNfc(data.valor)} SC. Confira e confirme.`
+            : `QR identificado: ${data.nome}. Digite o valor e confira antes de confirmar.`);
+        return data;
+    }
+
+    const btnQrIdentificar = document.getElementById('btn-qr-identificar');
+    if (btnQrIdentificar) btnQrIdentificar.addEventListener('click', async () => {
+        try {
+            btnQrIdentificar.disabled = true;
+            await identificarQrParaPagar(campoCodigoQr?.value);
+        } catch (error) {
+            limparDestinatarioQr();
+            mostrarStatusQrPagar(error.message || 'QR não reconhecido.', true);
+        } finally { btnQrIdentificar.disabled = false; }
+    });
+
+    const btnQrPagar = document.getElementById('btn-qr-pagar');
+    if (btnQrPagar) btnQrPagar.addEventListener('click', async () => {
+        if (qrPagamentoEmAndamento) return;
+        if (!qrDestinatario) return mostrarStatusQrPagar('Identifique primeiro o QR de quem vai receber.', true);
+        const valor = lerValorNfc(document.getElementById('qr-valor-pagar')?.value);
+        if (!valor) return mostrarStatusQrPagar('Digite um valor válido, maior que zero e com no máximo duas casas decimais.', true);
+        if (!confirm(`Confirmar transferência de ${formatarScNfc(valor)} SC para ${qrDestinatario.nome}?`)) {
+            return mostrarStatusQrPagar('Transferência cancelada. Nada foi debitado.');
+        }
+        qrPagamentoEmAndamento = true;
+        btnQrPagar.disabled = true;
+        btnQrPagar.textContent = '⏳ Transferindo…';
+        try {
+            const codigoEnvio = qrDestinatario.valorEmbutido
+                ? `SOLIDCOIN:QR1:${qrDestinatario.codigo}?valor=${qrDestinatario.valorEmbutido.toFixed(2)}`
+                : qrDestinatario.codigo;
+            const res = await fetch('/api/qr/transferir', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ codigo: codigoEnvio, valor })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.sucesso) throw new Error(data.mensagem || 'Não foi possível concluir a transferência.');
+            mostrarStatusQrPagar(data.mensagem);
+            alert(data.mensagem);
+            if (campoCodigoQr) campoCodigoQr.value = '';
+            limparDestinatarioQr();
+            carregarDashboard(true);
+            carregarExtrato();
+        } catch (error) {
+            mostrarStatusQrPagar(error.message || 'Erro ao concluir a transferência por QR.', true);
+        } finally {
+            qrPagamentoEmAndamento = false;
+            btnQrPagar.disabled = false;
+            btnQrPagar.textContent = 'Confirmar transferência';
+        }
+    });
+
+    const pararCameraQr = () => {
+        if (qrCameraFrame) cancelAnimationFrame(qrCameraFrame);
+        qrCameraFrame = null;
+        if (qrCameraStream) qrCameraStream.getTracks().forEach(track => track.stop());
+        qrCameraStream = null;
+        const video = document.getElementById('qr-camera-video');
+        const btnParar = document.getElementById('btn-qr-camera-parar');
+        const btnCamera = document.getElementById('btn-qr-camera');
+        if (video) { video.pause(); video.srcObject = null; video.style.display = 'none'; }
+        if (btnParar) btnParar.style.display = 'none';
+        if (btnCamera) { btnCamera.disabled = false; btnCamera.textContent = '📷 Ler QR com a câmera'; }
+    };
+    const btnQrCameraParar = document.getElementById('btn-qr-camera-parar');
+    if (btnQrCameraParar) btnQrCameraParar.addEventListener('click', () => {
+        pararCameraQr();
+        mostrarStatusQrPagar('Câmera parada. Você também pode colar o código.');
+    });
+    const btnQrCamera = document.getElementById('btn-qr-camera');
+    if (btnQrCamera) btnQrCamera.addEventListener('click', async () => {
+        const video = document.getElementById('qr-camera-video');
+        const btnParar = document.getElementById('btn-qr-camera-parar');
+        try {
+            if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+                throw new Error('A leitura pela câmera não está disponível neste navegador. Cole o código de quem vai receber.');
+            }
+            const detector = new BarcodeDetector({ formats: ['qr_code'] });
+            qrCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            video.srcObject = qrCameraStream;
+            video.style.display = 'block';
+            if (btnParar) btnParar.style.display = 'block';
+            btnQrCamera.disabled = true;
+            btnQrCamera.textContent = '⌛ Aponte a câmera para o QR…';
+            await video.play();
+            mostrarStatusQrPagar('Aponte a câmera para o QR pessoal de quem vai receber.');
+            const procurar = async () => {
+                if (!qrCameraStream) return;
+                try {
+                    const codigos = await detector.detect(video);
+                    const lido = codigos?.find(c => c.rawValue)?.rawValue;
+                    if (lido) {
+                        pararCameraQr();
+                        if (campoCodigoQr) campoCodigoQr.value = lido;
+                        await identificarQrParaPagar(lido);
+                        return;
+                    }
+                } catch (error) {
+                    if (/QR|próprio|reconhecido/i.test(error.message || '')) {
+                        mostrarStatusQrPagar(error.message, true);
+                        return;
+                    }
+                }
+                qrCameraFrame = requestAnimationFrame(procurar);
+            };
+            procurar();
+        } catch (error) {
+            pararCameraQr();
+            mostrarStatusQrPagar(error.message || 'Não foi possível abrir a câmera. Cole o código de quem vai receber.', true);
+        }
+    });
+
     // --- LÓGICA WEB3: TRONLINK (SMART CONTRACT) ---
     const CONTRATO_SOLIDCOIN = "TEyHvpEwPVoVqBDVXKnLBJPQDU7ACoikjE"; 
     const ABI_SIMPLIFICADA = [{"inputs":[],"name":"claimRewards","outputs":[],"stateMutability":"nonpayable","type":"function"}];
@@ -598,6 +816,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
                 atualizarStatusPedidoNfc();
+                if (!meuQrPayload) carregarMeuQr();
 
                 if(data.usuario.codigoIndicacao && codigoIndicacaoEl) {
                     codigoIndicacaoEl.textContent = data.usuario.codigoIndicacao;

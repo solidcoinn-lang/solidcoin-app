@@ -8,6 +8,7 @@ const path = require("path");
 const crypto = require('crypto');
 const fs = require('fs');
 const EfiPay = require('sdk-node-apis-efi');
+const QRCode = require('qrcode'); // §92: QR gerado no servidor próprio, sem serviço externo
 const { OAuth2Client } = require('google-auth-library'); 
 
 // =========================================================================
@@ -14392,6 +14393,122 @@ const valorNfcValido = valor => {
 };
 const formatarScNfc = valor => Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+
+// =========================================================================
+// §92 QR PESSOAL DE RECEBIMENTO — transferir sem digitar e-mail.
+// Cada usuário tem um código próprio (separado do NFC): o QR só diz QUEM
+// recebe. Quem paga lê com a câmera ou cola o código, vê nome + valor e
+// confirma na própria conta. O payload não leva e-mail nem saldo, e o
+// código não serve para debitar o dono (só para receber).
+// Payload: SOLIDCOIN:QR1:SOLIDQR-XXXXXXXXXXXX[?valor=12.34]
+// =========================================================================
+const analisarCodigoQr = entrada => {
+    const bruto = String(entrada || '').trim().toUpperCase();
+    const achou = bruto.match(/SOLIDQR-([A-F0-9]{10,16})/);
+    if (!achou) return null;
+    let valor = null;
+    const valorNaQuery = bruto.match(/[?&]VALOR=([0-9]+(?:[.,][0-9]{1,2})?)/);
+    const valorNoFim = bruto.match(/SOLIDQR-[A-F0-9]{10,16}[:|]([0-9]+(?:[.,][0-9]{1,2})?)\s*$/);
+    const valorBruto = valorNaQuery?.[1] || valorNoFim?.[1] || null;
+    if (valorBruto !== null) {
+        valor = valorNfcValido(valorBruto.replace(',', '.'));
+        if (!valor) return { invalido: true };
+    }
+    return { token: 'SOLIDQR-' + achou[1], valor };
+};
+const montarPayloadQr = (token, valor) => 'SOLIDCOIN:QR1:' + token + (valor ? `?valor=${valor.toFixed(2)}` : '');
+async function garantirCodigoQr(user) {
+    if (user.qrRecebimentoToken) return user.qrRecebimentoToken;
+    for (let tentativa = 0; tentativa < 10; tentativa++) {
+        const token = 'SOLIDQR-' + crypto.randomBytes(6).toString('hex').toUpperCase();
+        const existe = await User.exists({ qrRecebimentoToken: token });
+        if (existe) continue;
+        user.qrRecebimentoToken = token;
+        try { await user.save(); return token; }
+        catch (e) { user.qrRecebimentoToken = null; if (tentativa === 9) throw e; }
+    }
+    throw new Error('Não foi possível gerar o código QR.');
+}
+const qrTransferenciasEmAndamento = new Set();
+
+app.get('/api/qr/meu', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
+    try {
+        let valor = null;
+        if (req.query.valor !== undefined && String(req.query.valor).trim() !== '') {
+            valor = valorNfcValido(String(req.query.valor).replace(',', '.'));
+            if (!valor) return res.status(400).json({ sucesso: false, mensagem: 'Valor inválido. Use um valor maior que zero, com no máximo duas casas decimais.' });
+        }
+        const user = await User.findById(req.session.user.id);
+        const token = await garantirCodigoQr(user);
+        const payload = montarPayloadQr(token, valor);
+        const qrSvg = await QRCode.toString(payload, {
+            type: 'svg', errorCorrectionLevel: 'M', margin: 2, width: 280,
+            color: { dark: '#07130d', light: '#ffffff' }
+        });
+        res.json({ sucesso: true, nome: user.nome, codigo: token, payload, valor, qrSvg });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: 'Erro ao gerar seu QR pessoal.' }); }
+});
+
+app.post('/api/qr/identificar', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
+    try {
+        const analisado = analisarCodigoQr(req.body?.codigo);
+        if (!analisado || analisado.invalido) return res.status(400).json({ sucesso: false, mensagem: 'QR inválido. Leia o QR pessoal SolidCoin ou cole o código completo.' });
+        const dono = await User.findOne({ qrRecebimentoToken: analisado.token }).select('nome');
+        if (!dono) return res.status(404).json({ sucesso: false, mensagem: 'QR não reconhecido. Confira se leu o QR pessoal de um usuário SolidCoin.' });
+        res.json({
+            sucesso: true, nome: dono.nome, codigo: analisado.token, valor: analisado.valor,
+            proprio: dono._id.toString() === req.session.user.id.toString()
+        });
+    } catch (error) { res.status(500).json({ sucesso: false, mensagem: 'Erro ao identificar o QR.' }); }
+});
+
+app.post('/api/qr/transferir', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
+    const remetenteId = String(req.session.user.id);
+    if (qrTransferenciasEmAndamento.has(remetenteId)) {
+        return res.status(409).json({ sucesso: false, mensagem: 'Já existe uma transferência por QR em andamento. Aguarde a confirmação; nada foi debitado de novo.' });
+    }
+    qrTransferenciasEmAndamento.add(remetenteId);
+    try {
+        const analisado = analisarCodigoQr(req.body?.codigo);
+        if (!analisado || analisado.invalido) return res.status(400).json({ sucesso: false, mensagem: 'QR inválido. Leia o QR pessoal SolidCoin ou cole o código completo.' });
+        const valorInformado = req.body?.valor === undefined || String(req.body.valor).trim() === ''
+            ? null : valorNfcValido(String(req.body.valor).replace(',', '.'));
+        if (req.body?.valor !== undefined && String(req.body.valor).trim() !== '' && !valorInformado) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Valor inválido. Use um valor maior que zero, com no máximo duas casas decimais.' });
+        }
+        if (analisado.valor && valorInformado && analisado.valor !== valorInformado) {
+            return res.status(400).json({ sucesso: false, mensagem: `Este QR já traz o valor de ${formatarScNfc(analisado.valor)} SC. Confira nome e valor e tente de novo; nada foi debitado.` });
+        }
+        const valorNum = analisado.valor || valorInformado;
+        if (!valorNum) return res.status(400).json({ sucesso: false, mensagem: 'Digite o valor da transferência.' });
+
+        const remetente = await User.findById(req.session.user.id);
+        const destinatario = await User.findOne({ qrRecebimentoToken: analisado.token });
+        if (!destinatario) return res.status(404).json({ sucesso: false, mensagem: 'QR não reconhecido. Confira se leu o QR pessoal de um usuário SolidCoin.' });
+        if (remetente._id.toString() === destinatario._id.toString()) {
+            return res.status(400).json({ sucesso: false, mensagem: 'Este é o seu próprio QR. Leia o QR de quem vai receber; nada foi debitado.' });
+        }
+        const limiteDisponivel = await calcularLimiteSaque(remetente._id, remetente.saldo, remetente.email);
+        if (valorNum > limiteDisponivel) {
+            const mensagem = valorNum > remetente.saldo
+                ? `Saldo insuficiente. Seu saldo é ${formatarScNfc(remetente.saldo)} SC. Nada foi debitado.`
+                : `Saldo livre insuficiente. Disponível para transferir: ${formatarScNfc(limiteDisponivel)} SC; a parte bloqueada pelo vesting não entra. Nada foi debitado.`;
+            return res.status(400).json({ sucesso: false, mensagem });
+        }
+        remetente.saldo -= valorNum; destinatario.saldo += valorNum;
+        await Promise.all([
+            remetente.save(), destinatario.save(),
+            new Transaction({ userId: remetente._id, tipo: 'Transferência QR Enviada', descricao: `QR pessoal para ${destinatario.nome}`, valor: -valorNum }).save(),
+            new Transaction({ userId: destinatario._id, tipo: 'Transferência QR Recebida', descricao: `QR pessoal de ${remetente.nome}`, valor: valorNum }).save()
+        ]);
+        res.json({ sucesso: true, mensagem: `Transferência de ${formatarScNfc(valorNum)} SC para ${destinatario.nome} concluída!`, novoSaldo: remetente.saldo });
+    } catch (error) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao concluir a transferência por QR.' });
+    } finally {
+        qrTransferenciasEmAndamento.delete(remetenteId);
+    }
+});
+
 app.post('/api/nfc/gerar-meu-token', checkAuthenticated, exigirLoginCompleto, async (req, res) => {
     try {
         const user = await User.findById(req.session.user.id);
@@ -15738,7 +15855,7 @@ app.post('/api/admin/solidcred/limite', isAdmin, async (req, res) => {
 // promessa de ganho/aprovação/saque instantâneo. O SolidWorld segue
 // na função própria (§66), sem mudança nas respostas do jogo.
 const SOLIDBOT_CATEGORIAS = [
-    { id: 'conta', icone: '👤', nome: 'Conta e saldo', perguntas: ['Como me cadastro e ganho 250 SC?', 'Onde vejo meu saldo e extrato?', 'Como pego o comprovante de uma transação?', 'Como transfiro SC para outra pessoa?', 'Como compro SolidCoins via Pix?', 'Como deposito SC de outra carteira?', 'Por que parte do meu saldo está bloqueada?'] },
+    { id: 'conta', icone: '👤', nome: 'Conta e saldo', perguntas: ['Como me cadastro e ganho 250 SC?', 'Onde vejo meu saldo e extrato?', 'Como pego o comprovante de uma transação?', 'Como transfiro SC para outra pessoa?', 'Como recebo pelo meu QR pessoal?', 'Como compro SolidCoins via Pix?', 'Como deposito SC de outra carteira?', 'Por que parte do meu saldo está bloqueada?'] },
     { id: 'ganhar', icone: '🪙', nome: 'Ganhar SC', perguntas: ['Quais são os jeitos de ganhar SC?', 'Como funciona o staking?', 'Como funciona NFT, avatar e farm?', 'Como funciona o mercado de FIIs e ações?', 'O que é a Pool de Liquidez?', 'Como funciona a Pool SLC/USDC?', 'O que são os Links & Parcerias?', 'Como resgato rendimento na Celo (MetaMask)?'] },
     { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'Como peço o cartão físico oficial?', 'O que são as Cédulas SolidCoin?'] },
     { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?', "Como funciona a represa e a caixa d'água?", 'Como extraio petróleo e refino gasolina?', 'O que é a Mina de Todos os Minérios?', 'Como funcionam os carros e a garagem?', 'Como importo itens de outros jogadores?', 'Quem são os comerciantes das encomendas?'] },
@@ -15826,8 +15943,11 @@ function solidBotResponderPlataforma(mensagem) {
     if (tem('saldo', 'quanto tenho', 'cotacao', 'quanto vale') && !tem('bloquead', 'vesting', 'livre')) {
         return R("👤 **Seu saldo:** fica no card **Seu Saldo** da tela inicial, em SC e o equivalente aproximado em reais pela cotação atual da plataforma. Logo abaixo aparece o **disponível para saque** (a parte 100% livre).\n\nO SC é um saldo só para tudo: jogos, staking, SolidCred, gift cards e saques usam o mesmo saldo. Toque no olho para esconder/mostrar o valor.", 'conta');
     }
+    if (tem('qr pessoal', 'meu qr', 'ler qr', 'escanear qr', 'codigo qr', 'qr code') && !tem('comprar', 'pix')) {
+        return R("▦ **Seu QR pessoal:** na seção **Transferir SC** (e também na **Tecnologia NFC**) fica o seu QR de recebimento, com seu nome e um código só seu — sem mostrar seu e-mail nem seu saldo. Mostre o QR para quem vai te pagar: a pessoa lê com a câmera ou cola seu código, confere **nome + valor** e confirma na conta dela.\n\nQuer cobrar um valor fechado? Digite o valor opcional e toque em **Gerar QR com valor**: quem lê já vê o valor preenchido. O QR só serve para **receber** — conhecer seu código não permite debitar sua conta. Para pagar alguém, use **Pagar pelo QR** na mesma seção; o e-mail continua como alternativa.", 'conta');
+    }
     if (tem('transferir', 'transfiro', 'transfere', 'transferencia', 'enviar sc', 'mandar sc', 'enviar para', 'pagar outra pessoa', 'doar')) {
-        return R("💸 **Transferir SC:** no menu, toque em **Transferir SC**, informe o **e-mail** da pessoa na plataforma e o valor, e confirme. O valor sai do seu saldo livre e cai no saldo dela, com registro no extrato dos dois.\n\nConfira o e-mail antes de enviar: transferência confirmada não volta sozinha. Para cobrar/pagar por aproximação, veja a **Tecnologia NFC**.", 'conta');
+        return R("💸 **Transferir SC:** no menu, toque em **Transferir SC**. O jeito mais rápido é **Pagar pelo QR**: leia o QR pessoal de quem vai receber com a câmera ou cole o código dela, confira **nome + valor** e confirme — sem digitar e-mail.\n\nSe preferir, o campo de **e-mail** continua logo abaixo. O valor sai do seu saldo livre e cai no saldo dela, com registro no extrato dos dois. Confira nome e valor antes de enviar: transferência confirmada não volta sozinha. Para cobrar/pagar por aproximação, veja a **Tecnologia NFC**.", 'conta');
     }
     if (tem('comprar solidcoin', 'compro solidcoin', 'comprar sc', 'compro sc', 'comprar moedas', 'recarregar saldo', 'compra rapida', 'comprar via pix', 'comprar com pix')) {
         return R("⚡ **Comprar SolidCoins via Pix:** no card **Seu Saldo**, em **Comprar SolidCoins via Pix** (a partir de **R$ 1,00**), digite o valor em reais, gere o QR Code e pague no seu banco. A tela mostra quantas SC você recebe pela cotação atual.\n\nDepois do pagamento confirmado, as moedas entram no seu saldo e aparecem no extrato.", 'conta');
@@ -15885,7 +16005,7 @@ function solidBotResponderPlataforma(mensagem) {
         if (tem('cartao', 'pedido') && !tem('pagar', 'cobrar', 'receber', 'ler')) {
             return R("💳 **Cartão físico oficial:** na seção **Tecnologia NFC**, toque em pedir o cartão, confira o endereço de entrega e confirme: são **1.600 SC** descontados do seu saldo livre na hora. Nós gravamos e enviamos o cartão SolidCoin para a sua casa.\n\nO **status do pedido** fica visível na própria seção (pendente, depois concluído) — enquanto houver um pedido pendente, outro pedido é recusado **sem debitar nada**. Não há prazo fixo prometido de entrega; se o pedido for cancelado pela administração, o valor é estornado.\n\nO cartão é gravado com o **código atual da sua conta**, então sua tag/código de hoje continua valendo enquanto o cartão não chega. Guarde o cartão como dinheiro: quem aproxima o cartão pode receber da sua conta.", 'usar');
         }
-        return R("💳 **Tecnologia NFC:** na seção **Tecnologia NFC** você paga e recebe SC por aproximação, usando seu **saldo livre** (o que está em liberação gradual não entra), com registro no extrato.\n\n**Receber:** digite o valor, toque em **Cobrar por Aproximação**, mostre o valor para quem vai pagar e aproxime o cartão/tag da pessoa do seu celular. A tela mostra **nome + valor** para você conferir antes de confirmar. **Pagar:** toque em **Ler Cartão e Enviar**, aproxime o cartão de quem recebe, digite o valor e confirme o **nome + valor** na tela. A leitura é uma vez só, com trava contra clique duplo.\n\nA leitura funciona no **Chrome de celular Android com NFC ligado**; no iPhone ou no computador você ainda gera seu **código de recebimento** grátis (com botão **Copiar**, para gravar numa tag própria — não compartilhe o código publicamente) e pede o **cartão físico oficial** por **1.600 SC**, com status do pedido visível na seção. Pergunte 'cartão físico' para os detalhes do pedido.", 'usar');
+        return R("💳 **Tecnologia NFC:** na seção **Tecnologia NFC** você paga e recebe SC por aproximação, usando seu **saldo livre** (o que está em liberação gradual não entra), com registro no extrato.\n\n**Receber:** digite o valor, toque em **Cobrar por Aproximação**, mostre o valor para quem vai pagar e aproxime o cartão/tag da pessoa do seu celular. A tela mostra **nome + valor** para você conferir antes de confirmar. **Pagar:** toque em **Ler Cartão e Enviar**, aproxime o cartão de quem recebe, digite o valor e confirme o **nome + valor** na tela. A leitura é uma vez só, com trava contra clique duplo.\n\nA leitura funciona no **Chrome de celular Android com NFC ligado**; no iPhone ou no computador você ainda gera seu **código de recebimento** grátis (com botão **Copiar**, para gravar numa tag própria — não compartilhe o código publicamente) e pede o **cartão físico oficial** por **1.600 SC**, com status do pedido visível na seção. Na mesma seção fica também o seu **QR pessoal de recebimento** (só para receber, sem e-mail/saldo): quem paga lê com a câmera ou cola o código e confirma nome + valor. Pergunte 'cartão físico' para os detalhes do pedido.", 'usar');
     }
     if (tem('cedula', 'marketplace')) {
         return R("💵 **Cédulas SolidCoin:** na seção **Cédulas SolidCoin** fica o marketplace de produtos da plataforma, organizado por categorias. Escolha o item, confira o preço em SC e confirme a compra com seu saldo.\n\nA compra aparece no seu extrato. Se o item que você procura não estiver listado, volte depois: o catálogo é atualizado pela administração.", 'usar');
