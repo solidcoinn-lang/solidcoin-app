@@ -3007,3 +3007,82 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld .world-tabs-principais .world-tab { font-size: .84em; gap: 4px; }
     #sec-solidworld .world-tab-icone svg { width: 16px; height: 16px; }
 }
+
+/* ==========================================================================
+   §84 MINIPAY INCREMENTO 2 — TELA NA JANELA DO MINIPAY (01/01/2027)
+   Janela estreita/baixa do MiniPay (mínimo 360×640): mapa protagonista
+   sem rolar uma tela inteira antes, abas sem sobrepor, Loja do Mundo
+   acessível, balão cabendo, zoom/girar sem cobrir o mapa, toque >=44px,
+   sem rolagem horizontal. Só apresentação em telas <=480px (e rodapé de
+   marca/suporte); PC e mecânicas/economia intactos.
+   ========================================================================== */
+/* Rodapé de marca + suporte (MiniPay exige marca clara e suporte no app) */
+#sec-solidworld .world-rodape-marca {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 16px; padding-top: 12px; border-top: 1px solid #354538;
+    color: #a9b7aa; font-size: .88em; line-height: 1.45;
+}
+#sec-solidworld .world-rodape-marca img { width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto; }
+#sec-solidworld .world-rodape-marca strong { color: #e6bd58; }
+#sec-solidworld .world-rodape-suporte {
+    margin-left: auto; display: inline-flex; align-items: center;
+    min-height: 44px; padding: 8px 16px; border-radius: 999px;
+    background: #315c3b; color: #fff; border: 1px solid #e6bd58;
+    font-weight: bold; text-decoration: none;
+}
+@media (max-width: 480px) {
+    /* Cartão usa a largura da janela; nada vaza para os lados */
+    #sec-solidworld .world-card { padding: 10px; border-radius: 12px; }
+    #sec-solidworld .voltar-btn { min-height: 44px; margin-bottom: 8px; }
+    /* Cabeçalho compacto: marca legível numa linha, botões de toque */
+    #sec-solidworld .world-cabecalho { align-items: center; gap: 6px; }
+    #sec-solidworld .world-title { font-size: 18px; line-height: 1.15; }
+    #sec-solidworld .world-cabecalho-botoes { gap: 6px; }
+    #sec-solidworld .world-cabecalho-btn { width: 44px; height: 44px; min-width: 44px; }
+    /* Textos longos de apresentação saem da janela estreita: o "Comece
+       aqui" e o guia rápido continuam explicando, sem empurrar o mapa */
+    #sec-solidworld .world-subtitle,
+    #sec-solidworld .world-slogan { display: none; }
+    #sec-solidworld .world-desbloqueios:not(:empty) { font-size: .85em; margin: 4px 0 8px; }
+    /* Estatísticas: grade apertada 3 colunas, valores legíveis */
+    #sec-solidworld .world-stats-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+    #sec-solidworld .world-stat-box { padding: 7px 8px; min-width: 0; }
+    #sec-solidworld .world-stat-box span { font-size: .7em; line-height: 1.25; }
+    #sec-solidworld .world-stat-box strong { font-size: 15px; overflow-wrap: anywhere; }
+    #sec-solidworld .world-xp-wrap { height: 22px; margin-bottom: 8px; }
+    /* Abas: uma linha rolável, toque confortável, sem sobrepor */
+    #sec-solidworld .world-tabs-principais { top: 4px; padding: 4px; margin-bottom: 10px; }
+    #sec-solidworld .world-tabs-principais .world-tab { min-height: 44px; padding: 6px 12px 6px 8px; font-size: .9em; }
+    /* Céu decorativo mínimo e faixa "Comece aqui" compacta */
+    #sec-solidworld .world-sky { height: 24px; margin-bottom: 6px; }
+    #sec-solidworld .world-cidade-comeco { font-size: .87em; line-height: 1.45; padding: 8px 10px; margin-bottom: 8px; }
+    /* Barra da cidade: rótulo + botão da loja na mesma linha */
+    #sec-solidworld .world-iso-toolbar { flex-wrap: nowrap; gap: 6px; margin-bottom: 8px; }
+    #sec-solidworld .world-iso-toolbar-label { font-size: .92em; white-space: nowrap; }
+    #sec-solidworld .world-btn-loja { padding: 10px 14px; font-size: .94em; min-height: 46px; white-space: nowrap; }
+    /* Mapa protagonista na altura da janela (640px mínimo do MiniPay) */
+    #sec-solidworld .world-iso-viewport { height: min(62dvh, 460px); min-height: 340px; }
+    /* Zoom/girar compactos: não cobrem o mapa nem o balão */
+    #sec-solidworld .world-zoom-controles { right: 8px; bottom: 8px; gap: 3px; }
+    #sec-solidworld .world-zoom-controles .world-zoom-centro { margin-top: 0; }
+    #sec-solidworld .world-zoom-controles .world-zoom-btn { width: 46px; height: 46px; font-size: 1.45em; }
+    #sec-solidworld .world-zoom-controles .world-zoom-centro,
+    #sec-solidworld .world-zoom-controles .world-girar-btn { width: 44px; height: 44px; font-size: 1.2em; }
+    #sec-solidworld .world-zoom-pct { min-width: 50px; font-size: .85em; line-height: 1.2; padding: 1px 6px; }
+    /* Balão cabe na janela: largura do mapa, rolagem interna */
+    #sec-solidworld .world-balao { width: calc(100% - 12px); max-height: calc(100% - 12px); }
+    #sec-solidworld .world-balao-corpo { padding: 8px; }
+    /* Loja: painel justo, cartas 2 colunas legíveis, categorias roláveis */
+    #sec-solidworld .world-loja-painel { padding: 12px 10px 4px; }
+    #sec-solidworld .world-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #sec-solidworld .world-shop-item { padding: 10px 6px; min-width: 0; }
+    #sec-solidworld .world-shop-name { overflow-wrap: anywhere; }
+    #sec-solidworld .world-shop-tabs { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding-bottom: 4px; }
+    #sec-solidworld .world-shop-tab { flex: 0 0 auto; min-height: 44px; }
+    /* Ações abaixo do mapa sem estourar a largura */
+    #sec-solidworld .world-actions-row { gap: 8px; }
+    #sec-solidworld .world-btn-colher-tudo { padding: 12px 16px; font-size: 1em; min-height: 52px; }
+    #sec-solidworld .world-guia { padding: 8px 12px; }
+    #sec-solidworld .world-guia summary { min-height: 44px; display: flex; align-items: center; }
+    #sec-solidworld .world-rodape-suporte { margin-left: 0; }
+}
