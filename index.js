@@ -3768,10 +3768,12 @@ function worldCaixaInfo(celula) {
 // fica sol tambem e a chuva serve para [encher] agua no rio".
 // Fonte gratuita sem chave: Open-Meteo, buscada PELO SERVIDOR com
 // cache de 30 min por área (coordenada arredondada a 2 casas, ~1 km —
-// a coordenada precisa nunca é guardada; cidade manual guarda só o
-// nome escolhido). Sem permissão de localização, o jogador digita a
-// cidade; sem nenhum dos dois, o jogo segue normal, sem clima e sem
-// ganho — nunca trava e nunca inventa tempo: se a fonte falhar, o
+// a coordenada precisa nunca é guardada). §97 (01/01/2027, decisão
+// do Amaury): SÓ a localização real do aparelho — sem campo de
+// cidade digitada, para ninguém escolher uma cidade chuvosa e
+// juntar água/rega sem estar lá. Sem permissão de localização, o
+// jogo segue normal, sem clima e sem ganho — nunca trava e nunca
+// inventa tempo: se a fonte falhar, o
 // painel avisa e nada é creditado (cache velho só é exibido, marcado
 // como desatualizado, e não credita água).
 // Chuva de verdade enche a água da cidade, com conta visível e teto:
@@ -3789,7 +3791,6 @@ const WORLD_CLIMA = {
     represaMultiplicador: 5
 };
 const worldClimaCache = new Map(); // "lat,lon" arredondado -> { clima, buscadoEm }
-const worldClimaCidades = new Map(); // cidade normalizada -> { nome, lat, lon }
 function worldClimaArredondar(v) { return Math.round(Number(v) * 100) / 100; }
 // Código do tempo da Open-Meteo (WMO) -> condição do jogo.
 function worldClimaCondicao(codigo, precipitacaoMm, ehDia) {
@@ -3868,24 +3869,6 @@ async function worldClimaBuscar(lat, lon) {
         if (guardado) return { clima: guardado.clima, desatualizado: true };
         throw e;
     }
-}
-// Cidade digitada -> coordenadas (geocodificação gratuita da Open-Meteo).
-async function worldClimaGeocodificar(cidade) {
-    const nome = String(cidade || '').trim().slice(0, 80);
-    const chave = nome.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    if (!chave) return null;
-    if (worldClimaCidades.has(chave)) return worldClimaCidades.get(chave);
-    const base = process.env.CLIMA_GEOCODING_URL || 'https://geocoding-api.open-meteo.com/v1/search';
-    const dados = await worldClimaFetchJson(`${base}?name=${encodeURIComponent(nome)}&count=1&language=pt&format=json`);
-    const achado = dados && Array.isArray(dados.results) && dados.results[0];
-    if (!achado) return null;
-    const local = {
-        nome: [achado.name, achado.admin1, achado.country].filter(Boolean).join(', '),
-        lat: worldClimaArredondar(achado.latitude),
-        lon: worldClimaArredondar(achado.longitude)
-    };
-    worldClimaCidades.set(chave, local);
-    return local;
 }
 // Aplica a chuva de verdade na água da cidade (quem chama grava o
 // mundo). Idempotente no dia: completa só a diferença se a chuva
@@ -7096,7 +7079,6 @@ function serializarMundo(world, saldo, req) {
         sementes: Object.fromEntries(WORLD_SEMENTE_KEYS.map(k => [k, worldSementeInfo(k)])),
         especies: WORLD_ESPECIES,
         aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO,
-        climaCidade: world.climaCidade || '', // §96: cidade manual do clima (nome, sem coordenada)
         // Casas de animais (10/12/2026): o front usa estas tabelas para
         // dizer, na carta do animal, qual casa ele precisa, e para montar
         // o painel da casa. Fonte única: o servidor.
@@ -8797,29 +8779,28 @@ app.post('/api/world/trabalhadores/trabalhar', checkAuthenticated, worldTravaCol
 
 // =========================================================================
 // --- ÁGUA: RECARREGAR, BOMBEAR E COLETAR GUARDADA (§54) ---
-// POST /api/world/clima { lat, lon } ou { cidade } — §96: clima real
-// da localização do jogador (Open-Meteo pelo servidor, cache 30 min).
+// POST /api/world/clima { lat, lon } — §96/§97: clima real SÓ da
+// localização real do aparelho (Open-Meteo pelo servidor, cache
+// 30 min). Cidade digitada NÃO vale (campo removido no §97): pedido
+// só com { cidade } é recusado sem creditar água nem regar, e a
+// cidade manual salva antes do §97 é apagada e deixa de valer.
 // Chovendo lá, chove na cidade e a chuva enche rio/lago/represa
 // (worldAplicarChuvaClima, teto por lote e 1x/dia por intensidade).
-// A coordenada é arredondada (~1 km) e NUNCA guardada; cidade manual
-// guarda só o nome escolhido. Fonte fora do ar: avisa sem inventar
-// tempo e sem creditar água. Sessão só-carteira joga e vê o clima
-// igual (não é ação de dinheiro).
+// A coordenada é arredondada (~1 km) e NUNCA guardada. Fonte fora
+// do ar: avisa sem inventar tempo e sem creditar água. Sessão
+// só-carteira joga e vê o clima igual (não é ação de dinheiro).
 app.post('/api/world/clima', checkAuthenticated, worldTravaColheita, async (req, res) => {
     try {
         const corpo = req.body || {};
-        let lat = Number(corpo.lat), lon = Number(corpo.lon);
-        let localNome = null;
-        if (corpo.cidade !== undefined && corpo.cidade !== null && String(corpo.cidade).trim()) {
-            let local = null;
-            try { local = await worldClimaGeocodificar(corpo.cidade); } catch (eGeo) { local = null; }
-            if (!local) return res.json({ sucesso: false, codigo: 'cidade_nao_encontrada',
-                mensagem: 'Não achei essa cidade. Confira o nome (ex.: Salvador, BA) ou use o botão da sua localização.' });
-            lat = local.lat; lon = local.lon; localNome = local.nome;
-        }
+        const lat = Number(corpo.lat), lon = Number(corpo.lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-            return res.json({ sucesso: false, codigo: 'sem_localizacao',
-                mensagem: 'Sem localização não dá para ver o tempo daí — toque em "Usar minha localização" ou digite sua cidade. O jogo segue normal sem o clima.' });
+            // §97: cidade digitada não vale mais — sem a localização
+            // real do aparelho, nenhum clima, água ou rega é creditado.
+            const tentouCidade = corpo.cidade !== undefined && corpo.cidade !== null && String(corpo.cidade).trim();
+            return res.json({ sucesso: false, codigo: tentouCidade ? 'cidade_manual_nao_vale' : 'sem_localizacao',
+                mensagem: tentouCidade
+                    ? 'O clima agora é só pela localização real do seu aparelho — não dá mais para digitar outra cidade. Toque em "Usar minha localização"; sem permissão, o jogo segue normal sem o clima.'
+                    : 'Sem a localização real do aparelho não dá para ver o tempo daí — toque em "Usar minha localização" e permita no navegador. O jogo segue normal sem o clima.' });
         }
         let resultado;
         try {
@@ -8844,7 +8825,8 @@ app.post('/api/world/clima', checkAuthenticated, worldTravaColheita, async (req,
         }
         const creditoDepois = `${world.climaChuvaDia ? new Date(world.climaChuvaDia).getTime() : 0}:${world.climaChuvaLitrosPorLoteHoje || 0}`;
         let mudou = creditoAntes !== creditoDepois || chuva.plantacoesRegadas > 0;
-        if (localNome && world.climaCidade !== localNome) { world.climaCidade = localNome; mudou = true; }
+        // §97: cidade manual salva antes deixa de valer — apaga.
+        if (world.climaCidade) { world.climaCidade = ''; mudou = true; }
         if (mudou) { world.updatedAt = new Date(); await world.save(); }
         const user = await User.findById(req.session.user.id);
         const dados = serializarMundo(world, user ? user.saldo : 0, req);
@@ -8852,7 +8834,7 @@ app.post('/api/world/clima', checkAuthenticated, worldTravaColheita, async (req,
         dados.inventario = serializarInventario(inv);
         res.json({
             sucesso: true,
-            clima: { ...resultado.clima, localNome: localNome || world.climaCidade || null, desatualizado: resultado.desatualizado },
+            clima: { ...resultado.clima, desatualizado: resultado.desatualizado },
             chuva,
             mensagem: chuva.mensagem || (resultado.desatualizado
                 ? 'Mostrando o último tempo conhecido — a previsão está fora do ar agora e nenhuma água nova foi creditada.'
@@ -16584,7 +16566,7 @@ function solidBotResponderWorld(mensagem) {
     }
     // Clima real da localização (§96) — antes de represa/irrigação
     if (tem('clima', 'previsao do tempo', 'tempo real', 'esta chovendo', 'chuva de verdade', 'minha localizacao', 'localizacao do usuario')) {
-        return "🌦️ **Clima de verdade no SolidWorld:** no painel **Tempo na sua cidade**, no topo da aba **Cidade**, toque em **Usar minha localização** (o navegador pede permissão) ou digite sua cidade. A previsão vem da **Open-Meteo** e mostra temperatura de agora, mínima/máxima e chance de chuva do dia.\n\nSe estiver **chovendo aí de verdade, chove na sua cidade do jogo** — e a chuva **enche o rio, o lago e a represa** e **rega suas plantações de graça** — chovendo, não precisa regar: nenhuma água, energia ou salário do agricultor é gasto com rega nesse dia: chuva leve **+5 litros por lote**, moderada **+10**, forte **+20** (a represa ganha 5x), 1x por dia e nunca passando da capacidade de cada lote (rio 100 L, lago 150 L, represa 1.000 L). Com **sol aí, faz sol no mapa**, sem ganho extra.\n\nSua localização serve **só para o clima**: a coordenada é arredondada para a região (cerca de 1 km) e **não fica guardada** — cidade digitada guarda só o nome. Sem permissão e sem cidade, o jogo segue normal, sem clima. Se a previsão cair, o painel avisa e nenhuma água é inventada.";
+        return "🌦️ **Clima de verdade no SolidWorld:** no painel **Tempo na sua cidade**, no topo da aba **Cidade**, toque em **Usar minha localização** (o navegador pede permissão). O clima é **só pela localização real do seu aparelho** — não há campo para digitar outra cidade, para ninguém juntar água de uma cidade chuvosa sem estar lá. A previsão vem da **Open-Meteo** e mostra temperatura de agora, mínima/máxima e chance de chuva do dia.\n\nSe estiver **chovendo aí de verdade, chove na sua cidade do jogo** — e a chuva **enche o rio, o lago e a represa** e **rega suas plantações de graça** — chovendo, não precisa regar: nenhuma água, energia ou salário do agricultor é gasto com rega nesse dia: chuva leve **+5 litros por lote**, moderada **+10**, forte **+20** (a represa ganha 5x), 1x por dia e nunca passando da capacidade de cada lote (rio 100 L, lago 150 L, represa 1.000 L). Com **sol aí, faz sol no mapa**, sem ganho extra.\n\nSua localização serve **só para o clima**: a coordenada é arredondada para a região (cerca de 1 km) e **não fica guardada**. Sem permissão de localização, o jogo segue normal, sem clima e sem o ganho da chuva. Se a previsão cair, o painel avisa e nenhuma água é inventada.";
     }
     // Reprodução, filhotes, ovos fecundados e chocadeira
     if (tem('chocadeira', 'chocar', 'ovo fecundado', 'ovos fecundados', 'filhote', 'reproduz', 'galo', 'macho', 'femea', 'prenhez', 'gravida', 'nascer')) {

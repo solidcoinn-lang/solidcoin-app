@@ -3123,7 +3123,7 @@ label { font-weight: 600; color: var(--bank-muted); }
     background: #e6bd58; color: #1b2820; margin-top: 12px; width: 100%; font-weight: 700;
 }
 
-/* --- Clima real da localização (§96) --- */
+/* --- Clima real da localização (§96/§97: só localização real) --- */
 .world-clima {
     border: 1px solid #1e4630;
     border-radius: 14px;
@@ -3145,9 +3145,6 @@ label { font-weight: 600; color: var(--bank-muted); }
     min-height: 44px; padding: 8px 14px; border-radius: 12px; cursor: pointer;
     border: 1px solid #f3c623; background: #f3c623; color: #14291b; font-weight: bold;
 }
-.world-clima-btn-cidade { background: transparent; color: #f3c623; }
-.world-clima-input { flex: 1 1 160px; min-height: 44px; }
-.world-clima-ou { color: var(--bank-muted, #9db8a6); font-size: .9em; }
 /* Chuva/sol sobre o mapa: camada só visual, nunca bloqueia o toque. */
 .world-clima-efeito {
     position: absolute; inset: 0; pointer-events: none; z-index: 350;

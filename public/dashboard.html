@@ -4366,12 +4366,14 @@
         })();
 
 
-        // ===== Clima real da localização (§96) =====
+        // ===== Clima real da localização (§96/§97) =====
         // Painel "Tempo na sua cidade": previsão da Open-Meteo pelo
-        // servidor. Chovendo aí de verdade, chove no mapa e a chuva
-        // enche rio/lago/represa (servidor credita, com teto). A
-        // coordenada fica só neste aparelho (localStorage, arredondada)
-        // e nunca é guardada no servidor; cidade manual guarda só o nome.
+        // servidor, SÓ pela localização real do aparelho (§97: sem
+        // campo de cidade digitada, para ninguém juntar água de uma
+        // cidade chuvosa sem estar lá). Chovendo aí de verdade, chove
+        // no mapa e a chuva enche rio/lago/represa (servidor credita,
+        // com teto). A coordenada fica só neste aparelho
+        // (localStorage, arredondada) e nunca é guardada no servidor.
         let worldClimaIniciado = false;
         let worldClimaAtual = null;
         function worldClimaPainel(html) {
@@ -4387,18 +4389,14 @@
             if (ceu) ceu.classList.toggle('world-sky-chuva', !!(clima && clima.chovendo));
         }
         function worldClimaFormulario(aviso) {
-            const cidadeSalva = (worldData && worldData.climaCidade) || '';
             worldClimaEfeito(null);
             worldClimaPainel(`
                 <div class="world-clima-titulo">🌦️ Tempo na sua cidade</div>
                 <p class="world-clima-texto">${aviso ? worldEsc(aviso) : 'Veja o tempo de verdade onde você está: <strong>chovendo aí, chove na sua cidade do jogo</strong> e a chuva <strong>enche o rio, o lago e a represa</strong> e <strong>rega suas plantações de graça</strong>. Com sol aí, faz sol no mapa.'}</p>
                 <div class="world-clima-acoes">
                     <button type="button" class="world-clima-btn" onclick="worldClimaUsarLocalizacao()">📍 Usar minha localização</button>
-                    <span class="world-clima-ou">ou</span>
-                    <input id="world-clima-cidade" class="world-input world-clima-input" type="text" placeholder="Sua cidade (ex.: Salvador, BA)" value="${worldEsc(cidadeSalva)}" aria-label="Sua cidade para a previsão do tempo" autocomplete="off">
-                    <button type="button" class="world-clima-btn world-clima-btn-cidade" onclick="worldClimaBuscarCidade()">Ver o tempo</button>
                 </div>
-                <p class="world-clima-privacidade">🔒 Sua localização serve só para o clima: ela é arredondada para a região (cerca de 1 km), fica só neste aparelho e não é guardada no servidor. Sem localização, o jogo segue normal, sem clima.</p>`);
+                <p class="world-clima-privacidade">🔒 O clima é só pela localização real do seu aparelho — não dá para digitar outra cidade. Sua localização serve só para o clima: ela é arredondada para a região (cerca de 1 km), fica só neste aparelho e não é guardada no servidor. Sem permissão, o jogo segue normal, sem clima.</p>`);
         }
         function worldClimaMostrar(clima, chuva) {
             worldClimaAtual = clima;
@@ -4413,15 +4411,14 @@
                 ? `🌧️ Chuva de ${String(clima.precipitacaoMm).replace('.', ',')} mm agora = <strong>+${clima.litrosPorLoteHoje} litros por lote</strong> de rio/lago hoje (rio até 100 L, lago até 150 L) e <strong>+${clima.litrosRepresaHoje} litros na represa</strong> (até 1.000 L), 1x por dia. <strong>Chovendo, suas plantações ficam regadas de graça — não precisa regar hoje.</strong>`
                 : (clima.sol ? '☀️ Sol aí, sol na sua cidade — sem ganho extra de água.' : 'Sem chuva agora: nenhum litro extra hoje.');
             worldClimaPainel(`
-                <div class="world-clima-titulo">${clima.icone} ${worldEsc(clima.rotulo)}${temp ? ' · ' + temp : ''}${clima.localNome ? ' · ' + worldEsc(clima.localNome) : ''}</div>
+                <div class="world-clima-titulo">${clima.icone} ${worldEsc(clima.rotulo)}${temp ? ' · ' + temp : ''}</div>
                 <p class="world-clima-texto">${[minMax, chance].filter(Boolean).join(' · ')}${minMax || chance ? ' · ' : ''}atualizado às ${hora} (${worldEsc(clima.fonte)})${clima.desatualizado ? ' — <strong>último tempo conhecido, previsão fora do ar agora</strong>' : ''}</p>
                 <p class="world-clima-conta">${conta}</p>
                 ${chuva && chuva.mensagem ? `<p class="world-clima-ganho">${worldEsc(chuva.mensagem)}</p>` : ''}
                 <div class="world-clima-acoes">
-                    <button type="button" class="world-clima-btn" onclick="worldClimaUsarLocalizacao()">📍 Minha localização</button>
-                    <input id="world-clima-cidade" class="world-input world-clima-input" type="text" placeholder="Outra cidade" aria-label="Outra cidade para a previsão do tempo" autocomplete="off">
-                    <button type="button" class="world-clima-btn world-clima-btn-cidade" onclick="worldClimaBuscarCidade()">Ver o tempo</button>
-                </div>`);
+                    <button type="button" class="world-clima-btn" onclick="worldClimaUsarLocalizacao()">📍 Atualizar minha localização</button>
+                </div>
+                <p class="world-clima-privacidade">🔒 Tempo da localização real do seu aparelho — não dá para digitar outra cidade.</p>`);
         }
         async function worldClimaBuscar(corpo, guardar) {
             try {
@@ -4446,7 +4443,7 @@
         }
         function worldClimaUsarLocalizacao() {
             if (!navigator.geolocation) {
-                worldClimaFormulario('Este aparelho não tem localização — digite sua cidade para ver o tempo.');
+                worldClimaFormulario('Este aparelho não tem localização, então o clima não aparece — o jogo segue normal, sem clima e sem o ganho da chuva.');
                 return;
             }
             worldClimaPainel('<div class="world-clima-titulo">🌦️ Tempo na sua cidade</div><p class="world-clima-texto">Pedindo sua localização ao navegador…</p>');
@@ -4455,14 +4452,8 @@
                 const lon = Math.round(pos.coords.longitude * 100) / 100;
                 worldClimaBuscar({ lat, lon }, { lat, lon });
             }, () => {
-                worldClimaFormulario('Sem permissão de localização, sem problema: digite sua cidade para ver o tempo — ou jogue sem o clima, nada muda.');
+                worldClimaFormulario('Sem permissão de localização, sem problema: o jogo segue normal, sem clima e sem o ganho da chuva. Para ver o tempo de verdade onde você está, toque em "Usar minha localização" e permita no navegador.');
             }, { timeout: 10000, maximumAge: 30 * 60 * 1000 });
-        }
-        function worldClimaBuscarCidade() {
-            const input = document.getElementById('world-clima-cidade');
-            const cidade = input ? input.value.trim() : '';
-            if (!cidade) { worldClimaFormulario('Digite sua cidade (ex.: Salvador, BA) ou toque em "Usar minha localização".'); return; }
-            worldClimaBuscar({ cidade }, { cidade });
         }
         function worldClimaIniciar() {
             if (worldClimaIniciado) return;
@@ -4471,11 +4462,9 @@
             try { salvo = JSON.parse(localStorage.getItem('solidworld-clima') || 'null'); } catch (e) {}
             if (salvo && Number.isFinite(salvo.lat) && Number.isFinite(salvo.lon)) {
                 worldClimaBuscar({ lat: salvo.lat, lon: salvo.lon }, null);
-            } else if (salvo && salvo.cidade) {
-                worldClimaBuscar({ cidade: salvo.cidade }, null);
-            } else if (worldData && worldData.climaCidade) {
-                worldClimaBuscar({ cidade: worldData.climaCidade }, null);
             } else {
+                // §97: cidade manual salva antes não vale mais.
+                if (salvo) { try { localStorage.removeItem('solidworld-clima'); } catch (e) {} }
                 worldClimaFormulario();
             }
         }
