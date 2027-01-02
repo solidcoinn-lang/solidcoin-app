@@ -261,6 +261,14 @@ const WorldProfileSchema = new mongoose.Schema({
         totalSalariosPagosSC: { type: Number, default: 0 },
         totalTarefas: { type: Number, default: 0 }
     }],
+    // Clima real (§96, 01/01/2027): cidade escolhida na mão (só o
+    // nome, sem coordenada) e o crédito de chuva do dia — litros por
+    // lote de rio/lago já creditados hoje pela chuva de verdade da
+    // localização (teto por intensidade, 1x/dia completando a
+    // diferença se apertar). Coordenada do GPS nunca é guardada.
+    climaCidade: { type: String, default: '' },
+    climaChuvaDia: { type: Date, default: null },
+    climaChuvaLitrosPorLoteHoje: { type: Number, default: 0 },
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });

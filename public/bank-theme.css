@@ -3122,3 +3122,56 @@ label { font-weight: 600; color: var(--bank-muted); }
 #sec-solidworld .world-trab-trabalhar {
     background: #e6bd58; color: #1b2820; margin-top: 12px; width: 100%; font-weight: 700;
 }
+
+/* --- Clima real da localização (§96) --- */
+.world-clima {
+    border: 1px solid #1e4630;
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: linear-gradient(180deg, rgba(20, 41, 27, .92), rgba(13, 26, 18, .92));
+    color: var(--bank-text);
+}
+.world-clima-titulo { font-weight: bold; color: #f3c623; font-size: 1.02em; }
+.world-clima-texto, .world-clima-conta, .world-clima-ganho, .world-clima-privacidade {
+    margin: 6px 0 0; font-size: .92em; line-height: 1.45;
+}
+.world-clima-ganho { color: #4ade80; font-weight: bold; }
+.world-clima-privacidade { color: var(--bank-muted, #9db8a6); font-size: .84em; }
+.world-clima-acoes {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px;
+}
+.world-clima-btn {
+    min-height: 44px; padding: 8px 14px; border-radius: 12px; cursor: pointer;
+    border: 1px solid #f3c623; background: #f3c623; color: #14291b; font-weight: bold;
+}
+.world-clima-btn-cidade { background: transparent; color: #f3c623; }
+.world-clima-input { flex: 1 1 160px; min-height: 44px; }
+.world-clima-ou { color: var(--bank-muted, #9db8a6); font-size: .9em; }
+/* Chuva/sol sobre o mapa: camada só visual, nunca bloqueia o toque. */
+.world-clima-efeito {
+    position: absolute; inset: 0; pointer-events: none; z-index: 350;
+    border-radius: 16px; overflow: hidden;
+}
+.world-clima-chuva {
+    background:
+        repeating-linear-gradient(105deg, transparent 0 26px, rgba(174, 214, 255, .5) 26px 28px, transparent 28px 54px),
+        repeating-linear-gradient(100deg, transparent 0 38px, rgba(174, 214, 255, .35) 38px 40px, transparent 40px 78px),
+        linear-gradient(180deg, rgba(30, 50, 80, .28), rgba(30, 50, 80, .12));
+    background-size: 220px 220px, 300px 300px, 100% 100%;
+    animation: worldClimaChuva .45s linear infinite;
+}
+@keyframes worldClimaChuva {
+    from { background-position: 0 -220px, 0 -300px, 0 0; }
+    to { background-position: -58px 0, -53px 0, 0 0; }
+}
+.world-clima-sol {
+    background: radial-gradient(circle at 88% 6%, rgba(255, 214, 64, .5), rgba(255, 214, 64, .12) 34%, transparent 58%);
+}
+.world-sky-chuva {
+    background: linear-gradient(180deg, #4a6076 0%, #6d8499 55%, #93a9ba 100%);
+}
+.world-sky-chuva .world-sun, .world-sky-chuva .world-butterfly, .world-sky-chuva .world-bee { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .world-clima-chuva { animation: none; }
+}

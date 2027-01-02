@@ -3184,6 +3184,13 @@ function worldIrrigacaoInfo(celula, cells, agoraMs) {
 // aviso } — aviso é a frase pronta para o jogador (null se nada a dizer).
 async function worldProcessarIrrigacao(world, userId, agoraMs) {
     const vazio = { regadas: 0, precisando: 0, ficaram: 0, litrosUsados: 0, energiaDebitada: 0, aviso: null, lotesSecos: [] };
+    // §96.1: choveu hoje, a chuva rega de graça — a irrigação não
+    // liga, não gasta litros do rio nem energia.
+    if (worldChoveuHoje(world, agoraMs)) {
+        const regadasChuva = worldRegarComChuva(world, agoraMs);
+        return { ...vazio, regadas: regadasChuva,
+            aviso: regadasChuva ? worldAvisoChuvaRegou(regadasChuva) : null };
+    }
     const { sistemas, corpos } = worldCorposVizinhosIrrigacao(world.cells);
     if (!sistemas.length) return vazio;
     const precisando = worldPlantacoesPrecisandoRega(world.cells, agoraMs);
@@ -3366,6 +3373,9 @@ function worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, teso
     };
     const agoraData = new Date(agoraMs);
     if (trabalhador.tipo === 'agricultor') {
+        // §96.1: choveu hoje, a chuva rega de graça — o agricultor não
+        // cobra tarefa de rega nem gasta água do inventário plantando.
+        const choveuHoje = worldChoveuHoje(world, agoraMs);
         // 1) Colher plantações prontas (menor SC primeiro, para caber no
         // teto/tesouraria; trigo/capim de 0 SC sempre cabem).
         const prontas = world.cells
@@ -3394,15 +3404,16 @@ function worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, teso
                 plano.replantou++; plano.xp += info.xp;
                 // §95: replanta já regando (1 água, mesma tarefa/lote) —
                 // senão reabrir o jogo cobraria outra tarefa só da rega.
-                const comRega = (estoque.recursos.agua || 0) >= 1;
-                if (comRega) { delta('recursos', 'agua', -1); plano.regouPlantio = (plano.regouPlantio || 0) + 1; }
+                const comRega = choveuHoje || (estoque.recursos.agua || 0) >= 1;
+                if (comRega) { if (!choveuHoje) delta('recursos', 'agua', -1); plano.regouPlantio = (plano.regouPlantio || 0) + 1; }
                 plano.mutacoes.push({ acao: 'replantar', x: c.x, y: c.y, itemId: c.itemId, comRega });
             } else {
                 plano.mutacoes.push({ acao: 'removerCelula', x: c.x, y: c.y });
             }
         }
         // 2) Regar quem precisa hoje (1 água do inventário por planta).
-        for (const c of world.cells) {
+        // §96.1: chovendo hoje, a chuva já regou — sem tarefa de rega.
+        for (const c of choveuHoje ? [] : world.cells) {
             if (!capacidade) break;
             if (removidas.has(c.x + ',' + c.y)) continue;
             const plantio = worldCalcularPlantio(c, agoraMs);
@@ -3434,8 +3445,8 @@ function worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, teso
             const lote = lotesLivres.shift();
             delta('produtos', semente.k, -1);
             plano.plantou++; plano.tarefas++; capacidade--; plano.xp += semente.info.xp;
-            const comRega = (estoque.recursos.agua || 0) >= 1; // planta já regando, mesma tarefa
-            if (comRega) { delta('recursos', 'agua', -1); plano.regouPlantio = (plano.regouPlantio || 0) + 1; }
+            const comRega = choveuHoje || (estoque.recursos.agua || 0) >= 1; // planta já regando, mesma tarefa (§96.1: na chuva, de graça)
+            if (comRega) { if (!choveuHoje) delta('recursos', 'agua', -1); plano.regouPlantio = (plano.regouPlantio || 0) + 1; }
             plano.mutacoes.push({ acao: 'plantar', x: lote.x, y: lote.y, itemId: semente.info.itemId, comRega });
         }
     } else {
@@ -3529,6 +3540,16 @@ async function worldProcessarTrabalhadores(userId, agoraMs) {
     const inicioDia = new Date(agoraMs); inicioDia.setHours(0, 0, 0, 0);
     let world = await obterPerfilMundo(userId);
     if (world.suspenso || !(world.trabalhadores || []).length) return resultado;
+    // §96.1: choveu hoje, a chuva rega antes de o agricultor planejar
+    // — nenhuma tarefa de rega entra no salário.
+    if (worldChoveuHoje(world, agoraMs)) {
+        const regadasChuva = worldRegarComChuva(world, agoraMs);
+        if (regadasChuva) {
+            world.updatedAt = new Date();
+            await world.save();
+            resultado.avisos.push(worldAvisoChuvaRegou(regadasChuva));
+        }
+    }
     for (const trabalhadorRef of [...world.trabalhadores]) {
         world = await obterPerfilMundo(userId);
         const trabalhador = (world.trabalhadores || []).find(t => t.uid === trabalhadorRef.uid);
@@ -3739,6 +3760,200 @@ function worldCaixaInfo(celula) {
     if (!celula || celula.itemId !== 'caixa_dagua') return null;
     const litros = worldCaixaLitros(celula);
     return { litros, capacidade: WORLD_CAIXA_AGUA.capacidade, livre: WORLD_CAIXA_AGUA.capacidade - litros };
+}
+// =========================================================================
+// --- CLIMA REAL DA LOCALIZAÇÃO (01/01/2027, §96, pedido do Amaury) ---
+// "previsao do tempo em tempo real onde pega a localização do usuario
+// ver como esta o tempo se estiver chovendo chove tambem se tiver sol
+// fica sol tambem e a chuva serve para [encher] agua no rio".
+// Fonte gratuita sem chave: Open-Meteo, buscada PELO SERVIDOR com
+// cache de 30 min por área (coordenada arredondada a 2 casas, ~1 km —
+// a coordenada precisa nunca é guardada; cidade manual guarda só o
+// nome escolhido). Sem permissão de localização, o jogador digita a
+// cidade; sem nenhum dos dois, o jogo segue normal, sem clima e sem
+// ganho — nunca trava e nunca inventa tempo: se a fonte falhar, o
+// painel avisa e nada é creditado (cache velho só é exibido, marcado
+// como desatualizado, e não credita água).
+// Chuva de verdade enche a água da cidade, com conta visível e teto:
+// chuva leve (até 1 mm agora) +5 L, moderada (até 4 mm) +10 L, forte
+// (acima de 4 mm) +20 L POR LOTE de rio/lago no dia, respeitando a
+// capacidade de cada lote (rio 100 L, lago 150 L); a represa ganha
+// 5x isso (25/50/100 L) até os 1.000 L dela. O crédito é 1x/dia por
+// intensidade: se a chuva apertar depois, completa só a diferença.
+// Sol/nublado: visual no mapa, nenhum ganho extra.
+// =========================================================================
+const WORLD_CLIMA = {
+    cacheMs: Math.max(1000, parseInt(process.env.CLIMA_CACHE_MS || '', 10) || 30 * 60 * 1000),
+    timeoutMs: Math.max(250, parseInt(process.env.CLIMA_TIMEOUT_MS || '', 10) || 4000),
+    litrosLeve: 5, litrosModerada: 10, litrosForte: 20,
+    represaMultiplicador: 5
+};
+const worldClimaCache = new Map(); // "lat,lon" arredondado -> { clima, buscadoEm }
+const worldClimaCidades = new Map(); // cidade normalizada -> { nome, lat, lon }
+function worldClimaArredondar(v) { return Math.round(Number(v) * 100) / 100; }
+// Código do tempo da Open-Meteo (WMO) -> condição do jogo.
+function worldClimaCondicao(codigo, precipitacaoMm, ehDia) {
+    const cod = Number(codigo);
+    const mm = Number(precipitacaoMm) || 0;
+    const codigosChuva = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
+    const chovendo = mm > 0 || codigosChuva.includes(cod);
+    if (chovendo) {
+        const rotulo = [95, 96, 99].includes(cod) ? 'Trovoada com chuva'
+            : [80, 81, 82].includes(cod) ? 'Pancadas de chuva'
+            : [51, 53, 55, 56, 57].includes(cod) ? 'Garoa' : 'Chuva';
+        return { chave: 'chuva', rotulo, icone: '🌧️', chovendo: true, sol: false };
+    }
+    if (cod === 0) return { chave: 'sol', rotulo: ehDia === false ? 'Céu limpo' : 'Sol', icone: ehDia === false ? '🌙' : '☀️', chovendo: false, sol: ehDia !== false };
+    if (cod === 1 || cod === 2) return { chave: 'sol_nuvens', rotulo: 'Sol entre nuvens', icone: '⛅', chovendo: false, sol: ehDia !== false };
+    if (cod === 3) return { chave: 'nublado', rotulo: 'Nublado', icone: '☁️', chovendo: false, sol: false };
+    if (cod === 45 || cod === 48) return { chave: 'nevoeiro', rotulo: 'Nevoeiro', icone: '🌫️', chovendo: false, sol: false };
+    if ([71, 73, 75, 77, 85, 86].includes(cod)) return { chave: 'neve', rotulo: 'Neve', icone: '❄️', chovendo: false, sol: false };
+    return { chave: 'nublado', rotulo: 'Tempo fechado', icone: '☁️', chovendo: false, sol: false };
+}
+// Litros por lote de rio/lago que a chuva de agora vale hoje.
+function worldClimaLitrosPorLote(clima) {
+    if (!clima || !clima.chovendo) return 0;
+    const mm = Number(clima.precipitacaoMm) || 0;
+    if (mm > 4) return WORLD_CLIMA.litrosForte;
+    if (mm > 1) return WORLD_CLIMA.litrosModerada;
+    return WORLD_CLIMA.litrosLeve;
+}
+async function worldClimaFetchJson(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), WORLD_CLIMA.timeoutMs);
+    try {
+        const r = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': 'SolidCoin-SolidWorld/1.0' } });
+        if (!r.ok) throw new Error('clima http ' + r.status);
+        return await r.json();
+    } finally { clearTimeout(timer); }
+}
+// Busca o clima da área (cache 30 min). Devolve { clima, desatualizado }
+// ou lança erro se a fonte falhar e não houver cache nenhum.
+async function worldClimaBuscar(lat, lon) {
+    const la = worldClimaArredondar(lat), lo = worldClimaArredondar(lon);
+    const chave = `${la},${lo}`;
+    const guardado = worldClimaCache.get(chave);
+    if (guardado && Date.now() - guardado.buscadoEm < WORLD_CLIMA.cacheMs) {
+        return { clima: guardado.clima, desatualizado: false };
+    }
+    const base = process.env.CLIMA_OPEN_METEO_URL || 'https://api.open-meteo.com/v1/forecast';
+    const url = `${base}?latitude=${la}&longitude=${lo}` +
+        '&current=temperature_2m,precipitation,rain,weather_code,is_day' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max' +
+        '&timezone=auto&forecast_days=1';
+    try {
+        const dados = await worldClimaFetchJson(url);
+        const atual = dados && dados.current;
+        if (!atual || atual.temperature_2m === undefined) throw new Error('clima sem dados atuais');
+        const dia = (dados.daily && dados.daily.time && dados.daily.time.length) ? dados.daily : {};
+        const primeiro = arr => (Array.isArray(arr) && arr.length && arr[0] !== null && arr[0] !== undefined) ? Number(arr[0]) : null;
+        const precipitacaoMm = Number(atual.precipitation) || 0;
+        const condicao = worldClimaCondicao(atual.weather_code, precipitacaoMm, atual.is_day !== 0);
+        const clima = {
+            ...condicao,
+            temperatura: Math.round(Number(atual.temperature_2m) * 10) / 10,
+            precipitacaoMm: Math.round(precipitacaoMm * 10) / 10,
+            tempMinHoje: primeiro(dia.temperature_2m_min),
+            tempMaxHoje: primeiro(dia.temperature_2m_max),
+            chuvaHojeMm: primeiro(dia.precipitation_sum),
+            chanceChuvaHoje: primeiro(dia.precipitation_probability_max),
+            fonte: 'Open-Meteo',
+            atualizadoEm: Date.now()
+        };
+        clima.litrosPorLoteHoje = worldClimaLitrosPorLote(clima);
+        clima.litrosRepresaHoje = clima.litrosPorLoteHoje * WORLD_CLIMA.represaMultiplicador;
+        worldClimaCache.set(chave, { clima, buscadoEm: Date.now() });
+        return { clima, desatualizado: false };
+    } catch (e) {
+        if (guardado) return { clima: guardado.clima, desatualizado: true };
+        throw e;
+    }
+}
+// Cidade digitada -> coordenadas (geocodificação gratuita da Open-Meteo).
+async function worldClimaGeocodificar(cidade) {
+    const nome = String(cidade || '').trim().slice(0, 80);
+    const chave = nome.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    if (!chave) return null;
+    if (worldClimaCidades.has(chave)) return worldClimaCidades.get(chave);
+    const base = process.env.CLIMA_GEOCODING_URL || 'https://geocoding-api.open-meteo.com/v1/search';
+    const dados = await worldClimaFetchJson(`${base}?name=${encodeURIComponent(nome)}&count=1&language=pt&format=json`);
+    const achado = dados && Array.isArray(dados.results) && dados.results[0];
+    if (!achado) return null;
+    const local = {
+        nome: [achado.name, achado.admin1, achado.country].filter(Boolean).join(', '),
+        lat: worldClimaArredondar(achado.latitude),
+        lon: worldClimaArredondar(achado.longitude)
+    };
+    worldClimaCidades.set(chave, local);
+    return local;
+}
+// Aplica a chuva de verdade na água da cidade (quem chama grava o
+// mundo). Idempotente no dia: completa só a diferença se a chuva
+// apertar. Devolve { litrosRioLago, litrosRepresa, alvoPorLote,
+// jaCreditadoPorLote, mensagem }.
+function worldAplicarChuvaClima(world, clima, agoraMs) {
+    const vazio = { litrosRioLago: 0, litrosRepresa: 0, alvoPorLote: 0, jaCreditadoPorLote: 0, mensagem: null };
+    const alvo = worldClimaLitrosPorLote(clima);
+    if (!alvo) return vazio;
+    const mesmoDia = world.climaChuvaDia && worldDiasCalendario(world.climaChuvaDia, agoraMs) === 0;
+    const jaCreditado = mesmoDia ? (world.climaChuvaLitrosPorLoteHoje || 0) : 0;
+    const delta = alvo - jaCreditado;
+    if (delta <= 0) return { ...vazio, alvoPorLote: alvo, jaCreditadoPorLote: jaCreditado };
+    const lotesAgua = (world.cells || []).filter(c => worldEhAgua(c.itemId));
+    const represas = (world.cells || []).filter(c => c.itemId === 'represa');
+    if (!lotesAgua.length && !represas.length) {
+        // Sem rio/lago/represa ainda: não consome o crédito do dia —
+        // construindo um rio hoje, a chuva de hoje ainda enche.
+        return { ...vazio, alvoPorLote: alvo, jaCreditadoPorLote: jaCreditado,
+            mensagem: `🌧️ Está chovendo aí de verdade! Construa um rio ou lago e a chuva de hoje enche +${alvo} litros por lote.` };
+    }
+    let litrosRioLago = 0;
+    for (const lote of lotesAgua) {
+        const atual = worldLitrosCelula(lote);
+        const novo = Math.min(worldCapacidadeLitros(lote.itemId), atual + delta);
+        lote.aguaLitros = novo;
+        litrosRioLago += novo - atual;
+    }
+    let litrosRepresa = 0;
+    for (const represa of represas) {
+        const atual = worldRepresaLitros(represa, agoraMs);
+        const novo = Math.min(WORLD_REPRESA.capacidade, atual + delta * WORLD_CLIMA.represaMultiplicador);
+        represa.represaLitros = novo;
+        represa.ultimaChuvaRepresa = new Date(agoraMs);
+        litrosRepresa += novo - atual;
+    }
+    world.climaChuvaDia = new Date(agoraMs);
+    world.climaChuvaLitrosPorLoteHoje = alvo;
+    const partes = [];
+    if (litrosRioLago > 0) partes.push(`+${litrosRioLago} litros no rio/lago`);
+    if (litrosRepresa > 0) partes.push(`+${litrosRepresa} litros na represa`);
+    return {
+        litrosRioLago, litrosRepresa, alvoPorLote: alvo, jaCreditadoPorLote: jaCreditado,
+        mensagem: partes.length
+            ? `🌧️ Chuva de verdade na sua localização: ${partes.join(' e ')} (chuva de ${clima.precipitacaoMm} mm agora = +${alvo} L por lote hoje, até a capacidade de cada lote).`
+            : `🌧️ Está chovendo aí de verdade, mas seu rio/lago já está cheio — a chuva de hoje não passou da capacidade.`
+    };
+}
+// §96.1 (01/01/2027, pedido do Amaury): "não precisa regar as
+// plantações quando estiver chovendo". Choveu de verdade hoje na
+// localização (climaChuvaDia = hoje, marcado só com chuva fresca da
+// fonte): as plantações que precisam de rega ficam regadas de graça,
+// sem gastar água do rio, sem energia e sem tarefa do agricultor nem
+// da irrigação automática. Sem chuva, a rega segue normal.
+function worldChoveuHoje(world, agoraMs) {
+    return !!(world && world.climaChuvaDia &&
+        worldDiasCalendario(world.climaChuvaDia, agoraMs) === 0);
+}
+function worldRegarComChuva(world, agoraMs) {
+    const precisando = worldPlantacoesPrecisandoRega(world.cells, agoraMs);
+    precisando.forEach(c => {
+        c.regasFeitas = (c.regasFeitas || 0) + 1;
+        c.ultimaRega = new Date(agoraMs);
+    });
+    return precisando.length;
+}
+function worldAvisoChuvaRegou(regadas) {
+    return `🌧️ Chuva regou suas plantações: ${regadas} ${regadas === 1 ? 'plantação regada' : 'plantações regadas'} de graça, sem gastar água nem energia — não precisa regar hoje.`;
 }
 // Estrada de transporte conectada: BFS pelas estradas (8 vizinhos)
 // a partir da construção até um prédio da cidade.
@@ -6881,6 +7096,7 @@ function serializarMundo(world, saldo, req) {
         sementes: Object.fromEntries(WORLD_SEMENTE_KEYS.map(k => [k, worldSementeInfo(k)])),
         especies: WORLD_ESPECIES,
         aguaBonusDiario: WORLD_AGUA_BONUS_DIARIO,
+        climaCidade: world.climaCidade || '', // §96: cidade manual do clima (nome, sem coordenada)
         // Casas de animais (10/12/2026): o front usa estas tabelas para
         // dizer, na carta do animal, qual casa ele precisa, e para montar
         // o painel da casa. Fonte única: o servidor.
@@ -8581,6 +8797,73 @@ app.post('/api/world/trabalhadores/trabalhar', checkAuthenticated, worldTravaCol
 
 // =========================================================================
 // --- ÁGUA: RECARREGAR, BOMBEAR E COLETAR GUARDADA (§54) ---
+// POST /api/world/clima { lat, lon } ou { cidade } — §96: clima real
+// da localização do jogador (Open-Meteo pelo servidor, cache 30 min).
+// Chovendo lá, chove na cidade e a chuva enche rio/lago/represa
+// (worldAplicarChuvaClima, teto por lote e 1x/dia por intensidade).
+// A coordenada é arredondada (~1 km) e NUNCA guardada; cidade manual
+// guarda só o nome escolhido. Fonte fora do ar: avisa sem inventar
+// tempo e sem creditar água. Sessão só-carteira joga e vê o clima
+// igual (não é ação de dinheiro).
+app.post('/api/world/clima', checkAuthenticated, worldTravaColheita, async (req, res) => {
+    try {
+        const corpo = req.body || {};
+        let lat = Number(corpo.lat), lon = Number(corpo.lon);
+        let localNome = null;
+        if (corpo.cidade !== undefined && corpo.cidade !== null && String(corpo.cidade).trim()) {
+            let local = null;
+            try { local = await worldClimaGeocodificar(corpo.cidade); } catch (eGeo) { local = null; }
+            if (!local) return res.json({ sucesso: false, codigo: 'cidade_nao_encontrada',
+                mensagem: 'Não achei essa cidade. Confira o nome (ex.: Salvador, BA) ou use o botão da sua localização.' });
+            lat = local.lat; lon = local.lon; localNome = local.nome;
+        }
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+            return res.json({ sucesso: false, codigo: 'sem_localizacao',
+                mensagem: 'Sem localização não dá para ver o tempo daí — toque em "Usar minha localização" ou digite sua cidade. O jogo segue normal sem o clima.' });
+        }
+        let resultado;
+        try {
+            resultado = await worldClimaBuscar(lat, lon);
+        } catch (eClima) {
+            return res.json({ sucesso: false, codigo: 'fonte_fora_do_ar',
+                mensagem: 'A previsão do tempo está fora do ar agora — nada foi inventado e nenhuma água foi creditada. Tente de novo daqui a pouco; o jogo segue normal.' });
+        }
+        const world = await obterPerfilMundo(req.session.user.id);
+        const creditoAntes = `${world.climaChuvaDia ? new Date(world.climaChuvaDia).getTime() : 0}:${world.climaChuvaLitrosPorLoteHoje || 0}`;
+        let chuva = { litrosRioLago: 0, litrosRepresa: 0, plantacoesRegadas: 0, mensagem: null };
+        // Cache velho (fonte caiu) só exibe, marcado — não credita água.
+        if (!resultado.desatualizado && resultado.clima.chovendo) {
+            const agoraClima = Date.now();
+            chuva = worldAplicarChuvaClima(world, resultado.clima, agoraClima);
+            // §96.1: chovendo, a chuva rega as plantações de graça e o
+            // dia fica marcado (agricultor/irrigação não cobram rega).
+            chuva.plantacoesRegadas = worldRegarComChuva(world, agoraClima);
+            if (!worldChoveuHoje(world, agoraClima)) world.climaChuvaDia = new Date(agoraClima);
+            const avisoRega = chuva.plantacoesRegadas ? worldAvisoChuvaRegou(chuva.plantacoesRegadas) : null;
+            chuva.mensagem = [avisoRega, chuva.mensagem].filter(Boolean).join(' ') || null;
+        }
+        const creditoDepois = `${world.climaChuvaDia ? new Date(world.climaChuvaDia).getTime() : 0}:${world.climaChuvaLitrosPorLoteHoje || 0}`;
+        let mudou = creditoAntes !== creditoDepois || chuva.plantacoesRegadas > 0;
+        if (localNome && world.climaCidade !== localNome) { world.climaCidade = localNome; mudou = true; }
+        if (mudou) { world.updatedAt = new Date(); await world.save(); }
+        const user = await User.findById(req.session.user.id);
+        const dados = serializarMundo(world, user ? user.saldo : 0, req);
+        const inv = await obterInventarioMundo(req.session.user.id);
+        dados.inventario = serializarInventario(inv);
+        res.json({
+            sucesso: true,
+            clima: { ...resultado.clima, localNome: localNome || world.climaCidade || null, desatualizado: resultado.desatualizado },
+            chuva,
+            mensagem: chuva.mensagem || (resultado.desatualizado
+                ? 'Mostrando o último tempo conhecido — a previsão está fora do ar agora e nenhuma água nova foi creditada.'
+                : null),
+            mundo: dados
+        });
+    } catch (e) {
+        res.status(500).json({ sucesso: false, mensagem: 'Erro ao ver o clima. O jogo segue normal sem ele.' });
+    }
+});
+
 // POST /api/world/agua/recarregar { x, y } — enche o corpo fundido
 // inteiro pagando a taxa (1 SC / 2 L que faltam) ao admin.
 // POST /api/world/reservatorio/bombear { x, y } — até 10 L do corpo
@@ -16299,6 +16582,10 @@ function solidBotResponderWorld(mensagem) {
     if (tem('trabalhador', 'trabalhadores', 'agricultor', 'cuidador', 'salario', 'contratar', 'demitir', 'funcionario')) {
         return "🧑‍🌾 **Trabalhadores no SolidWorld:** no painel **Trabalhadores** da aba **Cidade** você contrata ajuda de verdade, pagando **salário em SC por trabalho feito**, sem teto de tarefas:\n• **Agricultor — 2 SC por lote trabalhado:** trabalha **todos os campos disponíveis** — colhe plantações prontas (replantando com a semente devolvida), rega as que precisam e planta sementes do seu inventário em lotes livres.\n• **Cuidador de animais — 3 SC por animal cuidado:** cuida de **todos os animais** — coleta a produção dos prontos e alimenta e dá água a quem precisa.\n\nExemplo: 20 lotes de milho em rodízio colhem 10/dia (+20 SC + 40 milho) e o salário do dia fica em 40 SC (20 lotes × 2 SC). O salário só é cobrado **pelo que ele trabalha** — sem tarefa, sem cobrança. Se o saldo não cobrir todos os campos, ele trabalha **quantos o saldo paga** (colheita primeiro) e avisa quantos ficaram; sem saldo nem para 1 lote, **para sem debitar**. Eles trabalham sozinhos ao abrir o jogo e no botão **Trabalhar agora**; a colheita segue o **teto de 100 SC/dia** e sai da tesouraria, como a manual. O limite de trabalhadores cresce com o nível da cidade (1 no começo, até 6). Para demitir, use o botão no painel — salário de trabalho já feito não volta. Também dá para contratar pelo balão da plantação ou da casa de animais!";
     }
+    // Clima real da localização (§96) — antes de represa/irrigação
+    if (tem('clima', 'previsao do tempo', 'tempo real', 'esta chovendo', 'chuva de verdade', 'minha localizacao', 'localizacao do usuario')) {
+        return "🌦️ **Clima de verdade no SolidWorld:** no painel **Tempo na sua cidade**, no topo da aba **Cidade**, toque em **Usar minha localização** (o navegador pede permissão) ou digite sua cidade. A previsão vem da **Open-Meteo** e mostra temperatura de agora, mínima/máxima e chance de chuva do dia.\n\nSe estiver **chovendo aí de verdade, chove na sua cidade do jogo** — e a chuva **enche o rio, o lago e a represa** e **rega suas plantações de graça** — chovendo, não precisa regar: nenhuma água, energia ou salário do agricultor é gasto com rega nesse dia: chuva leve **+5 litros por lote**, moderada **+10**, forte **+20** (a represa ganha 5x), 1x por dia e nunca passando da capacidade de cada lote (rio 100 L, lago 150 L, represa 1.000 L). Com **sol aí, faz sol no mapa**, sem ganho extra.\n\nSua localização serve **só para o clima**: a coordenada é arredondada para a região (cerca de 1 km) e **não fica guardada** — cidade digitada guarda só o nome. Sem permissão e sem cidade, o jogo segue normal, sem clima. Se a previsão cair, o painel avisa e nenhuma água é inventada.";
+    }
     // Reprodução, filhotes, ovos fecundados e chocadeira
     if (tem('chocadeira', 'chocar', 'ovo fecundado', 'ovos fecundados', 'filhote', 'reproduz', 'galo', 'macho', 'femea', 'prenhez', 'gravida', 'nascer')) {
         return "🐣 **Reprodução no SolidWorld:** os animais de corte têm macho e fêmea (galinha e galo, vaca e touro, porca e porco...). Com o casal adulto, alimentado e com água na mesma casa, toque em **Reproduzir** no balão da casa: as aves geram um **ovo fecundado** e os mamíferos ficam prenhes. Os tempos seguem a vida real convertidos (dias viram horas, meses viram dias): o ovo de galinha choca em 21h.\n\nA **Chocadeira** (item Épico, 4.000 SC, nível 7) choca até **100 ovos de galinha** (50 de pata ou 25 de perua), consumindo **2 de energia + 1 de água por ovo** — e a fêmea descansa metade do tempo. Filhotes jovens e ovos fecundados podem ser **vendidos no mercado entre jogadores** pelo botão \"Vender no mercado\" no balão da casa. Quer tentar? Toque no galinheiro e veja se já tem um galo por lá!";
@@ -16841,7 +17128,7 @@ const SOLIDBOT_CATEGORIAS = [
     { id: 'conta', icone: '👤', nome: 'Conta e saldo', perguntas: ['Como me cadastro e ganho 250 SC?', 'Onde vejo meu saldo e extrato?', 'Como pego o comprovante de uma transação?', 'Como transfiro SC para outra pessoa?', 'Como recebo pelo meu QR pessoal?', 'Como compro SolidCoins via Pix?', 'Como deposito SC de outra carteira?', 'Por que parte do meu saldo está bloqueada?'] },
     { id: 'ganhar', icone: '🪙', nome: 'Ganhar SC', perguntas: ['Quais são os jeitos de ganhar SC?', 'Como funciona o staking?', 'Como funciona NFT, avatar e farm?', 'Como funciona o mercado de FIIs e ações?', 'O que é a Pool de Liquidez?', 'Como funciona a Pool SLC/USDC?', 'O que são os Links & Parcerias?', 'Como resgato rendimento na Celo (MetaMask)?'] },
     { id: 'usar', icone: '🛍️', nome: 'Usar minhas SC', perguntas: ['Como compro gift card com SC?', 'Como faço recarga de celular?', 'Como resgato um código Gift SC?', 'Como funciona o NFC?', 'Como peço o cartão físico oficial?', 'Como baixo a arte do meu cartão?', 'O que são as Cédulas SolidCoin?'] },
-    { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?', "Como funciona a represa e a caixa d'água?", 'Como extraio petróleo e refino gasolina?', 'O que é a Mina de Todos os Minérios?', 'Como funcionam os carros e a garagem?', 'Como importo itens de outros jogadores?', 'Quem são os comerciantes das encomendas?', 'Como contrato trabalhadores no SolidWorld?'] },
+    { id: 'world', icone: '🌍', nome: 'SolidWorld (jogo da cidade)', perguntas: ['Como jogo o SolidWorld?', 'Como ganho SC no jogo?', 'Como alimento as galinhas?', 'O que são as encomendas?', 'Como funciona a aliança?', 'Como girar o mapa e irrigar sozinho?', "Como funciona a represa e a caixa d'água?", 'Como extraio petróleo e refino gasolina?', 'O que é a Mina de Todos os Minérios?', 'Como funcionam os carros e a garagem?', 'Como importo itens de outros jogadores?', 'Quem são os comerciantes das encomendas?', 'Como contrato trabalhadores no SolidWorld?', 'Como funciona o clima e a previsão do tempo?'] },
     { id: 'cred', icone: '🏦', nome: 'SolidCred (empréstimo)', perguntas: ['Como funciona o SolidCred?', 'O que é o score e como ele sobe?', 'Como consigo limite no SolidCred?', 'Como pago ou quito as parcelas?', 'Empréstimo para MiniPay: como funciona?'] },
     { id: 'saques', icone: '💸', nome: 'Saques e carteiras', perguntas: ['Como saco via Pix?', 'Como saco para a MiniPay?', 'Como salvo minha carteira?', 'Como entro pelo MiniPay?', 'Onde vejo o histórico dos meus saques?'] },
     { id: 'clube', icone: '💎', nome: 'Clube de Sócios e indicações', perguntas: ['Como funciona o Clube de Sócios?', 'Como ganho indicando amigos?', 'Como jogo o SolidCrush Saga?'] },
