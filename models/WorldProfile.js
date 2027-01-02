@@ -251,6 +251,7 @@ const WorldProfileSchema = new mongoose.Schema({
         desenho: { type: String, default: 'npc1' }, // sprite npc1..npc6
         contratadoEm: { type: Date, default: Date.now },
         salarioPagoDia: { type: Date, default: null }, // dia do último salário
+        salarioHojeSC: { type: Number, default: 0 },   // salário já pago no dia (§95, proporcional)
         tarefasDia: { type: Date, default: null },     // dia da contagem de tarefas
         tarefasFeitasHoje: { type: Number, default: 0 },
         ultimoTrabalhoEm: { type: Date, default: null },

@@ -3251,11 +3251,19 @@ function worldResumoAgua() {
 // plantação/casa de animais):
 // - Agricultor: colhe plantações prontas (replantando a mesma espécie
 //   com a semente devolvida), rega as que precisam e planta sementes do
-//   inventário em lotes livres — até 8 lotes/dia, salário 20 SC/dia.
+//   inventário em lotes livres.
 // - Cuidador de animais: coleta a produção dos prontos e alimenta/dá
-//   água a quem precisa (ração da espécie ou legado) — até 8
-//   animais/dia, salário 25 SC/dia.
-// Salário só é cobrado no dia em que o trabalhador realmente trabalha,
+//   água a quem precisa (ração da espécie ou legado).
+// §95 (01/01/2027, pedido do Amaury: "Quero que ele trabalhe o tanto
+// de campo disponivel para plantar"): SEM teto de tarefas — trabalha
+// TODOS os campos/animais disponíveis, na mesma ordem organizada.
+// Salário proporcional ao trabalho: agricultor 2 SC por lote
+// trabalhado, cuidador 3 SC por animal cuidado (antes 20/25 SC/dia
+// por até 8 = 2,50/3,125 por tarefa; por tarefa fica igual ou mais
+// barato por unidade e cresce só com o tamanho da cidade). Saldo que
+// não cobre tudo: trabalha quantos lotes/animais o saldo paga, na
+// ordem (colheita primeiro), e avisa quantos ficaram — sem saldo nem
+// para 1, para sem debitar. Salário só é cobrado pelo que trabalha,
 // debitado do saldo do jogador para a tesouraria (extrato dos dois
 // lados). Sem saldo para o salário, ele para sem debitar e avisa 1x/dia.
 // A colheita segue as MESMAS regras da manual: teto diário de 100 SC,
@@ -3266,39 +3274,44 @@ function worldResumoAgua() {
 // então apertar de novo não duplica tarefa nem salário.
 // =========================================================================
 const WORLD_TRABALHADORES = {
-    agricultor: { nome: 'Agricultor', salarioSC: 20, capacidadeDia: 8, nivelMin: 1,
-        descricao: 'Colhe plantações prontas (replantando com a semente devolvida), rega as que precisam e planta sementes do seu inventário em lotes livres.' },
-    cuidador: { nome: 'Cuidador de animais', salarioSC: 25, capacidadeDia: 8, nivelMin: 1,
-        descricao: 'Coleta a produção dos animais prontos e alimenta e dá água a quem precisa, com a ração da espécie do seu inventário.' }
+    agricultor: { nome: 'Agricultor', salarioPorTarefaSC: 2, unidade: 'lote', unidadePlural: 'lotes', exemploQtd: 20, nivelMin: 1,
+        descricao: 'Trabalha TODOS os campos disponíveis: colhe plantações prontas (replantando com a semente devolvida), rega as que precisam e planta sementes do seu inventário em lotes livres.' },
+    cuidador: { nome: 'Cuidador de animais', salarioPorTarefaSC: 3, unidade: 'animal', unidadePlural: 'animais', exemploQtd: 20, nivelMin: 1,
+        descricao: 'Cuida de TODOS os animais: coleta a produção dos prontos e alimenta e dá água a quem precisa, com a ração da espécie do seu inventário.' }
 };
 function worldTrabalhadoresLimite(level) {
     return Math.min(6, 1 + Math.floor(Math.max(0, (level || 1) - 1) / 2));
 }
 // Conta de retorno do exemplo, calculada das tabelas reais (fonte única):
-// agricultor cuidando de 8 lotes de milho em rodízio (ciclo de 2 dias,
-// colhe 4/dia) e cuidador com 8 galinhas (ciclo de 24h).
+// agricultor cuidando de 20 lotes de milho em rodízio (ciclo de 2 dias,
+// colhe 10/dia; tarefas do dia = 10 colher/replantar + 10 regar = 20)
+// e cuidador com 20 galinhas (ciclo de 24h, 20 tarefas/dia).
 function worldTrabalhadorExemplo(tipo) {
     const cfg = WORLD_TRABALHADORES[tipo];
     if (tipo === 'agricultor') {
         const milho = WORLD_ITEMS.milho, dias = WORLD_ESPECIES.milho.dias;
-        const colheDia = cfg.capacidadeDia / dias;
+        const colheDia = cfg.exemploQtd / dias;
         const scDia = colheDia * (milho.producao || 0);
         const produtoDia = colheDia * milho.producaoRecurso.quantidade;
         const valorProdutoDia = produtoDia * (WORLD_PRODUCT_PRICES.milho || 0);
         const brutoDia = scDia + valorProdutoDia;
-        return { base: `${cfg.capacidadeDia} lotes de milho em rodízio (ciclo de ${dias} dias)`,
-            colheDia, scDia, produtoNome: 'milho', produtoDia, valorProdutoDia,
-            brutoDia, salarioSC: cfg.salarioSC, sobraDia: brutoDia - cfg.salarioSC };
+        const tarefasDia = cfg.exemploQtd; // metade colhe/replanta, metade rega
+        const salarioDia = tarefasDia * cfg.salarioPorTarefaSC;
+        return { base: `${cfg.exemploQtd} lotes de milho em rodízio (ciclo de ${dias} dias)`,
+            colheDia, scDia, produtoNome: 'milho', produtoDia, valorProdutoDia, tarefasDia,
+            brutoDia, salarioSC: salarioDia, sobraDia: brutoDia - salarioDia };
     }
     const galinha = WORLD_ITEMS.galinha;
-    const scDia = cfg.capacidadeDia * (galinha.producao || 0);
-    const produtoDia = cfg.capacidadeDia * galinha.producaoRecurso.quantidade;
+    const scDia = cfg.exemploQtd * (galinha.producao || 0);
+    const produtoDia = cfg.exemploQtd * galinha.producaoRecurso.quantidade;
     const valorProdutoDia = produtoDia * (WORLD_PRODUCT_PRICES.ovos || 0);
     const brutoDia = scDia + valorProdutoDia;
-    const racaoDia = cfg.capacidadeDia * (WORLD_PRODUCT_PRICES.racao_galinha || 0);
-    return { base: `${cfg.capacidadeDia} galinhas alimentadas e com água`,
-        colheDia: cfg.capacidadeDia, scDia, produtoNome: 'ovos', produtoDia, valorProdutoDia,
-        brutoDia, racaoDia, salarioSC: cfg.salarioSC, sobraDia: brutoDia - racaoDia - cfg.salarioSC };
+    const racaoDia = cfg.exemploQtd * (WORLD_PRODUCT_PRICES.racao_galinha || 0);
+    const tarefasDia = cfg.exemploQtd;
+    const salarioDia = tarefasDia * cfg.salarioPorTarefaSC;
+    return { base: `${cfg.exemploQtd} galinhas alimentadas e com água`,
+        colheDia: cfg.exemploQtd, scDia, produtoNome: 'ovos', produtoDia, valorProdutoDia, tarefasDia,
+        brutoDia, racaoDia, salarioSC: salarioDia, sobraDia: brutoDia - racaoDia - salarioDia };
 }
 function worldTrabalhadorDia(data, agoraMs) {
     return !!data && worldDiasCalendario(data, agoraMs) === 0;
@@ -3309,9 +3322,10 @@ function worldTrabalhadoresInfo(world, agoraMs) {
         const feitasHoje = worldTrabalhadorDia(t.tarefasDia, agoraMs) ? (t.tarefasFeitasHoje || 0) : 0;
         return {
             uid: t.uid, tipo: t.tipo, nome: t.nome, desenho: t.desenho || 'npc1',
-            tipoNome: cfg.nome || t.tipo, salarioSC: cfg.salarioSC || 0,
-            capacidadeDia: cfg.capacidadeDia || 0, tarefasFeitasHoje: feitasHoje,
-            tarefasRestantesHoje: Math.max(0, (cfg.capacidadeDia || 0) - feitasHoje),
+            tipoNome: cfg.nome || t.tipo, salarioPorTarefaSC: cfg.salarioPorTarefaSC || 0,
+            unidade: cfg.unidade || 'tarefa', unidadePlural: cfg.unidadePlural || 'tarefas',
+            tarefasFeitasHoje: feitasHoje,
+            salarioHojeSC: worldTrabalhadorDia(t.salarioPagoDia, agoraMs) ? (t.salarioHojeSC || 0) : 0,
             salarioPagoHoje: worldTrabalhadorDia(t.salarioPagoDia, agoraMs),
             paradoMotivo: t.paradoMotivo || null,
             ultimoRelatorio: t.ultimoRelatorio || '',
@@ -3323,7 +3337,8 @@ function worldTrabalhadoresInfo(world, agoraMs) {
         limite: worldTrabalhadoresLimite(world.level),
         total: lista.length,
         tipos: Object.fromEntries(Object.entries(WORLD_TRABALHADORES).map(([tipo, cfg]) => [tipo, {
-            tipo, nome: cfg.nome, salarioSC: cfg.salarioSC, capacidadeDia: cfg.capacidadeDia,
+            tipo, nome: cfg.nome, salarioPorTarefaSC: cfg.salarioPorTarefaSC,
+            unidade: cfg.unidade, unidadePlural: cfg.unidadePlural,
             nivelMin: cfg.nivelMin, descricao: cfg.descricao, exemplo: worldTrabalhadorExemplo(tipo)
         }])),
         lista
@@ -3333,10 +3348,12 @@ function worldTrabalhadoresInfo(world, agoraMs) {
 // teto e tesouraria), sem tocar em nada: devolve mutações para aplicar
 // só depois de debitar insumos e salário. deltaInv: chave
 // "inventario:chave" -> variação (negativo = consome, positivo = ganha).
-function worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, tesourariaDisponivel, agoraMs) {
-    const cfg = WORLD_TRABALHADORES[trabalhador.tipo];
-    const feitasHoje = worldTrabalhadorDia(trabalhador.tarefasDia, agoraMs) ? (trabalhador.tarefasFeitasHoje || 0) : 0;
-    let capacidade = Math.max(0, cfg.capacidadeDia - feitasHoje);
+function worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, tesourariaDisponivel, agoraMs, limiteTarefas) {
+    // §95: sem teto de tarefas — capacidade é todos os campos/animais
+    // disponíveis; limiteTarefas só entra quando o saldo não cobre o
+    // salário de tudo (trabalha quantos o saldo paga, na ordem).
+    let capacidade = (limiteTarefas === undefined || limiteTarefas === null)
+        ? Number.MAX_SAFE_INTEGER : Math.max(0, limiteTarefas);
     const plano = { tarefas: 0, totalSC: 0, xp: 0, deltaInv: {}, mutacoes: [],
         colheu: 0, regou: 0, plantou: 0, replantou: 0, coletou: 0, alimentou: 0, deuAgua: 0,
         produtos: {}, bloqueadoTeto: 0 };
@@ -3375,7 +3392,11 @@ function worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, teso
             if (info && world.level >= info.nivelMin) {
                 delta('produtos', 'semente_' + c.itemId, -1);
                 plano.replantou++; plano.xp += info.xp;
-                plano.mutacoes.push({ acao: 'replantar', x: c.x, y: c.y, itemId: c.itemId });
+                // §95: replanta já regando (1 água, mesma tarefa/lote) —
+                // senão reabrir o jogo cobraria outra tarefa só da rega.
+                const comRega = (estoque.recursos.agua || 0) >= 1;
+                if (comRega) { delta('recursos', 'agua', -1); plano.regouPlantio = (plano.regouPlantio || 0) + 1; }
+                plano.mutacoes.push({ acao: 'replantar', x: c.x, y: c.y, itemId: c.itemId, comRega });
             } else {
                 plano.mutacoes.push({ acao: 'removerCelula', x: c.x, y: c.y });
             }
@@ -3413,7 +3434,9 @@ function worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, teso
             const lote = lotesLivres.shift();
             delta('produtos', semente.k, -1);
             plano.plantou++; plano.tarefas++; capacidade--; plano.xp += semente.info.xp;
-            plano.mutacoes.push({ acao: 'plantar', x: lote.x, y: lote.y, itemId: semente.info.itemId });
+            const comRega = (estoque.recursos.agua || 0) >= 1; // planta já regando, mesma tarefa
+            if (comRega) { delta('recursos', 'agua', -1); plano.regouPlantio = (plano.regouPlantio || 0) + 1; }
+            plano.mutacoes.push({ acao: 'plantar', x: lote.x, y: lote.y, itemId: semente.info.itemId, comRega });
         }
     } else {
         // Cuidador: prontos primeiro (coleta + já alimenta/dá água para
@@ -3477,11 +3500,13 @@ function worldAplicarPlanoTrabalhador(world, plano, agoraMs) {
         if (m.acao === 'removerCelula') remover.add(m.x + ',' + m.y);
         else if (m.acao === 'replantar' && celula) {
             celula.itemId = m.itemId; celula.placedAt = agoraData; celula.lastCollected = agoraData;
-            celula.plantadoEm = agoraData; celula.regasFeitas = 0; celula.ultimaRega = null;
+            celula.plantadoEm = agoraData; celula.regasFeitas = m.comRega ? 1 : 0;
+            celula.ultimaRega = m.comRega ? agoraData : null;
             celula.adubadoEm = null;
         } else if (m.acao === 'plantar') {
             world.cells.push({ x: m.x, y: m.y, itemId: m.itemId, placedAt: agoraData,
-                lastCollected: agoraData, plantadoEm: agoraData, regasFeitas: 0, ultimaRega: null });
+                lastCollected: agoraData, plantadoEm: agoraData,
+                regasFeitas: m.comRega ? 1 : 0, ultimaRega: m.comRega ? agoraData : null });
         } else if (m.acao === 'regar' && celula) {
             celula.regasFeitas = (celula.regasFeitas || 0) + 1; celula.ultimaRega = agoraData;
         } else if (celula && ['coletarAnimal', 'alimentar', 'darAgua'].includes(m.acao)) {
@@ -3523,20 +3548,34 @@ async function worldProcessarTrabalhadores(userId, agoraMs) {
             { $group: { _id: null, total: { $sum: '$valor' } } }
         ]);
         const capRestante = Math.max(0, WORLD_DAILY_HARVEST_CAP_SC - ((colhidoHojeAgg[0] && colhidoHojeAgg[0].total) || 0));
-        const salarioHoje = worldTrabalhadorDia(trabalhador.salarioPagoDia, agoraMs) ? 0 : cfg.salarioSC;
-        const tesourariaDisponivel = ehAdmin ? Number.MAX_SAFE_INTEGER
-            : Math.max(0, (admin ? admin.saldo : 0) + salarioHoje);
-        const plano = worldPlanejarTrabalhador(world, trabalhador, estoque, capRestante, tesourariaDisponivel, agoraMs);
+        const clonarEstoque = () => ({ recursos: { ...estoque.recursos }, produtos: { ...estoque.produtos } });
+        // §95: planeja TODOS os campos/animais disponíveis; salário é
+        // proporcional (por lote/animal trabalhado). Saldo curto não
+        // trava tudo: trabalha quantos o saldo paga, na ordem
+        // organizada (colheita/coleta primeiro), e avisa o restante.
+        const salarioTudo = (tarefas) => ehAdmin ? 0 : tarefas * cfg.salarioPorTarefaSC;
+        let plano = worldPlanejarTrabalhador(world, trabalhador, clonarEstoque(), capRestante,
+            ehAdmin ? Number.MAX_SAFE_INTEGER : Math.max(0, (admin ? admin.saldo : 0) + salarioTudo(100000)), agoraMs);
         if (!plano.tarefas) continue; // sem tarefa, sem salário
-        // Salário: sem saldo, para sem debitar e avisa 1x/dia.
-        if (salarioHoje > 0 && !ehAdmin && (!user || user.saldo < salarioHoje)) {
+        const tarefasDisponiveis = plano.tarefas;
+        const pagaveis = ehAdmin ? tarefasDisponiveis
+            : Math.floor(Math.max(0, user ? user.saldo : 0) / cfg.salarioPorTarefaSC);
+        let faltouSaldo = 0;
+        if (pagaveis < tarefasDisponiveis) {
+            faltouSaldo = tarefasDisponiveis - pagaveis;
+            plano = worldPlanejarTrabalhador(world, trabalhador, clonarEstoque(), capRestante,
+                Math.max(0, (admin ? admin.saldo : 0) + salarioTudo(pagaveis)), agoraMs, pagaveis);
+        }
+        const salarioHoje = salarioTudo(plano.tarefas);
+        // Sem saldo nem para 1 lote/animal: para sem debitar, avisa 1x/dia.
+        if (!plano.tarefas) {
             trabalhador.paradoMotivo = 'sem_saldo';
             const avisar = !worldTrabalhadorDia(trabalhador.ultimoAvisoSemSaldoDia, agoraMs);
             if (avisar) trabalhador.ultimoAvisoSemSaldoDia = new Date(agoraMs);
-            trabalhador.ultimoRelatorio = `Parado: sem saldo para o salário de ${cfg.salarioSC} SC/dia (seu saldo: ${user ? user.saldo : 0} SC). Nada foi debitado.`;
+            trabalhador.ultimoRelatorio = `Parado: sem saldo para o salário de ${cfg.salarioPorTarefaSC} SC por ${cfg.unidade} (seu saldo: ${user ? user.saldo : 0} SC; ${tarefasDisponiveis} ${tarefasDisponiveis === 1 ? cfg.unidade : cfg.unidadePlural} esperando). Nada foi debitado.`;
             world.updatedAt = new Date(agoraMs);
             await world.save();
-            if (avisar) resultado.avisos.push(`🧑‍🌾 ${trabalhador.nome} (${cfg.nome}) parou: sem saldo para o salário de ${cfg.salarioSC} SC/dia. Nada foi debitado — ele volta a trabalhar quando houver saldo.`);
+            if (avisar) resultado.avisos.push(`🧑‍🌾 ${trabalhador.nome} (${cfg.nome}) parou: sem saldo para o salário de ${cfg.salarioPorTarefaSC} SC por ${cfg.unidade}. Nada foi debitado — ele volta a trabalhar quando houver saldo.`);
             resultado.relatorios.push({ uid: trabalhador.uid, nome: trabalhador.nome, tipo: trabalhador.tipo,
                 tarefas: 0, salarioSC: 0, totalSC: 0, paradoMotivo: 'sem_saldo', relatorio: trabalhador.ultimoRelatorio });
             continue;
@@ -3566,6 +3605,8 @@ async function worldProcessarTrabalhadores(userId, agoraMs) {
             trabalhador.paradoMotivo = null;
             trabalhador.totalTarefas = (trabalhador.totalTarefas || 0) + plano.tarefas;
             if (salarioHoje > 0) {
+                trabalhador.salarioHojeSC = (worldTrabalhadorDia(trabalhadorRef.salarioPagoDia, agoraMs)
+                    ? (trabalhadorRef.salarioHojeSC || 0) : 0) + salarioHoje;
                 trabalhador.salarioPagoDia = new Date(agoraMs);
                 trabalhador.totalSalariosPagosSC = (trabalhador.totalSalariosPagosSC || 0) + salarioHoje;
             }
@@ -3610,7 +3651,7 @@ async function worldProcessarTrabalhadores(userId, agoraMs) {
         if (plano.colheu) partes.push(`colheu ${plano.colheu} ${plano.colheu === 1 ? 'plantação' : 'plantações'}`);
         if (plano.regou) partes.push(`regou ${plano.regou}`);
         if (plano.replantou) partes.push(`replantou ${plano.replantou}`);
-        if (plano.plantou) partes.push(`plantou ${plano.plantou}`);
+        if (plano.plantou) partes.push(`plantou ${plano.plantou}${plano.regouPlantio ? ' (já regando)' : ''}`);
         if (plano.coletou) partes.push(`coletou ${plano.coletou} ${plano.coletou === 1 ? 'animal' : 'animais'}`);
         if (plano.alimentou) partes.push(`alimentou ${plano.alimentou}`);
         if (plano.deuAgua) partes.push(`deu água a ${plano.deuAgua}`);
@@ -3619,7 +3660,8 @@ async function worldProcessarTrabalhadores(userId, agoraMs) {
         const relatorio = `${trabalhador.nome} (${cfg.nome}) ${partes.join(', ')}`
             + (scPago ? ` e rendeu +${scPago} SC` : '')
             + (produtosTxt ? ` (${produtosTxt})` : '')
-            + (salarioDebitado ? `. Salário do dia: -${salarioDebitado} SC.` : '.')
+            + (salarioDebitado ? `. Salário: -${salarioDebitado} SC (${plano.tarefas} ${plano.tarefas === 1 ? cfg.unidade : cfg.unidadePlural} × ${cfg.salarioPorTarefaSC} SC).` : '.')
+            + (faltouSaldo ? ` Ficaram ${faltouSaldo} ${faltouSaldo === 1 ? cfg.unidade : cfg.unidadePlural} para depois: saldo não cobriu o salário de todos.` : '')
             + (plano.bloqueadoTeto ? ` ${plano.bloqueadoTeto} ficou(aram) para depois (teto diário de ${WORLD_DAILY_HARVEST_CAP_SC} SC ou tesouraria).` : '');
         trabalhador.ultimoRelatorio = relatorio;
         world.updatedAt = new Date(agoraMs);
@@ -8450,8 +8492,9 @@ app.post('/api/world/colher-tudo', checkAuthenticated, worldTravaColheita, async
 
 // =========================================================================
 // --- TRABALHADORES NPC: contratar / demitir / trabalhar (§94) ---
-// Contratar não cobra nada na hora: o salário (20 SC/dia agricultor,
-// 25 SC/dia cuidador) só é debitado no dia em que ele trabalha, e ele
+// Contratar não cobra nada na hora: o salário proporcional (2 SC por
+// lote do agricultor, 3 SC por animal do cuidador, sem teto de
+// tarefas — §95) só é debitado pelo que ele trabalha, e ele
 // já começa hoje se houver tarefa. Demitir não devolve salário de dia
 // já trabalhado. Limite por nível: 1 + 1 a cada 2 níveis, até 6.
 // =========================================================================
@@ -8483,7 +8526,7 @@ app.post('/api/world/trabalhadores/contratar', checkAuthenticated, worldTravaCol
         const relatorioNovo = processo.relatorios.find(r => r.nome === nome && r.tipo === tipo);
         res.json({
             sucesso: true,
-            mensagem: `${nome} contratado como ${cfg.nome}! Salário de ${cfg.salarioSC} SC/dia, cobrado só no dia em que ele trabalhar (até ${cfg.capacidadeDia} ${tipo === 'agricultor' ? 'lotes' : 'animais'}/dia).`
+            mensagem: `${nome} contratado como ${cfg.nome}! Salário de ${cfg.salarioPorTarefaSC} SC por ${cfg.unidade} trabalhado, sem teto — ele trabalha todos os ${cfg.unidadePlural} disponíveis e só cobra pelo que fizer.`
                 + (relatorioNovo ? ` ${relatorioNovo.relatorio}` : ' Hoje não havia tarefa para ele — nenhum salário foi cobrado.'),
             mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0,
             trabalhador: { nome, tipo }, relatorios: processo.relatorios
@@ -8527,7 +8570,7 @@ app.post('/api/world/trabalhadores/trabalhar', checkAuthenticated, worldTravaCol
         res.json({
             sucesso: true,
             mensagem: processo.avisos.length ? processo.avisos.join(' ')
-                : 'Nenhuma tarefa para os trabalhadores agora — plantações e animais estão em dia, ou a capacidade de hoje já foi usada. Nenhum salário extra foi cobrado.',
+                : 'Nenhuma tarefa para os trabalhadores agora — plantações e animais estão em dia. Nenhum salário foi cobrado.',
             mundo: dados, inventario: dados.inventario, novoSaldo: user ? user.saldo : 0,
             relatorios: processo.relatorios, salariosSC: processo.salariosSC, totalSC: processo.totalSC
         });
@@ -16254,7 +16297,7 @@ function solidBotResponderWorld(mensagem) {
 
     // Trabalhadores NPC (§94) — antes de alimentar/plantar genéricos
     if (tem('trabalhador', 'trabalhadores', 'agricultor', 'cuidador', 'salario', 'contratar', 'demitir', 'funcionario')) {
-        return "🧑‍🌾 **Trabalhadores no SolidWorld:** no painel **Trabalhadores** da aba **Cidade** você contrata ajuda de verdade, pagando **salário em SC**:\n• **Agricultor — 20 SC/dia:** colhe plantações prontas (replantando com a semente devolvida), rega as que precisam e planta sementes do seu inventário em lotes livres, até **8 lotes/dia**.\n• **Cuidador de animais — 25 SC/dia:** coleta a produção dos animais prontos e alimenta e dá água a quem precisa, até **8 animais/dia**.\n\nO salário só é cobrado **no dia em que ele trabalha** — sem tarefa, sem cobrança. Sem saldo para o salário, ele **para sem debitar** e avisa. Eles trabalham sozinhos ao abrir o jogo e no botão **Trabalhar agora**; a colheita segue o **teto de 100 SC/dia** e sai da tesouraria, como a manual. O limite de trabalhadores cresce com o nível da cidade (1 no começo, até 6). Para demitir, use o botão no painel — salário de dia já trabalhado não volta. Também dá para contratar pelo balão da plantação ou da casa de animais!";
+        return "🧑‍🌾 **Trabalhadores no SolidWorld:** no painel **Trabalhadores** da aba **Cidade** você contrata ajuda de verdade, pagando **salário em SC por trabalho feito**, sem teto de tarefas:\n• **Agricultor — 2 SC por lote trabalhado:** trabalha **todos os campos disponíveis** — colhe plantações prontas (replantando com a semente devolvida), rega as que precisam e planta sementes do seu inventário em lotes livres.\n• **Cuidador de animais — 3 SC por animal cuidado:** cuida de **todos os animais** — coleta a produção dos prontos e alimenta e dá água a quem precisa.\n\nExemplo: 20 lotes de milho em rodízio colhem 10/dia (+20 SC + 40 milho) e o salário do dia fica em 40 SC (20 lotes × 2 SC). O salário só é cobrado **pelo que ele trabalha** — sem tarefa, sem cobrança. Se o saldo não cobrir todos os campos, ele trabalha **quantos o saldo paga** (colheita primeiro) e avisa quantos ficaram; sem saldo nem para 1 lote, **para sem debitar**. Eles trabalham sozinhos ao abrir o jogo e no botão **Trabalhar agora**; a colheita segue o **teto de 100 SC/dia** e sai da tesouraria, como a manual. O limite de trabalhadores cresce com o nível da cidade (1 no começo, até 6). Para demitir, use o botão no painel — salário de trabalho já feito não volta. Também dá para contratar pelo balão da plantação ou da casa de animais!";
     }
     // Reprodução, filhotes, ovos fecundados e chocadeira
     if (tem('chocadeira', 'chocar', 'ovo fecundado', 'ovos fecundados', 'filhote', 'reproduz', 'galo', 'macho', 'femea', 'prenhez', 'gravida', 'nascer')) {

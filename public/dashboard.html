@@ -7584,13 +7584,13 @@
                     }));
                 } else if (worldData.trabalhadores.total >= worldData.trabalhadores.limite) {
                     acoes.push(worldBotaoAcao({
-                        rotulo: `Contratar ${worldEsc(cfgTrab.nome.toLowerCase())} (${cfgTrab.salarioSC} SC/dia)`,
+                        rotulo: `Contratar ${worldEsc(cfgTrab.nome.toLowerCase())} (${cfgTrab.salarioPorTarefaSC} SC/${worldEsc(cfgTrab.unidade)})`,
                         fundo: '#315c3b', cor: '#fff', disponivel: false,
                         motivo: `Limite de trabalhadores da cidade atingido (${worldData.trabalhadores.total}/${worldData.trabalhadores.limite}) — suba de nível para contratar mais.`
                     }));
                 } else {
                     acoes.push(worldBotaoAcao({
-                        rotulo: `Contratar ${worldEsc(cfgTrab.nome.toLowerCase())} (${cfgTrab.salarioSC} SC/dia)`,
+                        rotulo: `Contratar ${worldEsc(cfgTrab.nome.toLowerCase())} (${cfgTrab.salarioPorTarefaSC} SC/${worldEsc(cfgTrab.unidade)})`,
                         fundo: '#315c3b', cor: '#fff', disponivel: true,
                         onclick: `worldContratarTrabalhador('${tipoTrabBalao}')`
                     }));
@@ -9644,32 +9644,32 @@
                 const t = trab.tipos[tipo];
                 const ex = t.exemplo;
                 const conta = tipo === 'agricultor'
-                    ? `Conta do exemplo: cuidando de <strong>${worldEsc(ex.base)}</strong>, colhe ${ex.colheDia}/dia = <strong>+${ex.scDia} SC + ${ex.produtoDia} ${worldEsc(ex.produtoNome)}</strong> (vale ${ex.valorProdutoDia} SC na cidade) = <strong>${ex.brutoDia} SC/dia</strong> bruto − salário de ${ex.salarioSC} SC = <strong>sobra ${ex.sobraDia} SC/dia</strong> (a semente volta na colheita; rega usa sua água).`
-                    : `Conta do exemplo: cuidando de <strong>${worldEsc(ex.base)}</strong>, coleta <strong>+${ex.scDia} SC + ${ex.produtoDia} ${worldEsc(ex.produtoNome)}</strong> (vale ${ex.valorProdutoDia} SC na cidade) = <strong>${ex.brutoDia} SC/dia</strong> bruto − ração (${ex.racaoDia} SC) − salário de ${ex.salarioSC} SC = <strong>sobra ${ex.sobraDia} SC/dia</strong>.`;
+                    ? `Conta do exemplo: cuidando de <strong>${worldEsc(ex.base)}</strong>, colhe ${ex.colheDia}/dia = <strong>+${ex.scDia} SC + ${ex.produtoDia} ${worldEsc(ex.produtoNome)}</strong> (vale ${ex.valorProdutoDia} SC na cidade) = <strong>${ex.brutoDia} SC/dia</strong> bruto − salário de ${ex.salarioSC} SC (${ex.tarefasDia} lotes × ${t.salarioPorTarefaSC} SC) = <strong>sobra ${ex.sobraDia} SC/dia</strong> (a semente volta na colheita; rega usa sua água).`
+                    : `Conta do exemplo: cuidando de <strong>${worldEsc(ex.base)}</strong>, coleta <strong>+${ex.scDia} SC + ${ex.produtoDia} ${worldEsc(ex.produtoNome)}</strong> (vale ${ex.valorProdutoDia} SC na cidade) = <strong>${ex.brutoDia} SC/dia</strong> bruto − ração (${ex.racaoDia} SC) − salário de ${ex.salarioSC} SC (${ex.tarefasDia} animais × ${t.salarioPorTarefaSC} SC) = <strong>sobra ${ex.sobraDia} SC/dia</strong>.`;
                 const hoje = tipo === 'agricultor'
                     ? `Hoje na sua cidade: <strong>${plantasProntas}</strong> ${plantasProntas === 1 ? 'plantação pronta' : 'plantações prontas'} e <strong>${plantasRega}</strong> precisando de rega.`
                     : `Hoje na sua cidade: <strong>${animaisProntos}</strong> ${animaisProntos === 1 ? 'animal pronto' : 'animais prontos'} para coletar e <strong>${animaisCuidado}</strong> precisando de comida/água.`;
-                const semSaldo = (worldData.saldo || 0) < t.salarioSC;
+                const semSaldo = (worldData.saldo || 0) < t.salarioPorTarefaSC;
                 return `<div class="world-trab-cartao">
-                    <h5>${worldSprite(tipo === 'agricultor' ? 'npc2' : 'npc4', 22)} ${worldEsc(t.nome)} — ${t.salarioSC} SC/dia</h5>
-                    <p>${worldEsc(t.descricao)} Capacidade: <strong>${t.capacidadeDia} ${tipo === 'agricultor' ? 'lotes' : 'animais'}/dia</strong>.</p>
+                    <h5>${worldSprite(tipo === 'agricultor' ? 'npc2' : 'npc4', 22)} ${worldEsc(t.nome)} — ${t.salarioPorTarefaSC} SC por ${worldEsc(t.unidade)} trabalhado</h5>
+                    <p>${worldEsc(t.descricao)} <strong>Sem teto:</strong> trabalha todos os ${worldEsc(t.unidadePlural)} disponíveis; o salário cresce só com o trabalho feito.</p>
                     <p>${conta}</p>
                     <p>${hoje}</p>
-                    <button type="button" class="world-btn-action world-trab-contratar" ${noLimite ? 'disabled' : ''} onclick="worldContratarTrabalhador('${tipo}')">Contratar ${worldEsc(t.nome.toLowerCase())} (${t.salarioSC} SC/dia)</button>
+                    <button type="button" class="world-btn-action world-trab-contratar" ${noLimite ? 'disabled' : ''} onclick="worldContratarTrabalhador('${tipo}')">Contratar ${worldEsc(t.nome.toLowerCase())} (${t.salarioPorTarefaSC} SC/${worldEsc(t.unidade)})</button>
                     ${noLimite ? `<span class="world-acao-motivo">Limite da cidade atingido (${trab.total}/${trab.limite}) — suba de nível para contratar mais.</span>`
-                        : (semSaldo ? `<span class="world-acao-motivo">Seu saldo (${worldData.saldo || 0} SC) não cobre o salário de hoje — ele só trabalha quando houver saldo, sem debitar nada.</span>` : '')}
+                        : (semSaldo ? `<span class="world-acao-motivo">Seu saldo (${worldData.saldo || 0} SC) não cobre nem 1 ${worldEsc(t.unidade)} (${t.salarioPorTarefaSC} SC) — ele só trabalha quando houver saldo, sem debitar nada. Saldo curto: trabalha quantos ${worldEsc(t.unidadePlural)} o saldo paga.</span>` : '')}
                 </div>`;
             };
             const lista = (trab.lista || []).map(t => `<div class="world-trab-linha">
-                <span class="world-trab-nome">${worldSprite(t.desenho || 'npc1', 22)} <strong>${worldEsc(t.nome)}</strong> — ${worldEsc(t.tipoNome)} (${t.salarioSC} SC/dia)</span>
+                <span class="world-trab-nome">${worldSprite(t.desenho || 'npc1', 22)} <strong>${worldEsc(t.nome)}</strong> — ${worldEsc(t.tipoNome)} (${t.salarioPorTarefaSC} SC/${worldEsc(t.unidade)})</span>
                 <span class="world-trab-estado">${t.paradoMotivo === 'sem_saldo'
                     ? '<strong class="world-trab-parado">Parado: sem saldo para o salário</strong>'
-                    : `Hoje: ${t.tarefasFeitasHoje}/${t.capacidadeDia} tarefas${t.salarioPagoHoje ? ' • salário pago' : ''}`}</span>
+                    : `Hoje: ${t.tarefasFeitasHoje} ${t.tarefasFeitasHoje === 1 ? worldEsc(t.unidade) : worldEsc(t.unidadePlural)} trabalhados${t.salarioHojeSC ? ` • salário de hoje: ${t.salarioHojeSC} SC` : ''}`}</span>
                 ${t.ultimoRelatorio ? `<span class="world-trab-relatorio">${worldEsc(t.ultimoRelatorio)}</span>` : ''}
                 <button type="button" class="world-btn-action world-trab-demitir" onclick="worldDemitirTrabalhador('${t.uid}')">Demitir ${worldEsc(t.nome)}</button>
             </div>`).join('');
             el.innerHTML = `<h4>Trabalhadores da cidade</h4>
-                <p>Contrate ajuda pagando <strong>salário em SC</strong>: eles trabalham sozinhos ao abrir o jogo e no botão abaixo. O salário só é cobrado <strong>no dia em que trabalham</strong> — sem tarefa ou sem saldo, nada é debitado. A colheita deles segue o teto de ${worldData.tetoDiarioSC} SC/dia, como a manual. Trabalhadores: <strong>${trab.total}/${trab.limite}</strong> (limite cresce com o nível, até 6).</p>
+                <p>Contrate ajuda pagando <strong>salário em SC por trabalho feito, sem teto de tarefas</strong>: eles trabalham todos os campos/animais disponíveis, sozinhos ao abrir o jogo e no botão abaixo. O salário só é cobrado <strong>pelo que trabalham</strong> — sem tarefa, nada é debitado; saldo curto trabalha quantos o saldo paga. A colheita deles segue o teto de ${worldData.tetoDiarioSC} SC/dia, como a manual. Trabalhadores: <strong>${trab.total}/${trab.limite}</strong> (limite cresce com o nível, até 6).</p>
                 <div class="world-trab-cartoes">${cartao('agricultor')}${cartao('cuidador')}</div>
                 ${lista ? `<div class="world-trab-lista">${lista}</div>
                 <button type="button" class="world-btn-action world-trab-trabalhar" onclick="worldTrabalhadoresTrabalhar()">Trabalhar agora</button>` : ''}`;
