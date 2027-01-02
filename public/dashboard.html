@@ -1225,6 +1225,10 @@
                     <button class="world-btn-action" style="background: #e74c3c; color: #fff;" onclick="removerSelecionadoSolidWorld()"><span class="world-icon" data-world-sprite="lixeira" data-world-sprite-size="18"></span> Remover Selecionado</button>
                 </div>
 
+                <!-- Trabalhadores NPC (§94): agricultor e cuidador de
+                     animais com salário diário em SC. -->
+                <div id="world-trabalhadores" class="world-trabalhadores"></div>
+
                 <!-- Resumo dos moradores (NPCs, Parte 2, 10/12/2026): total de
                      moradores, aluguel do dia, satisfação e serviços que faltam. -->
                 <div id="world-moradores-resumo" class="world-moradores-resumo"></div>
@@ -4409,6 +4413,14 @@
                     worldMostrarMsg(jaTemBomba + avisoBomba, /parou/.test(avisoBomba), false, [{ chave: 'agua', rotulo: 'Reservatório' }]);
                     if (/cheio/.test(avisoBomba)) worldSom('agua');
                 }
+                // §94: trabalhadores trabalharam/pararam ao abrir o jogo.
+                if (worldData.trabalhadoresAvisos && worldData.trabalhadoresAvisos.length) {
+                    const avisoTrab = worldData.trabalhadoresAvisos.join(' ');
+                    const atualTrab = document.getElementById('world-msg');
+                    const jaTemTrab = atualTrab && atualTrab.textContent ? atualTrab.textContent + ' ' : '';
+                    worldMostrarMsg(jaTemTrab + avisoTrab, /parou: sem saldo/.test(avisoTrab));
+                    if (/rendeu \+/.test(avisoTrab)) worldSom('vender');
+                }
                 // §46: filhote aguardando vaga avisa ao abrir o jogo
                 // (o nascimento com vaga já entrou no /status).
                 const aguardando = (worldData.cells || []).filter(c => c.casa && c.casa.reproducao && c.casa.reproducao.aguardandoVaga > 0);
@@ -4478,6 +4490,7 @@
             if (worldData.inventario) { worldInventario = worldData.inventario; worldDesenharInventario(worldData.inventario); }
             worldDesenharCidade();
             worldDesenharResumoMoradores();
+            worldDesenharTrabalhadores();
             worldIniciarCamera();
             worldDesenharLoja();
             // Cartões de receita/venda dependem do status (prédios da
@@ -7556,6 +7569,34 @@
                 }
             }
 
+            // §94: trabalhador no local — plantação chama o agricultor,
+            // casa de animais/animal chama o cuidador. Contratar direto
+            // do balão ou ver quem já cuida daqui.
+            const tipoTrabBalao = (casa || c.animal) ? 'cuidador'
+                : (worldEhPlantaSemente(c) ? 'agricultor' : null);
+            if (tipoTrabBalao && worldData.trabalhadores && worldData.trabalhadores.tipos[tipoTrabBalao]) {
+                const cfgTrab = worldData.trabalhadores.tipos[tipoTrabBalao];
+                const contratadosTipo = (worldData.trabalhadores.lista || []).filter(t => t.tipo === tipoTrabBalao);
+                if (contratadosTipo.length) {
+                    acoes.push(worldBotaoAcao({
+                        rotulo: `${worldSprite(contratadosTipo[0].desenho || 'npc1', 20)} ${worldEsc(contratadosTipo.map(t => t.nome).join(', '))} (${worldEsc(cfgTrab.nome.toLowerCase())}) cuida daqui — ver trabalhadores`,
+                        fundo: '#315c3b', cor: '#fff', disponivel: true, onclick: 'worldIrTrabalhadores()'
+                    }));
+                } else if (worldData.trabalhadores.total >= worldData.trabalhadores.limite) {
+                    acoes.push(worldBotaoAcao({
+                        rotulo: `Contratar ${worldEsc(cfgTrab.nome.toLowerCase())} (${cfgTrab.salarioSC} SC/dia)`,
+                        fundo: '#315c3b', cor: '#fff', disponivel: false,
+                        motivo: `Limite de trabalhadores da cidade atingido (${worldData.trabalhadores.total}/${worldData.trabalhadores.limite}) — suba de nível para contratar mais.`
+                    }));
+                } else {
+                    acoes.push(worldBotaoAcao({
+                        rotulo: `Contratar ${worldEsc(cfgTrab.nome.toLowerCase())} (${cfgTrab.salarioSC} SC/dia)`,
+                        fundo: '#315c3b', cor: '#fff', disponivel: true,
+                        onclick: `worldContratarTrabalhador('${tipoTrabBalao}')`
+                    }));
+                }
+            }
+
             // ---------- Nada para fazer (serviço/decoração) ----------
             const temAcao = acoes.length > 0 || blocoFabrica || blocoChocadeira || blocoAgua || blocoReservatorio || blocoIrrigacao || blocoRemedios || blocoLoja || blocoBanco || blocoRepresa || blocoCaixaAgua || blocoTransporte || blocoGaragem;
             if (!temAcao) {
@@ -9573,6 +9614,98 @@
                 <p>Satisfação: <strong>${pct}% (${humorGeral})</strong> — o aluguel paga <strong>${Math.round((m.multiplicador || 1) * 100)}%</strong> do valor base${m.bonusSaude ? ` (inclui <strong>+${Math.round(m.bonusSaude * 100)}% de saúde</strong>: farmácia/hospital abastecidos)` : ''}${m.bonusLojas ? ` (inclui <strong>+${Math.round(m.bonusLojas * 100)}% das lojas</strong> abastecidas)` : ''} • ${worldEsc(servicosTxt)}</p>
                 <p>${worldEsc(faltandoTxt)}</p>
                 ${avisoAnimais}`;
+        }
+        // Trabalhadores NPC (§94): painel na aba Cidade com os dois
+        // tipos, salário, capacidade, conta de retorno do exemplo e a
+        // lista de contratados (contratar/demitir/trabalhar agora).
+        function worldDesenharTrabalhadores() {
+            const el = document.getElementById('world-trabalhadores');
+            if (!el || !worldData) return;
+            const trab = worldData.trabalhadores;
+            if (!trab) { el.innerHTML = ''; return; }
+            // Tarefas esperando hoje na cidade (do estado do servidor).
+            let plantasProntas = 0, plantasRega = 0, animaisProntos = 0, animaisCuidado = 0;
+            (worldData.cells || []).forEach(c => {
+                if (c.plantio) {
+                    if (c.plantio.pronta) plantasProntas++;
+                    else if (c.plantio.precisaRegaHoje) plantasRega++;
+                } else if (c.plantaSemente && c.pronto) plantasProntas++;
+                if (c.casa && c.casa.moradores) c.casa.moradores.forEach(m => {
+                    if (m.pronto) animaisProntos++;
+                    else if (m.estado === 'fome' || m.estado === 'sede') animaisCuidado++;
+                });
+                if (c.animal) {
+                    if (c.animal.pronto) animaisProntos++;
+                    else if (c.animal.estado === 'fome' || c.animal.estado === 'sede') animaisCuidado++;
+                }
+            });
+            const noLimite = trab.total >= trab.limite;
+            const cartao = (tipo) => {
+                const t = trab.tipos[tipo];
+                const ex = t.exemplo;
+                const conta = tipo === 'agricultor'
+                    ? `Conta do exemplo: cuidando de <strong>${worldEsc(ex.base)}</strong>, colhe ${ex.colheDia}/dia = <strong>+${ex.scDia} SC + ${ex.produtoDia} ${worldEsc(ex.produtoNome)}</strong> (vale ${ex.valorProdutoDia} SC na cidade) = <strong>${ex.brutoDia} SC/dia</strong> bruto − salário de ${ex.salarioSC} SC = <strong>sobra ${ex.sobraDia} SC/dia</strong> (a semente volta na colheita; rega usa sua água).`
+                    : `Conta do exemplo: cuidando de <strong>${worldEsc(ex.base)}</strong>, coleta <strong>+${ex.scDia} SC + ${ex.produtoDia} ${worldEsc(ex.produtoNome)}</strong> (vale ${ex.valorProdutoDia} SC na cidade) = <strong>${ex.brutoDia} SC/dia</strong> bruto − ração (${ex.racaoDia} SC) − salário de ${ex.salarioSC} SC = <strong>sobra ${ex.sobraDia} SC/dia</strong>.`;
+                const hoje = tipo === 'agricultor'
+                    ? `Hoje na sua cidade: <strong>${plantasProntas}</strong> ${plantasProntas === 1 ? 'plantação pronta' : 'plantações prontas'} e <strong>${plantasRega}</strong> precisando de rega.`
+                    : `Hoje na sua cidade: <strong>${animaisProntos}</strong> ${animaisProntos === 1 ? 'animal pronto' : 'animais prontos'} para coletar e <strong>${animaisCuidado}</strong> precisando de comida/água.`;
+                const semSaldo = (worldData.saldo || 0) < t.salarioSC;
+                return `<div class="world-trab-cartao">
+                    <h5>${worldSprite(tipo === 'agricultor' ? 'npc2' : 'npc4', 22)} ${worldEsc(t.nome)} — ${t.salarioSC} SC/dia</h5>
+                    <p>${worldEsc(t.descricao)} Capacidade: <strong>${t.capacidadeDia} ${tipo === 'agricultor' ? 'lotes' : 'animais'}/dia</strong>.</p>
+                    <p>${conta}</p>
+                    <p>${hoje}</p>
+                    <button type="button" class="world-btn-action world-trab-contratar" ${noLimite ? 'disabled' : ''} onclick="worldContratarTrabalhador('${tipo}')">Contratar ${worldEsc(t.nome.toLowerCase())} (${t.salarioSC} SC/dia)</button>
+                    ${noLimite ? `<span class="world-acao-motivo">Limite da cidade atingido (${trab.total}/${trab.limite}) — suba de nível para contratar mais.</span>`
+                        : (semSaldo ? `<span class="world-acao-motivo">Seu saldo (${worldData.saldo || 0} SC) não cobre o salário de hoje — ele só trabalha quando houver saldo, sem debitar nada.</span>` : '')}
+                </div>`;
+            };
+            const lista = (trab.lista || []).map(t => `<div class="world-trab-linha">
+                <span class="world-trab-nome">${worldSprite(t.desenho || 'npc1', 22)} <strong>${worldEsc(t.nome)}</strong> — ${worldEsc(t.tipoNome)} (${t.salarioSC} SC/dia)</span>
+                <span class="world-trab-estado">${t.paradoMotivo === 'sem_saldo'
+                    ? '<strong class="world-trab-parado">Parado: sem saldo para o salário</strong>'
+                    : `Hoje: ${t.tarefasFeitasHoje}/${t.capacidadeDia} tarefas${t.salarioPagoHoje ? ' • salário pago' : ''}`}</span>
+                ${t.ultimoRelatorio ? `<span class="world-trab-relatorio">${worldEsc(t.ultimoRelatorio)}</span>` : ''}
+                <button type="button" class="world-btn-action world-trab-demitir" onclick="worldDemitirTrabalhador('${t.uid}')">Demitir ${worldEsc(t.nome)}</button>
+            </div>`).join('');
+            el.innerHTML = `<h4>Trabalhadores da cidade</h4>
+                <p>Contrate ajuda pagando <strong>salário em SC</strong>: eles trabalham sozinhos ao abrir o jogo e no botão abaixo. O salário só é cobrado <strong>no dia em que trabalham</strong> — sem tarefa ou sem saldo, nada é debitado. A colheita deles segue o teto de ${worldData.tetoDiarioSC} SC/dia, como a manual. Trabalhadores: <strong>${trab.total}/${trab.limite}</strong> (limite cresce com o nível, até 6).</p>
+                <div class="world-trab-cartoes">${cartao('agricultor')}${cartao('cuidador')}</div>
+                ${lista ? `<div class="world-trab-lista">${lista}</div>
+                <button type="button" class="world-btn-action world-trab-trabalhar" onclick="worldTrabalhadoresTrabalhar()">Trabalhar agora</button>` : ''}`;
+        }
+        async function worldTrabalhadorAcao(rota, corpo) {
+            try {
+                const res = await fetch(rota, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(corpo || {})
+                });
+                const data = await res.json();
+                if (!data.sucesso) { worldMostrarMsg(data.mensagem || 'Não foi possível.', true); return data; }
+                worldData = data.mundo;
+                if (data.inventario) { worldData.inventario = data.inventario; worldInventario = data.inventario; }
+                worldMostrarMsg(data.mensagem);
+                worldDesenharTudo();
+                return data;
+            } catch (e) {
+                worldMostrarMsg('Erro de conexão com os trabalhadores.', true);
+                return null;
+            }
+        }
+        function worldContratarTrabalhador(tipo) {
+            return worldTrabalhadorAcao('/api/world/trabalhadores/contratar', { tipo });
+        }
+        function worldDemitirTrabalhador(uid) {
+            return worldTrabalhadorAcao('/api/world/trabalhadores/demitir', { uid });
+        }
+        function worldTrabalhadoresTrabalhar() {
+            return worldTrabalhadorAcao('/api/world/trabalhadores/trabalhar', {});
+        }
+        function worldIrTrabalhadores() {
+            worldFecharBalao();
+            const el = document.getElementById('world-trabalhadores');
+            if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
         // Coletar o aluguel de uma casa (1x/dia por casa). O servidor
         // valida tudo (moradores, teto, tesouraria) e devolve o mundo novo.

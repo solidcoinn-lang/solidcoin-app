@@ -239,6 +239,27 @@ const WorldProfileSchema = new mongoose.Schema({
         ocupadoAte: { type: Date, default: null },
         ultimaEntrega: { type: String, default: '' }
     }],
+    // Trabalhadores NPC (§94, 01/01/2027): agricultor (plantar/regar/
+    // colher) e cuidador de animais (alimentar/dar água/coletar), pagos
+    // com salário diário em SC do saldo do jogador. Salário só é cobrado
+    // no dia em que o trabalhador realmente trabalha; sem saldo ele para
+    // sem debitar e avisa. Perfis antigos ganham lista vazia.
+    trabalhadores: [{
+        uid: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
+        tipo: { type: String, required: true }, // 'agricultor' | 'cuidador'
+        nome: { type: String, required: true },
+        desenho: { type: String, default: 'npc1' }, // sprite npc1..npc6
+        contratadoEm: { type: Date, default: Date.now },
+        salarioPagoDia: { type: Date, default: null }, // dia do último salário
+        tarefasDia: { type: Date, default: null },     // dia da contagem de tarefas
+        tarefasFeitasHoje: { type: Number, default: 0 },
+        ultimoTrabalhoEm: { type: Date, default: null },
+        ultimoRelatorio: { type: String, default: '' },
+        paradoMotivo: { type: String, default: null }, // 'sem_saldo' | null
+        ultimoAvisoSemSaldoDia: { type: Date, default: null },
+        totalSalariosPagosSC: { type: Number, default: 0 },
+        totalTarefas: { type: Number, default: 0 }
+    }],
     cells: { type: [WorldCellSchema], default: [] },
     updatedAt: { type: Date, default: Date.now }
 });

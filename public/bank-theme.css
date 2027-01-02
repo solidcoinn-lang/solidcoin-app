@@ -3088,3 +3088,37 @@ label { font-weight: 600; color: var(--bank-muted); }
     #sec-solidworld .world-guia summary { min-height: 44px; display: flex; align-items: center; }
     #sec-solidworld .world-rodape-suporte { margin-left: 0; }
 }
+
+/* --- Trabalhadores NPC (§94) --- */
+#sec-solidworld .world-trabalhadores {
+    background: #1b2820; border: 1px solid #354538; border-radius: 14px;
+    padding: 16px; margin: 14px 0;
+}
+#sec-solidworld .world-trabalhadores h4 { color: #e6bd58; margin: 0 0 6px; }
+#sec-solidworld .world-trabalhadores p { color: #a9b7aa; margin: 4px 0; }
+#sec-solidworld .world-trabalhadores p strong { color: #f4f3e9; }
+#sec-solidworld .world-trab-cartoes {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px;
+}
+@media (max-width: 640px) {
+    #sec-solidworld .world-trab-cartoes { grid-template-columns: 1fr; }
+}
+#sec-solidworld .world-trab-cartao {
+    background: #101b14; border: 1px solid #354538; border-radius: 12px; padding: 12px;
+}
+#sec-solidworld .world-trab-cartao h5 { color: #e6bd58; margin: 0 0 6px; font-size: 1em; }
+#sec-solidworld .world-trab-contratar {
+    background: #315c3b; color: #fff; margin-top: 8px; width: 100%;
+}
+#sec-solidworld .world-trab-contratar:disabled { opacity: .45; }
+#sec-solidworld .world-trab-lista { margin-top: 12px; display: grid; gap: 8px; }
+#sec-solidworld .world-trab-linha {
+    background: #101b14; border: 1px solid #354538; border-radius: 10px;
+    padding: 10px 12px; color: #f4f3e9; display: grid; gap: 4px;
+}
+#sec-solidworld .world-trab-estado, #sec-solidworld .world-trab-relatorio { color: #a9b7aa; }
+#sec-solidworld .world-trab-parado { color: #ffb86b; }
+#sec-solidworld .world-trab-demitir { background: #5c3131; color: #fff; justify-self: start; }
+#sec-solidworld .world-trab-trabalhar {
+    background: #e6bd58; color: #1b2820; margin-top: 12px; width: 100%; font-weight: 700;
+}
